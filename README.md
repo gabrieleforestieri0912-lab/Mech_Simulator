@@ -232,6 +232,28 @@ Dettagli e possibili estensioni in [docs/sviluppo.md](docs/sviluppo.md#roadmap-t
 
 ---
 
+## Repository
+
+Il codice è ospitato nel repository **privato** [`Mech_Simulator`](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator).
+
+```bash
+# con gh già autenticato sull'account proprietario
+gh repo clone gabrieleforestieri0912-lab/Mech_Simulator
+cd Mech_Simulator
+npm install
+npm run dev
+```
+
+Senza `gh`, clona via HTTPS con un token/PAT che abbia accesso al repository (le credenziali Git vengono chieste al primo push/clone):
+
+```bash
+git clone https://github.com/gabrieleforestieri0912-lab/Mech_Simulator.git
+```
+
+Il repository non contiene `node_modules`, `out/` né artefatti di build: si rigenerano con `npm install` e `npm run build`.
+
+---
+
 ## Licenza
 
 Rilasciato sotto licenza **MIT**. Vedi [LICENSE](LICENSE).
