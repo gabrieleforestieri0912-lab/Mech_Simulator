@@ -1,0 +1,63 @@
+{
+  "name": "aegis-mechbay",
+  "version": "1.0.0",
+  "description": "AEGIS FOUNDRY — Hangar militare futuristico per mecha modulari (Electron + React Three Fiber + Rapier)",
+  "main": "./out/main/index.js",
+  "author": "AEGIS FOUNDRY",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gabrieleforestieri0912-lab/Mech_Simulator.git"
+  },
+  "homepage": "https://github.com/gabrieleforestieri0912-lab/Mech_Simulator#readme",
+  "bugs": {
+    "url": "https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/issues"
+  },
+  "keywords": [
+    "electron",
+    "react-three-fiber",
+    "rapier",
+    "threejs",
+    "mecha",
+    "simulator",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "build": "npm run typecheck && electron-vite build",
+    "preview": "electron-vite preview"
+  },
+  "dependencies": {
+    "@fontsource/rajdhani": "5.1.0",
+    "@fontsource/share-tech-mono": "5.1.0",
+    "@react-three/drei": "9.122.0",
+    "@react-three/fiber": "8.17.10",
+    "@react-three/postprocessing": "2.16.3",
+    "@react-three/rapier": "1.5.0",
+    "postprocessing": "6.36.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "three": "0.170.0",
+    "zustand": "4.5.5"
+  },
+  "devDependencies": {
+    "@types/node": "22.9.0",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@types/three": "0.170.0",
+    "@vitejs/plugin-react": "4.3.4",
+    "autoprefixer": "10.4.20",
+    "electron": "33.2.0",
+    "electron-vite": "2.3.0",
+    "postcss": "8.4.49",
+    "tailwindcss": "3.4.17",
+    "typescript": "5.6.3",
+    "vite": "5.4.11"
+  }
+}

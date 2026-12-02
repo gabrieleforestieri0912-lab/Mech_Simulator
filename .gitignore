@@ -1,0 +1,23 @@
+node_modules
+out
+dist
+dist-electron
+release
+coverage
+.DS_Store
+
+# Log e artefatti di debug
+*.log
+*.err
+*.tsbuildinfo
+
+# Ambienti e file locali
+.env
+.env.*
+!.env.example
+*.local
+
+# Editor
+.idea
+.vscode/*
+!.vscode/extensions.json
