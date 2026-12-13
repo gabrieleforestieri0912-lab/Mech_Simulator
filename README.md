@@ -10,6 +10,12 @@ Electron 33 · React 18 · Three.js 0.170 · React Three Fiber 8 · Rapier 1.5 �
 
 ![Panoramica dell'hangar](docs/assets/overview.jpg)
 
+> **English.** AEGIS FOUNDRY is a 3D desktop app (Electron, React Three Fiber, Rapier physics)
+> where you assemble, diagnose and test a modular mech inside a futuristic hangar: five bays,
+> 25 parts and real physics, so every change to chassis, legs, arms, reactor and weapons
+> affects mass, power, centre of mass and stability. An overloaded build can actually tip over.
+> Run it with `npm install` and `npm run dev`.
+
 AEGIS FOUNDRY è un'applicazione desktop 3D in cui si assembla, si diagnostica e si collauda un mecha modulare dentro un hangar militare futuristico. Cinque baie indipendenti, 25 moduli certificati, sei livree e una simulazione fisica reale: ogni modifica a telaio, gambe, braccia, reattore e armamento cambia massa, potenza, baricentro, stabilità e comportamento in collaudo.
 
 Non è un videogioco a missioni: è un **banco di prova interattivo** con una UI da centro di controllo. L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica — una build sovraccarica o sbilanciata può davvero ribaltarsi.
