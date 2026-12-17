@@ -76,9 +76,6 @@ function useKeyboardShortcuts() {
         case 'KeyO':
           store.setCameraMode(store.cameraMode === 'bay' ? 'overview' : 'bay')
           break
-        case 'KeyE':
-          store.setCameraMode(store.cameraMode === 'station' ? 'overview' : 'station')
-          break
         case 'KeyH':
           store.toggleHelp()
           break

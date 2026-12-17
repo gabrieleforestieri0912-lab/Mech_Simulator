@@ -14,10 +14,26 @@ const SHAKE_DECAY = 2.2
 const UP = new THREE.Vector3(0, 1, 0)
 const OVERVIEW_POSITION = new THREE.Vector3(0, 7.6, 41.5)
 const OVERVIEW_TARGET = new THREE.Vector3(0, 5.5, -4)
-const STATION_POSITION = new THREE.Vector3(200, 125, 165)
-const STATION_TARGET = new THREE.Vector3(-25, 0, -95)
 /** Proporzioni di finestra per cui la panoramica è composta: più stretta di così, la camera arretra. */
 const OVERVIEW_ASPECT = 1.9
+
+/**
+ * Dove può arrivare la camera: abbastanza per girare attorno a un mech o scorrere la fila,
+ * mai tanto da inquadrare altro. `swing` è quanto ci si può spostare di lato dall'inquadratura.
+ */
+interface Reach {
+  distance: [number, number]
+  swing: number
+  polar: [number, number]
+}
+const REACH: Record<MechClass | 'overview', Reach> = {
+  standard: { distance: [6.5, 14.2], swing: Infinity, polar: [0.75, 1.54] },
+  // Dietro il Titan ci sono il portone e la parete: si guarda solo dal davanti.
+  titan: { distance: [12, 24], swing: 1.25, polar: [0.85, 1.54] },
+  overview: { distance: [30, 64], swing: 0.5, polar: [1.2, 1.54] }
+}
+/** `ACTION.NONE` di camera-controls: il tasto non fa nulla. */
+const NO_ACTION = 0
 
 interface View {
   /** Posizione della camera rispetto alla baia, nel suo sistema di riferimento. */
@@ -64,22 +80,37 @@ export function CameraRig() {
     if (!controls) return
     const layout = getBayLayout(activeBay)
     const views = VIEWS[layout.mechClass]
+    // Spostare il punto guardato porterebbe i mech fuori campo: si gira e ci si avvicina soltanto.
+    controls.mouseButtons.right = NO_ACTION
+    controls.mouseButtons.middle = NO_ACTION
+    controls.touches.two = controls.touches.three = NO_ACTION
+    /** Apre i limiti, muove la camera, e li richiude attorno all'inquadratura nuova. */
+    const frame = (reach: Reach, from: THREE.Vector3, to: THREE.Vector3): void => {
+      // camera-controls riporta l'angolo fra 0 e 2π: i limiti devono stare nello stesso giro.
+      const azimuth = THREE.MathUtils.euclideanModulo(Math.atan2(from.x - to.x, from.z - to.z), Math.PI * 2)
+      controls.minAzimuthAngle = -Infinity
+      controls.maxAzimuthAngle = Infinity
+      void controls.setLookAt(from.x, from.y, from.z, to.x, to.y, to.z, true)
+      controls.minDistance = reach.distance[0]
+      controls.maxDistance = Math.max(reach.distance[1], from.distanceTo(to))
+      controls.minPolarAngle = reach.polar[0]
+      controls.maxPolarAngle = reach.polar[1]
+      controls.minAzimuthAngle = azimuth - reach.swing
+      controls.maxAzimuthAngle = azimuth + reach.swing
+    }
     const [bx, , bz] = layout.position
     const place = (view: View, mirror = 1): void => {
       const offset = new THREE.Vector3(view.offset[0] * mirror, view.offset[1], view.offset[2]).applyAxisAngle(UP, layout.yaw)
       const lookAt = new THREE.Vector3(...view.lookAt).applyAxisAngle(UP, layout.yaw)
-      void controls.setLookAt(bx + offset.x, offset.y, bz + offset.z, bx + lookAt.x, lookAt.y, bz + lookAt.z, true)
+      frame(REACH[layout.mechClass], new THREE.Vector3(bx + offset.x, offset.y, bz + offset.z), new THREE.Vector3(bx + lookAt.x, lookAt.y, bz + lookAt.z))
     }
 
-    if (cameraMode === 'station') {
-      // Dall'alto, a sud-est del capannone: il tetto, il piazzale, la torre e la base fino alle montagne.
-      void controls.setLookAt(STATION_POSITION.x, STATION_POSITION.y, STATION_POSITION.z, STATION_TARGET.x, STATION_TARGET.y, STATION_TARGET.z, true)
-    } else if (cameraMode === 'overview') {
+    if (cameraMode === 'overview') {
       // Tutta la fila in campo, vista poco sopra l'altezza d'uomo, con il Titan al centro dietro.
       // In una finestra stretta la camera arretra quanto basta a tenere in campo le baie esterne.
       const pullBack = Math.min(1.4, Math.max(1, OVERVIEW_ASPECT / (overviewAspect || OVERVIEW_ASPECT)))
       const position = OVERVIEW_POSITION.clone().sub(OVERVIEW_TARGET).multiplyScalar(pullBack).add(OVERVIEW_TARGET)
-      void controls.setLookAt(position.x, position.y, position.z, OVERVIEW_TARGET.x, OVERVIEW_TARGET.y, OVERVIEW_TARGET.z, true)
+      frame(REACH.overview, position, OVERVIEW_TARGET)
     } else if (testMode) {
       // In missione la camera la guida il pilota (FieldCamera): la regia si fa da parte.
       return
@@ -121,14 +152,9 @@ export function CameraRig() {
       ref={controlsRef}
       makeDefault
       enabled={!testMode}
-      minDistance={4}
-      maxDistance={cameraMode === 'station' ? 520 : 64}
-      minPolarAngle={0.18}
-      maxPolarAngle={Math.PI / 2.02}
       smoothTime={0.55}
       draggingSmoothTime={0.08}
       dollySpeed={0.6}
-      truckSpeed={0.7}
       azimuthRotateSpeed={0.9}
       polarRotateSpeed={0.9}
     />

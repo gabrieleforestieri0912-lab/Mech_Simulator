@@ -5,6 +5,7 @@ import type { MechRig } from '@/sim/rig'
 import type { Loadout, MountId, WeaponPart } from '@/types/mecha'
 import { buildFieldLayout, type FieldLayout } from './fieldMap'
 import type { Difficulty, FieldMode, MapId } from './missions'
+import { SMOKE_CHARGES, type SmokeCloud } from './smoke'
 
 /* ============================================================================
  * Stato della missione sul campo
@@ -75,6 +76,8 @@ export interface EnemyState {
   route: Array<[number, number]>
   nextShot: Partial<Record<MountId, number>>
   state: 'patrol' | 'engage' | 'retreat'
+  /** Contraccolpo dei colpi presi e non ancora mostrati, radianti: lo consuma il modello. */
+  jolt: number
 }
 
 export interface TargetState {
@@ -98,7 +101,10 @@ export interface FieldRuntime {
    * missione) il mech non insegue lo sguardo, perché sta finendo una virata data con A/D.
    */
   look: { yaw: number; pitch: number; holdUntil: number }
-  view: CameraView
+  /** Prima o terza persona: la scelta sta nello store, perché la legge anche la barra in alto. */
+  readonly view: CameraView
+  /** Cortine fumogene aperte, di chiunque. */
+  smoke: SmokeCloud[]
   /** Posto di guida: dove sono gli occhi del pilota, senza sobbalzi, e se la camera è lì. */
   cabin: { active: boolean; position: THREE.Vector3; heading: number }
   player: {
@@ -141,6 +147,14 @@ export interface FieldRuntime {
     /** Ultimo colpo subito per zona e per arma, orologio della missione: la visiera lo fa lampeggiare. */
     hitAt: Partial<Record<Zone | MountId, number>>
     lastHit: { at: number; label: string }
+    /** Da dove sono arrivati gli ultimi colpi: la visiera ne mostra la direzione. */
+    incoming: Array<{ at: number; x: number; z: number }>
+    /** Ultimo colpo andato a segno su un ostile. */
+    strike: { at: number; kill: boolean }
+    /** Ostile inquadrato o appena colpito, e quando. */
+    marked: { id: number; at: number }
+    /** Salve di fumogeni rimaste. */
+    smokeCharges: number
   }
   wind: { direction: number; speed: number; drift: number }
   /** Rig del mecha del pilota, alla scala reale: serve a localizzare i colpi. */
@@ -199,7 +213,10 @@ export const field: FieldRuntime = {
   input: { forward: 0, turn: 0, trigger: false, fireAll: false, repair: false },
   selection: 'all',
   look: { yaw: 0, pitch: 0, holdUntil: 0 },
-  view: 'cockpit',
+  get view() {
+    return useFieldStore.getState().view
+  },
+  smoke: [],
   cabin: { active: false, position: new THREE.Vector3(), heading: 0 },
   player: {
     position: new THREE.Vector3(),
@@ -226,7 +243,11 @@ export const field: FieldRuntime = {
     repair: 0,
     cargoMass: 0,
     hitAt: {},
-    lastHit: { at: -100, label: '' }
+    lastHit: { at: -100, label: '' },
+    incoming: [],
+    strike: { at: -100, kill: false },
+    marked: { id: -1, at: -100 },
+    smokeCharges: SMOKE_CHARGES
   },
   wind: { direction: 0, speed: 4, drift: 0 },
   playerRig: null,
@@ -338,6 +359,8 @@ export function cargoMassOf(player: FieldRuntime['player']): number {
 /* -------------------------------------------------------------------------- */
 
 interface FieldStore {
+  view: CameraView
+  toggleView: () => void
   mode: FieldMode
   difficulty: Difficulty
   map: MapId
@@ -362,6 +385,8 @@ interface FieldStore {
 }
 
 export const useFieldStore = create<FieldStore>((set) => ({
+  view: 'cockpit',
+  toggleView: () => set(({ view }) => ({ view: view === 'cockpit' ? 'chase' : 'cockpit' })),
   mode: 'range',
   difficulty: 'normal',
   map: 'district',
@@ -420,6 +445,11 @@ export function resetRuntime(): void {
   field.player.rangeReading = 0
   field.player.fallen = false
   field.player.lastHit = { at: -100, label: '' }
+  field.player.incoming = []
+  field.player.strike = { at: -100, kill: false }
+  field.player.marked = { id: -1, at: -100 }
+  field.player.smokeCharges = SMOKE_CHARGES
+  field.smoke = []
   field.player.leak = 0
   field.player.fallen = false
   field.player.weapons = []

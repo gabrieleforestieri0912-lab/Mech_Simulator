@@ -8,7 +8,6 @@ import { KeyHint } from './primitives'
 const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['1', '6'], label: 'Seleziona una baia (6 è la Titan)' },
   { keys: ['O'], label: 'Vista della baia o panoramica' },
-  { keys: ['E'], label: 'Esce dal capannone: la stazione dall\'alto' },
   { keys: ['D'], label: 'Scheda del mecha selezionato' },
   { keys: ['T'], label: 'Parte in missione o rientra' },
   { keys: ['Q'], label: 'Qualità grafica: auto, alta, bassa' },
@@ -26,7 +25,8 @@ const pilotKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; la
   { keys: ['Clic'], label: "Fuoco con l'arma selezionata" },
   { keys: ['1', '4'], label: "Seleziona un'arma, 0 tutte" },
   { keys: [key.fireAll], label: 'Fuoco con tutte le armi' },
-  { keys: [key.view], label: 'Cabina o vista esterna' },
+  { keys: [key.view], label: 'Prima o terza persona' },
+  { keys: [key.smoke], label: 'Fumogeni: nessuno vede attraverso la cortina' },
   { keys: [key.eject], label: "Sgancia l'arma selezionata" },
   { keys: [key.repair], label: 'Tenuto, da fermi: riparazione in campo' }
 ]
@@ -133,8 +133,8 @@ export function HelpOverlay() {
 
           <h3 className="label">Camera</h3>
           <p className="mt-2 text-body text-fg-2">
-            Trascina con il tasto sinistro per ruotare, usa la rotella per lo zoom e il tasto destro per spostare la
-            vista. In hangar la camera segue la baia attiva; in missione la guida il pilota.
+            Trascina per girare attorno al mech, usa la rotella per avvicinarti. La camera resta sempre sui mech: in
+            panoramica li inquadra tutti, in una baia solo quello scelto. In missione la guida il pilota.
           </p>
         </div>
       </section>

@@ -12,6 +12,7 @@ import { ArmModel } from './parts/ArmModel'
 import { ChassisModel } from './parts/ChassisModel'
 import { ElectronicsModel } from './parts/ElectronicsModel'
 import { LegsModel } from './parts/LegsModel'
+import { useTorsoInertia } from './parts/motion'
 import { Segment } from './StaticBatch'
 import { WeaponModel } from './parts/WeaponModel'
 import { HAND_LIMITS, WeaponMount } from './parts/WeaponMount'
@@ -56,7 +57,7 @@ export const MechaModel = memo(function MechaModel({ loadout, bayId, rig, pose, 
   return (
     <Segment name={`mecha-bay${bayId}`} scale={rig.scale}>
       <LegsModel legs={legs} rig={design} palette={palette} pose={pose} />
-      <UpperBody pose={pose} pivot={design.hipHeight}>
+      <UpperBody pose={pose} pivot={design.hipHeight} swing={showArms ? 0.1 : 0.035}>
         {/* Il reattore è dentro lo scafo: non si disegna. */}
         <ChassisModel chassis={chassis} rig={design} palette={palette} callsign={loadout.callsign} pose={pose} />
         {electronics && <ElectronicsModel electronics={electronics} rig={design} palette={palette} />}
@@ -85,13 +86,17 @@ export const MechaModel = memo(function MechaModel({ loadout, bayId, rig, pose, 
 
 /**
  * Tutto ciò che sta sopra la ralla. In marcia si carica sulla gamba in appoggio:
- * pochi centimetri e poco più di un grado, presi dalla posa delle gambe.
+ * pochi centimetri e poco più di un grado, presi dalla posa delle gambe. Nelle
+ * virate e nelle partenze resta indietro e poi si assesta (`useTorsoInertia`).
+ * `swing` è il ritardo massimo: piccolo quando le braccia sono corpi rigidi a
+ * parte, che altrimenti si staccherebbero dalle spalle.
  */
-function UpperBody({ pose, pivot, children }: { pose: LegPose; pivot: number; children: ReactNode }) {
+function UpperBody({ pose, pivot, swing, children }: { pose: LegPose; pivot: number; swing: number; children: ReactNode }) {
   const ref = useRef<THREE.Group>(null)
+  const inertia = useTorsoInertia(ref, swing)
   useFrame(() => {
     ref.current?.position.set(pose.sway[0], pivot + pose.sway[1], 0)
-    ref.current?.rotation.set(0, 0, pose.sway[2])
+    ref.current?.rotation.set(inertia.lean, inertia.yaw, pose.sway[2])
   })
   return (
     <group ref={ref} position={[0, pivot, 0]}>

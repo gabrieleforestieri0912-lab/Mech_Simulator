@@ -154,6 +154,96 @@ function wear(ctx: CanvasRenderingContext2D, width: number, height: number, seed
   ctx.globalCompositeOperation = 'source-over'
 }
 
+export type Marking = 'warning' | 'lift' | 'hydraulic' | 'serial' | 'unit' | 'stripes'
+
+interface MarkingSheet {
+  texture: THREE.Texture
+  /** Riquadro di ogni scritta, in coordinate UV. */
+  marks: Record<Marking, { u: number; v: number; w: number; h: number }>
+}
+
+const SHEET = 512
+/** Riquadri in pixel dall'alto: x, y, larghezza, altezza. */
+const MARK_BOXES: Record<Marking, [number, number, number, number]> = {
+  warning: [0, 0, 256, 128],
+  lift: [256, 0, 256, 128],
+  hydraulic: [0, 128, 256, 128],
+  serial: [256, 128, 256, 128],
+  unit: [0, 256, 256, 160],
+  stripes: [0, 424, 512, 88]
+}
+
+/** Tutte le scritte di servizio in un foglio solo, condiviso dai sei mech: un materiale, una texture. */
+export function getMarkingSheet(): MarkingSheet {
+  const texture = makeStencil('marking-sheet', SHEET, SHEET, (ctx) => {
+    const line = (text: string, x: number, y: number, size: number, color = PAINT_WHITE) => {
+      ctx.fillStyle = color
+      ctx.font = `${size}px ${STENCIL_FONT}, sans-serif`
+      ctx.fillText(text, x, y)
+    }
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    // Triangolo di pericolo con le parti in movimento.
+    ctx.fillStyle = '#d8a21c'
+    ctx.beginPath()
+    ctx.moveTo(50, 14)
+    ctx.lineTo(92, 88)
+    ctx.lineTo(8, 88)
+    ctx.closePath()
+    ctx.fill()
+    line('!', 50, 62, 52, '#17181a')
+    line('PARTI IN', 172, 36, 30)
+    line('MOVIMENTO', 172, 72, 26)
+    // Punto di sollevamento, con la freccia.
+    line('SOLLEVARE QUI', 384, 34, 28)
+    ctx.fillStyle = PAINT_WHITE
+    ctx.beginPath()
+    ctx.moveTo(384, 112)
+    ctx.lineTo(356, 72)
+    ctx.lineTo(412, 72)
+    ctx.closePath()
+    ctx.fill()
+    line('OLIO IDR.', 128, 162, 38, '#d8a21c')
+    line('MAX 320 BAR', 128, 204, 30)
+    line('AF 0417', 384, 162, 44)
+    line('REV. 2031', 384, 208, 30)
+    // Insegna di reparto: un gallone e il numero.
+    ctx.strokeStyle = PAINT_WHITE
+    ctx.lineWidth = 16
+    for (const y of [318, 352]) {
+      ctx.beginPath()
+      ctx.moveTo(20, y + 26)
+      ctx.lineTo(62, y - 10)
+      ctx.lineTo(104, y + 26)
+      ctx.stroke()
+    }
+    line('07', 182, 338, 104)
+    // Strisce di pericolo.
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, 424, 512, 88)
+    ctx.clip()
+    ctx.fillStyle = '#17181a'
+    ctx.fillRect(0, 424, 512, 88)
+    ctx.fillStyle = '#c9961a'
+    for (let x = -88; x < 600; x += 76) {
+      ctx.beginPath()
+      ctx.moveTo(x, 512)
+      ctx.lineTo(x + 50, 424)
+      ctx.lineTo(x + 88, 424)
+      ctx.lineTo(x + 38, 512)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
+    wear(ctx, SHEET, SHEET, 99, 520)
+  })
+  const marks = Object.fromEntries(
+    (Object.entries(MARK_BOXES) as Array<[Marking, [number, number, number, number]]>).map(([mark, [x, y, w, h]]) => [mark, { u: x / SHEET, v: 1 - (y + h) / SHEET, w: w / SHEET, h: h / SHEET }])
+  ) as MarkingSheet['marks']
+  return { texture, marks }
+}
+
 /** Scritta a stencil verniciata: sigle sugli scafi, numeri sulle pareti. */
 export function getStencilTexture(text: string, color: string = PAINT_WHITE): THREE.Texture {
   return makeStencil(`stencil-${text}-${color}`, 512, 128, (ctx) => {

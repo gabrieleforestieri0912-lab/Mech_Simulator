@@ -10,6 +10,7 @@ import type { BayState, Vec3 } from '@/types/mecha'
 import { SparkBurst } from '../FX'
 import { MechaModel } from '../MechaModel'
 import { StaticBatch } from '../StaticBatch'
+import { bayYaw, blocksView } from '../turntable'
 
 interface EquipFx {
   id: number
@@ -63,13 +64,13 @@ export function StaticMecha({ bay, rig, pose, active, hidden = false, hoist = fa
 
   const root = useRef<THREE.Group>(null)
   const offset = useMemo(() => new THREE.Vector3(), [])
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     const group = root.current
     if (!group) return
     if (!hoist) {
-      group.visible = !hidden
+      group.visible = !hidden && !blocksView(bay.id, camera)
       group.position.set(layout.position[0], rideHeight, layout.position[2])
-      group.rotation.set(0, layout.yaw, 0)
+      group.rotation.set(0, bayYaw(bay.id), 0)
       return
     }
     // Visto da dentro si nasconde tutto: al suo posto c'è l'abitacolo.

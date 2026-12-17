@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { useFrame, type GroupProps } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { exposeMetal } from './materials'
 
 /* ============================================================================
  * Batch statico
@@ -57,9 +58,11 @@ function normalised(mesh: THREE.Mesh, rootInverse: THREE.Matrix4): THREE.BufferG
   }
   source.morphAttributes = {}
   source.applyMatrix4(mesh.matrixWorld)
-  weather(source)
+  const painted = Boolean((mesh.material as THREE.MeshStandardMaterial).roughnessMap)
+  weather(source, painted)
   source.applyMatrix4(rootInverse)
-  projectUvs(source)
+  // Le scritte tengono le loro UV: proiettate sul cubo diventerebbero frammenti ripetuti.
+  if (painted) projectUvs(source)
   return source
 }
 
@@ -71,21 +74,27 @@ const MUD = [0.8, 0.66, 0.5]
  * Sporco cotto nel colore dei vertici, in coordinate del mondo: fango che
  * sfuma salendo dai piedi e ombra sulle facce che guardano a terra, dove la
  * luce dell'officina non arriva. Non costa nulla a ogni fotogramma.
+ * Il quarto canale porta l'esposizione del punto a `exposeMetal`.
  */
-function weather(geometry: THREE.BufferGeometry): void {
+function weather(geometry: THREE.BufferGeometry, painted: boolean): void {
   const { position, normal, color } = geometry.attributes
+  const worn = new THREE.BufferAttribute(new Float32Array(position.count * 4), 4)
   for (let i = 0; i < position.count; i += 1) {
     const y = position.getY(i)
     const blotch = 0.65 + 0.35 * Math.sin(position.getX(i) * 9.1 + y * 5.3) * Math.sin(position.getZ(i) * 7.7 - y * 3.1)
     const mud = Math.min(1, Math.max(0, 1 - y / MUD_HEIGHT)) ** 1.6 * blotch
     const shade = 1 - 0.38 * Math.max(0, -normal.getY(i))
-    color.setXYZ(
-      i,
-      color.getX(i) * shade * (1 + (MUD[0] - 1) * mud),
-      color.getY(i) * shade * (1 + (MUD[1] - 1) * mud),
-      color.getZ(i) * shade * (1 + (MUD[2] - 1) * mud)
-    )
+    if (!painted) {
+      // Luci e vetri non si sporcano: le luci di via tengono il colore che hanno nei vertici.
+      worn.setXYZW(i, color.getX(i), color.getY(i), color.getZ(i), 1)
+      continue
+    }
+    // L'usura la dipinge lo shader a scaglie: nel colore ne resta solo un velo.
+    const exposure = color.getX(i)
+    const tone = THREE.MathUtils.clamp(exposure, 1, 1.1) * shade
+    worn.setXYZW(i, tone * (1 + (MUD[0] - 1) * mud), tone * (1 + (MUD[1] - 1) * mud), tone * (1 + (MUD[2] - 1) * mud), exposure)
   }
+  geometry.setAttribute('color', worn)
 }
 
 const weatheredMaterials = new WeakMap<THREE.Material, THREE.Material>()
@@ -102,6 +111,7 @@ function weathered(material: THREE.Material): THREE.Material {
   if (!variant) {
     variant = source.clone()
     variant.vertexColors = true
+    exposeMetal(variant as THREE.MeshStandardMaterial)
     weatheredMaterials.set(material, variant)
   }
   return variant

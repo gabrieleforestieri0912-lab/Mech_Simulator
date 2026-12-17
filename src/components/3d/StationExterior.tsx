@@ -14,7 +14,7 @@ import { box, cone, cylinder, floorPatch, floorRing, mergeSolids, rod, type Soli
  * sbarco, la torre di controllo con il radar, due hangar gemelli, i portali di
  * montaggio, l'arena di prova, la centrale a fusione con le torri di
  * raffreddamento, la monorotaia sopraelevata, il muro di cinta e le montagne.
- * Si vede dal portone del Titan, aperto, e dall'alto con la vista Stazione.
+ * Si vede dal portone del Titan, aperto.
  *
  * Tutto è luce cotta nel colore per vertice (la stessa di `BAKED_LIGHT`, il sole
  * delle missioni): dentro l'hangar le lampade non illuminano il fuori, e fuori
@@ -441,14 +441,11 @@ function skyGeometry(): THREE.BufferGeometry {
 const OUTSIDE = 4
 const SKY = 5
 
-/** Distanza visibile: dall'alto fino alle montagne, dal portone almeno fino alle prime. */
-const STATION_FAR = 1600
 const HANGAR_FAR = 900
 const SKY_RADIUS = 0.82
 
 export function StationExterior() {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
-  const station = useHangarStore((state) => state.cameraMode === 'station')
   const sky = useRef<THREE.Mesh>(null)
   const radar = useRef<THREE.Group>(null)
   const beacon = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ff3b2f', toneMapped: false }), [])
@@ -486,16 +483,16 @@ export function StationExterior() {
   }, [])
   const beacons = useMemo(() => [[TOWER[0] + 2, 62.3, TOWER[2]], [TOWER[0], 52.6, TOWER[2]], [ARENA[0] - 30, 6.4, ARENA[2] + 44]] as Vec3[], [])
 
-  // La vista Stazione vede fino alle montagne; l'hangar resta a 260 m.
+  // Dal portone si vede fino alle prime montagne.
   useEffect(() => {
     const previous = camera.far
-    camera.far = station ? STATION_FAR : HANGAR_FAR
+    camera.far = HANGAR_FAR
     camera.updateProjectionMatrix()
     return () => {
       camera.far = previous
       camera.updateProjectionMatrix()
     }
-  }, [camera, station])
+  }, [camera])
 
   useFrame((state, delta) => {
     if (sky.current) {

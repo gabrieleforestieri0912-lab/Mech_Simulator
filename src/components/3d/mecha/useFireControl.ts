@@ -6,6 +6,7 @@ import { ALL_MOUNTS } from '@/data/partsCatalog'
 import { enemyGap, playerEffects, strikeEnemy } from '@/field/damage'
 import { damageAt } from '@/field/destruction'
 import { ENERGY_SHOT_COST, MELT_DAMAGE, ammoMassOf, field, heatPerShot, pushMessage, useFieldStore, type WeaponState } from '@/field/fieldState'
+import { spawnPuffs } from '@/field/effects'
 import { sound } from '@/audio/engine'
 import { fireBus, impactBus, shakeBus, shotBus } from '@/lib/events'
 import { muzzleName } from '@/lib/names'
@@ -217,6 +218,8 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
     const origin = scratch.origin.toArray() as Vec3
     // Calore: oltre il surriscaldamento ogni colpo deforma la canna, e a salute zero l'arma è fusa.
     state.heat = Math.min(1.4, state.heat + heatPerShot(state.weapon))
+    // La canna calda fuma.
+    if (state.heat > 0.45) spawnPuffs('smoke', scratch.origin, 1, { radius: 0.08, size: 0.35, rise: 0.9, life: 1.1, alpha: 0.12 + state.heat * 0.12, shade: 0.6 })
     if (state.heat >= 0.75 && state.heatWarned < 1) {
       state.heatWarned = 1
       pushMessage(`${state.weapon.name} calda`, 'warning')

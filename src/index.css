@@ -860,6 +860,21 @@ polyline.elev-shape {
   fill: var(--accent);
 }
 
+.hud-strike {
+  fill: none;
+  stroke: var(--holo);
+  stroke-width: 2.5;
+}
+
+.hud-strike-kill {
+  stroke: var(--crit);
+  stroke-width: 3.5;
+}
+
+.hud-incoming {
+  fill: var(--crit);
+}
+
 /* Cursori delle opzioni. */
 .slider {
   accent-color: var(--accent);

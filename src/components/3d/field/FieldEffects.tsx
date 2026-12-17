@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { DEBRIS_POOL, FIRE_POOL, PUFF_POOL, effects, explode, spawnDebris, spawnPuffs, stepEffects } from '@/field/effects'
+import { DEBRIS_POOL, FIRE_POOL, PUFF_POOL, effects, explode, resetEffects, spawnDebris, spawnPuffs, stepEffects } from '@/field/effects'
 import { field, useFieldStore } from '@/field/fieldState'
 import { blastBus, impactBus, stepBus } from '@/lib/events'
 import { getWeatheringTexture } from '@/lib/surfaces'
 
 /* ============================================================================
- * Effetti della missione a schermo
+ * Effetti a schermo, in missione e in hangar (vapore dei mech accesi)
  * Tre mesh istanziate: i detriti di cemento (scatole illuminate dal sole),
  * le nuvole di polvere e fumo (quadrati sempre rivolti alla camera, con una
  * texture di nuvola) e le fiamme (stessa forma, in somma di luce). Ogni
@@ -133,9 +133,13 @@ function instanced(geometry: THREE.BufferGeometry, count: number, attributes: st
   return copy
 }
 
+/** Nel capannone non c'è vento. */
+const STILL_AIR = { direction: 0, speed: 0 }
+
 export function FieldEffects() {
-  const phase = useFieldStore((state) => state.phase)
-  if (phase === 'idle') return null
+  const idle = useFieldStore((state) => state.phase === 'idle')
+  // Al cambio di luogo si riparte puliti: gli incendi della città non devono finire in hangar.
+  useEffect(() => resetEffects(), [idle])
   return <EffectMeshes />
 }
 
@@ -214,7 +218,7 @@ function EffectMeshes() {
 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.1)
-    stepEffects(delta, field.wind)
+    stepEffects(delta, useFieldStore.getState().phase === 'idle' ? STILL_AIR : field.wind)
     const { matrix, quaternion, scale, colour } = scratch
 
     const debris = debrisMesh.current

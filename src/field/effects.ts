@@ -199,6 +199,25 @@ export function spawnExhaust(position: THREE.Vector3, heading: number, hull: { w
   }
 }
 
+/** Un mech malridotto fuma dal vano motore, e sotto un terzo d'integrità si vedono le fiamme. */
+export function spawnDamageSmoke(position: THREE.Vector3, heading: number, hull: { depth: number; deckY: number }, integrity: number, delta: number): void {
+  const hurt = Math.max(0, 0.6 - integrity) / 0.6
+  if (hurt <= 0 || Math.random() > hurt * 14 * delta) return
+  const back = hull.depth * 0.45
+  exhaust.set(position.x - Math.sin(heading) * back, position.y + hull.deckY, position.z - Math.cos(heading) * back)
+  spawnPuffs('smoke', exhaust, 1, { radius: 0.4, size: 0.9 + hurt * 1.3, rise: 2, life: 4.5, alpha: 0.25 + hurt * 0.35, shade: 0.2 })
+  if (integrity < 0.33) spawnFlames(exhaust, 1, { radius: 0.35, size: 0.9, rise: 1.8, life: 0.5 })
+}
+
+/** Aria calda e vapore dalle due ventole dorsali: chiara, lenta, si disfa in un paio di metri. */
+export function spawnVentHeat(position: THREE.Vector3, heading: number, hull: { width: number; height: number; depth: number; bottomY: number }, strength: number): void {
+  const side = Math.random() < 0.5 ? -1 : 1
+  const x = side * hull.width * 0.17
+  const z = -hull.depth / 2 - 0.3
+  exhaust.set(position.x + Math.cos(heading) * x + Math.sin(heading) * z, position.y + hull.bottomY + hull.height * 0.74, position.z - Math.sin(heading) * x + Math.cos(heading) * z)
+  spawnPuffs('smoke', exhaust, 1, { radius: 0.1, size: 0.34 + strength * 0.2, rise: 1.3, life: 2.1, alpha: 0.07 + strength * 0.09, shade: 0.72 })
+}
+
 /** Polvere spazzata via dal flusso di un elicottero: un anello che corre verso l'esterno. `strength` 0-1. */
 export function spawnWash(centre: THREE.Vector3, strength: number): void {
   for (let k = 0; k < 2; k += 1) {

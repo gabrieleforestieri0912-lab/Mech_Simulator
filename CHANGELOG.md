@@ -2,6 +2,27 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [1.3.0] — 2026-12-17
+
+### Aggiunto
+- **Tecnici in hangar** (`HangarCrew.tsx`): saldano, martellano, stringono, ispezionano, camminano. Saldatrice, martello, cricchetto, sfiati, muletto in retromarcia e altoparlante; il mech acceso ronza.
+- **Terza persona** con il pulsante in alto o `V`: passaggio graduale, camera di spalla che non attraversa i muri e mirino che parte davanti al mech.
+- **Fumogeni** (`C`, X sul gamepad): tre salve dai lanciatori sulle spalle, bloccano la vista di tutti.
+- **Combattimento più leggibile**: conferma dei colpi, direzione del fuoco in arrivo, scheda dell'ostile, sibilo dei colpi mancati, canne che si arroventano, mech malridotti che fumano.
+- **Orizzonte del campo** (`FieldBackdrop.tsx`): città fino a 580 m, torre televisiva o centrale, gru, colline, colonne di fumo, cielo con le nuvole.
+- **Guida ai mech** (`docs/guida-mech.md`) e test di cortina, inerzia e conferme di colpo.
+
+### Modificato
+- **Mech**: vernice che si scrosta a scaglie sugli spigoli, snodi unti, scritte di servizio, luci di via, fari, lanciafumogeni, taniche e telo. Busto con inerzia, accensione con rimbalzo, piattaforma che gira, vapore dalle ventole.
+- **Ostili**: cambiano verso, vacillano, si coprono e si ritirano quando sono malridotti.
+- **Camera dell'hangar** vincolata ai mech; in una baia quelli che coprono la vista si nascondono.
+
+### Corretto
+- La sigla sul fianco e il nome sulle armi comparivano a frammenti: la fusione ne sovrascriveva le coordinate.
+
+### Rimosso
+- Vista Stazione (`E`).
+
 ## [1.2.1] — 2026-12-17
 
 ### Corretto

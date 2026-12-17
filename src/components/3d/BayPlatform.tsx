@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { getWornHazardTexture } from '@/lib/surfaces'
 import type { BayId } from '@/types/mecha'
 import { box, cylinder, mergeSolids, type Solid } from './staticGeometry'
+import { bayTurn, bayYaw, setBayTurn } from './turntable'
 
 const DECK = '#2c3034'
 const BODY = '#40464b'
@@ -65,9 +67,15 @@ export function BayPlatform({ bayId, active }: BayPlatformProps) {
   const geometry = useMemo(() => mergeSolids(buildPlatform(radius)), [radius])
   const rim = useMemo(() => rimGeometry(radius - RIM_WIDTH + 0.08, radius - 0.08), [radius])
   const rimY = PLATFORM_TOP - DECK_THICKNESS + 0.002
+  const group = useRef<THREE.Group>(null)
+  useFrame((_, delta) => {
+    // Lasciata la baia, la piattaforma torna da sola al suo posto.
+    if (!active && bayTurn(bayId) !== 0) setBayTurn(bayId, Math.abs(bayTurn(bayId)) < 1e-3 ? 0 : bayTurn(bayId) * Math.exp(-delta * 1.5))
+    if (group.current) group.current.rotation.y = bayYaw(bayId)
+  })
 
   return (
-    <group position={[layout.position[0], 0, layout.position[2]]} rotation={[0, layout.yaw, 0]}>
+    <group ref={group} position={[layout.position[0], 0, layout.position[2]]} rotation={[0, layout.yaw, 0]}>
       <mesh geometry={geometry} receiveShadow>
         <meshLambertMaterial vertexColors />
       </mesh>

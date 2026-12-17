@@ -9,7 +9,7 @@ import type { MechaMaterials } from '../materials'
 import { useMechaMaterials } from '../materials'
 import { Segment } from '../StaticBatch'
 import { Joint, Loft, Prism, shell, type LoftStation } from './Armor'
-import { Antenna, Bolt, Cable, Hatch, PanelSeam, RivetRow, VentSlats } from './Greebles'
+import { Antenna, Beacon, Bolt, Cable, Decal, Hatch, PanelSeam, RivetRow, VentSlats } from './Greebles'
 import { SparkAnchor } from '../CircuitSparks'
 
 /** Nome del guscio esterno della cabina: dal posto di guida si nasconde, lì dentro c'è l'abitacolo. */
@@ -123,6 +123,7 @@ export function ChassisModel({ chassis, rig, palette, callsign, pose }: ChassisM
       <Segment name={COCKPIT_SHELL}>
         <Cockpit rig={rig} style={style} materials={materials} />
       </Segment>
+      <Equipment rig={rig} style={style} materials={materials} />
       <RearDeck rig={rig} traits={traits} materials={materials} pose={pose} />
       <HullDetails rig={rig} style={style} materials={materials} />
 
@@ -132,6 +133,70 @@ export function ChassisModel({ chassis, rig, palette, callsign, pose }: ChassisM
           <SensorHead style={chassis.silhouette.head} width={w} materials={materials} />
         </Segment>
       </group>
+    </group>
+  )
+}
+
+/** Tubi di una batteria di lanciafumo. */
+const TUBES = [0, 1, 2, 3]
+
+/**
+ * Dotazione da campo: ciò che un equipaggio aggiunge a una macchina che usa
+ * davvero, e che non è mai uguale sui due lati. Lanciafumogeni sui tamburi
+ * delle spalle (in missione sparano), luci di via rossa a sinistra e verde a
+ * destra, taniche, un telo arrotolato, scritte di servizio.
+ */
+function Equipment({ rig, style, materials }: { rig: MechRig; style: ChassisStyle; materials: MechaMaterials }) {
+  const { width: w, height: h, depth: d, bottomY, deckY } = rig.hull
+  const back = -d / 2 - 0.08
+  const shoulderY = (rig.arms[0]?.pivot[1] ?? deckY - h * 0.2) + 0.36
+  return (
+    <group>
+      {([-1, 1] as const).map((side) => (
+        <group key={side}>
+          <group position={[side * (w / 2 + 0.1), shoulderY, d * 0.24]} rotation={[0, side * 0.5, 0]}>
+            <mesh position={[0, -0.03, -0.04]} material={materials.dark} castShadow>
+              <boxGeometry args={[0.36, 0.07, 0.14]} />
+            </mesh>
+            {TUBES.map((k) => (
+              <group key={k} position={[(k - 1.5) * 0.088, 0.05, 0]} rotation={[0.62, (k - 1.5) * 0.16, 0]}>
+                <mesh material={materials.secondary} castShadow>
+                  <cylinderGeometry args={[0.04, 0.04, 0.2, 10]} />
+                </mesh>
+                <mesh position={[0, 0.1, 0]} material={materials.rubber} castShadow={false}>
+                  <cylinderGeometry args={[0.032, 0.032, 0.012, 10]} />
+                </mesh>
+              </group>
+            ))}
+          </group>
+          {/* Di lato e dietro: +X è la sinistra del pilota, quindi rossa. */}
+          <Beacon position={[side * (w / 2 + 0.36), shoulderY - 0.2, 0]} color={side > 0 ? '#ff2a1c' : '#19e06a'} size={0.045} material={materials.beacon} />
+          <Decal mark={side > 0 ? 'lift' : 'warning'} position={[side * ((w / 2) * HULL_SIDE[style] + 0.03), bottomY + h * 0.24, -d * 0.16]} facing={side > 0 ? 'x' : '-x'} width={d * 0.24} material={materials.decal} />
+        </group>
+      ))}
+      <Beacon position={[0, deckY - h * 0.02, back - 0.1]} color="#fff6e8" size={0.03} material={materials.beacon} />
+
+      {/* Solo a destra: due taniche nella loro gabbia. */}
+      <group position={[-w * 0.43, bottomY + h * 0.18, back + 0.02]}>
+        {[0, 1].map((k) => (
+          <Prism key={k} bottom={[0.1, 0.3]} top={[0.1, 0.26]} height={0.36} position={[k * 0.12, 0, 0]} material={k ? materials.secondary : materials.accent} />
+        ))}
+        <mesh position={[0.06, 0.02, -0.16]} material={materials.steel} castShadow={false}>
+          <boxGeometry args={[0.28, 0.03, 0.012]} />
+        </mesh>
+      </group>
+      {/* Solo a sinistra: il telo mimetico arrotolato con le cinghie. */}
+      <group position={[w * 0.43, bottomY + h * 0.72, back - 0.02]} rotation={[0, 0.1, Math.PI / 2 - 0.06]}>
+        <mesh material={materials.rubber} castShadow>
+          <cylinderGeometry args={[0.1, 0.11, w * 0.26, 10]} />
+        </mesh>
+        {[-0.3, 0.3].map((k) => (
+          <mesh key={k} position={[0, k * w * 0.26, 0]} material={materials.accent} castShadow={false}>
+            <cylinderGeometry args={[0.114, 0.114, 0.035, 10]} />
+          </mesh>
+        ))}
+      </group>
+      <Decal mark="stripes" position={[0, bottomY + h * 0.085, back - 0.1]} facing="-z" width={w * 0.5} material={materials.decal} />
     </group>
   )
 }
@@ -154,11 +219,14 @@ function Cockpit({ rig, style, materials }: { rig: MechRig; style: ChassisStyle;
       {style === 'colossus' && <CageDome {...size} materials={materials} />}
       {style === 'warden' && <VisorTurret {...size} materials={materials} />}
       {style === 'citadel' && <CommandBridge {...size} materials={materials} />}
-      {/* Luci di posizione ai lati della cabina e il quadro del portello, che a volte scarica. */}
+      {/* Fari di lavoro sotto la cabina e il quadro del portello, che a volte scarica. */}
       {[-1, 1].map((side) => (
-        <mesh key={`led${side}`} position={[side * (span / 2 + 0.02), rise * 0.15, length * 0.3]} material={side < 0 ? materials.statusAmber : materials.statusGreen}>
-          <sphereGeometry args={[0.03, 8, 6]} />
-        </mesh>
+        <group key={`faro${side}`} position={[side * (span / 2 + 0.08), -rise * 0.12, length * 0.22]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.dark} castShadow={false}>
+            <cylinderGeometry args={[0.085, 0.06, 0.12, 14]} />
+          </mesh>
+          <Beacon lamp position={[0, 0, 0.062]} color="#fff2d8" size={0.066} material={materials.beacon} />
+        </group>
       ))}
       <SparkAnchor position={[span * 0.4, rise * 0.1, -length * 0.2]} />
       {/* Maniglioni ai lati e pioli sulla prua. */}

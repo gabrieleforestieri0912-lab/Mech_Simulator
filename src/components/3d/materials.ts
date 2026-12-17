@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { getWornPaint } from '@/lib/surfaces'
+import { getMarkingSheet } from '@/lib/textures'
 import type { PaintDefinition } from '@/types/mecha'
 
 /**
@@ -32,6 +33,10 @@ export interface MechaMaterials {
   /** Spie di stato: verde fissa che pulsa piano e ambra a lampi (`animateStatusLights`). */
   statusGreen: THREE.MeshStandardMaterial
   statusAmber: THREE.MeshStandardMaterial
+  /** Luci di via e fari: il colore sta nei vertici, così tutte insieme sono una draw call. */
+  beacon: THREE.MeshBasicMaterial
+  /** Scritte e strisce di servizio, tutte nello stesso foglio. */
+  decal: THREE.MeshLambertMaterial
   rubber: THREE.MeshStandardMaterial
 }
 
@@ -68,6 +73,42 @@ function bareSteel(): THREE.MeshStandardMaterial {
     normalMap: wear.normalMap,
     normalScale: new THREE.Vector2(0.25, 0.25)
   })
+}
+
+/**
+ * Vernice che se ne va a scaglie. Il quarto canale del colore dei vertici dice
+ * quanto un punto è esposto: sopra 1 è uno spigolo, sotto 1 è un giunto unto.
+ * Sommato alla mappa delle scrostature dà scaglie dal bordo netto: acciaio nudo
+ * al centro, un orlo di fondo scuro attorno. Nessuna lettura di texture in più.
+ */
+export function exposeMetal(material: THREE.MeshStandardMaterial): void {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <metalnessmap_fragment>',
+      /* glsl */ `#include <metalnessmap_fragment>
+      #if defined(USE_COLOR_ALPHA) && defined(USE_ROUGHNESSMAP)
+      {
+        float exposure = max(0.0, vColor.a - 1.0) * 0.8 + texelRoughness.b * 0.7;
+        float bare = smoothstep(0.68, 0.75, exposure);
+        float primer = smoothstep(0.58, 0.68, exposure) - bare;
+        float oil = clamp(1.0 - vColor.a, 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.5 * primer), vec3(0.36, 0.365, 0.37), bare);
+        roughnessFactor = mix(roughnessFactor, 0.36, bare);
+        metalnessFactor = mix(metalnessFactor, 0.85, bare);
+        diffuseColor.rgb *= 1.0 - 0.62 * oil;
+        roughnessFactor = mix(roughnessFactor, 0.2, oil * 0.8);
+      }
+      #endif`
+    )
+  }
+  material.customProgramCacheKey = () => 'vernice-scrostata'
+}
+
+let beacon: THREE.MeshBasicMaterial | null = null
+let decal: THREE.MeshLambertMaterial | null = null
+
+function decalMaterial(): THREE.MeshLambertMaterial {
+  return new THREE.MeshLambertMaterial({ map: getMarkingSheet().texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
 }
 
 let canopy: THREE.MeshStandardMaterial | null = null
@@ -132,6 +173,8 @@ function createMechaMaterials(palette: PaintDefinition): MechaMaterials {
     screen: screenMaterial(),
     statusGreen: (statusGreen ??= statusLight('#62e08a')),
     statusAmber: (statusAmber ??= statusLight('#ffb02e')),
+    beacon: (beacon ??= new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
+    decal: (decal ??= decalMaterial()),
     rubber: new THREE.MeshStandardMaterial({ color: '#0d0f11', roughness: 0.95, metalness: 0 })
   }
 }

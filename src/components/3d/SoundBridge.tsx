@@ -77,10 +77,13 @@ export function SoundBridge() {
   const engineOn = useHangarStore((state) => state.bays[state.activeBay - 1]?.engineOn ?? false)
   const loadout = useHangarStore((state) => state.bays[state.activeBay - 1]?.loadout)
   const tons = useMemo(() => (loadout ? computeBuildStats(loadout).totalWeight / 1000 : 20), [loadout])
-  const level: EngineLevel = testMode ? (engineOn ? 'running' : 'idle') : 'off'
+  // In baia il mech è acceso, quindi il generatore si sente: al minimo, e solo da vicino.
+  const opened = useHangarStore((state) => state.cameraMode === 'bay')
+  const level: EngineLevel = testMode ? (engineOn ? 'running' : 'idle') : opened ? 'idle' : 'off'
 
   const busyAt = useRef(-100)
   const alarmed = useRef(0)
+  const confirmed = useRef(-100)
   const engineMission = useRef<EngineLevel>('idle')
 
   useFrame(({ camera }) => {
@@ -100,6 +103,11 @@ export function SoundBridge() {
     sound.setGait(mission ? field.player.speed : 0, at, tons)
     sound.setOutdoor(testMode)
     // Ogni avviso critico ha la sua cicala, ma solo per chi sta in cabina.
+    const { strike } = field.player
+    if (strike.at !== confirmed.current) {
+      confirmed.current = strike.at
+      if (mission && field.time - strike.at < 0.5) sound.confirm(strike.kill)
+    }
     const latest = field.messages[0]
     if (mission && latest && latest.id !== alarmed.current) {
       alarmed.current = latest.id

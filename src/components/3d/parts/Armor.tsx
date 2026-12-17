@@ -35,6 +35,8 @@ const prismCache = new Map<string, THREE.BufferGeometry>()
 const CHAMFER = 0.02
 /** Quanto si schiarisce uno spigolo consumato: da vernice quasi intatta a metallo a vista. */
 const EDGE_WEAR: [number, number] = [1.05, 1.9]
+/** Fascia attorno allo spigolo in cui la vernice cede a scaglie, metri. */
+const WEAR_BAND = 0.07
 
 /** Valore 0-1 ripetibile per un punto: l'usura cambia lungo lo spigolo ma è sempre la stessa. */
 function grain(x: number, y: number, z: number): number {
@@ -80,35 +82,46 @@ function buildPrism({ bottom, top, height, topShift = [0, 0] }: PrismSpec): THRE
   const positions: number[] = []
   const uvs: number[] = []
   const colors: number[] = []
-  const triangle = (points: [THREE.Vector3, THREE.Vector3, THREE.Vector3], worn: boolean) => {
-    const [p0, p1, p2] = points
+  type Point = { at: THREE.Vector3; tone: number }
+  const triangle = (points: [Point, Point, Point]) => {
+    const [p0, p1, p2] = points.map(({ at: point }) => point)
     const normal = new THREE.Vector3().subVectors(p1, p0).cross(new THREE.Vector3().subVectors(p2, p0))
     // Il solido è convesso: una faccia che guarda il centro è girata al contrario.
-    const ordered = normal.dot(new THREE.Vector3().subVectors(p0, centre)) < 0 ? [p0, p2, p1] : points
-    for (const point of ordered) {
+    const ordered = normal.dot(new THREE.Vector3().subVectors(p0, centre)) < 0 ? [points[0], points[2], points[1]] : points
+    for (const { at: point, tone } of ordered) {
       positions.push(point.x, point.y, point.z)
       uvs.push((point.x + point.z) * UV_SCALE, point.y * UV_SCALE)
-      const tone = worn ? edgeWear(point) : 1
       colors.push(tone, tone, tone)
     }
   }
-  const quad = (p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3, p3: THREE.Vector3, worn: boolean) => {
-    triangle([p0, p1, p2], worn)
-    triangle([p0, p2, p3], worn)
+  const quad = (p0: Point, p1: Point, p2: Point, p3: Point) => {
+    triangle([p0, p1, p2])
+    triangle([p0, p2, p3])
   }
+  const edge = (point: THREE.Vector3): Point => ({ at: point, tone: edgeWear(point) })
 
-  inset.forEach(([p0, p1, p2, p3]) => quad(p0, p1, p2, p3, false))
+  // Ogni faccia ha una cornice consumata e un centro integro.
+  const band = Math.min(WEAR_BAND, Math.min(height, ...bottom, ...top) * 0.22)
+  for (const face of inset) {
+    const outer = face.map((point) => ({ at: point, tone: 1.08 + 0.34 * grain(point.z, point.x, point.y) }))
+    const inner = face.map((point, i) => {
+      const toward = (other: THREE.Vector3) => new THREE.Vector3().subVectors(other, point).normalize().multiplyScalar(band)
+      return { at: point.clone().add(toward(face[(i + 1) % 4])).add(toward(face[(i + 3) % 4])), tone: 1 }
+    })
+    quad(inner[0], inner[1], inner[2], inner[3])
+    for (let i = 0; i < 4; i += 1) quad(outer[i], outer[(i + 1) % 4], inner[(i + 1) % 4], inner[i])
+  }
   /** Il punto della faccia `face` che corrisponde allo spigolo `corner`. */
   const pointOf = (face: number, corner: number) => inset[face][faces[face].indexOf(corner)]
   for (let i = 0; i < faces.length; i += 1) {
     for (let j = i + 1; j < faces.length; j += 1) {
       const shared = faces[i].filter((corner) => faces[j].includes(corner))
-      if (shared.length === 2) quad(pointOf(i, shared[0]), pointOf(i, shared[1]), pointOf(j, shared[1]), pointOf(j, shared[0]), true)
+      if (shared.length === 2) quad(edge(pointOf(i, shared[0])), edge(pointOf(i, shared[1])), edge(pointOf(j, shared[1])), edge(pointOf(j, shared[0])))
     }
   }
   for (let corner = 0; corner < 8; corner += 1) {
     const [f0, f1, f2] = faces.flatMap((face, index) => (face.includes(corner) ? [index] : []))
-    triangle([pointOf(f0, corner), pointOf(f1, corner), pointOf(f2, corner)], true)
+    triangle([edge(pointOf(f0, corner)), edge(pointOf(f1, corner)), edge(pointOf(f2, corner))])
   }
 
   const geometry = new THREE.BufferGeometry()
@@ -209,15 +222,15 @@ function buildLoft(stations: LoftStation[], roundness: number): THREE.BufferGeom
   const profile = Array.from({ length: ring }, (_, k) => superellipse((k / ring) * Math.PI * 2, roundness))
 
   const last = stations.length - 1
-  const put = (station: LoftStation, px: number, py: number, worn: boolean) => {
+  const put = (station: LoftStation, px: number, py: number, worn: boolean, bend = false) => {
     const point = new THREE.Vector3((px * station.width) / 2, (py * station.height) / 2 + (station.lift ?? 0), station.at)
     positions.push(point.x, point.y, point.z)
-    const tone = worn ? edgeWear(point) : 1
+    const tone = worn ? edgeWear(point) : bend ? 1 + 0.3 * grain(point.x, point.y, point.z) : 1
     colors.push(tone, tone, tone)
   }
-  // Il bordo delle due bocche è consumato come gli spigoli dei prismi.
+  // Il bordo delle due bocche è consumato come gli spigoli dei prismi, la piega subito dopo un po' meno.
   stations.forEach((station, index) => {
-    for (const [px, py] of profile) put(station, px, py, index === 0 || index === last)
+    for (const [px, py] of profile) put(station, px, py, index === 0 || index === last, index === 1 || index === last - 1)
   })
   // Fianco: anelli consecutivi cuciti a quadrilateri, con l'ultimo punto che torna al primo.
   for (let i = 0; i < stations.length - 1; i += 1) {
@@ -329,13 +342,28 @@ const JOINT_ROTATION: Record<NonNullable<JointProps['axis']>, Vec3> = {
   z: [Math.PI / 2, 0, 0]
 }
 
+const oiledCache = new Map<string, THREE.BufferGeometry>()
+
+/** Cilindro unto: snodi e testate dei martinetti, con il grasso che si raccoglie a chiazze. */
+export function oiledCylinder(radius: number, height: number, segments = 14): THREE.BufferGeometry {
+  const key = `${radius.toFixed(3)}:${height.toFixed(3)}:${segments}`
+  let geometry = oiledCache.get(key)
+  if (!geometry) {
+    geometry = new THREE.CylinderGeometry(radius, radius, height, segments, 3)
+    const { position } = geometry.attributes
+    const tones = new Float32Array(position.count * 3)
+    for (let i = 0; i < position.count; i += 1) tones.fill(0.3 + 0.65 * grain(position.getX(i), position.getY(i), position.getZ(i)), i * 3, i * 3 + 3)
+    geometry.setAttribute('color', new THREE.BufferAttribute(tones, 3))
+    oiledCache.set(key, geometry)
+  }
+  return geometry
+}
+
 /** Articolazione: tamburo, anelli di tenuta e coperchio del perno. */
 export function Joint({ position, radius, width, housing, ring, axis = 'x' }: JointProps) {
   return (
     <group position={position} rotation={JOINT_ROTATION[axis]}>
-      <mesh material={housing} castShadow>
-        <cylinderGeometry args={[radius, radius, width, 14]} />
-      </mesh>
+      <mesh geometry={oiledCylinder(radius, width)} material={housing} castShadow />
       {[-1, 1].map((end) => (
         <mesh key={end} position={[0, end * width * 0.36, 0]} rotation={[Math.PI / 2, 0, 0]} material={ring}>
           <torusGeometry args={[radius * 1.02, radius * 0.11, 6, 18]} />

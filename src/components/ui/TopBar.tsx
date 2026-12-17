@@ -1,6 +1,7 @@
 import { useFieldStore } from "@/field/fieldState";
 import { MAPS, missionOf } from "@/field/missions";
 import { useActiveBay, useHangarStore } from "@/store/useHangarStore";
+import { keyName, useSettingsStore } from "@/store/useSettingsStore";
 import { BaySelector } from "./BaySelector";
 import { KeyHint } from "./primitives";
 import { UpdateButton } from "./UpdateButton";
@@ -27,7 +28,7 @@ export function TopBar() {
       {testing ? <MissionTitle /> : <BaySelector />}
 
       <div className="flex shrink-0 items-center gap-1">
-        {!testing && <UpdateButton />}
+        {testing ? <ViewButton /> : <UpdateButton />}
         {!testing && (
           <button
             type="button"
@@ -39,20 +40,6 @@ export function TopBar() {
           >
             {cameraMode === "bay" ? "Panoramica" : "Vista baia"}
             <KeyHint>O</KeyHint>
-          </button>
-        )}
-        {!testing && (
-          <button
-            type="button"
-            className="btn btn-quiet"
-            onClick={() =>
-              setCameraMode(cameraMode === "station" ? "overview" : "station")
-            }
-            aria-pressed={cameraMode === "station"}
-            title="Esci dal capannone e guarda la stazione dall'alto"
-          >
-            {cameraMode === "station" ? "Hangar" : "Stazione"}
-            <KeyHint>E</KeyHint>
           </button>
         )}
         {!testing && (
@@ -78,6 +65,32 @@ export function TopBar() {
         </button>
       </div>
     </header>
+  );
+}
+
+/** Prima o terza persona, in missione. Con il mouse catturato si usa il tasto. */
+function ViewButton() {
+  const view = useFieldStore((state) => state.view);
+  const toggleView = useFieldStore((state) => state.toggleView);
+  const key = useSettingsStore((state) => keyName(state.bindings.view));
+  return (
+    <button
+      type="button"
+      className="btn btn-quiet"
+      onClick={(event) => {
+        toggleView();
+        // Il fuoco torna alla scena, o la barra spaziatrice premerebbe ancora il pulsante.
+        event.currentTarget.blur();
+      }}
+      title={
+        view === "cockpit"
+          ? "Guarda il mech da fuori, alle sue spalle"
+          : "Torna al posto di guida"
+      }
+    >
+      {view === "cockpit" ? "Terza persona" : "Prima persona"}
+      <KeyHint>{key}</KeyHint>
+    </button>
   );
 }
 

@@ -149,12 +149,16 @@ Consuma decine di kW, non MW: sul bilancio energetico pesa poco, sulla distinta 
 | Clic sinistro | Fuoco con l'arma selezionata |
 | `1`–`4`, `0` | Seleziona un'arma, `0` tutte |
 | `F` (tenuto) | Fuoco con tutte le armi |
-| `V` | Cabina o vista esterna |
+| `V` | Prima o terza persona, come il pulsante in alto |
+| `C` | Fumogeni: tre salve, si ricaricano ai depositi |
 | `X` | Sgancia l'arma selezionata (prima scegline una con `1`–`4`) |
 | `R` (tenuto, da fermi) | Ripara la zona più colpita: una lamiera e otto bulloni, quattro secondi |
 
 Nella vista esterna la **plancia** ha in alto la bussola con rotta, depositi e ostili avvistati. A destra stanno minimappa e vento: la freccia dice dove spinge i colpi rispetto allo sguardo. Al centro c'è il reticolo, con le tacche di caduta e la distanza del punto mirato. In basso a sinistra integrità per zona, velocità, massa e munizioni, in basso a destra le armi.
 
+- **Fumogeni** (`C`): quattro granate a ventaglio davanti al mech. La cortina regge undici secondi e nessuno ci vede attraverso, neanche tu: serve a rompere il contatto, riparare o attraversare una strada.
+- **Letture di combattimento**: quattro tacche attorno al mirino sono un colpo a segno, rosse se l'ostile è fuori combattimento. L'arco rosso indica da dove è arrivato il colpo che hai preso. Sotto la bussola compare l'ostile inquadrato o colpito, con distanza e integrità.
+- **Ostili**: cambiano verso ogni pochi secondi. Sotto il 42% d'integrità lanciano la loro cortina e si allontanano per nove secondi, una volta sola.
 - **Mischia**: le lame colpiscono ciò che hanno davanti entro pochi metri.
 - **Nessun aggancio automatico**: si colpisce solo dove si mira. A distanza bisogna alzare il tiro per la caduta e correggere per il vento, i missili più dei proiettili; le armi a energia non risentono del vento.
 - **Munizioni**: finite, l'arma tace. Ci si ricarica fermandosi qualche secondo su un **deposito** (riquadri gialli in minimappa), due volte per deposito. Le munizioni pesano: un carico pieno rende il mech più lento e meno stabile.
@@ -191,8 +195,7 @@ In missione va il 25% più veloce degli altri mech e vira il 30% più piano.
 - **Panoramica**: dal corridoio, tutte e sei le baie.
 - **Vista baia**: di tre quarti e ravvicinata, dal lato libero dai pannelli. Per il Titan è più distante.
 - **Regia di collaudo**: entra da sola quando parte un test.
-- **Stazione** (`E`): fuori dal capannone, dall'alto, sopra la base. Si orbita fino a 520 m. `E` di nuovo torna alla panoramica.
-- **Comandi manuali**: trascina con il tasto sinistro per orbitare, rotella per lo zoom, tasto destro per traslare. Distanza da 4 a 64 m.
+- **Comandi manuali**: trascina per girare attorno al mech, rotella per avvicinarti. La camera non esce dai mech: da 6,5 a 14 m per una baia, da 12 a 24 per il Titan, che si guarda solo dal davanti. Con una baia aperta i mech che le starebbero davanti non si vedono.
 
 ## 7. Qualità grafica
 

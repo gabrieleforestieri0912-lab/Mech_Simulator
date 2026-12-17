@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { Vec3 } from '@/types/mecha'
+import { getMarkingSheet, type Marking } from '@/lib/textures'
 
 interface BoltProps {
   position: Vec3
@@ -47,6 +48,40 @@ export function VentSlats({
       ))}
     </group>
   )
+}
+
+const FACING: Record<'x' | '-x' | 'z' | '-z', Vec3> = { x: [0, Math.PI / 2, 0], '-x': [0, -Math.PI / 2, 0], z: [0, 0, 0], '-z': [0, Math.PI, 0] }
+const decalCache = new Map<string, THREE.BufferGeometry>()
+
+/** Scritta o simbolo di servizio, ritagliata dal foglio comune: cambia la geometria, non il materiale. */
+export function Decal({ mark, position, facing, width, material }: { mark: Marking; position: Vec3; facing: keyof typeof FACING; width: number; material: THREE.Material }) {
+  const { u, v, w, h } = getMarkingSheet().marks[mark]
+  const key = `${mark}:${width.toFixed(3)}`
+  let geometry = decalCache.get(key)
+  if (!geometry) {
+    geometry = new THREE.PlaneGeometry(width, (width * h) / w)
+    const uv = geometry.attributes.uv
+    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, u + uv.getX(i) * w, v + uv.getY(i) * h)
+    decalCache.set(key, geometry)
+  }
+  return <mesh geometry={geometry} position={position} rotation={FACING[facing]} material={material} castShadow={false} />
+}
+
+const beaconCache = new Map<string, THREE.BufferGeometry>()
+
+/** Luce accesa: la forma è colorata nei vertici, il materiale è uno per tutte. */
+export function Beacon({ position, color, size = 0.04, lamp = false, material }: { position: Vec3; color: string; size?: number; lamp?: boolean; material: THREE.Material }) {
+  const key = `${color}:${size}:${lamp}`
+  let geometry = beaconCache.get(key)
+  if (!geometry) {
+    geometry = lamp ? new THREE.CylinderGeometry(size, size, 0.02, 14).rotateX(Math.PI / 2) : new THREE.SphereGeometry(size, 10, 8)
+    const tint = new THREE.Color(color)
+    const colors = new Float32Array(geometry.attributes.position.count * 3)
+    for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i)
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    beaconCache.set(key, geometry)
+  }
+  return <mesh geometry={geometry} position={position} material={material} castShadow={false} />
 }
 
 interface PistonProps {

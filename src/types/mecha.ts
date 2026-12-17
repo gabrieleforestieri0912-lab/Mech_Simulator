@@ -277,7 +277,7 @@ export interface Toast {
   message: string
 }
 
-export type CameraMode = 'bay' | 'overview' | 'station'
+export type CameraMode = 'bay' | 'overview'
 
 export interface BayLayout {
   id: BayId

@@ -49,13 +49,15 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - Il **Titan** è una classe a sé: 1,6 volte la scala degli altri, moduli dedicati.
 - **Solo bipedi**: tutti i mech camminano su due gambe; i più pesanti hanno piedi larghi a quattro artigli e doppi ammortizzatori.
 - **Una faccia per ogni scafo**: la cabina sta sul muso, sotto le armi dorsali, ed è diversa per telaio. Il bastion ha una testa corazzata con la feritoia vetrata e il mento a cuneo, lo stiletto un tettuccio da caccia dietro un muso a punta, il colossus una cupola a gabbia, il warden una torretta con la fascia vetrata e due fari, la citadel un ponte di comando panoramico. È lì che sta la camera in prima persona.
-- **Macchine da lavoro, non giocattoli**: vernice satinata e sporca, spigoli consumati fino al metallo, fango sulle gambe, steli cromati, vetri blindati che riflettono l'officina e il cielo.
+- **Macchine da lavoro, non giocattoli**: la vernice si scrosta a scaglie sugli spigoli fino all'acciaio, gli snodi sono unti, le gambe infangate. Scritte di servizio, numero di reparto, taniche e telo arrotolato, diversi sui due lati. I materiali e le animazioni sono spiegati nella [guida ai mech](docs/guida-mech.md).
+- **Peso vero**: aperta una baia il mech si accende, cede sulle gambe e si rialza; respira, calibra le armi, sfiata vapore. Quando gira, il busto parte dopo il bacino e si assesta con un rimbalzo.
+- **Squadra di manutenzione**: tredici tecnici saldano, martellano, ispezionano e camminano per il capannone, ognuno con il suo rumore.
 - **Idraulica che lavora**: i martinetti delle gambe si allungano e si accorciano a ogni passo, i piedi spingono con le dita e non slittano.
 - **Componenti vivi**: radar che girano, ventole del vano motore che salgono di giri, sensori che brandeggiano, spie verdi che respirano e ambra che lampeggiano, e ogni tanto un connettore dell'elettronica, del vano motore o della cabina che **scarica scintille** con uno schiocco. In missione le scintille aumentano con i danni.
 - **Armi con la loro finitura** di fabbrica (grafite, ceramica, verde militare, cerakote, acciaio azzurrato), qualunque sia la livrea del mech. Riverniciare un mech è un **lavoro d'officina**: costa crediti e ore, durante le quali il mech resta fermo.
 - **Mech e armi separati**: il mecha è la macchina, le armi un catalogo a parte che si monta su interfacce d'attacco standard (flangia bullonata, innesto rapido, connettore, tubi idraulici), sempre visibili anche vuote. Un mecha senza nessuna arma mostra davanti allo scafo un segnale olografico rosso di divieto.
 - **Dettaglio meccanico**: portelli d'ispezione, file di rivetti, fasci idraulici, tubi lungo le gambe; sulle armi freni di bocca, alette di raffreddamento, tamburi e nastri di munizioni, telemetri, culatte e adattatori d'attacco.
-- **Stazione Mech Simulator** attorno al capannone: il portone del Titan è aperto sul piazzale, con le piattaforme d'atterraggio e le navette da sbarco, la torre di controllo con il radar, due hangar gemelli con i pannelli solari, i portali di montaggio, l'arena di prova, la centrale a fusione con le torri di raffreddamento, la monorotaia sopraelevata, il muro di cinta e le montagne. `E` porta la camera fuori, sopra la base.
+- **Stazione Mech Simulator** attorno al capannone: il portone del Titan è aperto sul piazzale, con le piattaforme d'atterraggio e le navette da sbarco, la torre di controllo con il radar, due hangar gemelli con i pannelli solari, i portali di montaggio, l'arena di prova, la centrale a fusione con le torri di raffreddamento, la monorotaia sopraelevata, il muro di cinta e le montagne.
 - **Capannone di 64 × 80 m, alto 17**, pieno come un'officina vera: pareti in lamiera grecata, capriate, condotte dell'aria, carroponte sopra il Titan, scaffalature porta pallet, banchi di lavoro, bombole, compressore, muletto, cabina di controllo sopraelevata e torri ombelicali accanto alle baie.
 - **Sei sagome diverse**: scafi a scatola smussata, a goccia, a cupola, a tamburo e a cittadella, gambe carenate in modo diverso per modulo, lamiere curve dove serve.
 - **Materiali consumati**: sui mecha vernice con sporco che cola, graffi, giunti fra le lamiere e rivetti; acciaio nudo per perni e steli dei pistoni. Pavimento in cemento con macchie d'olio, segni di pneumatici e crepe; oggetti dell'officina sporchi sui bordi e alla base.
@@ -65,8 +67,6 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Barra del titolo integrata**: niente barra bianca di Windows, i pulsanti della finestra stanno nella barra superiore scura, che si trascina per spostare la finestra.
 
 ![La baia Titan](docs/assets/titan.jpg)
-
-![La stazione vista dall'alto](docs/assets/stazione.jpg)
 
 ### Assemblaggio
 - **45 moduli**: 29 di classe standard (4 telai, 5 gambe bipedi, 4 braccia, 8 armi, 4 reattori, 4 elettroniche) e 16 di classe Titan (2 telai, 2 gambe, 2 braccia, 6 armi, 2 reattori, 2 elettroniche). L'arsenale mostra solo i moduli della classe della baia.
@@ -96,8 +96,13 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - Traccianti, vampe di volata, scintille e scuotimento della camera.
 
 ### Missione sul campo
+
+![Scontro in terza persona](docs/assets/terza-persona.jpg)
+
 - Premendo `T` un **elicottero da trasporto a due rotori** porta il mech appeso a quattro bretelle sopra un quartiere semidistrutto di **480 × 480 m** e lo sgancia sulla piazzola.
-- Si guida il mech **in prima persona** dalla cabina (o da fuori con `V`): `W`/`S` avanti e indietro, `A`/`D` virata, e il mouse muove lo sguardo: **scafo e gambe si girano verso dove guardi**. Un bipede arriva a **8 m/s** (29 km/h, meno se carico o danneggiato). La marcia passa dalla fisica: accelerazione, frenata e virata sono limitate dal punto in cui il mech si ribalterebbe, calcolato dall'appoggio dei piedi e dall'altezza del baricentro.
+- Si guida il mech **in prima o in terza persona** (`V`, o il pulsante in alto): `W`/`S` avanti e indietro, `A`/`D` virata, e il mouse muove lo sguardo: **scafo e gambe si girano verso dove guardi**. Un bipede arriva a **8 m/s** (29 km/h, meno se carico o danneggiato). La marcia passa dalla fisica: accelerazione, frenata e virata sono limitate dal punto in cui il mech si ribalterebbe, calcolato dall'appoggio dei piedi e dall'altezza del baricentro.
+- **Combattimento**: il mirino conferma i colpi a segno, un arco rosso dice da dove ti sparano, una scheda mostra distanza e integrità dell'ostile inquadrato. Gli ostili vacillano quando li colpisci, fumano quando sono malridotti e, sotto il 42%, si coprono e si ritirano. Con `C` lanci i **fumogeni**: attraverso la cortina non vede nessuno.
+- **Orizzonte**: oltre il quartiere la città continua con torri, gru e colonne di fumo fino alle colline, sotto un cielo di nuvole. La torre televisiva e la centrale servono a orientarsi.
 - **Mira manuale con calcolatore di tiro**: le armi puntano dove guarda il pilota, non sul nemico. I servocomandi compensano la caduta dei colpi e, quando la canna è entro 8° dalla linea di tiro, il calcolatore corregge l'ultimo grado: il colpo va sul mirino se la linea è libera. Il **vento** cambia direzione e forza durante la missione e devia i colpi, i missili più dei proiettili.
 - **Missili veri**: escono lenti dal tubo, accendono il motore, accelerano fino a 140 m/s, si dirigono sul punto mirato e lasciano una **scia di fumo** chiaro con la fiammata del motore. Volano fino a 9 secondi. Le gittate delle armi vanno da 220 a 450 m (480 per l'obice Titan).
 - **Plancia**: bussola con rotta e marcatori, vento, minimappa con edifici, depositi e ostili avvistati, integrità per zona, armi con munizioni e stato.
@@ -187,7 +192,6 @@ npm start
 | --- | --- |
 | `1`–`6` | Apre una baia (`6` è la Titan) |
 | `O` | Alterna vista baia / panoramica |
-| `E` | Stazione: la base vista dall'alto, fuori dal capannone |
 | `D` | Scheda del mecha selezionato |
 | `T` | Parte in missione o rientra in hangar |
 | `Q` | Qualità grafica: auto → alta → bassa |
@@ -205,11 +209,12 @@ npm start
 | Clic sinistro | Fuoco con l'arma selezionata |
 | `1`–`4`, `0` | Seleziona un'arma, `0` tutte |
 | `F` | Fuoco con tutte le armi |
-| `V` | Cabina o vista esterna |
+| `V` | Prima o terza persona |
+| `C` | Fumogeni, tre salve |
 | `X` | Sgancia l'arma selezionata |
 | `R` (tenuto) | Riparazione in campo, da fermi |
 
-**Camera in hangar:** trascina con il tasto sinistro per orbitare, rotella per lo zoom, tasto destro per traslare. La camera segue la baia attiva.
+**Camera in hangar:** trascina per girare attorno al mech, rotella per avvicinarti. Inquadra solo i mech: tutti in panoramica, quello scelto in una baia.
 
 ---
 

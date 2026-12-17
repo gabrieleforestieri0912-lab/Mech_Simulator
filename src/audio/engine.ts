@@ -311,6 +311,22 @@ class SoundEngine {
     osc.stop(at + decay + 0.05)
   }
 
+  /** Nota tenuta di un avvisatore. */
+  private tone(out: AudioNode, at: number, frequency: number, gain: number, duration: number): void {
+    const ctx = this.ctx!
+    const osc = ctx.createOscillator()
+    osc.frequency.value = frequency
+    const amp = ctx.createGain()
+    amp.gain.setValueAtTime(0.0001, at)
+    amp.gain.exponentialRampToValueAtTime(gain, at + 0.015)
+    amp.gain.setValueAtTime(gain, at + duration * 0.6)
+    amp.gain.exponentialRampToValueAtTime(0.0001, at + duration)
+    osc.connect(amp)
+    amp.connect(out)
+    osc.start(at)
+    osc.stop(at + duration + 0.02)
+  }
+
   /** Sintesi modale di un corpo d'acciaio colpito. */
   private ring(out: AudioNode, at: number, fundamental: number, gain: number, decay: number, brightness = 1): void {
     const ctx = this.ctx!
@@ -633,6 +649,58 @@ class SoundEngine {
     for (let k = 0; k < 3; k += 1) {
       this.noiseBurst(out, at + k * 0.035 + Math.random() * 0.02, { type: 'highpass', freq: 4200, gain: 0.1, attack: 0.002, decay: 0.05 })
     }
+  }
+
+  /** Un gesto di lavoro in officina: martellata, scatti del cricchetto, arco della saldatrice. */
+  work(kind: 'hammer' | 'ratchet' | 'weld', position: Vec3): void {
+    const out = this.voice(position, 0.75)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (kind === 'hammer') {
+      this.ring(out, at, 410 * jitter(0.06), 0.17, 0.5, 1)
+      this.drop(out, at, 150, 70, 0.14, 0.08)
+    } else if (kind === 'ratchet') {
+      for (let k = 0; k < 5; k += 1) this.noiseBurst(out, at + k * 0.052, { type: 'bandpass', freq: 3400 * jitter(0.08), q: 3, gain: 0.12, decay: 0.018 })
+    } else {
+      // L'arco frigge: una base continua e schizzi fitti, di durata diversa ogni volta.
+      this.noiseBurst(out, at, { type: 'highpass', freq: 3800, gain: 0.07, attack: 0.02, decay: 0.45 })
+      for (let k = 0; k < 7; k += 1) this.noiseBurst(out, at + Math.random() * 0.4, { type: 'bandpass', freq: 2200 + Math.random() * 3600, q: 1.4, gain: 0.1, decay: 0.02 + Math.random() * 0.03 })
+    }
+  }
+
+  /** Un colpo che manca di poco: lo schiocco dell'aria e il sibilo che scende. */
+  whiz(position: Vec3): void {
+    const out = this.voice(position, 0.2)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    this.noiseBurst(out, at, { type: 'highpass', freq: 3200, gain: 0.3, decay: 0.03 })
+    this.noiseBurst(out, at + 0.01, { type: 'bandpass', freq: 2600, sweepTo: 520, q: 3.5, gain: 0.3, attack: 0.01, decay: 0.28 })
+  }
+
+  /** Salva di fumogeni: quattro tonfi sordi e il fischio della miscela. */
+  smoke(position: Vec3): void {
+    const out = this.voice(position, 0.4)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    for (let k = 0; k < 4; k += 1) this.drop(out, at + k * 0.06 * jitter(0.3), 190, 70, 0.35, 0.12)
+    this.noiseBurst(out, at + 0.35, { type: 'bandpass', freq: 1500, q: 0.6, gain: 0.12, attack: 0.15, decay: 2.4 })
+  }
+
+  /** Conferma di bordo: il colpo è a segno, o l'ostile è fuori combattimento. Non passa dal vetro. */
+  confirm(kill: boolean): void {
+    if (!this.ready) return
+    const at = this.ctx!.currentTime
+    this.tone(this.master, at, kill ? 620 : 1650, 0.035, kill ? 0.16 : 0.05)
+    if (kill) this.tone(this.master, at + 0.14, 930, 0.035, 0.22)
+  }
+
+  /** Sfiato di un martinetto che scarica la pressione, con lo scatto della valvola. */
+  vent(position: Vec3): void {
+    const out = this.voice(position, 0.35)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    this.ring(out, at, 780 * jitter(0.1), 0.035, 0.08, 1.2)
+    this.noiseBurst(out, at + 0.02, { type: 'bandpass', freq: 5200, sweepTo: 1900, q: 0.7, gain: 0.13, attack: 0.03, decay: 0.75 })
   }
 
   hiss(position: Vec3): void {
@@ -960,7 +1028,14 @@ class SoundEngine {
     } else if (pick < 0.7) {
       // Catena del paranco.
       for (let k = 0; k < 6; k += 1) this.ring(out, at + k * 0.09 * jitter(0.3), 1400 * jitter(0.3), 0.04, 0.12, 1.3)
-    } else if (pick < 0.85) {
+    } else if (pick < 0.76) {
+      // Muletto in retromarcia, dall'altra parte del capannone.
+      for (let k = 0; k < 4; k += 1) this.tone(out, at + k * 0.9, 1080, 0.03, 0.42)
+    } else if (pick < 0.82) {
+      // Altoparlante: le due note prima di un annuncio.
+      this.tone(out, at, 659, 0.06, 0.9)
+      this.tone(out, at + 0.5, 523, 0.06, 1.2)
+    } else if (pick < 0.9) {
       // Sfiato pneumatico.
       this.noiseBurst(out, at, { type: 'highpass', freq: 2500, gain: 0.1, attack: 0.05, decay: 0.7 })
     } else {

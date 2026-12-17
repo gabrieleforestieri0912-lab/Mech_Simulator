@@ -53,7 +53,8 @@ export function spawnEnemies(player: Loadout, count = 3): EnemyState[] {
       aimPoint: new THREE.Vector3(),
       route: [],
       nextShot: {},
-      state: 'patrol'
+      state: 'patrol',
+      jolt: 0
     }
   })
 }

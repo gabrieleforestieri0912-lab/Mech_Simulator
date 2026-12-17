@@ -6,6 +6,7 @@ import type { PaintDefinition, WeaponPart } from '@/types/mecha'
 import { useMechaMaterials } from '../materials'
 import { Segment } from '../StaticBatch'
 import { Bolt, Cable, Fins, PanelSeam, RivetRow, VentSlats } from './Greebles'
+import { HEAT_COOLING, heatPerShot } from '@/field/fieldState'
 import { shotBus } from '@/lib/events'
 import { getGlowTexture, getStencilTexture } from '@/lib/textures'
 
@@ -38,6 +39,9 @@ export function WeaponModel({ weapon, palette, muzzleName }: WeaponModelProps) {
   const recoil = useRef({ travel: 0, rate: 0 })
   /** Giri del fascio di canne, rad/s. */
   const spin = useRef(0)
+  /** Calore della canna, con le stesse regole del controllo del tiro: così vale anche per gli ostili. */
+  const heat = useRef(0)
+  const hotRef = useRef<THREE.Mesh>(null)
   const glow = getGlowTexture()
   const marking = getStencilTexture(weapon.name.split(' ')[0]?.slice(0, 8) ?? '', palette.accent)
 
@@ -47,10 +51,11 @@ export function WeaponModel({ weapon, palette, muzzleName }: WeaponModelProps) {
       shotBus.on((name) => {
         if (name !== muzzleName) return
         flash.current = 1
+        heat.current = Math.min(1.4, heat.current + heatPerShot(weapon))
         recoil.current.rate = RECOIL_KICK
         spin.current = SPIN_SPEED
       }),
-    [muzzleName]
+    [muzzleName, weapon]
   )
 
   useFrame((_, delta) => {
@@ -63,6 +68,12 @@ export function WeaponModel({ weapon, palette, muzzleName }: WeaponModelProps) {
       mass.travel = Math.min(1.15, mass.travel + mass.rate * step)
     }
     spin.current *= Math.exp(-delta * 0.9)
+    heat.current = Math.max(0, heat.current - HEAT_COOLING * delta)
+    if (hotRef.current) {
+      const red = THREE.MathUtils.clamp((heat.current - 0.35) / 0.65, 0, 1)
+      hotRef.current.visible = red > 0.01
+      ;(hotRef.current.material as THREE.MeshBasicMaterial).opacity = red * 0.75
+    }
     if (flashRef.current) {
       const scale = 0.1 + flash.current * (0.55 + weapon.barrelLength * 0.12)
       flashRef.current.scale.setScalar(scale)
@@ -390,6 +401,13 @@ export function WeaponModel({ weapon, palette, muzzleName }: WeaponModelProps) {
 
           {weapon.visual !== 'mortar' && <group name={muzzleName} position={[0, 0, barrel]} />}
         </Segment>
+        {/* Ultimo tratto di canna che si arroventa. Nasce nascosto: la fusione lo lascia stare. */}
+        {weapon.weaponClass === 'ballistic' || weapon.weaponClass === 'energy' ? (
+          <mesh ref={hotRef} visible={false} position={[0, weapon.visual === 'mortar' ? 0.12 : 0.05, barrel * 0.8]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.155, 0.14, barrel * 0.42, 14, 1, true]} />
+            <meshBasicMaterial color="#ff4a14" transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          </mesh>
+        ) : null}
       </group>
 
       {/* Flash di volata (sprite sempre frontale) */}

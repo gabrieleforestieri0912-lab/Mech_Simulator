@@ -29,6 +29,8 @@ export const FENCE_GROUPS = interactionGroups(Layer.fence, [Layer.mech])
 
 /** Filtri per i raggi (non sono collider: servono solo alle interrogazioni). */
 export const PROJECTILE_QUERY = interactionGroups(Layer.projectile, [Layer.world, Layer.target])
+/** Camera esterna: la fermano solo i muri, non gli ostili che passano. */
+export const CAMERA_QUERY = interactionGroups(Layer.projectile, [Layer.world])
 /** Colpi dei nemici: vedono il mondo e il mecha del pilota, non gli altri nemici. */
 export const ENEMY_PROJECTILE_QUERY = interactionGroups(Layer.projectile, [Layer.world, Layer.mech])
 export const SUSPENSION_QUERY = interactionGroups(Layer.suspension, [Layer.world, Layer.target])

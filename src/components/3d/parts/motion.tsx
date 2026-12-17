@@ -41,6 +41,59 @@ export function useWhip(ref: RefObject<THREE.Object3D>): void {
   })
 }
 
+/**
+ * Molla del busto sulla ralla. Trenta tonnellate su un cuscinetto: circa 1 Hz, smorzata
+ * a meno di metà del critico, quindi parte dopo il bacino, lo supera e si assesta.
+ */
+const TORSO = { stiffness: 38, damping: 4.8, leanGain: 0.011, leanLimit: 0.05 }
+
+export interface TorsoInertia {
+  /** Ritardo del busto rispetto al bacino, radianti. */
+  yaw: number
+  /** Beccheggio: si siede quando il mech parte, si inchina quando frena. */
+  lean: number
+}
+
+/** Un passo della molla: `turned` è quanto ha girato il bacino, `surge` l'accelerazione lungo lo scafo in m/s². */
+export function stepTorso(state: TorsoInertia & { yawRate: number; leanRate: number }, turned: number, surge: number, limit: number, delta: number): void {
+  // Il bacino gira sotto il busto, che per inerzia resta dov'era.
+  state.yaw = THREE.MathUtils.clamp(state.yaw - turned, -limit, limit)
+  const steps = Math.max(1, Math.ceil(delta / 0.01))
+  const dt = delta / steps
+  const lean = THREE.MathUtils.clamp(-surge * TORSO.leanGain, -TORSO.leanLimit, TORSO.leanLimit)
+  for (let k = 0; k < steps; k += 1) {
+    state.yawRate += (-TORSO.stiffness * state.yaw - TORSO.damping * state.yawRate) * dt
+    state.yaw += state.yawRate * dt
+    state.leanRate += (TORSO.stiffness * (lean - state.lean) - TORSO.damping * state.leanRate) * dt
+    state.lean += state.leanRate * dt
+  }
+}
+
+/** Inerzia del busto letta dal movimento del nodo: vale per ogni mech, in hangar e in missione. */
+export function useTorsoInertia(ref: RefObject<THREE.Object3D>, limit: number): TorsoInertia {
+  const state = useMemo(() => ({ yaw: 0, lean: 0, yawRate: 0, leanRate: 0, heading: 0, x: 0, z: 0, speed: 0, surge: 0, frames: 0 }), [])
+  useFrame((_, rawDelta) => {
+    const parent = ref.current?.parent
+    if (!parent || rawDelta <= 0) return
+    const delta = Math.min(rawDelta, 0.05)
+    const m = parent.matrixWorld.elements
+    const heading = Math.atan2(m[8], m[10])
+    const turned = Math.atan2(Math.sin(heading - state.heading), Math.cos(heading - state.heading))
+    const along = ((m[12] - state.x) * Math.sin(heading) + (m[14] - state.z) * Math.cos(heading)) / delta
+    state.heading = heading
+    state.x = m[12]
+    state.z = m[14]
+    state.frames += 1
+    // All'inizio, e quando il mech viene spostato di peso, non è un movimento.
+    if (state.frames < 3 || Math.abs(along) > 25) return
+    const before = state.speed
+    state.speed += (along - state.speed) * Math.min(1, delta * 8)
+    state.surge += ((state.speed - before) / delta - state.surge) * Math.min(1, delta * 8)
+    stepTorso(state, turned, state.surge, limit, delta)
+  })
+  return state
+}
+
 /** Esegue `run` a ogni fotogramma. Messo per primo fra i fratelli, passa prima di loro. */
 export function OnFrame({ run }: { run: () => void }) {
   useFrame(run)

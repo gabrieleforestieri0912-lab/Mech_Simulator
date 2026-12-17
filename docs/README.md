@@ -14,6 +14,7 @@ Il [README principale](../README.md) è il punto di partenza; qui i dettagli.
 | [fisica.md](fisica.md) | sviluppatori / tecnici | Come funzionano stabilità, collider, rinculo e proiettili? |
 | [dati-e-catalogo.md](dati-e-catalogo.md) | sviluppatori / designer | Quali moduli esistono, standard e Titan? Come si aggiunge una parte o una baia? |
 | [rendering-e-prestazioni.md](rendering-e-prestazioni.md) | sviluppatori / grafici | Come si tengono i 60 fps? Luci, batch, ombre, risoluzione adattiva, misure |
+| [guida-mech.md](guida-mech.md) | grafici / sviluppatori | Come sono fatti materiali, meccanica e animazioni dei mech? Cosa regolare per cambiarli? |
 | [sviluppo.md](sviluppo.md) | contributori | Setup, convenzioni, debug, packaging, roadmap |
 | [troubleshooting.md](troubleshooting.md) | tutti | L'app non parte? FPS bassi? Test instabile? |
 

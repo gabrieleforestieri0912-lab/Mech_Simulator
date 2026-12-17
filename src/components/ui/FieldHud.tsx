@@ -67,7 +67,8 @@ export function FieldHud() {
       <div key={phase === 'drop' ? 'attesa' : 'acceso'} className={phase === 'drop' ? undefined : 'visor-boot'}>
       <Compass heading={heading} />
 
-      {phase === 'combat' || phase === 'ejecting' ? <Reticle /> : null}
+      {phase === 'combat' || phase === 'ejecting' ? <Reticle heading={heading} /> : null}
+      {phase === 'combat' ? <MarkedEnemy /> : null}
       {inside && phase !== 'drop' ? <VisorReadouts integrity={integrity} /> : null}
 
       {/* Obiettivi e messaggi */}
@@ -265,8 +266,10 @@ function Wind({ heading }: { heading: number }) {
  * pari a 5 milliradianti, per correggere a occhio caduta e deriva. Il
  * telemetro dice la distanza del punto inquadrato.
  */
-function Reticle() {
+function Reticle({ heading }: { heading: number }) {
   const range = field.player.rangeReading
+  const { strike, incoming, position } = field.player
+  const struck = field.time - strike.at < (strike.kill ? 0.7 : 0.25)
   return (
     // La croce sta a 50 px dal bordo alto dell'SVG: è lei, non il riquadro, che va al centro dello schermo.
     <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[50px]">
@@ -275,17 +278,49 @@ function Reticle() {
         <line x1={8} x2={26} y1={0} y2={0} />
         <line x1={0} x2={0} y1={-26} y2={-8} />
         <circle r={1.6} className="hud-reticle-dot" />
+        {/* Colpo a segno: quattro tacche in diagonale, rosse se l'ostile è fuori combattimento. */}
+        {struck ? <path d="M -16 -16 L -9 -9 M 16 -16 L 9 -9 M -16 16 L -9 9 M 16 16 L 9 9" className={strike.kill ? 'hud-strike hud-strike-kill' : 'hud-strike'} /> : null}
         {[1, 2, 3, 4, 5, 6].map((k) => (
           <line key={k} x1={k % 2 === 0 ? -7 : -4} x2={k % 2 === 0 ? 7 : 4} y1={8 + k * 9} y2={8 + k * 9} />
         ))}
+      </svg>
+      {/* Da dove sparano: un arco attorno al mirino, dalla parte del colpo. */}
+      <svg width={320} height={320} viewBox="-160 -160 320 320" className="pointer-events-none absolute left-1/2 top-[50px] -translate-x-1/2 -translate-y-1/2" aria-hidden>
+        {incoming
+          .filter((hit) => field.time - hit.at < INCOMING_SECONDS)
+          .map((hit) => (
+            <path key={`${hit.at}-${hit.x}`} d="M -46 -126 A 134 134 0 0 1 46 -126 L 38 -116 A 122 122 0 0 0 -38 -116 Z" className="hud-incoming" opacity={1 - (field.time - hit.at) / INCOMING_SECONDS} transform={`rotate(${bearing(hit.x - position.x, hit.z - position.z) - heading})`} />
+          ))}
       </svg>
       <p className="num absolute left-[96px] top-[42px] whitespace-nowrap text-label text-fg">{range > 0 ? `${Math.round(range)} m` : '— m'}</p>
     </div>
   )
 }
 
+/** Secondi per cui resta a schermo la direzione di un colpo preso. */
+const INCOMING_SECONDS = 2.2
+
+/** L'ostile inquadrato o appena colpito: chi è, quanto è lontano e quanto gli resta. */
+function MarkedEnemy() {
+  const { marked, position } = field.player
+  const enemy = field.enemies.find((entry) => entry.id === marked.id)
+  if (!enemy || field.time - marked.at > 3) return null
+  const integrity = enemy.hp / enemy.maxHp
+  return (
+    <div className="hud-panel absolute left-1/2 top-[196px] w-[240px] -translate-x-1/2">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="truncate text-label text-fg">{enemy.loadout.callsign}</span>
+        <span className="num text-meta text-fg-2">{enemy.alive ? `${Math.round(enemy.position.distanceTo(position))} m` : 'fuori combattimento'}</span>
+      </div>
+      <span className="meter-track mt-1.5 block">
+        <span className="meter-fill block" data-status={integrity < 0.35 ? 'crit' : integrity < 0.6 ? 'warn' : 'neutral'} style={{ transform: `scaleX(${enemy.alive ? integrity : 0})` }} />
+      </span>
+    </div>
+  )
+}
+
 function Weapons({ weapons }: { weapons: WeaponState[] }) {
-  const { fireAll, eject, repair } = useSettingsStore((state) => state.bindings)
+  const { fireAll, eject, repair, smoke } = useSettingsStore((state) => state.bindings)
   return (
     <div className="hud-panel absolute bottom-4 right-4 w-[340px]">
       <div className="flex items-baseline justify-between">
@@ -320,7 +355,7 @@ function Weapons({ weapons }: { weapons: WeaponState[] }) {
           )
         })}
       </ul>
-      <p className="mt-2 text-meta text-fg-3">Salute · calore · colpi. Clic fuoco · {keyName(fireAll)} tutte · {keyName(eject)} sgancia l'arma selezionata · {keyName(repair)} ripara</p>
+      <p className="mt-2 text-meta text-fg-3">Salute · calore · colpi. Clic fuoco · {keyName(fireAll)} tutte · {keyName(eject)} sgancia l'arma selezionata · {keyName(repair)} ripara · {keyName(smoke)} fumogeni ({field.player.smokeCharges})</p>
     </div>
   )
 }
@@ -330,7 +365,7 @@ function VisorFrame() {
   return (
     <svg className="hud-visor absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden>
       <path d="M2 14 V6 H10 M90 6 H98 V14 M98 86 V94 H90 M10 94 H2 V86" vectorEffect="non-scaling-stroke" />
-      <path d="M44 50 H46 M54 50 H56" vectorEffect="non-scaling-stroke" />
+      <path d="M42 50 H44 M58 50 H60" vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }
@@ -391,6 +426,9 @@ function VisorReadouts({ integrity }: { integrity: number }) {
         <p className="truncate">{chosen ? chosen.weapon.name : 'Tutte le armi'}</p>
         <p className={`num ${status?.level === 'crit' ? 'text-crit' : status?.level === 'warn' ? 'text-warn' : ''}`}>
           {chosen && status ? (Number.isFinite(chosen.ammo) ? `${chosen.ammo} · ${status.text}` : status.text) : `${player.weapons.filter((state) => weaponStatus(state).level !== 'crit').length} pronte`}
+        </p>
+        <p>
+          <span>Fumogeni {player.smokeCharges}</span>
         </p>
       </div>
     </>

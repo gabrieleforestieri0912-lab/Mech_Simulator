@@ -108,11 +108,13 @@ Nessun post-processing e nessuna nebbia: vedi [rendering-e-prestazioni.md](rende
 - `field/damage.ts`: dove cade un colpo sullo scafo (`locateHullHit`), danni per zona, armi colpite, effetti sul mech (velocità, potenza, dispersione), integrità.
 - `FieldDirector.tsx`: prepara la missione, fa scorrere lo sgancio, il vento e la perdita del serbatoio, decide espulsione, rifornimento e vittoria, ed emette il rapporto.
 - `FieldMap.tsx`: disegna gli isolati e, durante la missione, i collider fissi degli edifici e i bersagli cinematici.
-- `FieldCamera.tsx`: comandi del pilota, puntatore bloccato, cabina o vista esterna, raggio di mira che scrive il punto mirato e la distanza.
+- `FieldCamera.tsx`: comandi del pilota, puntatore bloccato, prima o terza persona (`useFieldStore.view`) con il passaggio graduale e la camera esterna che si ferma ai muri, raggio di mira che scrive il punto mirato e la distanza.
 - `Helicopter.tsx`: il velivolo dello sgancio con i due cavi; `StaticMecha` con `hoist` appende il mech sotto di lui finché il modello simulato non tocca terra.
 - `Enemies.tsx`, `enemyRoster.ts`: i mech ostili, corpi cinematici con il loro rig e il modello fuso, che seguono la griglia delle strade, aggirano gli edifici, controllano la linea di vista ed emettono colpi veri su `fireBus` con `owner: 'enemy'`.
 - `ui/FieldHud.tsx`: la visiera, aggiornata dieci volte al secondo; nella vista esterna anche gli strumenti.
 - `CockpitInterior.tsx` e `cabinGeometry.ts`: l'abitacolo. `FieldCamera` scrive in `field.cabin` dove sono gli occhi del pilota, l'abitacolo si mette lì e nasconde il guscio esterno (`COCKPIT_SHELL`). Una sola mesh con la luce cotta nei vertici, più cloche e schermi.
+- `field/smoke.ts`: cortine fumogene, di chiunque. `smokeBlocks` entra nella linea di vista degli ostili.
+- `FieldBackdrop.tsx`: la città oltre la mappa, i punti di riferimento, le colline e le colonne di fumo. Cinque mesh, senza ombre né collider.
 - `field/instruments.ts`: letture e disegno degli strumenti, condivisi fra schermi della cabina e visiera.
 
 `city/cityGeometry.ts` resta la libreria di pezzi di città (rovine, barriere, sacchi, auto, filo spinato) usata dalla mappa.
@@ -123,7 +125,9 @@ Nessun post-processing e nessuna nebbia: vedi [rendering-e-prestazioni.md](rende
 - `MaterialSample.tsx`: i cinque materiali come oggetti riconoscibili, solo per lo studio.
 
 ### Stazione, cabine e scintille
-- `StationExterior.tsx`: la base fuori dal capannone, in quattro geometrie fuse con la luce cotta (`bakeOutdoor`, più contrastata di `BAKED_LIGHT`), un cielo a gradiente che segue la camera e due pezzi animati (radar, luci d'ostacolo). Disegnata dopo l'hangar (`renderOrder` 4 e 5) così dall'interno i pixel coperti dalle pareti vengono scartati. Le misure del capannone stanno in `hangarShell.ts`, condiviso con `HangarEnvironment`. Allunga `camera.far` a 900 m in hangar e 1.600 nella vista Stazione.
+- `StationExterior.tsx`: la base fuori dal capannone, in quattro geometrie fuse con la luce cotta (`bakeOutdoor`, più contrastata di `BAKED_LIGHT`), un cielo a gradiente che segue la camera e due pezzi animati (radar, luci d'ostacolo). Disegnata dopo l'hangar (`renderOrder` 4 e 5) così dall'interno i pixel coperti dalle pareti vengono scartati. Le misure del capannone stanno in `hangarShell.ts`, condiviso con `HangarEnvironment`. Porta `camera.far` a 900 m.
+- `HangarCrew.tsx`: i tecnici. Una mesh istanziata per parte del corpo, pose calcolate, suoni emessi dal gesto.
+- `turntable.ts`: di quanto è girata ogni piattaforma, e quali mech coprono quello scelto (`blocksView`).
 - `cockpitFrame(hull)` in `sim/rig.ts`: posizione e misure della cabina, usate dal modello (`Cockpit` in `ChassisModel`) e dalla camera in prima persona (`FieldCamera`).
 - `CircuitSparks.tsx`: ogni 1–3 s sceglie un `SparkAnchor` visibile e lo fa scintillare (`sparkBus` → `SparkBurst` in `ProjectileSystem`), più spesso in missione con il mech danneggiato; anima anche le spie (`animateStatusLights` in `materials.ts`).
 

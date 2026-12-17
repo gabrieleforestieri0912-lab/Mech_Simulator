@@ -266,7 +266,7 @@ export function HangarLighting({ live, outdoor = false }: HangarLightingProps) {
 /* Riflessi                                                                   */
 /* -------------------------------------------------------------------------- */
 
-const ENVIRONMENT_INTENSITY = 0.6
+const ENVIRONMENT_INTENSITY = 0.8
 
 /** Stanza scura con una griglia di plafoniere accese: ciò che il metallo riflette. */
 function buildReflectionRoom(): { room: THREE.Scene; dispose: () => void } {
@@ -292,9 +292,27 @@ function buildReflectionRoom(): { room: THREE.Scene; dispose: () => void } {
       room.add(panel)
     }
   }
+  // Due file di neon verticali, fredde dietro e calde di lato: disegnano un filo di luce
+  // sui bordi dei mech scuri, che altrimenti si confondono con la parete.
+  const cold = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5.5, 6) })
+  const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.6, 2.2) })
+  for (const x of [-14, -5, 5, 14]) {
+    const tube = new THREE.Mesh(geometry, cold)
+    tube.scale.set(0.9, 13, 0.1)
+    tube.position.set(x, 1, -19.8)
+    room.add(tube)
+  }
+  for (const side of [-1, 1]) {
+    const tube = new THREE.Mesh(geometry, warm)
+    tube.scale.set(0.1, 9, 1.6)
+    tube.position.set(side * 19.8, 0, 5)
+    room.add(tube)
+  }
   return {
     room,
     dispose: () => {
+      cold.dispose()
+      warm.dispose()
       geometry.dispose()
       walls.dispose()
       ground.dispose()

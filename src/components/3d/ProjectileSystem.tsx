@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
+import { sound } from '@/audio/engine'
 import { blastBus, impactBus, fireBus, sparkBus } from '@/lib/events'
 import { spawnFlames, spawnPuffs } from '@/field/effects'
 import { MISSILE_LAUNCH_FRACTION } from './mecha/useFireControl'
@@ -51,7 +52,12 @@ interface Projectile extends ProjectileEvent {
   trailAt: number
   /** Ha già colpito: resta in lista finché React non lo toglie, ma non deve colpire due volte. */
   spent: boolean
+  /** È già passato vicino alla cabina: il sibilo si sente una volta. */
+  passed: boolean
 }
+
+/** Distanza entro cui un colpo mancato si sente passare, metri. */
+const NEAR_MISS = 9
 
 interface ImpactFx {
   id: number
@@ -102,7 +108,7 @@ function fieldHit(body: HitBody | null | undefined, projectile: Projectile): 'ta
   }
   if (data.kind === 'player' && field.playerRig) {
     const location = data.part === 'arm' ? { zone: 'arms' as const, mount: null } : locateHullHit(toBody(body, projectile.position), field.playerRig)
-    damagePlayer(location, projectile.damage)
+    damagePlayer(location, projectile.damage, projectile.origin)
     return 'mech'
   }
   return 'floor'
@@ -210,7 +216,8 @@ export function ProjectileSystem() {
         cruise: event.kind === 'missile' ? Math.hypot(...event.velocity) / MISSILE_LAUNCH_FRACTION : 0,
         aim: event.target ? new THREE.Vector3(...event.target) : null,
         trailAt: 0,
-        spent: false
+        spent: false,
+        passed: false
       }
       setProjectiles((current) => [...current.slice(1 - MAX_PROJECTILES), projectile])
     })
@@ -266,6 +273,10 @@ export function ProjectileSystem() {
 
     if (!hit) {
       projectile.position.add(step)
+      if (projectile.owner === 'enemy' && !projectile.passed && projectile.position.distanceToSquared(field.player.position) < NEAR_MISS * NEAR_MISS) {
+        projectile.passed = true
+        sound.whiz(projectile.position.toArray() as Vec3)
+      }
       projectile.age += dt
       return projectile.age > (projectile.kind === 'missile' ? MISSILE_FLIGHT_TIME : MAX_FLIGHT_TIME)
     }

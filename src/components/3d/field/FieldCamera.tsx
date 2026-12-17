@@ -4,13 +4,15 @@ import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
 import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { DROP_ALTITUDE, DROP_INSIDE_FROM, ammoMassOf, dropPose, field, pushMessage, useFieldStore } from '@/field/fieldState'
+import { launchSmoke } from '@/field/smoke'
+import { sound } from '@/audio/engine'
 import { ejectBus, shakeBus, stepBus } from '@/lib/events'
 import type { BayId } from '@/types/mecha'
 import { weaponSlotName } from '../MechaModel'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
 import { cockpitFrame } from '@/sim/rig'
-import { PROJECTILE_QUERY } from '../mecha/collision'
+import { CAMERA_QUERY, PROJECTILE_QUERY } from '../mecha/collision'
 
 /* ============================================================================
  * Camera e comandi in missione
@@ -34,7 +36,7 @@ const MISSION_FAR = 900
 const ARROWS: Partial<Record<PilotAction, string>> = { forward: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
 
 /* Gamepad con la disposizione standard del browser (Xbox, PlayStation). */
-const PAD = { repair: 0, eject: 1, view: 3, previous: 4, next: 5, fireAll: 6, fire: 7, options: 9 } as const
+const PAD = { repair: 0, eject: 1, smoke: 2, view: 3, previous: 4, next: 5, fireAll: 6, fire: 7, options: 9 } as const
 const STICK_DEADZONE = 0.16
 /** Velocità dello sguardo con la levetta a fondo corsa, rad/s. */
 const STICK_LOOK = 2.2
@@ -49,9 +51,25 @@ function turnLook(yaw: number, pitch: number): void {
   field.look.pitch = THREE.MathUtils.clamp(field.look.pitch - pitch, LOOK_PITCH[0], LOOK_PITCH[1])
 }
 
-function toggleView(): void {
-  field.view = field.view === 'cockpit' ? 'chase' : 'cockpit'
+/** Salva di fumogeni davanti al mech, nella direzione dello sguardo. */
+function popSmoke(): void {
+  const { player } = field
+  if (useFieldStore.getState().phase !== 'combat') return
+  if (player.smokeCharges <= 0) {
+    pushMessage('Fumogeni finiti: si ricaricano ai depositi', 'warning')
+    return
+  }
+  player.smokeCharges -= 1
+  launchSmoke(field.smoke, player.position, player.heading + field.look.yaw, field.time)
+  sound.smoke([player.position.x, 4, player.position.z])
 }
+
+/** Secondi per passare dal posto di guida alle spalle del mech, e ritorno. */
+const VIEW_SECONDS = 0.45
+/** Vista esterna: spostata sulla destra, così il mech non copre il mirino. */
+const SHOULDER = 2.6
+/** Aria fra la camera e il muro che ha dietro, metri. */
+const WALL_GAP = 0.8
 
 /** Arma successiva o precedente: tutte, poi una per volta. */
 function cycleWeapon(step: number): void {
@@ -82,7 +100,9 @@ export function FieldCamera() {
       eye: new THREE.Vector3(),
       forward: new THREE.Vector3(),
       drop: new THREE.Vector3(),
-      base: new THREE.Vector3()
+      base: new THREE.Vector3(),
+      pit: new THREE.Vector3(),
+      pivot: new THREE.Vector3()
     }),
     [rapier]
   )
@@ -110,6 +130,8 @@ export function FieldCamera() {
   // Ogni passo scuote la cabina: un colpo verso il basso, più forte per un mech pesante.
   const bob = useRef({ dip: 0, phase: 0 })
   const lastHeading = useRef(0)
+  /** Quanto la camera è uscita dalla cabina, 0-1. */
+  const out = useRef(0)
   useEffect(() => stepBus.on((step) => (bob.current.dip = Math.min(1.4, 0.55 + step.tons / 60))), [])
 
   // Comandi: tastiera per la marcia, mouse catturato per lo sguardo e il grilletto.
@@ -128,7 +150,8 @@ export function FieldCamera() {
       const { open, bindings } = useSettingsStore.getState()
       if (event.target instanceof HTMLInputElement || open) return
       pressed.current.add(event.code)
-      if (event.code === bindings.view && !event.repeat) toggleView()
+      if (event.code === bindings.view && !event.repeat) useFieldStore.getState().toggleView()
+      if (event.code === bindings.smoke && !event.repeat) popSmoke()
       if (event.code === bindings.eject && !event.repeat) ejectSelected(scene, activeBay)
       // Solo i tasti numerici: la barra spaziatrice varrebbe 0 con Number(' ').
       const digit = event.code.startsWith('Digit') ? Number(event.code.slice(5)) : -1
@@ -188,7 +211,8 @@ export function FieldCamera() {
     if (!device) return
     const held = (button: number) => device.buttons[button]?.pressed ?? false
     const tapped = (button: number) => held(button) && !pad.current.held.has(button)
-    if (tapped(PAD.view)) toggleView()
+    if (tapped(PAD.view)) useFieldStore.getState().toggleView()
+    if (tapped(PAD.smoke)) popSmoke()
     if (tapped(PAD.eject)) ejectSelected(scene, activeBay)
     if (tapped(PAD.previous)) cycleWeapon(-1)
     if (tapped(PAD.next)) cycleWeapon(1)
@@ -209,7 +233,7 @@ export function FieldCamera() {
     if (!testing) return
     readPad(Math.min(delta, 0.1))
     const phase = useFieldStore.getState().phase
-    const { hull, look, euler, eye, forward, ray } = scratch
+    const { hull, look, euler, eye, forward, ray, pit, pivot } = scratch
     const rig = field.playerRig
     const layout = getBayLayout(activeBay)
 
@@ -222,6 +246,7 @@ export function FieldCamera() {
       camera.position.set(target.x + Math.cos(layout.yaw) * 34, Math.max(6, target.y + 4), target.z - Math.sin(layout.yaw) * 34 + 10)
       camera.lookAt(target.x, target.y + Math.min(8, DROP_ALTITUDE * 0.1), target.z)
       lastHeading.current = layout.yaw
+      out.current = field.view === 'cockpit' ? 0 : 1
       return
     }
     // Appeso ai cavi: gli occhi scendono con il mech, che non è ancora un corpo fisico.
@@ -242,20 +267,41 @@ export function FieldCamera() {
     if (following && Math.abs(turned) < 0.5) field.look.yaw = THREE.MathUtils.clamp(field.look.yaw - turned, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
     hull.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, field.player.heading)
     const ejecting = phase === 'ejecting' || phase === 'over'
-    if (field.view === 'cockpit' && !ejecting) {
-      // Posto di guida: sopra il muso, guardando avanti lungo lo scafo.
-      const pit = cockpitFrame(rig.hull)
-      eye.set(pit.position[0], pit.position[1] + pit.rise * 0.62, pit.position[2] + pit.length * 0.18).applyQuaternion(hull).add(base)
+    out.current = THREE.MathUtils.clamp(out.current + (field.view === 'cockpit' && !ejecting ? -1 : 1) * (delta / VIEW_SECONDS), 0, 1)
+    const outside = THREE.MathUtils.smoothstep(out.current, 0, 1)
+    // Posto di guida: sopra il muso, guardando avanti lungo lo scafo.
+    const seat = cockpitFrame(rig.hull)
+    pit.set(seat.position[0], seat.position[1] + seat.rise * 0.62, seat.position[2] + seat.length * 0.18).applyQuaternion(hull).add(base)
+    /** Quanto sta indietro la camera rispetto al mech: il mirino comincia davanti a lui, non sui muri alle spalle. */
+    let behind = 0
+    if (outside === 0) {
+      eye.copy(pit)
       field.cabin.active = true
       field.cabin.position.copy(eye)
       field.cabin.heading = field.player.heading
     } else {
-      // Vista esterna: alle spalle e in alto, nella direzione dello sguardo.
-      const back = ejecting ? 24 : 15 * rig.scale
+      // Vista esterna: alle spalle, di lato e in alto, nella direzione dello sguardo. Guardando in basso sale.
+      const scale = rig.scale
+      const back = ejecting ? 24 : 13.5 * scale
       euler.set(0, field.player.heading + field.look.yaw, 0)
       forward.set(0, 0, 1).applyEuler(euler)
-      eye.copy(field.player.position).addScaledVector(forward, -back)
-      eye.y += (ejecting ? 16 : 6.5) * rig.scale
+      pivot.copy(base).setY(base.y + rig.hull.centerY + 1.2 * scale)
+      eye.copy(pivot).addScaledVector(forward, -back * Math.cos(field.look.pitch * 0.6))
+      eye.x -= forward.z * (ejecting ? 0 : SHOULDER * scale)
+      eye.z += forward.x * (ejecting ? 0 : SHOULDER * scale)
+      eye.y = Math.max(1.2, eye.y + (ejecting ? 14 : 3.4) * scale - Math.sin(field.look.pitch) * back * 0.55)
+      // Un palazzo dietro il mech spinge la camera avanti invece di finirle davanti.
+      const reach = eye.distanceTo(pivot)
+      ray.origin.x = pivot.x
+      ray.origin.y = pivot.y
+      ray.origin.z = pivot.z
+      ray.dir.x = (eye.x - pivot.x) / reach
+      ray.dir.y = (eye.y - pivot.y) / reach
+      ray.dir.z = (eye.z - pivot.z) / reach
+      const wall = world.castRay(ray, reach + WALL_GAP, true, undefined, CAMERA_QUERY)
+      if (wall) eye.lerpVectors(pivot, eye, Math.max(0.15, (wall.timeOfImpact - WALL_GAP) / reach))
+      eye.lerpVectors(pit, eye, outside)
+      behind = Math.max(0, (base.x - eye.x) * forward.x + (base.z - eye.z) * forward.z)
     }
     // Sobbalzo del passo e ondeggiare della marcia, solo in cabina.
     const walking = Math.min(1, field.player.speed / 4)
@@ -269,7 +315,7 @@ export function FieldCamera() {
     look.setFromEuler(euler)
     camera.quaternion.copy(look)
     if (sway !== 0) camera.rotateZ(sway)
-    if (field.view !== 'cockpit' || ejecting) camera.rotateX(-0.12)
+    if (outside > 0) camera.rotateX((ejecting ? -0.3 : -0.07) * outside)
 
     // Scossoni di colpi e passi.
     if (shake.current > 0) {
@@ -281,6 +327,7 @@ export function FieldCamera() {
 
     // Mirino: dove tocca il raggio dal centro dello schermo.
     camera.getWorldDirection(forward)
+    eye.addScaledVector(forward, behind)
     ray.origin.x = eye.x
     ray.origin.y = eye.y
     ray.origin.z = eye.z
@@ -291,6 +338,8 @@ export function FieldCamera() {
     const distance = hit ? hit.timeOfImpact : MAX_AIM_RANGE
     field.player.aimPoint.copy(eye).addScaledVector(forward, distance)
     field.player.range = hit ? distance : 0
+    const seen = hit?.collider?.parent()?.userData as { kind?: string; id?: number } | undefined
+    if (seen?.kind === 'enemy' && seen.id !== undefined) field.player.marked = { id: seen.id, at: field.time }
     if (field.time - rangeError.current.at > 0.4) {
       rangeError.current = { value: (Math.random() * 2 - 1) * field.player.sensors.rangingError, at: field.time }
     }

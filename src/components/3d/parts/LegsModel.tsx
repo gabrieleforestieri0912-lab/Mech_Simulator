@@ -9,9 +9,9 @@ import { getHazardTexture } from '@/lib/textures'
 import type { MechaMaterials } from '../materials'
 import { useMechaMaterials } from '../materials'
 import { Segment } from '../StaticBatch'
-import { Joint, Loft, Prism, shell } from './Armor'
+import { Joint, Loft, Prism, oiledCylinder, shell } from './Armor'
 import { OnFrame } from './motion'
-import { Bolt, Cable, VentSlats } from './Greebles'
+import { Bolt, Cable, Decal, VentSlats } from './Greebles'
 
 interface LegsModelProps {
   legs: LegsPart
@@ -152,9 +152,7 @@ function Actuator({ solution, anchors, joint, rest, xs, radius, materials }: { s
               <mesh rotation={[0, 0, Math.PI / 2]} material={materials.dark} castShadow>
                 <cylinderGeometry args={[radius * 1.25, radius * 1.25, radius * 2.2, 12]} />
               </mesh>
-              <mesh position={[0, -barrelLength * 0.54, 0]} material={materials.dark} castShadow>
-                <cylinderGeometry args={[radius, radius, barrelLength * 0.92, 14]} />
-              </mesh>
+              <mesh position={[0, -barrelLength * 0.54, 0]} geometry={oiledCylinder(radius, barrelLength * 0.92)} material={materials.dark} castShadow />
               {/* Testata con la guarnizione, da cui esce lo stelo. */}
               <mesh position={[0, -barrelLength * 0.97, 0]} material={materials.secondary} castShadow>
                 <cylinderGeometry args={[radius * 1.22, radius * 1.22, radius * 0.9, 14]} />
@@ -287,6 +285,7 @@ function WalkerLeg({ leg, foot, variant, look, materials, pose }: WalkerLegProps
                   <cylinderGeometry args={[0.045, 0.045, 0.1, 8]} />
                 </mesh>
               ))}
+              <Decal mark={side > 0 ? 'serial' : 'hydraulic'} position={[side * 0.056, -kin.thigh * 0.12, 0]} facing={side > 0 ? 'x' : '-x'} width={thighD * 0.62} material={materials.decal} />
               {[-1, 1].flatMap((y) => [-1, 1].map((z) => <Bolt key={`${y}${z}`} position={[side * 0.052, kin.thigh * 0.28 * y, thighD * 0.36 * z]} rotation={[0, 0, Math.PI / 2]} material={materials.steel} scale={0.026} />))}
             </group>
           )}

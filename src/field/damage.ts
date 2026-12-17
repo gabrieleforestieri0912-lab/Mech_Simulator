@@ -80,9 +80,10 @@ function damageWeapon(state: WeaponState, damage: number): void {
 }
 
 /** Danneggia il mecha del pilota. */
-export function damagePlayer(location: HitLocation, damage: number): void {
+export function damagePlayer(location: HitLocation, damage: number, from?: readonly [number, number, number]): void {
   const player = field.player
   if (player.hp <= 0) return
+  if (from) player.incoming = [{ at: field.time, x: from[0], z: from[2] }, ...player.incoming].slice(0, 4)
   const effective = damage * ZONE_DAMAGE[location.zone]
   player.hp = Math.max(0, player.hp - effective)
   const before = zoneDrop(player.zones, location.zone, effective, player.maxHp)
@@ -120,6 +121,8 @@ function damageEnemy(enemy: EnemyState, location: HitLocation, damage: number): 
   enemy.hp = Math.max(0, enemy.hp - effective)
   zoneDrop(enemy.zones, location.zone, effective, enemy.maxHp)
   enemy.spottedAt = field.time
+  // Un colpo pesante lo fa vacillare: il cannone d'assedio si vede, la mitragliatrice appena.
+  enemy.jolt = Math.min(0.16, enemy.jolt + (effective / enemy.maxHp) * 0.9)
   if (enemy.hp / enemy.maxHp <= EJECT_THRESHOLD) {
     enemy.alive = false
     // Il relitto esplode e brucia a lungo.
@@ -134,7 +137,11 @@ function damageEnemy(enemy: EnemyState, location: HitLocation, damage: number): 
 
 /** Colpo del pilota su un ostile, con l'avviso quando lo mette fuori combattimento. */
 export function strikeEnemy(enemy: EnemyState, location: HitLocation, damage: number): void {
-  if (!damageEnemy(enemy, location, damage)) return
+  if (!enemy.alive) return
+  const kill = damageEnemy(enemy, location, damage)
+  field.player.strike = { at: field.time, kill }
+  field.player.marked = { id: enemy.id, at: field.time }
+  if (!kill) return
   const left = field.enemies.filter((entry) => entry.alive).length
   pushMessage(left > 0 ? `Nemico fuori combattimento, ne restano ${left}` : 'Tutti i nemici fuori combattimento')
 }

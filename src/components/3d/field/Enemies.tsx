@@ -5,7 +5,9 @@ import * as THREE from 'three'
 import { fireBus, shotBus } from '@/lib/events'
 import { muzzleName } from '@/lib/names'
 import { field, fieldLayout, useFieldStore, type EnemyState, type WeaponState } from '@/field/fieldState'
-import { spawnExhaust } from '@/field/effects'
+import { sound } from '@/audio/engine'
+import { launchSmoke, smokeBlocks } from '@/field/smoke'
+import { spawnDamageSmoke, spawnExhaust } from '@/field/effects'
 import { MAP_HALF } from '@/field/fieldMap'
 import { DIFFICULTIES } from '@/field/missions'
 import { dispersion, gravityScale, shotMomentum, solveLaunchElevation } from '@/sim/ballistics'
@@ -40,6 +42,11 @@ const TURN_RATE = 0.9
 const BURST_ON = 2.2
 const BURST_OFF = 1.6
 const SIGHT_INTERVAL = 0.25
+/** Sotto questa integrità si copre con i fumogeni e si ritira per un po', una volta sola. */
+const RETREAT_BELOW = 0.42
+const RETREAT_SECONDS = 9
+/** Molla con cui lo scafo assorbe un colpo. */
+const JOLT = { stiffness: 70, damping: 7 }
 
 /** Le volate dei nemici non devono condividere il nome con quelle del pilota. */
 function enemyBay(id: number): BayId {
@@ -89,7 +96,7 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
   const pose = useMemo(() => createLegPose(rig?.legs.length ?? 2, sag / (rig?.scale ?? 1)), [rig, sag])
   const weapons = useMemo<WeaponState[]>(() => enemyWeapons(enemy), [enemy])
   const signature = useMemo(() => JSON.stringify(enemy.loadout), [enemy.loadout])
-  const memory = useRef({ sightAt: 0, visible: false, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1 })
+  const memory = useRef({ sightAt: 0, visible: false, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1, turnAt: 0, retreatUntil: -1, tilt: 0, tiltRate: 0, side: 1 })
   const gait = useMemo(() => createGait(rig?.legs.length ?? 2), [rig])
   const scratch = useMemo(
     () => ({
@@ -155,6 +162,7 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     if (!enemy.alive) {
       // Fuori combattimento: si accascia su un fianco e resta lì come relitto.
       if (group) {
+        group.rotation.order = 'YXZ'
         group.rotation.z += (0.5 - group.rotation.z) * delta * 1.5
         group.position.y += (-0.6 - sag - group.position.y) * delta
       }
@@ -169,16 +177,31 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
 
     if (phase === 'combat' && field.time - memo.sightAt > SIGHT_INTERVAL) {
       memo.sightAt = field.time
-      memo.visible = distance < SIGHT_RANGE && clear(eye, target)
+      memo.visible = distance < SIGHT_RANGE && !smokeBlocks(field.smoke, eye, target, field.time) && clear(eye, target)
       if (memo.visible) enemy.spottedAt = field.time
     }
     const hunted = memo.visible || field.time - enemy.spottedAt < 6
-    enemy.state = phase === 'combat' && hunted ? 'engage' : 'patrol'
+    const integrity = enemy.hp / enemy.maxHp
+    if (phase === 'combat' && memo.visible && memo.retreatUntil < 0 && integrity < RETREAT_BELOW) {
+      memo.retreatUntil = field.time + RETREAT_SECONDS
+      enemy.route.length = 0
+      launchSmoke(field.smoke, enemy.position, Math.atan2(target.x - eye.x, target.z - eye.z), field.time)
+      sound.smoke([enemy.position.x, 4, enemy.position.z])
+    }
+    const retreating = field.time < memo.retreatUntil
+    enemy.state = phase !== 'combat' ? 'patrol' : retreating ? 'retreat' : hunted ? 'engage' : 'patrol'
+    // Cambia verso ogni pochi secondi: girare sempre dalla stessa parte lo rende un bersaglio.
+    if (field.time > memo.turnAt) {
+      memo.turnAt = field.time + 3.5 + Math.random() * 4
+      memo.strafe = -memo.strafe
+    }
+    spawnDamageSmoke(enemy.position, enemy.heading, rig.hull, integrity, delta)
 
     /* ------------------------------ Movimento ------------------------------ */
     const move = scratch.move.set(0, 0, 0)
     if (phase === 'combat') {
-      if (enemy.state === 'engage' && memo.visible) {
+      if (retreating) move.subVectors(eye, target).setY(0).normalize()
+      else if (enemy.state === 'engage' && memo.visible) {
         move.subVectors(target, eye).setY(0).normalize()
         if (distance < ENGAGE_MIN) move.negate()
         else if (distance < ENGAGE_MAX) move.set(-move.z * memo.strafe, 0, move.x * memo.strafe).multiplyScalar(0.6)
@@ -236,7 +259,16 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     body.current?.setNextKinematicRotation(scratch.quaternion.setFromAxisAngle(UP, enemy.heading))
     if (group) {
       group.position.set(enemy.position.x, -sag, enemy.position.z)
-      group.rotation.set(0, enemy.heading, 0)
+      // Vacilla quando è colpito: un colpo alla molla, da una parte a caso.
+      if (enemy.jolt > 0) {
+        memo.side = Math.random() < 0.5 ? -1 : 1
+        memo.tiltRate += enemy.jolt * 9
+        enemy.jolt = 0
+      }
+      const dt = Math.min(delta, 0.03)
+      memo.tiltRate += (-JOLT.stiffness * memo.tilt - JOLT.damping * memo.tiltRate) * dt
+      memo.tilt += memo.tiltRate * dt
+      group.rotation.set(-memo.tilt, enemy.heading, memo.tilt * memo.side * 0.6, 'YXZ')
     }
 
     /* -------------------------------- Fuoco -------------------------------- */

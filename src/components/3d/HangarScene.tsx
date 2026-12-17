@@ -16,8 +16,10 @@ import { FieldCamera } from './field/FieldCamera'
 import { FieldEffects } from './field/FieldEffects'
 import { MissionSky } from './field/MissionSky'
 import { FieldDirector } from './field/FieldDirector'
+import { FieldBackdrop } from './field/FieldBackdrop'
 import { FieldMap } from './field/FieldMap'
 import { Helicopter } from './field/Helicopter'
+import { HangarCrew } from './HangarCrew'
 import { HangarEnvironment } from './HangarEnvironment'
 import { CircuitSparks } from './CircuitSparks'
 import { HangarLighting } from './Lighting'
@@ -90,6 +92,7 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
   return (
     <>
       {/* In missione il cielo fisico fa da sfondo, da mappa d'ambiente e da foschia. */}
+      {testing ? <FieldBackdrop bayId={activeBay} /> : null}
       {testing ? <MissionSky /> : <color attach="background" args={[BACKGROUND]} />}
 
       <HangarLighting live={testing} outdoor={testing} />
@@ -97,6 +100,7 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
       {/* L'hangar resta montato durante il collaudo, nascosto: al ritorno non va ricaricato nulla. */}
       <group visible={!testing}>
         <HangarEnvironment />
+        <HangarCrew />
         {BAY_LAYOUTS.map((layout) => (
           <BayPlatform key={layout.id} bayId={layout.id} active={layout.id === activeBay} />
         ))}

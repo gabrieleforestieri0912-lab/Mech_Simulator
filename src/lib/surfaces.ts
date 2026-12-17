@@ -47,7 +47,7 @@ function tileNoise(size: number, cells: number, seed: number): Float32Array {
 }
 
 /** Somma di ottave di rumore, normalizzata in 0-1. */
-function fbm(size: number, seed: number, octaves: Array<[cells: number, weight: number]>): Float32Array {
+export function fbm(size: number, seed: number, octaves: Array<[cells: number, weight: number]>): Float32Array {
   const out = new Float32Array(size * size)
   let total = 0
   octaves.forEach(([cells, weight], index) => {
@@ -95,6 +95,17 @@ function putGray(ctx: CanvasRenderingContext2D, size: number, field: Float32Arra
   ctx.putImageData(image, 0, 0)
 }
 
+/** Due campi in una texture sola: verde la rugosità (dove la cerca three.js), blu la mappa delle scrostature. */
+function putPacked(ctx: CanvasRenderingContext2D, size: number, green: Float32Array, blue: Float32Array): void {
+  const image = ctx.createImageData(size, size)
+  for (let i = 0; i < green.length; i += 1) {
+    image.data[i * 4 + 1] = Math.round(Math.min(1, Math.max(0, green[i])) * 255)
+    image.data[i * 4 + 2] = Math.round(Math.min(1, Math.max(0, blue[i])) * 255)
+    image.data[i * 4 + 3] = 255
+  }
+  ctx.putImageData(image, 0, 0)
+}
+
 /** Normal map da una mappa di altezze, con le differenze centrali che si richiudono sui bordi. */
 function normalCanvas(size: number, height: Float32Array, strength: number): HTMLCanvasElement {
   const [canvas, ctx] = canvasOf(size)
@@ -123,7 +134,7 @@ function normalCanvas(size: number, height: Float32Array, strength: number): HTM
 export interface WornPaint {
   /** Moltiplica il colore della vernice: sporco, colature, graffi. */
   map: THREE.Texture
-  /** Moltiplica la rugosità: dove la vernice è lisa il metallo è più lucido. */
+  /** Verde: moltiplica la rugosità. Blu: dove la vernice si scrosta prima (lo legge `materials.ts`). */
   roughnessMap: THREE.Texture
   /** Ammaccature, giunti fra le lamiere e teste dei rivetti. */
   normalMap: THREE.Texture
@@ -155,6 +166,8 @@ export function getWornPaint(): WornPaint {
   const dents = fbm(size, 17, [[8, 0.5], [24, 0.35], [64, 0.15]])
   const grime = fbm(size, 63, [[3, 0.45], [7, 0.35], [19, 0.2]])
   const speckle = tileNoise(size, 160, 91)
+  // Scrostature: macchie a tutte le scale, stirate fino a usare l'intervallo intero.
+  const chips = fbm(size, 207, [[23, 0.32], [54, 0.38], [118, 0.3]]).map((value) => smoothstep(0.3, 0.72, value) * 0.8)
 
   const height = new Float32Array(size * size)
   const albedo = new Float32Array(size * size)
@@ -229,13 +242,14 @@ export function getWornPaint(): WornPaint {
       albedo[i] -= deep ? 0.34 : 0.14
       rough[i] = deep ? 0.45 : 0.68
       height[i] -= 0.25
+      if (deep) chips[i] = 1
     }
   }
 
   const [mapCanvas, mapCtx] = canvasOf(size)
   putGray(mapCtx, size, albedo)
   const [roughCanvas, roughCtx] = canvasOf(size)
-  putGray(roughCtx, size, rough)
+  putPacked(roughCtx, size, rough, chips)
 
   wornPaint = {
     map: textureOf(mapCanvas, true),
