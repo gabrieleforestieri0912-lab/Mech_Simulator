@@ -27,6 +27,7 @@ import {
   testReward,
   type Speed
 } from '@/lib/economy'
+import { logMission, type MissionLog } from '@/lib/missionLog'
 import { missionBus, type MissionReport } from '@/field/fieldState'
 import { missionOf, missionReward } from '@/field/missions'
 import { MATERIALS, MATERIAL_IDS, billOf, billValue, formatMaterial, laborHours, type Bill } from '@/lib/production'
@@ -97,7 +98,7 @@ export interface TestRecord {
   reason: string
 }
 
-export type CompanyView = 'market' | 'workshop' | 'catalog' | 'loans' | 'licenses'
+export type CompanyView = 'market' | 'workshop' | 'catalog' | 'loans' | 'licenses' | 'missions'
 
 interface CompanyState {
   /** Pannello aziendale aperto, se c'è. Non viene salvato. */
@@ -115,6 +116,10 @@ interface CompanyState {
   jobs: Job[]
   loans: Loan[]
   tests: TestRecord[]
+  /** Storico delle missioni, dalla più recente. */
+  missions: MissionLog[]
+  /** Rapporto da mostrare al rientro. Non viene salvato. */
+  debrief: number | null
   /** Mech danneggiati, in officina o rottamati, per baia. */
   wear: Partial<Record<BayId, BayWear>>
   /** Fino a quando un'azienda rifiuta prestiti, in minuti simulati. */
@@ -122,6 +127,7 @@ interface CompanyState {
   nextId: number
 
   setView: (view: CompanyView | null) => void
+  closeDebrief: () => void
   setSpeed: (speed: Speed) => void
   tick: (seconds: number) => void
   skipToNextEvent: () => void
@@ -395,11 +401,14 @@ export const useCompanyStore = create<CompanyState>()(
         jobs: [],
         loans: [],
         tests: [],
+        missions: [],
+        debrief: null,
         wear: {},
         blacklist: {},
         nextId: 1,
 
         setView: (view) => set({ view }),
+        closeDebrief: () => set({ debrief: null }),
         setSpeed: (speed) => set({ speed }),
 
         tick: (seconds) => {
@@ -714,7 +723,7 @@ export const useCompanyStore = create<CompanyState>()(
         return { ...current, ...saved, stock, wear, jobs }
       },
       partialize: (state) => {
-        const { view: _view, ...rest } = state
+        const { view: _view, debrief: _debrief, ...rest } = state
         return rest
       }
     }
@@ -780,7 +789,8 @@ function record(bayId: BayId, callsign: string, level: number, passed: boolean, 
   return { id: current.nextId, bayId, callsign, level, time: current.clock, passed, reason }
 }
 
-function certify(report: MissionReport, active: TestSession, callsign: string): void {
+/** Registra il collaudo e, se è riuscito, paga. Restituisce quanto ha reso. */
+function certify(report: MissionReport, active: TestSession, callsign: string): { credits: number; reputation: number } {
   const bayId = report.bayId as BayId
   const current = useCompanyStore.getState()
   const verdict =
@@ -793,7 +803,7 @@ function certify(report: MissionReport, active: TestSession, callsign: string): 
   if (!verdict.passed) {
     useCompanyStore.setState({ tests: [entry, ...current.tests].slice(0, 40), nextId: current.nextId + 1 })
     notify('warning', `Collaudo non certificato: ${verdict.reason}`)
-    return
+    return { credits: 0, reputation: 0 }
   }
   const titan = getBayLayout(bayId).mechClass === 'titan'
   const reward = testReward(active.level, titan, missionReward(report.mode, report.difficulty))
@@ -812,6 +822,7 @@ function certify(report: MissionReport, active: TestSession, callsign: string): 
   const unlocked = clearance > current.clearance ? ` Accesso salito al livello ${clearance}.` : ''
   const license = titanLicense && !current.titanLicense ? ' Licenza Titan ottenuta.' : ''
   notify('success', `Collaudo certificato: +${reward.credits.toLocaleString('it-IT')} cr, reputazione +${reward.reputation}.${unlocked}${license}`)
+  return { credits: reward.credits, reputation: reward.reputation }
 }
 
 missionBus.on((report) => {
@@ -819,11 +830,17 @@ missionBus.on((report) => {
   const bay = useHangarStore.getState().bays[bayId - 1]
   if (!bay) return
   // Una missione interrotta dal pilota non certifica né boccia: conta solo l'usura.
+  let earned = { credits: 0, reputation: 0 }
   if (session && session.bayId === bayId && !session.settled && report.result !== 'aborted') {
     session.settled = true
-    certify(report, session, bay.loadout.callsign)
+    earned = certify(report, session, bay.loadout.callsign)
   }
   session = null
+  // Chi rientra mentre è ancora appeso all'elicottero non ha fatto nessuna missione.
+  if (report.duration > 0) {
+    const { missions, nextId, clock } = useCompanyStore.getState()
+    useCompanyStore.setState({ missions: logMission(missions, report, { id: nextId, callsign: bay.loadout.callsign, time: clock, ...earned }), nextId: nextId + 1, debrief: nextId })
+  }
 
   const parts = wearFromReport(report, bay.loadout)
   const ejected = report.result === 'ejected'

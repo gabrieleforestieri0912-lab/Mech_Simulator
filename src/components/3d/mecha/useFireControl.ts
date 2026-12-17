@@ -215,6 +215,7 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
     state.nextShot = now + interval
     if (Number.isFinite(state.ammo)) state.ammo -= 1
     fire({ at: now, mount: state.mount, weapon: state.weapon })
+    if (state.weapon.weaponClass !== 'melee') field.stats.shots += 1
     const origin = scratch.origin.toArray() as Vec3
     // Calore: oltre il surriscaldamento ogni colpo deforma la canna, e a salute zero l'arma è fusa.
     state.heat = Math.min(1.4, state.heat + heatPerShot(state.weapon))

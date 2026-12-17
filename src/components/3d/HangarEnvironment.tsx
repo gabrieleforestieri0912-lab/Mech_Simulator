@@ -12,8 +12,8 @@ import { bakeLighting, bakedIrradiance, box, cone, cylinder, floorPatch, mergeSo
 /* ============================================================================
  * Hangar di manutenzione
  * Un capannone di 64 × 80 m, alto 17: pareti in lamiera grecata, capriate,
- * un carroponte, scaffalature, banchi di lavoro e torri di servizio accanto
- * alle baie. Tutto ciò che non si muove è descritto come elenco di solidi e
+ * un carroponte, edifici, piazzali di container e torri di servizio accanto
+ * alle baie. Un'unità vale 50 metri: il capannone è lungo quattro chilometri. Tutto ciò che non si muove è descritto come elenco di solidi e
  * fuso in poche geometrie con il colore per vertice; una texture di sporco
  * per faccia (`getWeatheringTexture`) scurisce bordi e basi di ogni oggetto.
  * ========================================================================== */
@@ -31,23 +31,14 @@ const SAFETY = '#9c7f2c'
 const CRANE = '#8a7230'
 const WHITE = '#c9c6bc'
 const RED = '#73291f'
-const RACK_BLUE = '#34475a'
-const RACK_ORANGE = '#94552a'
-const CABINET = '#596064'
-const WOOD = '#6c5a40'
-const OLIVE = '#4a5340'
-const WRAP = '#8b8d88'
 const RUBBER = '#141617'
 const LAMP = '#fff4e2'
-const WINDOW = '#3e3c35'
 
 /** Ascisse dei pilastri della parete di fondo: gli stipiti del portone e due campate per lato. */
 const BACK_COLUMNS = [-24, -16, -8.6, 8.6, 16, 24]
 const SIDE_COLUMN_STEP = 8
 const TRUSS_Z = [-20, -12, -4, 4, 12, 20, 28, 36, 44, 52]
-/** Griglia delle lampade a campana appese alle capriate. */
-const LAMP_X = [-24, -12, 0, 12, 24]
-const LAMP_Z = [-16, -6, 4, 14, 24]
+/** Quota dei proiettori. */
 const LAMP_Y = 13.6
 const CRANE_Z = -13.4
 const DUCT_END = 30
@@ -103,17 +94,6 @@ function buildBackWall(): Solid[] {
   for (const side of [-1, 1]) solids.push(box([0.3, DOOR_HEIGHT, 0.5], [side * (DOOR_HALF + 0.15), DOOR_HEIGHT / 2, z + 0.3], STEEL_DARK))
 
   for (const x of BACK_COLUMNS) solids.push(...iColumn(x, z + 0.55, HEIGHT, 'x'))
-
-  // Porta pedonale, con il quadro elettrico e l'estintore accanto.
-  solids.push(box([1.4, 2.5, 0.12], [20, 1.25, z + 0.2], STEEL_DARK))
-  solids.push(box([1.1, 2.2, 0.08], [20, 1.1, z + 0.3], '#4f585e'))
-  solids.push(box([0.08, 0.04, 0.12], [20.4, 1.05, z + 0.36], '#9a9a96'))
-  solids.push(box([1.2, 1.6, 0.35], [27.5, 1.9, z + 0.3], CABINET))
-  solids.push(box([1.24, 0.04, 0.38], [27.5, 2.72, z + 0.31], STEEL_DARK))
-  solids.push(rod([27.2, 2.7, z + 0.2], [27.2, HEIGHT - 2.6, z + 0.2], 0.05, STEEL_DARK, 6))
-  solids.push(rod([27.8, 2.7, z + 0.2], [27.8, HEIGHT - 2.6, z + 0.2], 0.05, STEEL_DARK, 6))
-  solids.push(...extinguisher(22, z + 0.3, 'z'))
-  solids.push(...extinguisher(-11, z + 0.3, 'z'))
 
   // Tubazioni lungo la parete: antincendio rossa e aria compressa grigia.
   for (const side of [-1, 1]) {
@@ -187,29 +167,14 @@ function buildRoof(): Solid[] {
     solids.push(box([0.45, 0.08, DEPTH], [side * 6, lower - 0.4, MID_Z], STEEL))
   }
 
-  // Lampade a campana: stelo, corpo e riflettore.
-  for (const x of LAMP_X) {
-    for (const z of LAMP_Z) {
-      const trussZ = TRUSS_Z.reduce((best, value) => (Math.abs(value - z) < Math.abs(best - z) ? value : best))
-      solids.push(rod([x, lower, trussZ], [x, LAMP_Y + 0.7, z], 0.02, STEEL_DARK, 4))
-      solids.push(cylinder(0.16, 0.35, [x, LAMP_Y + 0.55, z], '#3a3f43', 10))
-      solids.push(cone(0.2, 0.55, 0.5, [x, LAMP_Y + 0.2, z], '#4d5357', 16))
-    }
-  }
   return solids
 }
 
-/** Ciò che fa luce: dischi delle lampade a campana e finestre della cabina. */
+/** Ciò che fa luce: una griglia di proiettori sotto le capriate e le finestre degli edifici. */
 function buildLamps(): Solid[] {
-  const solids: Solid[] = []
-  for (const x of LAMP_X) {
-    for (const z of LAMP_Z) solids.push(cylinder(0.5, 0.02, [x, LAMP_Y - 0.06, z], LAMP, 16))
-  }
-  // Finestre illuminate della cabina di controllo.
-  for (let x = -31; x < -25; x += 1.5) {
-    solids.push(box([1.3, 1.1, 0.02], [x + 0.65, 6.1, BACK + 4.06], WINDOW))
-    // Lamelle delle veneziane, un po' più chiare del vetro.
-    for (let y = 5.7; y < 6.6; y += 0.18) solids.push(box([1.26, 0.04, 0.02], [x + 0.65, y, BACK + 4.05], '#5b574c'))
+  const solids = indoorBlocks().windows
+  for (let x = -30; x <= 30; x += 2) {
+    for (let z = BACK + 2; z < FRONT - 6; z += 2) solids.push(box([0.34, 0.03, 0.1], [x, LAMP_Y, z], LAMP))
   }
   return solids
 }
@@ -217,15 +182,6 @@ function buildLamps(): Solid[] {
 /* -------------------------------------------------------------------------- */
 /* Arredi                                                                     */
 /* -------------------------------------------------------------------------- */
-
-function extinguisher(x: number, z: number, facing: 'x' | 'z', side = 1): Solid[] {
-  const offset: Vec3 = facing === 'z' ? [0, 0, 0.12] : [side * 0.12, 0, 0]
-  return [
-    box(facing === 'z' ? [0.5, 0.7, 0.02] : [0.02, 0.7, 0.5], [x, 2.3, z], '#8a2a22'),
-    cylinder(0.09, 0.55, [x + offset[0], 1.05, z + offset[2]], '#9a2b20', 10),
-    cylinder(0.035, 0.12, [x + offset[0], 1.38, z + offset[2]], '#1a1a1a', 6)
-  ]
-}
 
 /** Torre di servizio a traliccio con due ballatoi, accanto al Titan. */
 function serviceTower(x: number, z: number): Solid[] {
@@ -252,9 +208,6 @@ function serviceTower(x: number, z: number): Solid[] {
       }
     }
   }
-  // Scala alla marinara.
-  for (const dx of [-0.25, 0.25]) solids.push(box([0.05, height, 0.05], [x + dx, height / 2, z + half + 0.35], STEEL_DARK))
-  for (let y = 0.3; y < height; y += 0.3) solids.push(box([0.5, 0.03, 0.03], [x, y, z + half + 0.35], STEEL_DARK))
   return solids
 }
 
@@ -337,12 +290,6 @@ function umbilicalTower(inner: number): Solid[] {
   }
   // Faro di lavoro sotto la punta del braccio.
   solids.push(box([0.4, 0.25, 0.3], [tip[0], height - 0.95, tip[2]], STEEL_DARK))
-  // Armadio elettrico e avvolgitubo.
-  solids.push(box([1.0, 1.7, 0.55], [x - inner * 1.0, 0.85, z - 0.3], CABINET))
-  solids.push(box([0.06, 0.4, 0.04], [x - inner * 1.0 + 0.3, 1.1, z - 0.02], '#2b2f31'))
-  solids.push(cylinder(0.45, 0.35, [x + inner * 0.3, 0.9, z - 1.0], RED, 16, [0, 0, Math.PI / 2]))
-  solids.push(cylinder(0.32, 0.38, [x + inner * 0.3, 0.9, z - 1.0], RUBBER, 16, [0, 0, Math.PI / 2]))
-  solids.push(box([0.08, 0.9, 0.5], [x + inner * 0.3, 0.45, z - 1.0], STEEL_DARK))
   return solids
 }
 
@@ -363,243 +310,66 @@ function buildTowers(nearTitan: boolean): Solid[] {
   return solids
 }
 
-/** Un posto pallet: bancale e carico, scelto a caso tra casse, fusti e colli in film. */
-function palletLoad(x: number, y: number, z: number, random: () => number): Solid[] {
-  const solids: Solid[] = [box([1.0, 0.14, 1.2], [x, y + 0.07, z], WOOD)]
-  const kind = random()
-  if (kind < 0.35) {
-    const color = random() < 0.5 ? OLIVE : '#55595a'
-    solids.push(box([0.95, 0.75 + random() * 0.5, 1.1], [x, y + 0.6, z], color))
-  } else if (kind < 0.6) {
-    for (const dx of [-0.25, 0.25]) {
-      for (const dz of [-0.3, 0.3]) {
-        solids.push(cylinder(0.27, 0.88, [x + dx, y + 0.58, z + dz], random() < 0.6 ? '#2f4054' : '#6b2b22', 12))
-      }
-    }
-  } else if (kind < 0.85) {
-    solids.push(box([0.98, 0.6 + random() * 0.7, 1.18], [x, y + 0.5 + random() * 0.15, z], WRAP))
-  }
-  return solids
-}
+const CONTAINER_TINTS = ['#7a3b2a', '#2f4a63', '#4d5b3f', '#8a6a2c', '#5c6367', '#6b2f2a', '#39566a']
 
-/** Scaffalatura porta pallet lungo una parete laterale. */
-function palletRack(side: number, zStart: number, bays: number, seed: number): Solid[] {
+/** Piazzale di container lungo una parete: pile di scatole da dodici metri, a centinaia. */
+function containerYard(side: number, zFrom: number, zTo: number, seed: number): Solid[] {
   const random = seeded(seed)
   const solids: Solid[] = []
-  const depth = 1.25
-  const xBack = side * (HALF_WIDTH - 0.8)
-  const xFront = xBack - side * depth
-  const xMid = (xBack + xFront) / 2
-  const length = 2.8
-  const levels = [0, 1.9, 3.8]
-  const height = 5.4
-  for (let b = 0; b <= bays; b += 1) {
-    const z = zStart + b * length
-    for (const x of [xBack, xFront]) solids.push(box([0.09, height, 0.09], [x, height / 2, z], RACK_BLUE))
-    for (let y = 0.6; y < height; y += 1.2) solids.push(rod([xBack, y, z], [xFront, y + 0.6, z], 0.02, RACK_BLUE, 4))
-    // Paracolpi giallo al piede del montante esterno.
-    solids.push(box([0.2, 0.5, 0.2], [xFront - side * 0.08, 0.25, z], SAFETY))
-  }
-  for (let b = 0; b < bays; b += 1) {
-    const zc = zStart + b * length + length / 2
-    for (const y of levels.slice(1)) {
-      for (const x of [xBack, xFront]) solids.push(box([0.06, 0.13, length], [x, y, zc], RACK_ORANGE))
-    }
-    for (const y of levels) {
-      for (const dz of [-0.68, 0.68]) {
-        if (random() < 0.85) solids.push(...palletLoad(xMid, y + (y === 0 ? 0 : 0.07), zc + dz, random))
+  const size: Vec3 = [0.052, 0.054, 0.25]
+  for (let z = zFrom; z < zTo; z += 0.3) {
+    // Ogni tanto un varco: è una corsia di carico.
+    if (Math.floor(z / 2.1) % 3 === 0) continue
+    for (let row = 0; row < 7; row += 1) {
+      const stack = Math.floor(random() * 6)
+      for (let k = 0; k < stack; k += 1) {
+        solids.push(box(size, [side * (HALF_WIDTH - 1.1 - row * 0.075), 0.03 + k * 0.056, z], CONTAINER_TINTS[Math.floor(random() * CONTAINER_TINTS.length)]))
       }
     }
   }
   return solids
 }
 
-/** Banco di lavoro con morsa, cassettiera e pannello portattrezzi a parete. */
-function workbench(side: number, z: number): Solid[] {
-  const x = side * (HALF_WIDTH - 1.2)
-  const solids: Solid[] = [
-    box([0.9, 0.06, 2.4], [x, 0.92, z], '#6a6d6c'),
-    box([0.85, 0.7, 0.8], [x, 0.5, z - 0.75], CABINET),
-    box([0.86, 0.04, 2.3], [x, 0.18, z], STEEL_DARK),
-    box([0.2, 0.16, 0.26], [x - side * 0.2, 1.03, z + 0.8], '#3a4b5c'),
-    box([0.05, 1.3, 2.4], [side * (HALF_WIDTH - 0.65), 1.85, z], '#4b4f50')
-  ]
-  for (const dz of [-1.12, 1.12]) {
-    for (const dx of [-0.38, 0.38]) solids.push(box([0.06, 0.9, 0.06], [x + dx, 0.45, z + dz], STEEL_DARK))
-  }
-  // Attrezzi appesi: chiavi, martelli, morsetti.
-  const random = seeded(Math.round(z * 13 + side * 7))
-  for (let k = 0; k < 9; k += 1) {
-    const dz = -1.0 + k * 0.25
-    solids.push(box([0.03, 0.25 + random() * 0.3, 0.04 + random() * 0.05], [side * (HALF_WIDTH - 0.7), 1.9 + (random() - 0.5) * 0.4, z + dz], k % 3 === 0 ? RED : '#7d8184'))
-  }
-  return solids
-}
+/** Gli edifici dentro l'hangar: officine, uffici, alloggi. [x, z, larghezza, profondità, altezza]. */
+const BLOCKS: Array<[number, number, number, number, number]> = [
+  [-29.4, -19, 3.2, 4.4, 6.4], [-29.8, -13.6, 2.4, 3.4, 4.2], [-30, 6.5, 2.2, 5, 3.4], [-29.6, 13.5, 2.8, 3.6, 5.2], [-30, 21, 2.2, 5.6, 2.6],
+  [29.4, -18.5, 3.2, 5, 5.4], [29.8, -12, 2.4, 3.6, 3.2], [29.9, -1, 2.2, 5.2, 4.6], [29.5, 8.5, 3, 4, 6], [30, 17.5, 2.2, 6, 3],
+  [-12.5, -22.4, 3.4, 2, 3.4], [12.5, -22.4, 3.4, 2, 4.4]
+]
 
-/** Carrello portattrezzi rosso su ruote. */
-function toolCart(x: number, z: number, yaw: number): Solid[] {
-  const solids: Solid[] = [box([0.7, 0.95, 1.1], [x, 0.62, z], RED, [0, yaw, 0])]
-  for (let y = 0.35; y < 1.05; y += 0.18) solids.push(box([0.72, 0.015, 1.0], [x, y, z], '#3c1a16', [0, yaw, 0]))
-  for (const dx of [-0.28, 0.28]) {
-    for (const dz of [-0.45, 0.45]) {
-      const px = x + dx * Math.cos(yaw) + dz * Math.sin(yaw)
-      const pz = z - dx * Math.sin(yaw) + dz * Math.cos(yaw)
-      solids.push(cylinder(0.07, 0.05, [px, 0.07, pz], RUBBER, 8, [0, yaw, Math.PI / 2]))
+/** Corpi degli edifici e le loro file di finestre accese, una ogni tre piani. */
+function indoorBlocks(): { bodies: Solid[]; windows: Solid[] } {
+  const random = seeded(77)
+  const bodies: Solid[] = []
+  const windows: Solid[] = []
+  for (const [x, z, w, d, h] of BLOCKS) {
+    bodies.push(box([w, h, d], [x, h / 2, z], '#4e555a'), box([w * 0.5, 0.35, d * 0.4], [x, h + 0.17, z], '#33393d'))
+    for (let y = 0.22; y < h - 0.1; y += 0.2) {
+      for (const [length, alongX] of [[w, true], [d, false]] as const) {
+        for (let t = -length / 2 + 0.16; t < length / 2 - 0.1; t += 0.26) {
+          if (random() < 0.42) continue
+          const tone = random() < 0.75 ? '#e8c88c' : '#a9c4cf'
+          const facing = alongX ? 1 : -Math.sign(x)
+          windows.push(box(alongX ? [0.17, 0.05, 0.01] : [0.01, 0.05, 0.17], alongX ? [x + t, y, z + (d / 2) * facing] : [x + (w / 2) * facing, y, z + t], tone))
+        }
+      }
     }
   }
-  return solids
-}
-
-/** Muletto parcheggiato: telaio, contrappeso, montante, forche, tettuccio e ruote. */
-function forklift(x: number, z: number, yaw: number): Solid[] {
-  const c = Math.cos(yaw)
-  const s = Math.sin(yaw)
-  const at = (lx: number, ly: number, lz: number): Vec3 => [x + lx * c + lz * s, ly, z - lx * s + lz * c]
-  const r: Vec3 = [0, yaw, 0]
-  const solids: Solid[] = [
-    box([1.2, 0.9, 2.2], at(0, 0.75, 0), CRANE, r),
-    box([1.2, 0.6, 0.5], at(0, 1.1, -1.0), '#3a3c3d', r),
-    box([0.5, 0.5, 0.5], at(0, 1.45, -0.1), RUBBER, r),
-    box([0.08, 2.6, 0.08], at(-0.5, 2.6, -0.3), STEEL_DARK, r),
-    box([0.08, 2.6, 0.08], at(0.5, 2.6, -0.3), STEEL_DARK, r),
-    box([0.08, 2.6, 0.08], at(-0.5, 2.6, 0.7), STEEL_DARK, r),
-    box([0.08, 2.6, 0.08], at(0.5, 2.6, 0.7), STEEL_DARK, r),
-    box([1.1, 0.06, 1.1], at(0, 2.2, 0.2), STEEL_DARK, r),
-    box([0.1, 2.8, 0.12], at(-0.38, 1.6, 1.25), STEEL_DARK, r),
-    box([0.1, 2.8, 0.12], at(0.38, 1.6, 1.25), STEEL_DARK, r),
-    box([1.0, 0.4, 0.08], at(0, 0.5, 1.35), STEEL_DARK, r),
-    box([0.12, 0.05, 1.1], at(-0.3, 0.1, 1.9), '#2e3133', r),
-    box([0.12, 0.05, 1.1], at(0.3, 0.1, 1.9), '#2e3133', r)
-  ]
-  for (const lz of [-0.7, 0.75]) {
-    for (const lx of [-0.62, 0.62]) solids.push(cylinder(0.3, 0.22, at(lx, 0.3, lz), RUBBER, 12, [0, yaw, Math.PI / 2]))
-  }
-  return solids
-}
-
-/** Gabbia delle bombole di gas tecnici. */
-function gasCage(x: number, z: number): Solid[] {
-  const solids: Solid[] = [box([1.4, 0.06, 2.2], [x, 0.03, z], STEEL_DARK)]
-  const colors = ['#3e5a3e', '#3e5a3e', '#6e6f6b', '#2f3e52', '#6e6f6b', '#3e5a3e']
-  colors.forEach((color, index) => {
-    const pz = z - 0.85 + (index % 3) * 0.85
-    const px = x + (index < 3 ? -0.3 : 0.3)
-    solids.push(cylinder(0.12, 1.45, [px, 0.78, pz], color, 10))
-    solids.push(cylinder(0.04, 0.12, [px, 1.56, pz], '#8f8a7a', 6))
-  })
-  for (const dz of [-1.1, 1.1]) {
-    for (const dx of [-0.7, 0.7]) solids.push(box([0.05, 1.8, 0.05], [x + dx, 0.9, z + dz], STEEL_DARK))
-  }
-  solids.push(box([1.4, 0.04, 0.04], [x, 1.2, z - 1.1], STEEL_DARK))
-  solids.push(box([1.4, 0.04, 0.04], [x, 1.2, z + 1.1], STEEL_DARK))
-  return solids
-}
-
-/** Compressore d'aria su serbatoio orizzontale. */
-function compressor(x: number, z: number): Solid[] {
-  return [
-    cylinder(0.45, 2.0, [x, 0.65, z], '#5b6063', 16, [Math.PI / 2, 0, 0]),
-    box([0.7, 0.55, 0.9], [x, 1.35, z - 0.3], '#3b4a5a'),
-    cylinder(0.18, 0.5, [x, 1.4, z + 0.5], STEEL_DARK, 10, [0, 0, Math.PI / 2]),
-    box([0.08, 0.2, 0.08], [x, 1.2, z + 0.85], '#9a9a96'),
-    box([0.9, 0.08, 1.4], [x, 0.04, z], STEEL_DARK)
-  ]
-}
-
-/** Cabina di controllo sopraelevata nell'angolo di fondo, con la sua scala. */
-function controlBooth(): Solid[] {
-  const x0 = -HALF_WIDTH + 0.4
-  const x1 = -24.6
-  const z0 = BACK + 0.4
-  const z1 = BACK + 4.0
-  const floor = 4.4
-  const cx = (x0 + x1) / 2
-  const cz = (z0 + z1) / 2
-  const solids: Solid[] = [
-    box([x1 - x0, 0.3, z1 - z0], [cx, floor, cz], STEEL_DARK),
-    box([x1 - x0, 3.0, 0.15], [cx, floor + 1.65, z0], '#5a6166'),
-    box([0.15, 3.0, z1 - z0], [x1, floor + 1.65, cz], '#5a6166'),
-    box([x1 - x0, 0.6, 0.15], [cx, floor + 0.45, z1], '#5a6166'),
-    box([x1 - x0, 0.75, 0.15], [cx, floor + 2.78, z1], '#5a6166'),
-    box([x1 - x0 + 0.3, 0.2, z1 - z0 + 0.3], [cx, floor + 3.25, cz], STEEL_DARK)
-  ]
-  for (let x = x0; x <= x1; x += 1.5) solids.push(box([0.1, 1.1, 0.1], [Math.min(x, x1), floor + 1.3, z1], STEEL_DARK))
-  for (const x of [x0 + 0.3, x1 - 0.3]) {
-    for (const z of [z0 + 0.3, z1 - 0.3]) solids.push(box([0.25, floor, 0.25], [x, floor / 2, z], STEEL))
-  }
-  // Scala con pianerottolo e corrimano.
-  const steps = 16
-  const sx = x1 + 0.9
-  for (let k = 0; k < steps; k += 1) {
-    const y = floor - (k + 1) * (floor / steps) + 0.1
-    solids.push(box([1.1, 0.05, 0.3], [sx, y, z1 + 0.15 + k * 0.32], STEEL_DARK))
-  }
-  for (const dx of [-0.58, 0.58]) {
-    solids.push(rod([sx + dx, floor + 1.0, z1], [sx + dx, 1.0, z1 + steps * 0.32], 0.03, SAFETY, 5))
-    solids.push(rod([sx + dx, floor, z1], [sx + dx, 0, z1 + steps * 0.32], 0.05, STEEL_DARK, 5))
-  }
-  return solids
-}
-
-/** Container officina nell'angolo di fondo a destra. */
-function workshopContainer(): Solid[] {
-  const x = HALF_WIDTH - 4
-  const z = BACK + 1.5
-  const solids: Solid[] = [box([6.06, 2.6, 2.44], [x, 1.3, z], '#4a5a62')]
-  for (let dx = -2.9; dx <= 2.9; dx += 0.29) solids.push(box([0.08, 2.4, 0.04], [x + dx, 1.3, z + 1.24], '#3e4c53'))
-  for (const dx of [-3.0, 3.0]) {
-    for (const y of [0.05, 2.55]) solids.push(box([0.15, 0.15, 2.5], [x + dx, y, z], STEEL_DARK))
-  }
-  solids.push(box([1.0, 2.1, 0.05], [x - 1.5, 1.1, z + 1.27], '#38464d'))
-  return solids
-}
-
-function crateStack(x: number, z: number, yaw: number, color: string): Solid[] {
-  return [
-    box([2.4, 0.14, 1.4], [x, 0.07, z], WOOD, [0, yaw, 0]),
-    box([1.15, 1.0, 1.3], [x - 0.6 * Math.cos(yaw), 0.64, z + 0.6 * Math.sin(yaw)], color, [0, yaw, 0]),
-    box([1.15, 1.0, 1.3], [x + 0.6 * Math.cos(yaw), 0.64, z - 0.6 * Math.sin(yaw)], color, [0, yaw, 0]),
-    box([1.1, 0.85, 1.25], [x - 0.15, 1.57, z], color, [0, yaw + 0.1, 0])
-  ]
-}
-
-function drums(x: number, z: number, colors: string[]): Solid[] {
-  return colors.map((color, index) => cylinder(0.29, 0.9, [x + (index % 2) * 0.62, 0.45, z + Math.floor(index / 2) * 0.62], color, 14))
+  return { bodies, windows }
 }
 
 function buildFurniture(): Solid[] {
-  const solids: Solid[] = [...serviceTower(-16.5, -19), ...serviceTower(16.5, -19), ...bridgeCrane()]
-
-  // Lato sinistro: cabina, scaffalature, banchi, bombole.
-  solids.push(...controlBooth())
-  solids.push(...palletRack(-1, -17.5, 5, 3))
-  solids.push(...workbench(-1, 2))
-  solids.push(...workbench(-1, 5.2))
-  solids.push(...toolCart(-29.4, 7.6, 0.3))
-  solids.push(...gasCage(-30.6, 11))
-  solids.push(...drums(-30.8, 14.2, ['#2f4054', '#2f4054', '#6b2b22', '#2f4054']))
-  solids.push(...crateStack(-29.6, 18.5, Math.PI / 2, OLIVE))
-  solids.push(...extinguisher(-HALF_WIDTH + 0.05, -1, 'x', 1))
-  solids.push(...extinguisher(-HALF_WIDTH + 0.05, 16, 'x', 1))
-
-  // Lato destro: container, scaffalature, banchi, compressore, muletto.
-  solids.push(...workshopContainer())
-  solids.push(...palletRack(1, -19.5, 5, 9))
-  solids.push(...workbench(1, -2.5))
-  solids.push(...toolCart(29.2, 0.6, -0.4))
-  solids.push(...compressor(30.6, 3.5))
-  solids.push(...forklift(26.8, 9.5, -Math.PI / 2 + 0.35))
-  solids.push(...drums(30.2, 13, ['#6b2b22', '#2f4054', '#2f4054']))
-  solids.push(...crateStack(29.6, 17.5, Math.PI / 2, '#55595a'))
-  solids.push(...extinguisher(HALF_WIDTH - 0.05, -6, 'x', -1))
-  solids.push(...extinguisher(HALF_WIDTH - 0.05, 12, 'x', -1))
-
-  // Accanto al portone: bobine di cavo e casse in attesa di essere caricate.
-  solids.push(cylinder(0.75, 0.7, [-11.8, 0.75, BACK + 2.2], WOOD, 18, [0, 0, Math.PI / 2]))
-  solids.push(cylinder(0.55, 0.72, [-11.8, 0.75, BACK + 2.2], RUBBER, 18, [0, 0, Math.PI / 2]))
-  solids.push(...crateStack(11.6, BACK + 2.4, 0.08, OLIVE))
-  solids.push(...drums(25.5, BACK + 4.6, ['#2f4054', '#6b2b22']))
-  return solids
+  return [
+    ...serviceTower(-16.5, -19),
+    ...serviceTower(16.5, -19),
+    ...bridgeCrane(),
+    ...indoorBlocks().bodies,
+    ...containerYard(-1, -8, 3, 3),
+    ...containerYard(-1, 16, 18, 8),
+    ...containerYard(1, -9.5, -4, 9),
+    ...containerYard(1, 2, 6, 12),
+    ...containerYard(1, 11, 14, 15)
+  ]
 }
 
 /* -------------------------------------------------------------------------- */
@@ -607,7 +377,7 @@ function buildFurniture(): Solid[] {
 /* -------------------------------------------------------------------------- */
 
 const PAINT_Y = 0.012
-const LINE = 0.14
+const LINE = 0.05
 /** Fascia libera attorno alla piattaforma, prima della segnaletica. */
 const BOX_MARGIN = 1.3
 /** Passo delle tacche di distanza lungo la corsia di tiro, metri. */
@@ -645,8 +415,8 @@ function buildPaint(): Solid[] {
 
   // Corsia di transito davanti al poligono.
   for (const z of [TRANSIT_NEAR, TRANSIT_FAR]) solids.push(floorPatch([HALF_WIDTH * 2 - 5, LINE * 1.4], [0, PAINT_Y, z], SAFETY))
-  for (let x = -HALF_WIDTH + 5; x < HALF_WIDTH - 4; x += 5) {
-    solids.push(floorPatch([2.4, LINE], [x, PAINT_Y, (TRANSIT_NEAR + TRANSIT_FAR) / 2], WHITE))
+  for (let x = -HALF_WIDTH + 5; x < HALF_WIDTH - 4; x += 1.6) {
+    solids.push(floorPatch([0.8, LINE], [x, PAINT_Y, (TRANSIT_NEAR + TRANSIT_FAR) / 2], WHITE))
   }
   // Camminamenti lungo le scaffalature.
   for (const side of [-1, 1]) {
@@ -689,7 +459,7 @@ function Cladding({ width, height, position, rotation, side }: { width: number; 
   const texture = useMemo(() => {
     const source = getCladdingTexture()
     const copy = source.clone()
-    copy.repeat.set(width / 4, height / 8)
+    copy.repeat.set(width / 1.4, height / 2.8)
     copy.needsUpdate = true
     return copy
   }, [width, height])
@@ -740,7 +510,7 @@ export function HangarEnvironment() {
   const weathering = getWeatheringTexture()
   const floor = useMemo(() => {
     const surface = getFloorSurface()
-    surface.map.repeat.set((HALF_WIDTH * 2) / 12, DEPTH / 12)
+    surface.map.repeat.set((HALF_WIDTH * 2) / 4, DEPTH / 4)
     return surface
   }, [])
   const wallHeight = HEIGHT - 1.2

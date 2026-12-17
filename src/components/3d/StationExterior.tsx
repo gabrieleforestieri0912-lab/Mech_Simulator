@@ -448,7 +448,7 @@ export function StationExterior() {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const sky = useRef<THREE.Mesh>(null)
   const radar = useRef<THREE.Group>(null)
-  const beacon = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ff3b2f', toneMapped: false }), [])
+  const beacon = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ff3b2f', fog: false, toneMapped: false }), [])
   const weathering = getWeatheringTexture()
 
   const geometry = useMemo(
@@ -511,13 +511,13 @@ export function StationExterior() {
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, -80]} renderOrder={OUTSIDE}>
         <planeGeometry args={[1400, 1400]} />
-        <meshBasicMaterial map={ground.map} color={ground.color} />
+        <meshBasicMaterial fog={false} map={ground.map} color={ground.color} />
       </mesh>
       <mesh geometry={paint} renderOrder={OUTSIDE}>
-        <meshBasicMaterial vertexColors polygonOffset polygonOffsetFactor={-1} />
+        <meshBasicMaterial fog={false} vertexColors polygonOffset polygonOffsetFactor={-1} />
       </mesh>
       <mesh geometry={geometry} renderOrder={OUTSIDE}>
-        <meshBasicMaterial vertexColors map={weathering} />
+        <meshBasicMaterial fog={false} vertexColors map={weathering} />
       </mesh>
       <mesh geometry={far} renderOrder={OUTSIDE}>
         <meshBasicMaterial vertexColors fog={false} />
@@ -526,7 +526,7 @@ export function StationExterior() {
       <group ref={radar} position={[TOWER[0] - 2, 58.4, TOWER[2] + 1]}>
         <mesh position={[0, 0, 0]}>
           <boxGeometry args={[7, 1.6, 0.4]} />
-          <meshBasicMaterial color={new THREE.Color(PANEL).multiply(outdoorLight(new THREE.Vector3(0, 0, 1), new THREE.Color()))} />
+          <meshBasicMaterial fog={false} color={new THREE.Color(PANEL).multiply(outdoorLight(new THREE.Vector3(0, 0, 1), new THREE.Color()))} />
         </mesh>
       </group>
       {beacons.map((position, index) => (

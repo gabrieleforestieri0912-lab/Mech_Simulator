@@ -36,7 +36,7 @@ const CHAMFER = 0.02
 /** Quanto si schiarisce uno spigolo consumato: da vernice quasi intatta a metallo a vista. */
 const EDGE_WEAR: [number, number] = [1.05, 1.9]
 /** Fascia attorno allo spigolo in cui la vernice cede a scaglie, metri. */
-const WEAR_BAND = 0.07
+const WEAR_BAND = 0.045
 
 /** Valore 0-1 ripetibile per un punto: l'usura cambia lungo lo spigolo ma è sempre la stessa. */
 function grain(x: number, y: number, z: number): number {

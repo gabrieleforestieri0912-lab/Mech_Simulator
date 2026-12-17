@@ -83,6 +83,19 @@ export function HangarScene() {
   )
 }
 
+/** In un capannone di quattro chilometri l'aria si vede: velo di polvere fra un mech e la parete. */
+function HangarAir() {
+  const scene = useThree((state) => state.scene)
+  // In un effetto, come il cielo della missione: così chi esce ripulisce prima che l'altro entri.
+  useEffect(() => {
+    scene.fog = new THREE.Fog('#414950', 24, 165)
+    return () => {
+      scene.fog = null
+    }
+  }, [scene])
+  return <color attach="background" args={[BACKGROUND]} />
+}
+
 function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; highQuality: boolean }) {
   // Solo ciò che cambia la composizione della scena: lo stato del bersaglio,
   // che cambia a ogni colpo, qui non deve far ridisegnare nulla.
@@ -93,7 +106,7 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
     <>
       {/* In missione il cielo fisico fa da sfondo, da mappa d'ambiente e da foschia. */}
       {testing ? <FieldBackdrop bayId={activeBay} /> : null}
-      {testing ? <MissionSky /> : <color attach="background" args={[BACKGROUND]} />}
+      {testing ? <MissionSky /> : <HangarAir />}
 
       <HangarLighting live={testing} outdoor={testing} />
 

@@ -25,7 +25,7 @@ export interface MaterialInfo {
 
 export const MATERIALS: Record<MaterialId, MaterialInfo> = {
   steel: { id: 'steel', name: 'Acciaio strutturale', short: 'Acciaio', unit: 't', price: 1800, description: 'Lamiere e profilati in acciaio ad alta resistenza, a tonnellate' },
-  titanium: { id: 'titanium', name: 'Leghe di titanio', short: 'Titanio', unit: 'kg', price: 42, description: 'Forgiati e piastre in Ti-6Al-4V, a chilogrammi' },
+  titanium: { id: 'titanium', name: 'Leghe di titanio', short: 'Titanio', unit: 't', price: 42, description: 'Forgiati e piastre in Ti-6Al-4V, a tonnellate' },
   electronics: { id: 'electronics', name: 'Elettronica', short: 'Elettronica', unit: 'moduli', price: 2600, description: 'Schede di controllo, sensori e cablaggi, a moduli' },
   actuators: { id: 'actuators', name: 'Attuatori', short: 'Attuatori', unit: 'pz', price: 5200, description: 'Servomotori e cilindri elettroidraulici, a pezzi' },
   cells: { id: 'cells', name: 'Celle energetiche', short: 'Celle', unit: 'pz', price: 3900, description: 'Accumulatori e celle di potenza, a pezzi' }
@@ -174,7 +174,8 @@ export function buildPlan(loadout: Loadout): BuildPlan {
 }
 
 export function formatMaterial(id: MaterialId, amount: number): string {
-  if (id === 'steel') return `${amount.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t`
-  if (id === 'titanium') return `${Math.round(amount).toLocaleString('it-IT')} kg`
+  // Le quantità sono quelle del modello, mille volte più piccole: acciaio in migliaia di tonnellate, titanio in tonnellate.
+  if (id === 'steel') return `${Math.round(amount * 1000).toLocaleString('it-IT')} t`
+  if (id === 'titanium') return `${Math.round(amount).toLocaleString('it-IT')} t`
   return `${Math.round(amount).toLocaleString('it-IT')} ${MATERIALS[id].unit}`
 }

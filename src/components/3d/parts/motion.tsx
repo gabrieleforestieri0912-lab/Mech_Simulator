@@ -42,10 +42,10 @@ export function useWhip(ref: RefObject<THREE.Object3D>): void {
 }
 
 /**
- * Molla del busto sulla ralla. Trenta tonnellate su un cuscinetto: circa 1 Hz, smorzata
+ * Molla del busto sulla ralla. Migliaia di tonnellate su un cuscinetto: due battute ogni tre secondi, smorzata
  * a meno di metà del critico, quindi parte dopo il bacino, lo supera e si assesta.
  */
-const TORSO = { stiffness: 38, damping: 4.8, leanGain: 0.011, leanLimit: 0.05 }
+const TORSO = { stiffness: 18, damping: 3.2, leanGain: 0.006, leanLimit: 0.05 }
 
 export interface TorsoInertia {
   /** Ritardo del busto rispetto al bacino, radianti. */

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { Vec3 } from '@/types/mecha'
-import { getMarkingSheet, type Marking } from '@/lib/textures'
+import { PORTHOLE_TILE, getMarkingSheet, type Marking } from '@/lib/textures'
 
 interface BoltProps {
   position: Vec3
@@ -63,6 +63,21 @@ export function Decal({ mark, position, facing, width, material }: { mark: Marki
     const uv = geometry.attributes.uv
     for (let i = 0; i < uv.count; i += 1) uv.setXY(i, u + uv.getX(i) * w, v + uv.getY(i) * h)
     decalCache.set(key, geometry)
+  }
+  return <mesh geometry={geometry} position={position} rotation={FACING[facing]} material={material} castShadow={false} />
+}
+
+const portholeCache = new Map<string, THREE.BufferGeometry>()
+
+/** Fascia di oblò: la grandezza di una finestra resta la stessa, qualunque sia la fascia. */
+export function Portholes({ position, facing, size, material }: { position: Vec3; facing: keyof typeof FACING; size: [number, number]; material: THREE.Material }) {
+  const key = size.map((value) => value.toFixed(3)).join(':')
+  let geometry = portholeCache.get(key)
+  if (!geometry) {
+    geometry = new THREE.PlaneGeometry(size[0], size[1])
+    const uv = geometry.attributes.uv
+    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, (uv.getX(i) * size[0]) / PORTHOLE_TILE, (uv.getY(i) * size[1]) / PORTHOLE_TILE)
+    portholeCache.set(key, geometry)
   }
   return <mesh geometry={geometry} position={position} rotation={FACING[facing]} material={material} castShadow={false} />
 }

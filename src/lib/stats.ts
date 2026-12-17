@@ -1,5 +1,6 @@
 import { ALL_MOUNTS, MOUNT_LABELS, resolveLoadout } from '@/data/partsCatalog'
 import { formatDecimal } from '@/lib/format'
+import { formatLength } from '@/lib/scale'
 import { cycleMomentum } from '@/sim/ballistics'
 import { buildMassModel, pitchInertiaAbout, summarizeMass } from '@/sim/massModel'
 import { computeMechRig, powerBudget, type MechRig } from '@/sim/rig'
@@ -131,20 +132,20 @@ export function computeBuildStats(loadout: Loadout): BuildStats {
     warnings.push({
       id: 'power-deficit',
       severity: 'critical',
-      message: `Deficit di ${formatDecimal(Math.abs(powerBalance))} MW, gambe sottoalimentate`
+      message: `Deficit di ${formatDecimal(Math.abs(powerBalance))} GW, gambe sottoalimentate`
     })
   }
   if (tipAngle < MIN_SAFE_TIP_ANGLE) {
     warnings.push({
       id: 'balance',
       severity: 'critical',
-      message: `Baricentro al limite dell'appoggio (X ${formatDecimal(com[0], 2)} m, Z ${formatDecimal(com[2], 2)} m), ribaltamento a ${tipAngle.toFixed(0)}°`
+      message: `Baricentro al limite dell'appoggio (X ${formatLength(com[0])}, Z ${formatLength(com[2])}), ribaltamento a ${tipAngle.toFixed(0)}°`
     })
   } else if (balance < 72) {
     warnings.push({
       id: 'balance-warn',
       severity: 'warning',
-      message: `Baricentro decentrato (X ${formatDecimal(com[0], 2)} m, Z ${formatDecimal(com[2], 2)} m)`
+      message: `Baricentro decentrato (X ${formatLength(com[0])}, Z ${formatLength(com[2])})`
     })
   }
   if (!arms) {
@@ -158,7 +159,7 @@ export function computeBuildStats(loadout: Loadout): BuildStats {
     warnings.push({
       id: 'recoil',
       severity: recoilTipRatio > RECOIL_DANGER_RATIO ? 'critical' : 'warning',
-      message: `Rinculo di ${formatDecimal(totalRecoil / 1000)} kN·s, il ${Math.round(recoilTipRatio * 100)}% dell'impulso che ribalta il telaio`
+      message: `Rinculo di ${formatDecimal(totalRecoil / 1000)} MN·s, il ${Math.round(recoilTipRatio * 100)}% dell'impulso che ribalta il telaio`
     })
   }
   if (weapons.length === 0) {

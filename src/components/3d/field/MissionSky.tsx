@@ -100,7 +100,7 @@ export function MissionSky() {
     // Sole pieno: il diaframma si chiude, come farebbe un operatore uscendo dal capannone.
     const exposure = gl.toneMappingExposure
     gl.toneMappingExposure = 0.86
-    scene.fog = new THREE.Fog(air.horizon, 150, 820)
+    scene.fog = new THREE.Fog(air.horizon, 60, 620)
 
     return () => {
       gl.toneMappingExposure = exposure

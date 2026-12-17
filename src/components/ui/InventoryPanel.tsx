@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { getBayLayout } from '@/data/bays'
 import { ALL_MOUNTS, CATEGORY_META, MOUNT_LABELS, getMountAvailability, partsFor } from '@/data/partsCatalog'
-import { formatDecimal, formatKg, formatMW, formatNumber, titleCase } from '@/lib/format'
+import { formatDecimal, formatNumber, formatPower, formatTons, titleCase } from '@/lib/format'
+import { formatLength } from '@/lib/scale'
 import { LABOR_RATE, productionMinutes } from '@/lib/economy'
 import { laborHours } from '@/lib/production'
 import { formatSimSpan, partCanBeProduced, useCompanyStore } from '@/store/useCompanyStore'
@@ -143,8 +144,8 @@ export function InventoryPanel() {
               </div>
 
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
-                <Figure label="Peso" value={formatKg(part.weight)} />
-                <Figure label="Potenza" value={formatMW(part.power)} />
+                <Figure label="Peso" value={formatTons(part.weight)} />
+                <Figure label="Potenza" value={formatPower(part.power)} />
                 <Figure label="Corazza" value={formatNumber(part.armor)} />
                 <Figure label={fourth.label} value={fourth.value} />
               </dl>
@@ -219,7 +220,7 @@ function keyFigure(part: Part): { label: string; value: string } {
     case 'weapon':
       return { label: 'Danno', value: formatNumber(part.damage) }
     case 'legs':
-      return { label: 'Carico max', value: `${formatDecimal(part.maxLoad / 1000)} t` }
+      return { label: 'Carico max', value: formatTons(part.maxLoad) }
     case 'reactor':
       return { label: 'Calore', value: `${formatNumber(part.heat)} °C` }
     case 'chassis':
@@ -227,7 +228,7 @@ function keyFigure(part: Part): { label: string; value: string } {
     case 'arms':
       return { label: 'Assorbimento', value: `${Math.round(part.recoilAbsorb * 100)}%` }
     case 'electronics':
-      return { label: 'Radar', value: `${formatNumber(part.sensorRange)} m` }
+      return { label: 'Radar', value: formatLength(part.sensorRange) }
   }
 }
 
@@ -235,13 +236,13 @@ function detailLine(part: Part): string {
   const cost = `${formatNumber(part.cost)} cr`
   switch (part.category) {
     case 'weapon':
-      return `${WEAPON_CLASS_LABEL[part.weaponClass]} · ${formatDecimal(part.rateOfFire)}/s · ${formatNumber(part.range)} m · ${cost}`
+      return `${WEAPON_CLASS_LABEL[part.weaponClass]} · ${formatDecimal(part.rateOfFire)}/s · ${formatLength(part.range)} · ${cost}`
     case 'legs':
-      return `${LEG_TYPE_LABEL[part.legType]} · anca ${formatDecimal(part.hipHeight, 2)} m · ${cost}`
+      return `${LEG_TYPE_LABEL[part.legType]} · anca ${formatLength(part.hipHeight)} · ${cost}`
     case 'chassis':
       return `${titleCase(part.style)} · ${cost}`
     case 'arms':
-      return `${ARM_STYLE_LABEL[part.style]} · ${formatDecimal(part.length, 2)} m · ${cost}`
+      return `${ARM_STYLE_LABEL[part.style]} · ${formatLength(part.length)} · ${cost}`
     case 'reactor':
       return `avvio ${formatDecimal(part.spinUp)} s · ${cost}`
     case 'electronics':

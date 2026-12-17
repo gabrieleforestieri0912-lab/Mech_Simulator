@@ -10,6 +10,7 @@ import { CompanyPanel } from './components/ui/CompanyPanel'
 import { ThumbnailStudio } from './components/thumbs/ThumbnailStudio'
 import { EmptyBayCard } from './components/ui/EmptyBayCard'
 import { FieldHud } from './components/ui/FieldHud'
+import { MissionDebrief } from './components/ui/MissionDebrief'
 import { MechDossier } from './components/ui/MechDossier'
 import { ResourceBar, useCompanyClock } from './components/ui/ResourceBar'
 import { OptionsPanel, useStartupBackup } from './components/ui/OptionsPanel'
@@ -49,6 +50,7 @@ function useKeyboardShortcuts() {
         if (options.open) options.setOpen(false)
         else if (store.helpOpen) store.toggleHelp()
         else if (store.dossierOpen) store.toggleDossier()
+        else if (useCompanyStore.getState().debrief !== null) useCompanyStore.getState().closeDebrief()
         else if (useCompanyStore.getState().view) useCompanyStore.getState().setView(null)
         else if (store.toast) store.dismissToast()
         return
@@ -235,6 +237,7 @@ export function App() {
       <MechDossier />
       {testing ? null : <ViewportHud />}
       <Toast />
+      <MissionDebrief />
       <HelpOverlay />
       <OptionsPanel />
       <ThumbnailStudio />

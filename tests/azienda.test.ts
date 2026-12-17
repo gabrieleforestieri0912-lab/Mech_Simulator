@@ -19,12 +19,13 @@ async function main(): Promise<void> {
   const { field } = await import('@/field/fieldState')
   const { applySave, parseSave, snapshot } = await import('@/lib/saves')
   const { buildFieldLayout } = await import('@/field/fieldMap')
+  const { accuracy, careerOf } = await import('@/lib/missionLog')
   const { pickObjectives } = await import('@/field/missions')
   const { spawnEnemies } = await import('@/components/3d/field/enemyRoster')
 
   const bay = (id: BayId) => hangar.getState().bays[id - 1]
   const eject = (bayId: BayId) =>
-    missionBus.emit({ bayId, result: 'ejected', mode: 'range', difficulty: 'normal', zones: { core: 1, tank: 1, legs: 0.1, arms: 1, structure: 1 }, integrity: 0.1, weaponHealth: { leftShoulder: 0 }, kills: 0, targetsDown: 0, duration: 9 })
+    missionBus.emit({ bayId, result: 'ejected', mode: 'range', map: 'district', difficulty: 'normal', zones: { core: 1, tank: 1, legs: 0.1, arms: 1, structure: 1 }, integrity: 0.1, weaponHealth: { leftShoulder: 0 }, kills: 0, targetsDown: 0, duration: 9, stats: { shots: 8, hits: 2, damageDealt: 10.123, damageTaken: 5, distance: 3, topSpeed: 1, buildings: 0, repairs: 0, smoke: 0 } })
   const skip = (times: number) => {
     for (let k = 0; k < times; k += 1) company.getState().skipToNextEvent()
   }
@@ -131,7 +132,31 @@ async function main(): Promise<void> {
     assert.throws(() => parseSave('non json'))
   })
   for (const map of ['district', 'industrial'] as const) {
-    check(`mappa ${map}: partenze libere e tre obiettivi distinti`, () => {
+    check('lo storico delle missioni si salva, si ricarica e ha un tetto', () => {
+    eject(2)
+    const [log] = company.getState().missions
+    assert.equal(log.callsign, bay(2).loadout.callsign)
+    assert.equal(log.stats.damageDealt, 10.12)
+    assert.equal(accuracy(log.stats), 0.25)
+    assert.equal(accuracy({ shots: 0, hits: 0 }), null)
+    assert.equal(company.getState().debrief, log.id)
+    const file = parseSave(JSON.stringify(snapshot('prova')))
+    assert.ok(!('debrief' in JSON.parse(file.company).state), 'il rapporto aperto non si salva')
+    company.setState({ missions: [], debrief: null })
+    applySave(file)
+    assert.equal(company.getState().missions.length, 1)
+    assert.equal(careerOf(company.getState().missions).shots, 8)
+    // Un salvataggio di prima, senza storico, si apre lo stesso.
+    const old = JSON.parse(file.company)
+    delete old.state.missions
+    applySave({ ...file, company: JSON.stringify(old) })
+    assert.ok(Array.isArray(company.getState().missions))
+    company.setState({ missions: Array.from({ length: 200 }, (_, id) => ({ ...log, id })) })
+    eject(3)
+    assert.equal(company.getState().missions.length, 200)
+  })
+
+  check(`mappa ${map}: partenze libere e tre obiettivi distinti`, () => {
       const layout = buildFieldLayout(map)
       const inside = ([x, z]: [number, number]) => layout.footprints.some((print) => Math.abs(x - print.x) < print.w / 2 + 2 && Math.abs(z - print.z) < print.d / 2 + 2)
       assert.ok(![[0, 0] as [number, number], ...layout.spawns].some(inside))

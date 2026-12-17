@@ -111,7 +111,7 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'III',
     description:
-      'Bipede pesante con attuatori idraulici gemelli e piedi ad alta aderenza. Il punto di riferimento per carichi fino a 26 tonnellate.',
+      'Bipede pesante con attuatori idraulici gemelli e piedi ad alta aderenza. Il punto di riferimento per carichi fino a 26.000 tonnellate.',
     weight: 4200,
     power: -1.8,
     armor: 1800,
@@ -149,7 +149,7 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'IV',
     description:
-      'Bipede da assedio con piedi larghi a quattro artigli e doppi ammortizzatori. Regge 36 tonnellate su due gambe, con un appoggio da piattaforma.',
+      'Bipede da assedio con piedi larghi a quattro artigli e doppi ammortizzatori. Regge 36.000 tonnellate su due gambe, con un appoggio da piattaforma.',
     weight: 6400,
     power: -2.6,
     armor: 2500,
@@ -483,7 +483,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     category: 'reactor',
     tier: 'III',
     description:
-      'Reattore a fusione compatta da 12 MW. Affidabile, schermato e con riserva di picco per armamenti pesanti. Il cuore della linea Aegis.',
+      'Reattore a fusione compatta da 12 GW. Affidabile, schermato e con riserva di picco per armamenti pesanti. Il cuore della linea Aegis.',
     weight: 2100,
     power: 12,
     armor: 500,
@@ -499,7 +499,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     category: 'reactor',
     tier: 'II',
     description:
-      'Reattore criogenico leggero da 7 MW. Bassa segnatura termica e peso minimo, ma margine energetico limitato per carichi pesanti.',
+      'Reattore criogenico leggero da 7 GW. Bassa segnatura termica e peso minimo, ma margine energetico limitato per carichi pesanti.',
     weight: 1200,
     power: 7,
     armor: 300,
@@ -515,7 +515,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     category: 'reactor',
     tier: 'IV',
     description:
-      'Annullamento materia-antimateria da 20 MW. Energia quasi illimitata, ma massa elevata, calore estremo e contenimento critico.',
+      'Annullamento materia-antimateria da 20 GW. Energia quasi illimitata, ma massa elevata, calore estremo e contenimento critico.',
     weight: 3200,
     power: 20,
     armor: 600,
@@ -531,7 +531,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     category: 'reactor',
     tier: 'II',
     description:
-      'Cella a idrogeno da 9 MW per pattugliamenti prolungati. Bassa manutenzione, avvio rapido, prestazioni di picco moderate.',
+      'Cella a idrogeno da 9 GW per pattugliamenti prolungati. Bassa manutenzione, avvio rapido, prestazioni di picco moderate.',
     weight: 1600,
     power: 9,
     armor: 380,
@@ -574,7 +574,7 @@ const TITAN_CHASSIS: ChassisPart[] = [
     tier: 'III',
     mechClass: 'titan',
     description:
-      'Scafo Titan più stretto e slanciato. Sei tonnellate in meno della Citadel a prezzo di un quinto della corazza: lascia margine per armi più pesanti.',
+      'Scafo Titan più stretto e slanciato. Seimila tonnellate in meno della Citadel a prezzo di un quinto della corazza: lascia margine per armi più pesanti.',
     weight: 28000,
     power: -4.6,
     armor: 11500,
@@ -594,7 +594,7 @@ const TITAN_LEGS: LegsPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Bipede Titan con doppio attuatore per coscia e piede a quattro artigli. Regge 115 tonnellate; l\'appoggio largo compensa il baricentro alto.',
+      'Bipede Titan con doppio attuatore per coscia e piede a quattro artigli. Regge 115.000 tonnellate; l\'appoggio largo compensa il baricentro alto.',
     weight: 19500,
     power: -6.8,
     armor: 7200,
@@ -614,7 +614,7 @@ const TITAN_LEGS: LegsPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Bipede Titan a passo corto, più basso e più largo del Colossus: regge 140 tonnellate e non si sbilancia nemmeno sotto la propria raffica.',
+      'Bipede Titan a passo corto, più basso e più largo del Colossus: regge 140.000 tonnellate e non si sbilancia nemmeno sotto la propria raffica.',
     weight: 26000,
     power: -8.0,
     armor: 9400,
@@ -674,7 +674,7 @@ const TITAN_WEAPONS: WeaponPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Cannone a rotaia da assedio. Un dardo da 24 kg a 2500 m/s: 60 kN·s di rinculo per colpo, quanto otto railgun standard.',
+      'Cannone a rotaia da assedio. Un dardo da 24 tonnellate: 60 MN·s di rinculo per colpo, quanto otto railgun standard.',
     weight: 7800,
     power: -9.5,
     armor: 1200,
@@ -699,7 +699,7 @@ const TITAN_WEAPONS: WeaponPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Obice a canna corta. Granata da 260 kg in tiro curvo: danno ad area enorme, un colpo ogni sette secondi.',
+      'Obice a canna corta. Granata da 260 tonnellate in tiro curvo: danno ad area enorme, un colpo ogni sette secondi.',
     weight: 9400,
     power: -3.8,
     armor: 1800,
@@ -774,7 +774,7 @@ const TITAN_WEAPONS: WeaponPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Fascio a stato solido da 14 MW. Nessun rinculo e precisione assoluta: il limite è solo quanta potenza avanza al reattore.',
+      'Fascio a stato solido da 14 GW. Nessun rinculo e precisione assoluta: il limite è solo quanta potenza avanza al reattore.',
     weight: 4600,
     power: -14,
     armor: 700,
@@ -799,7 +799,7 @@ const TITAN_WEAPONS: WeaponPart[] = [
     tier: 'III',
     mechClass: 'titan',
     description:
-      'Lama termica lunga sei metri. Non spara: il servo di spalla esegue il fendente e lo scafo ne subisce tutta la reazione.',
+      'Lama termica lunga trecento metri. Non spara: il servo di spalla esegue il fendente e lo scafo ne subisce tutta la reazione.',
     weight: 3900,
     power: -2.4,
     armor: 1600,
@@ -827,7 +827,7 @@ const TITAN_REACTORS: ReactorPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Doppio nucleo a fusione da 62 MW. Alimenta qualunque configurazione Titan, comprese le armi a fascio, al prezzo di dodici tonnellate sulla schiena.',
+      'Doppio nucleo a fusione da 62 GW. Alimenta qualunque configurazione Titan, comprese le armi a fascio, al prezzo di dodicimila tonnellate sulla schiena.',
     weight: 12000,
     power: 62,
     armor: 2200,
@@ -844,7 +844,7 @@ const TITAN_REACTORS: ReactorPart[] = [
     tier: 'III',
     mechClass: 'titan',
     description:
-      'Pila a fissione da 44 MW. Quattro tonnellate più leggera della Sunforge: basta per le armi balistiche, non per un fascio più un railgun.',
+      'Pila a fissione da 44 GW. Quattromila tonnellate più leggera della Sunforge: basta per le armi balistiche, non per un fascio più un railgun.',
     weight: 8000,
     power: 44,
     armor: 1900,
@@ -893,7 +893,7 @@ export const ELECTRONICS_PARTS: ElectronicsPart[] = [
     tier: 'II',
     style: 'dome',
     description:
-      'Radar a scansione in una cupola dorsale: scopre un mech a quasi trecento metri, anche dietro i palazzi. Telemetro e stabilizzatore di classe media.',
+      'Radar a scansione in una cupola dorsale: scopre un mech a quasi quindici chilometri, anche dietro i palazzi. Telemetro e stabilizzatore di classe media.',
     weight: 260,
     power: -0.07,
     armor: 100,

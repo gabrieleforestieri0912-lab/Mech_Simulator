@@ -80,7 +80,7 @@ const RAID_OBJECTIVES = 3
 export function pickObjectives({ footprints }: FieldLayout, random: () => number = Math.random): number[] {
   const candidates = footprints
     .map((print, index) => ({ print, index, volume: print.w * print.d * print.h, distance: Math.hypot(print.x, print.z), order: random() }))
-    .filter(({ print, volume, distance }) => print.kind === 'building' && distance > 60 && distance < 180 && volume > 900 && volume < 4000)
+    .filter(({ print, volume, distance }) => print.kind === 'building' && distance > 60 && distance < 180 && volume > 450 && volume < 2000)
     .sort((a, b) => a.order - b.order)
   const chosen: typeof candidates = []
   for (const entry of candidates) {

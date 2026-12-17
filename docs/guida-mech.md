@@ -2,6 +2,17 @@
 
 Come sono fatti i mech e dove mettere le mani per cambiarli. Il progetto è in TypeScript con React Three Fiber, ma tutto ciò che conta è Three.js: gli estratti qui sotto sono JavaScript puro e funzionano anche fuori da qui.
 
+## 0. La scala
+
+Un'unità della scena vale **50 metri** ([`scale.ts`](../src/lib/scale.ts)): un mech da 5,2 unità è alto 260 m. Fisica, collider e camera lavorano sul modello; solo ciò che si legge viene convertito. Cambiare `WORLD_SCALE` cambia le misure mostrate e la grandezza delle persone, non il gioco.
+
+La grandezza non la fa il mech, la fanno le cose piccole attorno:
+
+- **persone e camion**: istanze, centinaia, quasi dei punti (`HangarCrew.tsx`). Le persone sono disegnate una volta e mezza il vero, altrimenti starebbero in un pixel;
+- **ripetizioni fitte**: piani dei ponteggi, finestre, oblò (`Portholes`), giunti della corazza (`UV_PER_METRE`);
+- **aria**: il velo di nebbia separa un mech dalla parete dietro;
+- **lentezza**: la molla del busto batte due volte ogni tre secondi.
+
 ## 1. Materiali
 
 ### Una serie di texture per tutti
@@ -18,7 +29,7 @@ Il colore sta nel materiale, quindi sei livree usano le stesse tre texture. Una 
 
 ### Metallo esposto sugli spigoli
 
-Una texture ripetuta non sa dove sono gli spigoli. Lo sa la geometria: `buildPrism` in [`Armor.tsx`](../src/components/3d/parts/Armor.tsx) smussa ogni spigolo e gli mette attorno una cornice di 7 cm. Il quarto canale del colore dei vertici dice quanto un punto è esposto:
+Una texture ripetuta non sa dove sono gli spigoli. Lo sa la geometria: `buildPrism` in [`Armor.tsx`](../src/components/3d/parts/Armor.tsx) smussa ogni spigolo e gli mette attorno una cornice consumata. Il quarto canale del colore dei vertici dice quanto un punto è esposto:
 
 - **sopra 1**: spigolo, la vernice cede;
 - **1**: faccia intatta;
@@ -116,12 +127,12 @@ velocita += (-rigidezza * ritardo - smorzamento * velocita) * dt
 ritardo += velocita * dt
 ```
 
-Con rigidezza 38 e smorzamento 4,8 oscilla a circa 1 Hz e si ferma in un secondo e mezzo: trenta tonnellate. Per un Titan più lento abbassa la rigidezza a 20. Il passo si divide in parti da 10 ms, altrimenti a fotogrammi lunghi la molla esplode. Il moto viene letto dalla matrice del nodo, quindi vale da solo in hangar, in missione e per gli ostili.
+Con rigidezza 18 e smorzamento 3,2 fa due battute ogni tre secondi e si ferma in due. Per una macchina più leggera e nervosa alza la rigidezza a 38. Il passo si divide in parti da 10 ms, altrimenti a fotogrammi lunghi la molla esplode. Il moto viene letto dalla matrice del nodo, quindi vale da solo in hangar, in missione e per gli ostili.
 
 ## 4. Prestazioni
 
 1. **Fondi ciò che non si muove.** Un mech sono circa 600 mesh. `StaticBatch` le fonde in una per materiale. Nel mech acceso ogni pezzo rigido (`Segment`) è un gruppo a sé e resta mobile. Per bulloni e rivetti è meglio di `InstancedMesh`: finiscono nella stessa draw call della lamiera che li regge, invece di averne una propria.
-2. **`InstancedMesh` per ciò che si muove uguale.** Fumo, fiamme, detriti, e i tecnici: ogni parte del corpo è una mesh istanziata, quindi tredici persone costano quanto una.
+2. **`InstancedMesh` per ciò che si muove uguale.** Fumo, fiamme, detriti, persone e camion: oltre ottocento operai sono una draw call.
 3. **Condividi.** Texture, materiali e geometrie hanno una cache globale con chiave sui parametri. I materiali non si clonano per mech.
 4. **Ombre a richiesta.** In hangar le mappe si ridisegnano solo quando cambia qualcosa, in missione a turno, mai due nello stesso fotogramma. È per questo che la piattaforma gira poco: oltre i dieci gradi si vedrebbe che l'ombra è ferma.
 5. **Disegna solo ciò che serve.** Con una baia aperta i mech fra lei e la camera spariscono (`blocksView`): la vista è pulita e costa meno di prima.

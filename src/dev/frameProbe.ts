@@ -5,7 +5,7 @@ import { field, useFieldStore } from '@/field/fieldState'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { damagePlayer } from '@/field/damage'
-import { destruction, useDestruction } from '@/field/destruction'
+import { damageAt, destruction, useDestruction } from '@/field/destruction'
 import { effects } from '@/field/effects'
 
 /* ============================================================================
@@ -98,6 +98,7 @@ export function installFrameProbe(state: RootState): void {
     hangar: useHangarStore,
     damagePlayer,
     destruction,
+    damageAt,
     useDestruction,
     effects,
     measure: (width?: number, height?: number, frames?: number) => measure(state, width, height, frames)

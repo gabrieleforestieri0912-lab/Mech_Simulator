@@ -128,13 +128,16 @@ export function FieldDirector() {
       bayId: missionBay.current,
       result,
       mode: store.mode,
+      map: store.map,
       difficulty: store.difficulty,
       zones: { ...field.player.zones },
       integrity: playerIntegrity(),
       weaponHealth: Object.fromEntries(field.player.weapons.map((state) => [state.mount, state.health])),
       kills: field.downed + field.enemies.filter((enemy) => !enemy.alive).length,
       targetsDown: field.targets.filter((target) => !target.alive).length,
-      duration: field.time
+      // Il volo dell'elicottero non è tempo di missione.
+      duration: Math.max(0, field.time - DROP_SECONDS),
+      stats: { ...field.stats }
     })
   }
 
@@ -171,6 +174,8 @@ export function FieldDirector() {
     wind.speed = THREE.MathUtils.clamp(wind.speed + (Math.random() - 0.5) * 1.6 * delta, 1, 14)
 
     const player = field.player
+    field.stats.distance += player.speed * delta
+    field.stats.topSpeed = Math.max(field.stats.topSpeed, player.speed)
     tickSystems(delta)
     tickCrush(delta)
     // Serbatoio perforato: l'integrità scende da sola.
@@ -308,6 +313,7 @@ function tickSystems(delta: number): void {
   player.repair += delta / FIELD_REPAIR.seconds
   if (player.repair < 1) return
   player.repair = 0
+  field.stats.repairs += 1
   player.plates -= FIELD_REPAIR.plates
   player.bolts -= FIELD_REPAIR.bolts
   const gain = Math.min(FIELD_REPAIR.restore, 1 - zones[worst])

@@ -3,12 +3,11 @@ import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { getBayLayout } from '@/data/bays'
-import { getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids } from '@/field/fieldMap'
+import { FACADE_LIGHT, GROUND_TILE, getCityGround, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids } from '@/field/fieldMap'
 import { destruction, useDestruction, type StructureChange } from '@/field/destruction'
 import { field, fieldLayout, useFieldStore, type MapId } from '@/field/fieldState'
-import { getFloorSurface, getWeatheringTexture } from '@/lib/surfaces'
+import { getWeatheringTexture } from '@/lib/surfaces'
 import type { BayId } from '@/types/mecha'
-import { HAZE } from '../city/cityGeometry'
 import { RANGE_TARGET_GROUPS, WORLD_GROUPS } from '../mecha/collision'
 import { mergeSolids } from '../staticGeometry'
 
@@ -59,8 +58,8 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
   const facade = getFacadeTextures()
   const weathering = getWeatheringTexture()
   const ground = useMemo(() => {
-    const texture = getFloorSurface().map.clone()
-    texture.repeat.set((MAP_HALF * 2) / 10, (MAP_HALF * 2) / 10)
+    const texture = getCityGround().clone()
+    texture.repeat.set((MAP_HALF * 2 + 80) / GROUND_TILE, (MAP_HALF * 2 + 80) / GROUND_TILE)
     texture.needsUpdate = true
     return texture
   }, [])
@@ -82,12 +81,12 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
     <group position={[layout.position[0], 0, layout.position[2]]} visible={visible || warm}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow renderOrder={3}>
         <planeGeometry args={[MAP_HALF * 2 + 80, MAP_HALF * 2 + 80]} />
-        <meshLambertMaterial map={ground} color="#8a877f" />
+        <meshLambertMaterial map={ground} color="#b5b1a6" />
       </mesh>
       {meshes.map((block, index) => (
         <group key={`${mapId}-${index}`}>
           <mesh geometry={block.facades} castShadow receiveShadow renderOrder={2}>
-            <meshLambertMaterial vertexColors map={facade.map} bumpMap={facade.bump} bumpScale={1.6} />
+            <meshLambertMaterial vertexColors color={FACADE_LIGHT} map={facade.map} bumpMap={facade.bump} bumpScale={0.5} />
           </mesh>
           <mesh geometry={block.props} castShadow receiveShadow renderOrder={1}>
             <meshLambertMaterial vertexColors map={weathering} />

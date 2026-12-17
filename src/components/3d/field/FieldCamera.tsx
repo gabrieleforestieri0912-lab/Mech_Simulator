@@ -60,6 +60,7 @@ function popSmoke(): void {
     return
   }
   player.smokeCharges -= 1
+  field.stats.smoke += 1
   launchSmoke(field.smoke, player.position, player.heading + field.look.yaw, field.time)
   sound.smoke([player.position.x, 4, player.position.z])
 }

@@ -67,7 +67,7 @@ function normalised(mesh: THREE.Mesh, rootInverse: THREE.Matrix4): THREE.BufferG
 }
 
 /** Fino a che altezza arrivano gli schizzi di fango, metri. */
-const MUD_HEIGHT = 1.9
+const MUD_HEIGHT = 1.3
 const MUD = [0.8, 0.66, 0.5]
 
 /**
@@ -118,7 +118,7 @@ function weathered(material: THREE.Material): THREE.Material {
 }
 
 /** Metri di superficie per ripetizione delle texture della vernice. */
-const UV_PER_METRE = 0.6
+const UV_PER_METRE = 1.5
 
 /**
  * UV proiettate sulle tre facce di un cubo: ogni triangolo prende le due

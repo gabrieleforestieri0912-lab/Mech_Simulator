@@ -12,7 +12,7 @@ import { SegmentBatching } from '../StaticBatch'
 import { bayTurn, bayYaw, setBayTurn } from '../turntable'
 
 /** Il mech passa il peso da una gamba all'altra ogni tanti secondi. */
-const SHIFT_PERIOD = 11
+const SHIFT_PERIOD = 17
 /** Quanto cede la gamba carica, unità di progetto. */
 const SHIFT_DEPTH = 0.03
 /** Respiro delle sospensioni in pressione. */
@@ -25,10 +25,10 @@ const AIM_DISTANCE = 45
  * arresto fanno lavorare la molla del busto. Angolo piccolo: le ombre dell'hangar sono
  * congelate, e oltre i dieci gradi si vedrebbe che non seguono.
  */
-const TURN_PERIOD = 21
+const TURN_PERIOD = 30
 const TURN_ANGLE = 0.15
 /** All'accensione le gambe cedono e le sospensioni lo riportano su, con un rimbalzo. */
-const WAKE = { depth: 0.13, decay: 2.1, beat: 4.6 }
+const WAKE = { depth: 0.11, decay: 1.2, beat: 2.7 }
 /** Secondi fra due sfiati dei martinetti. */
 const RELEASE_EVERY: [number, number] = [7, 15]
 
@@ -72,7 +72,7 @@ export function IdleMecha({ bay, rig, onReady }: IdleMechaProps) {
     if (life.shown) life.since += Math.min(delta, 0.05)
     const shift = dwell(t, SHIFT_PERIOD) * SHIFT_DEPTH
     const wake = life.shown ? WAKE.depth * Math.exp(-WAKE.decay * life.since) * Math.cos(WAKE.beat * life.since) : 0
-    const breath = Math.sin(t * 1.9) * BREATH + wake
+    const breath = Math.sin(t * 1.1) * BREATH + wake
     // Si entra nel giro piano: all'accensione la piattaforma è ancora dove l'aveva lasciata.
     const turnTo = dwell(life.since, TURN_PERIOD) * TURN_ANGLE
     setBayTurn(bay.id, bayTurn(bay.id) + (turnTo - bayTurn(bay.id)) * Math.min(1, delta * 4))

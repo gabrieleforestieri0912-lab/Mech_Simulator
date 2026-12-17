@@ -5,6 +5,7 @@ import { FACTORY_PROFILES, type MechProfile } from '@/data/mechProfiles'
 import { getMountAvailability, resolveLoadout } from '@/data/partsCatalog'
 import { combatRatings, sustainedDps } from '@/lib/combat'
 import { formatDecimal, formatNumber, formatTons } from '@/lib/format'
+import { formatLength } from '@/lib/scale'
 import { PAINT_SCHEMES } from '@/lib/palette'
 import { MATERIALS, MATERIAL_IDS, billOf, billValue, buildPlan, formatMaterial } from '@/lib/production'
 import { computeBuildLevel, computeBuildStats } from '@/lib/stats'
@@ -49,7 +50,7 @@ function describeBuild(bayId: BayId, loadout: Loadout, resolved: ResolvedLoadout
     designation: `${loadout.role || 'Configurazione libera'}, ${LEG_TYPE[legs?.legType ?? 'biped']}`,
     doctrine: `${chassis?.description ?? ''} ${legs?.description ?? ''}`.trim(),
     strengths: [
-      stats.powerDeficit ? null : `Riserva di potenza di ${formatDecimal(stats.powerBalance)} MW`,
+      stats.powerDeficit ? null : `Riserva di potenza di ${formatDecimal(stats.powerBalance)} GW`,
       stats.stability >= 80 ? `Stabilità ${Math.round(stats.stability)}%` : null,
       weapons.length >= 3 ? `${weapons.length} armi montate` : null
     ].filter((line): line is string => Boolean(line)),
@@ -142,15 +143,15 @@ function DossierPage() {
             <dl className="spec-list mt-2">
               <Spec label="Massa in ordine di marcia" value={formatTons(stats.totalWeight)} />
               <Spec label="Portata delle gambe" value={`${formatTons(stats.maxLoad)} (${Math.round(stats.loadRatio * 100)}% usato)`} />
-              <Spec label="Altezza" value={`${formatDecimal(stats.height, 2)} m`} />
+              <Spec label="Altezza" value={formatLength(stats.height)} />
               <Spec label="Scafo" value={`${resolved.chassis?.name ?? '—'}, ${HEAD[resolved.chassis?.silhouette.head ?? 'visor']}`} />
               <Spec label="Locomozione" value={`${resolved.legs?.name ?? '—'}, ${LEG_TYPE[resolved.legs?.legType ?? 'biped']}`} />
               <Spec label="Braccia" value={resolved.arms?.name ?? 'nessuna'} />
-              <Spec label="Reattore" value={`${resolved.reactor?.name ?? '—'}, ${formatDecimal(stats.powerOutput)} MW`} />
+              <Spec label="Reattore" value={`${resolved.reactor?.name ?? '—'}, ${formatDecimal(stats.powerOutput)} GW`} />
               <Spec label="Elettronica" value={resolved.electronics?.name ?? 'nessuna'} />
-              <Spec label="Assorbimento" value={`${formatDecimal(stats.powerDraw)} MW (${stats.powerDeficit ? 'deficit' : 'riserva'} ${formatDecimal(Math.abs(stats.powerBalance))})`} />
+              <Spec label="Assorbimento" value={`${formatDecimal(stats.powerDraw)} GW (${stats.powerDeficit ? 'deficit' : 'riserva'} ${formatDecimal(Math.abs(stats.powerBalance))})`} />
               <Spec label="Corazza totale" value={`${formatNumber(stats.totalArmor)} punti`} />
-              <Spec label="Baricentro" value={`X ${formatDecimal(stats.com[0], 2)} · Y ${formatDecimal(stats.com[1], 2)} · Z ${formatDecimal(stats.com[2], 2)} m`} />
+              <Spec label="Baricentro" value={`X ${formatLength(stats.com[0])} · Y ${formatLength(stats.com[1])} · Z ${formatLength(stats.com[2])}`} />
               <Spec label="Angolo di ribaltamento" value={`${Math.round(stats.tipAngle)}°`} />
             </dl>
 
@@ -167,7 +168,7 @@ function DossierPage() {
                         <span className="min-w-0 text-right">
                           <span className="block truncate text-label text-fg">{weapon.name}</span>
                           <span className="num block text-meta text-fg-3">
-                            {WEAPON_CLASS[weapon.weaponClass]} · {formatNumber(weapon.damage)} × {formatDecimal(weapon.rateOfFire, 2)}/s · {weapon.range} m
+                            {WEAPON_CLASS[weapon.weaponClass]} · {formatNumber(weapon.damage)} × {formatDecimal(weapon.rateOfFire, 2)}/s · {formatLength(weapon.range)}
                           </span>
                         </span>
                       ) : (
@@ -267,7 +268,7 @@ function Avionics({ loadout, resolved }: { loadout: Loadout; resolved: ResolvedL
   const total = spread.reduce((sum, entry) => sum + entry.boards, 0)
   return (
     <div className="mt-6">
-      <SectionLabel right={unit ? `${formatNumber(Math.round(Math.abs(unit.power) * 1000))} kW` : undefined}>Elettronica di bordo</SectionLabel>
+      <SectionLabel right={unit ? `${formatNumber(Math.round(Math.abs(unit.power) * 1000))} MW` : undefined}>Elettronica di bordo</SectionLabel>
       {unit ? (
         <>
           <div className="mt-2 flex items-center gap-3">
@@ -275,7 +276,7 @@ function Avionics({ loadout, resolved }: { loadout: Loadout; resolved: ResolvedL
             <div className="min-w-0">
               <p className="text-label text-fg">{unit.name}</p>
               <p className="text-meta text-fg-3">
-                {unit.manufacturer} · T{unit.tier} · {formatNumber(unit.weight)} kg
+                {unit.manufacturer} · T{unit.tier} · {formatTons(unit.weight)}
               </p>
               <p className="mt-1 text-meta text-fg-2">{unit.description}</p>
             </div>
@@ -358,11 +359,11 @@ function Elevation({ loadout, resolved, stats, titan }: { loadout: Loadout; reso
       {/* Quote */}
       <g className="elev-dim">
         <line x1={x(width / 2) + 26} x2={x(width / 2) + 26} y1={y(0)} y2={y(height)} />
-        <text x={x(width / 2) + 30} y={y(height / 2)}>{formatDecimal(height, 2)} m</text>
+        <text x={x(width / 2) + 30} y={y(height / 2)}>{formatLength(height)}</text>
         <line x1={x(-width / 2) - 22} x2={x(-width / 2) - 22} y1={y(0)} y2={y(hip)} />
-        <text x={x(-width / 2) - 26} y={y(hip / 2)} textAnchor="end">anca {formatDecimal(hip, 2)}</text>
+        <text x={x(-width / 2) - 26} y={y(hip / 2)} textAnchor="end">anca {formatLength(hip)}</text>
         <line x1={x(-support / 2)} x2={x(support / 2)} y1={ground + 12} y2={ground + 12} />
-        <text x={cx} y={ground + 22} textAnchor="middle">appoggio {formatDecimal(support, 2)} m</text>
+        <text x={cx} y={ground + 22} textAnchor="middle">appoggio {formatLength(support)}</text>
       </g>
     </svg>
   )

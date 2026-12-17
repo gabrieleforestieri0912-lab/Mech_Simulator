@@ -2,6 +2,20 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [1.4.0] — 2026-12-17
+
+### Aggiunto
+- **Rapporto di missione** al rientro in hangar: ostili, colpi, precisione, danni, distanza, velocità, palazzi, stato del mech e paga.
+- **Storico delle missioni** (scheda *Missioni*): carriera e ultime 200 missioni. Fa parte della partita: si salva da solo, si esporta e si ricarica con lei.
+
+### Modificato
+- **Scala**: un'unità della scena vale 50 metri (`lib/scale.ts`), quindi i mech sono alti 230-270 m e il Titan 436. In hangar centinaia di operai e autotreni minuscoli, ponteggi a 14 piani, edifici, piazzali di container, aria velata; oblò sui mech. In città grattacieli fitti di piani, case basse a tappeto, strade viste dall'alto, tralicci.
+- **Misure mostrate** nella stessa scala: metri e chilometri, tonnellate, GW. Le velocità seguono la similitudine di Froude. La fisica non cambia.
+- Moti dei mech più lenti, come si addice alla massa.
+
+### Rimosso
+- Arredi a misura d'uomo (banchi, muletto, fusti, sacchi di sabbia, auto, filo spinato).
+
 ## [1.3.0] — 2026-12-17
 
 ### Aggiunto

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { getWornPaint } from '@/lib/surfaces'
-import { getMarkingSheet } from '@/lib/textures'
+import { getMarkingSheet, getPortholes } from '@/lib/textures'
 import type { PaintDefinition } from '@/types/mecha'
 
 /**
@@ -35,6 +35,8 @@ export interface MechaMaterials {
   statusAmber: THREE.MeshStandardMaterial
   /** Luci di via e fari: il colore sta nei vertici, così tutte insieme sono una draw call. */
   beacon: THREE.MeshBasicMaterial
+  /** File di oblò accesi: dicono che dentro ci vive qualcuno. */
+  portholes: THREE.MeshBasicMaterial
   /** Scritte e strisce di servizio, tutte nello stesso foglio. */
   decal: THREE.MeshLambertMaterial
   rubber: THREE.MeshStandardMaterial
@@ -106,6 +108,7 @@ export function exposeMetal(material: THREE.MeshStandardMaterial): void {
 
 let beacon: THREE.MeshBasicMaterial | null = null
 let decal: THREE.MeshLambertMaterial | null = null
+let portholes: THREE.MeshBasicMaterial | null = null
 
 function decalMaterial(): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ map: getMarkingSheet().texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
@@ -175,6 +178,7 @@ function createMechaMaterials(palette: PaintDefinition): MechaMaterials {
     statusAmber: (statusAmber ??= statusLight('#ffb02e')),
     beacon: (beacon ??= new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
     decal: (decal ??= decalMaterial()),
+    portholes: (portholes ??= new THREE.MeshBasicMaterial({ map: getPortholes(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })),
     rubber: new THREE.MeshStandardMaterial({ color: '#0d0f11', roughness: 0.95, metalness: 0 })
   }
 }

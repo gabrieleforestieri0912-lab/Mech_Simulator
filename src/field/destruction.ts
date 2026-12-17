@@ -46,7 +46,7 @@ export const useDestruction = create<{ version: number; down: Set<number> }>(() 
 /** Il danno dei colpi agli edifici, rispetto a quello sulle corazze dei mech. */
 const STRUCTURE_FACTOR = 1
 /** Punti struttura per metro cubo di palazzo: un palazzo medio regge una decina di colpi pesanti. */
-const BUILDING_HP_PER_M3 = 1.1
+const BUILDING_HP_PER_M3 = 2.2
 const PROP_HP = 280
 
 export function resetDestruction(): void {
@@ -104,7 +104,7 @@ export function damageStructure(index: number, damage: number, point?: THREE.Vec
     const cut = print.h * (wanted === 1 ? 0.72 : 0.45)
     destruction.changes.push({ index, kind: 'crumble', cut, at: field.time })
     const top = centre(print, cut + 1)
-    spawnDebris(top, 26, 6, 0.75, { up: 0.3, spread: Math.min(print.w, print.d) * 0.6 })
+    spawnDebris(top, 34, 4, 0.4, { up: 0.3, spread: Math.min(print.w, print.d) * 0.6 })
     spawnPuffs('dust', top, 5, { radius: Math.min(print.w, print.d) * 0.4, size: 4, rise: 0.4, life: 8, alpha: 0.3 })
     blastBus.emit({ position: top.toArray() as [number, number, number], power: 0.6, rubble: true, sound: 'collapse' })
   }
@@ -114,12 +114,13 @@ export function damageStructure(index: number, damage: number, point?: THREE.Vec
 function collapse(index: number, print: Footprint): void {
   const state = destruction.structures[index]
   state.down = true
+  field.stats.buildings += 1
   destruction.changes.push({ index, kind: 'collapse', cut: 0, at: field.time })
-  const size = Math.min(1.5, (print.w * print.d * print.h) / 4000)
+  const size = Math.min(1.5, (print.w * print.d * print.h) / 2000)
   const base = centre(print, 2).clone()
   // Il palazzo scende in due secondi: polvere che si allarga a terra, macerie che rotolano fuori.
   spawnPuffs('dust', base, Math.round(10 + size * 8), { radius: Math.max(print.w, print.d) * 0.6, size: 5, rise: 0.7, life: 10, alpha: 0.32 })
-  spawnDebris(base, Math.round(50 + size * 50), 7, 0.9, { up: 0.5, spread: Math.max(print.w, print.d) * 0.6, life: 25 })
+  spawnDebris(base, Math.round(60 + size * 60), 5, 0.5, { up: 0.5, spread: Math.max(print.w, print.d) * 0.6, life: 25 })
   if (Math.random() < 0.6) addFire(centre(print, 0.6).clone(), 40, 1.2)
   blastBus.emit({ position: base.toArray() as [number, number, number], power: 0.8 + size * 0.5, rubble: true, sound: 'collapse' })
   removeCollider(index)

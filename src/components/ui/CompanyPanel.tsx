@@ -11,6 +11,7 @@ import { formatSimDate, formatSimSpan, useCompanyStore, type BayWear, type Compa
 import { useHangarStore } from '@/store/useHangarStore'
 import { Thumb } from '../thumbs/Thumb'
 import type { BayId, MountId } from '@/types/mecha'
+import { MissionHistory } from './MissionDebrief'
 import { KeyHint, SectionLabel } from './primitives'
 
 /* ============================================================================
@@ -24,7 +25,8 @@ const TABS: Array<{ id: CompanyView; label: string }> = [
   { id: 'workshop', label: 'Officina' },
   { id: 'catalog', label: 'Catalogo mech' },
   { id: 'loans', label: 'Prestiti' },
-  { id: 'licenses', label: 'Licenze e collaudi' }
+  { id: 'licenses', label: 'Licenze e collaudi' },
+  { id: 'missions', label: 'Missioni' }
 ]
 
 export function CompanyPanel() {
@@ -54,6 +56,7 @@ export function CompanyPanel() {
           {view === 'catalog' ? <Catalog /> : null}
           {view === 'loans' ? <Loans /> : null}
           {view === 'licenses' ? <Licenses /> : null}
+          {view === 'missions' ? <MissionHistory /> : null}
         </div>
       </div>
     </div>

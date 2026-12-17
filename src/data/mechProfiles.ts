@@ -32,7 +32,7 @@ export const FACTORY_PROFILES: Record<BayId, MechProfile> = {
     designation: 'Esploratore leggero',
     doctrine:
       'Precede le unità pesanti, individua i bersagli e li illumina per l\'artiglieria. Combatte poco e da lontano: batteria laser per i sensori nemici, mitragliatrice rotante per difendersi, lama per sganciarsi.',
-    strengths: ['Il più leggero della fila: 14,1 t', 'Gambe ad alta escursione', 'Rinculo quasi nullo'],
+    strengths: ['Il più leggero della fila: 14.100 t', 'Gambe ad alta escursione', 'Rinculo quasi nullo'],
     limits: ['Gambe al 94% del carico', 'Corazza sottile', 'Reattore appena sotto il fabbisogno']
   },
   3: {
@@ -40,7 +40,7 @@ export const FACTORY_PROFILES: Record<BayId, MechProfile> = {
     designation: 'Piattaforma d\'assedio bipede',
     doctrine:
       'Si piazza e non si sposta più. Il mortaio pesante colpisce oltre gli edifici, il lanciatore copre le vie d\'accesso, il cannone automatico tiene lontana la fanteria. Due gambe larghe e un nucleo ad antimateria ne fanno un fortino che cammina.',
-    strengths: ['Stabilità 79%', 'Riserva di potenza di oltre 11 MW', 'Corazza più spessa della classe standard'],
+    strengths: ['Stabilità 79%', 'Riserva di potenza di oltre 11 GW', 'Corazza più spessa della classe standard'],
     limits: ['Lento', 'Gambe all\'89% del carico']
   },
   4: {
@@ -63,8 +63,8 @@ export const FACTORY_PROFILES: Record<BayId, MechProfile> = {
     serial: 'AF-T1-0001',
     designation: 'Titan d\'assedio',
     doctrine:
-      'Una fortezza su due gambe alta quasi nove metri. Il cannone d\'assedio e l\'obice tirano oltre i 400 metri, il cannone automatico e la mannaia proteggono la base. Si muove solo con la scorta: da solo è un bersaglio enorme.',
-    strengths: ['105,6 t di macchina, 34.600 punti di corazza', 'Gittata fino a 480 m', 'Riserva di potenza di 27,3 MW'],
+      'Una fortezza su due gambe alta oltre quattrocento metri. Il cannone d\'assedio e l\'obice tirano oltre i 20 chilometri, il cannone automatico e la mannaia proteggono la base. Si muove solo con la scorta: da solo è un bersaglio enorme.',
+    strengths: ['105.600 t di macchina, 34.600 punti di corazza', 'Gittata fino a 24 km', 'Riserva di potenza di 27,3 GW'],
     limits: ['Rinculo dell\'obice al 75% del ribaltamento', 'Gambe al 92% del carico']
   }
 }

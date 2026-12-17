@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { getBayLayout } from '@/data/bays'
-import { MAP_HALF, getFacadeTextures, projectFacadeUvs } from '@/field/fieldMap'
+import { FACADE_LIGHT, MAP_HALF, getFacadeTextures, projectFacadeUvs } from '@/field/fieldMap'
 import { useFieldStore, type MapId } from '@/field/fieldState'
 import type { BayId } from '@/types/mecha'
 import { seeded } from '../city/cityGeometry'
@@ -40,14 +40,14 @@ function skyline(map: MapId): { facades: Solid[]; plain: Solid[] } {
       if (Math.max(Math.abs(x), Math.abs(z)) < INNER || radius > OUTER || random() < 0.16) continue
       const off = Math.abs(Math.atan2(Math.sin(Math.atan2(x, z) - centre), Math.cos(Math.atan2(x, z) - centre)))
       const tall = Math.max(0, 1 - off / 0.75) * Math.min(1, (radius - INNER) / 90)
-      const height = map === 'industrial' && tall < 0.2 ? 7 + random() * 9 : 10 + random() * 16 + tall * tall * (24 + random() * 74)
+      const height = map === 'industrial' && tall < 0.2 ? 2 + random() * 3 : 3 + random() * 6 + tall * tall * (10 + random() * 30)
       const w = 15 + random() * 17
       const d = 15 + random() * 17
       const tone = PLASTER[Math.floor(random() * PLASTER.length)]
       facades.push(box([w, height, d], [x, height / 2, z], tone))
       // Molti sono spezzati: un corpo più basso accanto, o la cima mangiata.
       if (random() < 0.4) facades.push(box([w * 0.55, height * 0.45, d * 0.7], [x + w * 0.6, height * 0.225, z], tone))
-      if (random() < 0.5) plain.push(box([w * 0.3, 3 + random() * 3, d * 0.3], [x + (random() - 0.5) * w * 0.4, height + 1.5, z], ROOF))
+      if (random() < 0.5) plain.push(box([w * 0.3, 0.8 + random() * 1.4, d * 0.3], [x + (random() - 0.5) * w * 0.4, height + 0.6, z], ROOF))
     }
   }
   return { facades, plain }
@@ -61,19 +61,6 @@ function broadcastTower(x: number, z: number): Solid[] {
     cone(7, 12.5, 6, [x, 126.5, z], '#85868a', 24),
     cylinder(2, 20, [x, 139, z], '#8d8a84', 10),
     cylinder(0.8, 30, [x, 163, z], '#8c4a40', 8)
-  ]
-}
-
-/** Gru ferma su un cantiere che nessuno finirà. */
-function towerCrane(x: number, z: number, yaw: number): Solid[] {
-  const c = Math.cos(yaw)
-  const s = Math.sin(yaw)
-  return [
-    box([2, 62, 2], [x, 31, z], '#96762c'),
-    rod([x - c * 14, 60, z + s * 14], [x + c * 46, 60, z - s * 46], 1, '#96762c', 4),
-    rod([x, 70, z], [x + c * 34, 60.6, z - s * 34], 0.25, STEEL, 4),
-    rod([x, 70, z], [x - c * 13, 60.6, z + s * 13], 0.25, STEEL, 4),
-    box([4, 4, 3], [x - c * 13, 58, z + s * 13], '#6f6c66')
   ]
 }
 
@@ -93,6 +80,11 @@ function powerStation(x: number, z: number): Solid[] {
   return solids
 }
 
+/** Porta un monumento alla sua scala e al suo posto. */
+function shrink(solids: Solid[], x: number, z: number, scale: number): Solid[] {
+  return solids.map((solid) => ({ ...solid, geometry: solid.geometry.scale(scale, scale, scale), position: [x + solid.position[0] * scale, solid.position[1] * scale, z + solid.position[2] * scale] }))
+}
+
 /** Colline in fondo, già del colore della foschia: la nebbia della scena le cancellerebbe. */
 function hills(): THREE.BufferGeometry {
   const random = seeded(19)
@@ -100,7 +92,7 @@ function hills(): THREE.BufferGeometry {
   for (let k = 0; k < 46; k += 1) {
     const angle = (k / 46) * Math.PI * 2 + random() * 0.08
     const radius = 720 + random() * 90
-    const height = 34 + random() * 52
+    const height = 26 + random() * 40
     const shade = new THREE.Color('#8e999b').lerp(new THREE.Color('#b2babb'), random() * 0.7)
     solids.push({ geometry: new THREE.ConeGeometry(height * (2 + random()), height, 7, 1), position: [Math.sin(angle) * radius, height / 2 - 4, Math.cos(angle) * radius], rotation: [0, random() * 3, 0], color: `#${shade.getHexString()}` })
   }
@@ -157,8 +149,8 @@ const cache: Partial<Record<MapId, { facades: THREE.BufferGeometry; plain: THREE
 function cityOf(map: MapId): { facades: THREE.BufferGeometry; plain: THREE.BufferGeometry } {
   return (cache[map] ??= (() => {
     const { facades, plain } = skyline(map)
-    if (map === 'district') plain.push(...broadcastTower(-250, 330), ...towerCrane(330, 250, 0.6), ...towerCrane(-400, -180, 2.1))
-    else plain.push(...powerStation(-330, 290), ...towerCrane(360, -220, 2.4))
+    if (map === 'district') plain.push(...shrink(broadcastTower(0, 0), -230, 300, 0.34))
+    else plain.push(...shrink(powerStation(0, 0), -300, 270, 0.4))
     return { facades: projectFacadeUvs(mergeSolids(facades)), plain: mergeSolids(plain) }
   })())
 }
@@ -178,7 +170,7 @@ export function FieldBackdrop({ bayId }: { bayId: BayId }) {
         <meshLambertMaterial color="#5b5850" />
       </mesh>
       <mesh geometry={city.facades} renderOrder={3}>
-        <meshLambertMaterial vertexColors map={facade.map} />
+        <meshLambertMaterial vertexColors color={FACADE_LIGHT} map={facade.map} />
       </mesh>
       <mesh geometry={city.plain} renderOrder={3}>
         <meshLambertMaterial vertexColors side={THREE.DoubleSide} />

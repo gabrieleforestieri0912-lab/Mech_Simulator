@@ -3,7 +3,7 @@ import type { ArmStyle, ArmsPart, PaintDefinition } from '@/types/mecha'
 import type { ArmRig } from '@/sim/rig'
 import { useMechaMaterials } from '../materials'
 import { Joint, Loft, Prism, shell } from './Armor'
-import { Bolt, Cable, Decal, Piston, VentSlats } from './Greebles'
+import { Bolt, Cable, Decal, Piston, Portholes, VentSlats } from './Greebles'
 
 interface ArmModelProps {
   arms: ArmsPart
@@ -46,6 +46,7 @@ export function ArmModel({ arms, rig, palette, children }: ArmModelProps) {
           <mesh position={[side * 0.056, shieldHeight * 0.26, 0]} material={materials.accent}>
             <boxGeometry args={[0.012, 0.05, 0.6]} />
           </mesh>
+          <Portholes position={[side * 0.062, shieldHeight * 0.36, 0]} facing={side > 0 ? 'x' : '-x'} size={[0.56, shieldHeight * 0.13]} material={materials.portholes} />
           <Decal mark={side > 0 ? 'unit' : 'stripes'} position={[side * 0.104, -shieldHeight * 0.1, 0]} facing={side > 0 ? 'x' : '-x'} width={0.4} material={materials.decal} />
           {arms.style === 'brawler' && (
             <Prism axis="z" bottom={[0.1, 0.4]} top={[0.04, 0.1]} height={0.34} position={[0, shieldHeight * 0.1, 0.6]} material={materials.accent} />

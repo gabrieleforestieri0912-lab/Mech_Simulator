@@ -1,11 +1,11 @@
 import * as THREE from 'three'
-import { barrier, carHulk, concertina, container, crater, floodMast, sandbags, seeded, tyres, watchTower, type Random } from '@/components/3d/city/cityGeometry'
+import { crater, seeded, type Random } from '@/components/3d/city/cityGeometry'
 import type { MapId } from './missions'
 import { box, cylinder, floorPatch, rod, type Solid } from '@/components/3d/staticGeometry'
 
 /* ============================================================================
  * Mappa del campo di prova
- * Un quartiere di 480 × 480 m a isolati, ridotto a macerie e trasformato in
+ * Una città di 24 × 24 km (480 unità da 50 m) a quartieri, ridotto a macerie e trasformato in
  * campo d'addestramento. Tutto è descritto attorno al centro della mappa, che
  * coincide con la piazzola di sgancio: la mappa si monta lì dove sta la baia
  * del mecha in collaudo.
@@ -16,7 +16,7 @@ import { box, cylinder, floorPatch, rod, type Solid } from '@/components/3d/stat
  * ========================================================================== */
 
 export const MAP_HALF = 240
-/** Passo della griglia degli isolati: 46 m di isolato e 14 di strada. */
+/** Passo della griglia dei quartieri, in unità della scena (50 m l'una): 46 di quartiere e 14 di viale. */
 export const BLOCK_PITCH = 60
 export const STREET_WIDTH = 14
 const BLOCK_SIZE = BLOCK_PITCH - STREET_WIDTH
@@ -24,7 +24,8 @@ const BLOCK_SIZE = BLOCK_PITCH - STREET_WIDTH
 export const BLOCK_CENTRES = [-180, -120, -60, 0, 60, 120, 180]
 /** Assi delle strade: ±30, ±90, ±150, ±210. */
 export const STREET_LINES = [-210, -150, -90, -30, 30, 90, 150, 210]
-export const FLOOR_HEIGHT = 3.2
+/** Altezza di un settore di palazzo, quello che crolla in un colpo solo: ottanta metri, una ventina di piani. */
+export const FLOOR_HEIGHT = 1.6
 
 const CONCRETE = ['#8b8880', '#807d76', '#928e85', '#76736c', '#9a958a']
 /** Intonaci dei palazzi, sbiaditi: la texture della facciata è chiara e prende questo colore. */
@@ -107,7 +108,7 @@ function shell(x: number, z: number, w: number, d: number, floors: number, damag
   const heightAt = (t: number): number => {
     const toward = collapse === 1 ? t : 1 - t
     const lost = Math.floor(damage * toward * floors * (0.6 + random() * 0.6))
-    return Math.max(1, floors - lost) * FLOOR_HEIGHT - (random() < 0.35 ? random() * 1.6 : 0)
+    return Math.max(1, floors - lost) * FLOOR_HEIGHT - (random() < 0.35 ? random() * 0.9 : 0)
   }
   let lowest = full
   // Muri lungo X (fronte e retro) e lungo Z (fianchi), a pannelli di circa 4 m.
@@ -132,10 +133,10 @@ function shell(x: number, z: number, w: number, d: number, floors: number, damag
   }
   // Solaio in cima a ciò che resta e uno spezzato che pende verso il crollo.
   facades.push(box([w - 0.4, 0.3, d - 0.4], [x, lowest - 0.15, z], tone))
-  facades.push(box([w * 0.45, 0.28, d * 0.8], [x + collapse * w * 0.3, lowest - 1.6, z], tone, [0, 0, collapse * 0.45]))
+  facades.push(box([w * 0.45, 0.28, d * 0.8], [x + collapse * w * 0.3, lowest - 0.9, z], tone, [0, 0, collapse * 0.45]))
   // Macerie dal lato del crollo, fuori dall'edificio: lì le si vede dalla strada.
-  for (let k = 0; k < 6 + damage * 8; k += 1) {
-    const size = 0.6 + random() * 1.8
+  for (let k = 0; k < 12 + damage * 16; k += 1) {
+    const size = 0.2 + random() * random() * 1.1
     props.push(
       box(
         [size, size * (0.3 + random() * 0.4), size * (0.6 + random() * 0.7)],
@@ -161,24 +162,51 @@ function kerbs(x: number, z: number, facades: Solid[]): void {
   facades.push(box([0.4, 0.16, BLOCK_SIZE], [x + half, 0.08, z], KERB))
 }
 
-/** Lampione piegato dall'onda d'urto. */
-function streetLamp(x: number, z: number, random: Random): Solid[] {
-  const lean = (random() - 0.5) * 0.5
-  const top: [number, number, number] = [x + Math.sin(lean) * 6, Math.cos(lean) * 6, z]
-  return [rod([x, 0, z], top, 0.09, STEEL, 6), box([1.2, 0.12, 0.3], [top[0] + 0.5, top[1], top[2]], STEEL)]
+/** Traliccio dell'alta tensione, alto centocinquanta metri. */
+function pylon(x: number, z: number, height = 3): Solid[] {
+  const foot = height * 0.1
+  return [
+    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dz]) => rod([x + dx * foot, 0, z + dz * foot], [x, height, z], 0.022, STEEL, 4)),
+    ...[0.62, 0.76, 0.9].map((level, k) => box([0.9 - k * 0.2, 0.03, 0.03], [x, height * level, z], STEEL))
+  ]
 }
 
-/** Deposito di munizioni: container, casse, serbatoio flessibile, pennone e piazzola segnata. */
+/** Isolati bassi addossati che riempiono un'impronta: ciò che un mech calpesta o abbatte con un colpo. */
+function lowrise(x: number, z: number, w: number, d: number, h: number, random: Random, facades: Solid[]): void {
+  const columns = Math.max(1, Math.round(w / 1.1))
+  const rows = Math.max(1, Math.round(d / 1.1))
+  const tone = pick(random, PLASTER)
+  for (let i = 0; i < columns; i += 1) {
+    for (let k = 0; k < rows; k += 1) {
+      const height = h * (0.35 + random() * 0.65)
+      facades.push(box([(w / columns) * 0.86, height, (d / rows) * 0.86], [x + ((i + 0.5) / columns - 0.5) * w, height / 2, z + ((k + 0.5) / rows - 0.5) * d], random() < 0.7 ? tone : pick(random, PLASTER)))
+    }
+  }
+}
+
+/** Case a tappeto negli spazi liberi del quartiere: solo da vedere, il mech ci passa sopra. */
+function carpet(bx: number, bz: number, count: number, keep: number, footprints: Footprint[], random: Random, props: Solid[]): void {
+  const taken = footprints.filter((print) => Math.abs(print.x - bx) < BLOCK_PITCH && Math.abs(print.z - bz) < BLOCK_PITCH)
+  for (let k = 0; k < count; k += 1) {
+    const x = bx + (random() - 0.5) * (BLOCK_SIZE - 1)
+    const z = bz + (random() - 0.5) * (BLOCK_SIZE - 1)
+    if (Math.hypot(x - bx, z - bz) < keep) continue
+    if (taken.some((print) => Math.abs(x - print.x) < print.w / 2 + 0.5 && Math.abs(z - print.z) < print.d / 2 + 0.5)) continue
+    const height = 0.08 + random() * random() * 0.6
+    props.push(box([0.14 + random() * 0.42, height, 0.14 + random() * 0.42], [x, height / 2, z], random() < 0.12 ? '#8a5d48' : pick(random, PLASTER)))
+  }
+}
+
+/** Deposito di munizioni: magazzini, hangar, cisterna, antenna e piazzola segnata. */
 function depotProps(x: number, z: number, random: Random, props: Solid[], facades: Solid[]): void {
-  props.push(...container(x - 8, z - 6, 0, 0, random))
-  props.push(...container(x - 8, z + 6, 0.05, 0, random))
+  lowrise(x - 8, z - 6, 6.3, 2.6, 1.5, random, facades)
+  lowrise(x - 8, z + 6, 6.3, 2.6, 1.5, random, facades)
   for (let k = 0; k < 8; k += 1) {
     props.push(box([1.1, 0.6, 0.7], [x + 4 + (k % 4) * 1.2, 0.3 + Math.floor(k / 4) * 0.62, z - 8], OLIVE))
   }
   props.push(cylinder(1.6, 1.1, [x + 7, 0.55, z + 7], '#2e3329', 16))
   props.push(rod([x + 10, 0, z - 10], [x + 10, 9, z - 10], 0.06, STEEL, 6))
   props.push(box([1.6, 1.0, 0.04], [x + 10.8, 8.4, z - 10], '#8a2a22'))
-  props.push(...sandbags(x, z + 13, 12, 2, 0, random))
   // Piazzola di rifornimento: quadrato giallo e croce bianca.
   for (const [dx, dz, w, d] of [
     [0, -5, 10, 0.3],
@@ -229,7 +257,7 @@ function silo(x: number, z: number, radius: number, height: number, props: Solid
 
 /**
  * Isolato industriale: un capannone lungo e basso e, di fronte, una fila di silos
- * o un piazzale di container. Più aperto di un isolato di palazzi: si combatte da lontano.
+ * o una schiera di magazzini. Più aperto di un isolato di palazzi: si combatte da lontano.
  */
 function industrialBlock(bx: number, bz: number, block: number, random: Random, facades: Solid[], props: Solid[], footprints: Footprint[]): void {
   const side = random() < 0.5 ? -1 : 1
@@ -244,7 +272,7 @@ function industrialBlock(bx: number, bz: number, block: number, random: Random, 
     for (let k = -1; k <= 1; k += 1) {
       if (random() < 0.25) continue
       const radius = 3 + random() * 1.2
-      const height = 9 + random() * 6
+      const height = 5 + random() * 4
       const x = bx + k * 12
       const z = bz - side * 12
       const s0 = props.length
@@ -255,10 +283,10 @@ function industrialBlock(bx: number, bz: number, block: number, random: Random, 
     for (let k = 0; k < 5; k += 1) {
       const x = bx - 16 + k * 8
       const z = bz - side * (8 + random() * 9)
-      const levels = random() < 0.4 ? 2 : 1
-      const c0 = props.length
-      for (let level = 0; level < levels; level += 1) props.push(...container(x, z, 0, level * 2.6, random))
-      footprints.push({ x, z, w: 6.3, d: 2.6, h: 2.6 * levels, yaw: 0, kind: 'prop', parts: { block, props: [c0, props.length] } })
+      const h = random() < 0.4 ? 2.8 : 1.5
+      const c0 = facades.length
+      lowrise(x, z, 6.3, 2.6, h, random, facades)
+      footprints.push({ x, z, w: 6.3, d: 2.6, h, yaw: 0, kind: 'prop', parts: { block, facades: [c0, facades.length] } })
     }
   }
   for (let k = 0; k < 2; k += 1) props.push(...crater(bx + (random() - 0.5) * 30, bz, 1.2 + random() * 2))
@@ -314,35 +342,30 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
         for (let k = 0; k < 3; k += 1) props.push(...crater(bx + (random() - 0.5) * 14, bz + (random() - 0.5) * 14, 1.2 + random() * 2))
       } else if (kind === 'plaza') {
         for (let k = 0; k < 5; k += 1) props.push(...crater(bx + (random() - 0.5) * 36, bz + (random() - 0.5) * 36, 1.5 + random() * 3))
-        const p0 = props.length
-        props.push(...carHulk(bx - 8, bz + 6, random() * Math.PI, random))
-        footprints.push({ x: bx - 8, z: bz + 6, w: 4.4, d: 4.4, h: 1.6, yaw: 0, kind: 'prop', parts: { block: blocks.length, props: [p0, props.length] } })
-        props.push(...tyres(bx + 10, bz - 9, 5))
+        const f0 = facades.length
+        lowrise(bx - 8, bz + 6, 4.4, 4.4, 1.6, random, facades)
+        footprints.push({ x: bx - 8, z: bz + 6, w: 4.4, d: 4.4, h: 1.6, yaw: 0, kind: 'prop', parts: { block: blocks.length, facades: [f0, facades.length] } })
       } else if (kind === 'depot') {
         depotProps(bx, bz, random, props, facades)
         depots.push({ id: depots.length, x: bx, z: bz })
-        footprints.push({ x: bx - 8, z: bz - 6, w: 6.3, d: 2.6, h: 2.6, yaw: 0 }, { x: bx - 8, z: bz + 6, w: 6.3, d: 2.6, h: 2.6, yaw: 0 })
+        footprints.push({ x: bx - 8, z: bz - 6, w: 6.3, d: 2.6, h: 1.5, yaw: 0 }, { x: bx - 8, z: bz + 6, w: 6.3, d: 2.6, h: 1.5, yaw: 0 })
       } else if (kind === 'range') {
-        // Poligono: muretti di sacchi, barriere e bersagli a più distanze.
-        props.push(...sandbags(bx, bz - 18, 10, 3, 0, random))
-        for (let k = -2; k <= 2; k += 1) props.push(...barrier(bx + k * 6, bz + 16, (random() - 0.5) * 0.1))
-        props.push(...floodMast(bx - 20, bz, Math.PI / 2))
+        // Poligono: un'area sgomberata, con i tralicci ai lati e bersagli a più distanze.
+        props.push(...pylon(bx - 20, bz, 4), ...pylon(bx + 20, bz, 4))
         targets.push({ id: targets.length, x: bx - 10, z: bz + 4 }, { id: targets.length + 1, x: bx + 12, z: bz - 6 })
         targets.push({ id: targets.length, x: bx, z: bz + 8, rail: { axis: 'x', amplitude: 14, speed: 0.35 } })
       } else {
-        // Piazzola di sgancio: base avanzata con torre, fari, sacchi e filo spinato.
-        const tower0 = props.length
-        props.push(...watchTower(-16, -14))
-        const tower1 = props.length
-        props.push(...floodMast(16, -16, -Math.PI / 2))
-        props.push(...floodMast(-18, 16, Math.PI / 2))
-        props.push(...sandbags(14, 12, 8, 3, Math.PI / 4, random))
-        props.push(...concertina([-20, 21], [20, 21]))
-        const box0 = props.length
-        props.push(...container(17, 2, Math.PI / 2, 0, random))
+        // Piazzola di sgancio: base avanzata con la torre di controllo e i suoi alloggi.
+        const f0 = facades.length
+        lowrise(17, 2, 2.6, 6.3, 2.2, random, facades)
+        const f1 = facades.length
+        // La torre di controllo della base: un grattacielo isolato, buono come riparo e per orientarsi.
+        facades.push(box([2.6, 6.2, 2.6], [-16, 3.1, -14], PLASTER[2]), box([3.4, 0.7, 3.4], [-16, 6.5, -14], PLASTER[4]))
+        const f2 = facades.length
+        props.push(...pylon(16, -16, 4), ...pylon(-18, 16, 4))
         footprints.push(
-          { x: 17, z: 2, w: 2.6, d: 6.3, h: 2.6, yaw: 0, kind: 'prop', parts: { block: blocks.length, props: [box0, props.length] } },
-          { x: -16, z: -14, w: 3.4, d: 3.4, h: 9, yaw: 0, kind: 'prop', parts: { block: blocks.length, props: [tower0, tower1] } }
+          { x: 17, z: 2, w: 2.6, d: 6.3, h: 2.2, yaw: 0, kind: 'prop', parts: { block: blocks.length, facades: [f0, f1] } },
+          { x: -16, z: -14, w: 3.4, d: 3.4, h: 6.9, yaw: 0, kind: 'prop', parts: { block: blocks.length, facades: [f1, f2] } }
         )
         for (let k = 0; k < 24; k += 1) {
           const angle = (k / 24) * Math.PI * 2
@@ -350,21 +373,21 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
         }
       }
 
-      // Arredo di strada sul bordo dell'isolato: auto bruciate, lampioni, barricate.
+      // Sui viali: un isolato rimasto in mezzo, i tralicci, le voragini.
       if (!isDrop) {
         if (random() < 0.5) {
           const side = random() < 0.5 ? -1 : 1
           const cx = bx + side * (BLOCK_PITCH / 2)
           const cz = bz + (random() - 0.5) * 30
-          const p0 = props.length
-          props.push(...carHulk(cx, cz, Math.PI / 2 + (random() - 0.5) * 0.6, random))
-          footprints.push({ x: cx, z: cz, w: 2.0, d: 4.4, h: 1.6, yaw: 0, kind: 'prop', parts: { block: blocks.length, props: [p0, props.length] } })
+          const f0 = facades.length
+          lowrise(cx, cz, 2, 4.4, 1.3, random, facades)
+          footprints.push({ x: cx, z: cz, w: 2.0, d: 4.4, h: 1.3, yaw: 0, kind: 'prop', parts: { block: blocks.length, facades: [f0, facades.length] } })
         }
-        if (random() < 0.6) props.push(...streetLamp(bx - BLOCK_SIZE / 2 - 1.2, bz + (random() - 0.5) * 40, random))
-        if (random() < 0.3) props.push(...barrier(bx + (random() - 0.5) * 30, bz + BLOCK_PITCH / 2, (random() - 0.5) * 0.4))
+        if (random() < 0.6) props.push(...pylon(bx - BLOCK_SIZE / 2 - 1.2, bz + (random() - 0.5) * 40))
         if (random() < 0.4) props.push(...crater(bx + BLOCK_PITCH / 2, bz + (random() - 0.5) * 30, 1 + random() * 2.5))
         if (random() < 0.25) props.push(floorPatch([STREET_WIDTH - 2, 6 + random() * 8], [bx + BLOCK_PITCH / 2, 0.011, bz + (random() - 0.5) * 20], ASPHALT_PATCH))
       }
+      carpet(bx, bz, isDrop ? 240 : 190, isDrop ? 11 : kind === 'depot' || kind === 'range' ? 8 : 0, footprints, random, props)
       blocks.push({ x: bx, z: bz, kind, facades, props })
     }
   }
@@ -414,11 +437,95 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Terreno visto dall'alto                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Lato del terreno che una ripetizione copre, in unità: un chilometro di città. */
+export const GROUND_TILE = 20
+let groundTexture: THREE.CanvasTexture | null = null
+
+/** Pianta di città: strade, lotti, tetti, qualche parco, polvere e cenere sopra tutto. */
+export function getCityGround(): THREE.CanvasTexture {
+  if (groundTexture) return groundTexture
+  const size = 2048
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')
+  const random = seeded(313)
+  if (ctx) {
+    const cells = 16
+    const cell = size / cells
+    const road = 9
+    ctx.fillStyle = '#57544d'
+    ctx.fillRect(0, 0, size, size)
+    for (let i = 0; i < cells; i += 1) {
+      for (let k = 0; k < cells; k += 1) {
+        const x = i * cell + road / 2
+        const y = k * cell + road / 2
+        const side = cell - road
+        const park = random() < 0.1
+        ctx.fillStyle = park ? '#5f6148' : `rgb(${116 + random() * 16},${112 + random() * 15},${103 + random() * 14})`
+        ctx.fillRect(x, y, side, side)
+        const lots = park ? 12 : 30
+        for (let n = 0; n < lots; n += 1) {
+          const w = park ? 6 : 6 + random() * 22
+          const h = park ? 6 : 6 + random() * 22
+          const lx = x + random() * (side - w)
+          const ly = y + random() * (side - h)
+          const tone = 98 + random() * 46
+          ctx.fillStyle = 'rgba(20,18,16,0.45)'
+          ctx.fillRect(lx + 2, ly + 3, w, h)
+          ctx.fillStyle = park ? '#4a5038' : random() < 0.07 ? `rgb(${tone + 6},${tone * 0.84},${tone * 0.72})` : `rgb(${tone},${tone * 0.97},${tone * 0.9})`
+          ctx.fillRect(lx, ly, w, h)
+        }
+      }
+    }
+    // Mezzeria delle strade e qualche mezzo fermo.
+    for (let i = 0; i < cells; i += 1) {
+      ctx.fillStyle = 'rgba(205,196,170,0.35)'
+      for (let t = 0; t < size; t += 14) {
+        ctx.fillRect(i * cell, t, 1, 6)
+        ctx.fillRect(t, i * cell, 6, 1)
+      }
+    }
+    for (let n = 0; n < 900; n += 1) {
+      const vertical = random() < 0.5
+      const lane = Math.floor(random() * cells) * cell + (random() < 0.5 ? -4 : 3)
+      const at = random() * size
+      ctx.fillStyle = ['#c8c5bc', '#2a2c2e', '#7a3128', '#3b4c5c'][Math.floor(random() * 4)]
+      ctx.fillRect(vertical ? lane : at, vertical ? at : lane, vertical ? 2 : 4, vertical ? 4 : 2)
+    }
+    for (let n = 0; n < 60; n += 1) {
+      const x = random() * size
+      const y = random() * size
+      const r = 40 + random() * 190
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, r)
+      gradient.addColorStop(0, random() < 0.5 ? 'rgba(46,42,37,0.4)' : 'rgba(176,166,146,0.28)')
+      gradient.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = gradient
+      // Le macchie che escono da un lato rientrano dall'altro: la ripetizione non ha giunte.
+      for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
+        ctx.setTransform(1, 0, 0, 1, dx, dy)
+        ctx.fillRect(x - r, y - r, r * 2, r * 2)
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+    }
+  }
+  groundTexture = new THREE.CanvasTexture(canvas)
+  groundTexture.wrapS = groundTexture.wrapT = THREE.RepeatWrapping
+  groundTexture.colorSpace = THREE.SRGBColorSpace
+  groundTexture.anisotropy = 8
+  return groundTexture
+}
+
+/* -------------------------------------------------------------------------- */
 /* Texture delle facciate                                                     */
 /* -------------------------------------------------------------------------- */
 
-/** Metri per ripetizione della texture delle facciate: quattro moduli da 4 m per quattro piani. */
-export const FACADE_TILE: [number, number] = [16, FLOOR_HEIGHT * 4]
+/** Unità per ripetizione della texture: le sue quattro file di finestre sono fasce di quattro piani l'una. */
+export const FACADE_TILE: [number, number] = [2.2, 1.6]
+/** Da lontano finestre e muri si mescolano in un grigio scuro: si schiarisce, come farebbe la luce riflessa dei vetri. */
+export const FACADE_LIGHT = new THREE.Color(1.45, 1.47, 1.52)
 /** Punto della texture con solo cemento liscio: lo usano tetti e solai. */
 const PLAIN_UV: [number, number] = [0.03, 0.985]
 

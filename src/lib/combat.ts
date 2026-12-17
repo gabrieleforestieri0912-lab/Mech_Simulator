@@ -56,6 +56,6 @@ export function combatRatings(loadout: Loadout, stats: BuildStats): CombatRating
     { id: 'stability', label: 'Tenuta', value: clamp(stats.stability), basis: `si ribalta oltre ${Math.round(stats.tipAngle)}° di inclinazione` },
     { id: 'recoil', label: 'Controllo del rinculo', value: clamp(100 * (1 - stats.recoilTipRatio)), basis: `una salva vale il ${Math.round(stats.recoilTipRatio * 100)}% dell'impulso che lo ribalta` },
     { id: 'mobility', label: 'Mobilità', value: clamp(mobility), basis: `${legType === 'biped' ? 'bipede' : legType === 'quad' ? 'quadrupede' : 'cingolato'}, carico al ${Math.round(stats.loadRatio * 100)}%` },
-    { id: 'endurance', label: 'Autonomia', value: clamp(supply * 70 + (stats.powerDeficit ? 0 : 15)), basis: `${stats.powerOutput.toLocaleString('it-IT', { maximumFractionDigits: 1 })} MW prodotti per ${stats.powerDraw.toLocaleString('it-IT', { maximumFractionDigits: 1 })} assorbiti` }
+    { id: 'endurance', label: 'Autonomia', value: clamp(supply * 70 + (stats.powerDeficit ? 0 : 15)), basis: `${stats.powerOutput.toLocaleString('it-IT', { maximumFractionDigits: 1 })} GW prodotti per ${stats.powerDraw.toLocaleString('it-IT', { maximumFractionDigits: 1 })} assorbiti` }
   ]
 }

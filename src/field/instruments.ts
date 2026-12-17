@@ -1,3 +1,4 @@
+import { formatLength, worldKmh } from '@/lib/scale'
 import { playerIntegrity } from './damage'
 import { destruction } from './destruction'
 import { MAP_HALF } from './fieldMap'
@@ -213,8 +214,8 @@ export function drawNavigation(ctx: CanvasRenderingContext2D, width: number, hei
     text(ctx, value, size + 14, y + 32, 30, color, 'left', true)
   }
   row('Rotta', `${String(Math.round(heading) % 360).padStart(3, '0')}°`, 30)
-  row('km/h', String(Math.round(field.player.speed * 3.6)), 106)
-  row('Mira', field.player.rangeReading > 0 ? `${Math.round(field.player.rangeReading)} m` : '—', 182)
+  row('km/h', String(worldKmh(field.player.speed)), 106)
+  row('Mira', field.player.rangeReading > 0 ? formatLength(field.player.rangeReading) : '—', 182)
   row('Vento', field.wind.speed.toLocaleString('it-IT', { maximumFractionDigits: 1 }), 258)
 }
 

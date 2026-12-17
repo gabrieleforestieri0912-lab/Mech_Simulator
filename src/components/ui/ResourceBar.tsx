@@ -84,6 +84,7 @@ function CompanyBar() {
         <ViewButton label="Officina" count={jobs} active={view === 'workshop'} onClick={() => toggle('workshop')} />
         <ViewButton label="Prestiti" count={openLoans} active={view === 'loans'} onClick={() => toggle('loans')} />
         <ViewButton label="Licenze" active={view === 'licenses'} onClick={() => toggle('licenses')} />
+        <ViewButton label="Missioni" active={view === 'missions'} onClick={() => toggle('missions')} />
       </div>
     </div>
   )

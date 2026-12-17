@@ -198,10 +198,15 @@
 
   /* Finestra stretta (fino al minimo di 1280 px): restano i valori e i nominativi, cedono tasti ed etichette,
      che si leggono comunque nei suggerimenti e nella guida. */
+  @media (max-width: 1990px) {
+    .resource-bar dt.resource-label {
+      display: none;
+    }
+  }
+
   @media (max-width: 1439px) {
     .topbar .kbd,
-    .topbar .wordmark span,
-    .resource-bar dt.resource-label {
+    .topbar .wordmark span {
       display: none;
     }
   }

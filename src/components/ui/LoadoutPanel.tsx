@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
 import { ALL_MOUNTS, MOUNT_LABELS, getMountAvailability, getPart, getWeapon } from '@/data/partsCatalog'
-import { formatDecimal, formatKg, formatNumber } from '@/lib/format'
+import { formatDecimal, formatTons, formatNumber } from '@/lib/format'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useActiveBay, useHangarStore } from '@/store/useHangarStore'
 import type { EquipSlot, MountId } from '@/types/mecha'
@@ -152,7 +152,7 @@ export function LoadoutPanel() {
                 ) : null}
               </div>
               {weapon ? (
-                <span className="num shrink-0 text-label text-fg-2">{formatKg(weapon.weight)}</span>
+                <span className="num shrink-0 text-label text-fg-2">{formatTons(weapon.weight)}</span>
               ) : available ? (
                 <span className="text-fg-3">
                   <PlusIcon />
@@ -173,7 +173,7 @@ export function LoadoutPanel() {
           <div className="flex items-baseline justify-between gap-2">
             <span className="label truncate">Telaio di {makerName(chassis)}</span>
             <span className="num shrink-0 text-label text-fg-2">
-              {formatKg(chassis.weight)} · corazza {formatNumber(chassis.armor)}
+              {formatTons(chassis.weight)} · corazza {formatNumber(chassis.armor)}
             </span>
           </div>
         </>

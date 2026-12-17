@@ -285,6 +285,7 @@ export function ProjectileSystem() {
     if (projectile.owner) {
       const body = hit.collider?.parent()
       const surface = fieldHit(body, projectile)
+      if (projectile.owner === 'player' && surface !== 'floor') field.stats.hits += 1
       // Muri, auto e container si danneggiano; un'esplosione colpisce tutto nel suo raggio.
       const blast = projectile.blast ?? 0
       if (surface === 'floor' || blast > 0) damageAt(projectile.position, projectile.damage, blast)

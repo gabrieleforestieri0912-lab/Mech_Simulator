@@ -85,6 +85,7 @@ export function damagePlayer(location: HitLocation, damage: number, from?: reado
   if (player.hp <= 0) return
   if (from) player.incoming = [{ at: field.time, x: from[0], z: from[2] }, ...player.incoming].slice(0, 4)
   const effective = damage * ZONE_DAMAGE[location.zone]
+  field.stats.damageTaken += Math.min(player.hp, effective)
   player.hp = Math.max(0, player.hp - effective)
   const before = zoneDrop(player.zones, location.zone, effective, player.maxHp)
   const after = player.zones[location.zone]
@@ -118,6 +119,7 @@ export function playerIntegrity(): number {
 function damageEnemy(enemy: EnemyState, location: HitLocation, damage: number): boolean {
   if (!enemy.alive) return false
   const effective = damage * ZONE_DAMAGE[location.zone]
+  field.stats.damageDealt += Math.min(enemy.hp, effective)
   enemy.hp = Math.max(0, enemy.hp - effective)
   zoneDrop(enemy.zones, location.zone, effective, enemy.maxHp)
   enemy.spottedAt = field.time

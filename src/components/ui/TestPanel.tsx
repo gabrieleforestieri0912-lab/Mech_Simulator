@@ -44,7 +44,7 @@ export function TestPanel() {
   if (bay.testMode) return null
 
   return (
-    <Panel title="Collaudo sul campo" subtitle="Area di 480 × 480 m" className="shrink-0">
+    <Panel title="Collaudo sul campo" subtitle="Area di 24 × 24 km" className="shrink-0">
       <p className="label">Missione</p>
       <div className="seg mt-2 grid grid-cols-2" role="radiogroup" aria-label="Tipo di missione">
         {MISSIONS.map((entry) => (
@@ -90,7 +90,7 @@ export function TestPanel() {
         {weapons.map((state) => (
           <li key={state.mount} className="flex items-baseline justify-between gap-2 text-label">
             <span className="truncate text-fg-2">{state.weapon.name}</span>
-            <span className="num text-fg-3">{Number.isFinite(state.ammo) ? `${state.ammo} colpi · ${formatNumber(Math.round(state.ammo * roundMass(state.weapon)))} kg` : 'lama'}</span>
+            <span className="num text-fg-3">{Number.isFinite(state.ammo) ? `${state.ammo} colpi · ${formatNumber(Math.round(state.ammo * roundMass(state.weapon)))} t` : 'lama'}</span>
           </li>
         ))}
       </ul>
@@ -104,7 +104,7 @@ export function TestPanel() {
         ))}
       </div>
       <p className="num mt-1 text-label text-fg-3">
-        {formatNumber(Math.round(fuelLoad * tank))} kg · circa {Math.round((fuelLoad / 0.00155) / 60)} minuti di marcia
+        {formatNumber(Math.round(fuelLoad * tank))} t · circa {Math.round((fuelLoad / 0.00155) / 60)} minuti di marcia
       </p>
 
       <p className="label mt-4">Ricambi per riparazioni in campo</p>
@@ -116,11 +116,11 @@ export function TestPanel() {
         ))}
       </div>
       <p className="num mt-1 text-label text-fg-3">
-        {spareKits * SPARE_KIT.plates} lamiere, {spareKits * SPARE_KIT.bolts} bulloni · {formatNumber(spareKits * SPARE_KIT.mass)} kg · R tenuto per riparare
+        {spareKits * SPARE_KIT.plates} lamiere, {spareKits * SPARE_KIT.bolts} bulloni · {formatNumber(spareKits * SPARE_KIT.mass)} t · R tenuto per riparare
       </p>
 
       <div className="mt-4 grid grid-cols-3 gap-4">
-        <Stat label="Massa in missione" value={formatDecimal(total / 1000)} unit="t" />
+        <Stat label="Massa in missione" value={formatNumber(total)} unit="t" />
         <Stat label="Carico" value={String(Math.round((total / Math.max(1, stats.maxLoad)) * 100))} unit="%" status={total > stats.maxLoad ? 'crit' : 'neutral'} />
         <Stat label="Stabilità" value={String(Math.round(stats.stability))} unit="%" status={stats.stability < 58 ? 'crit' : 'neutral'} />
       </div>

@@ -4,7 +4,8 @@ import { destruction } from '@/field/destruction'
 import { WAVES, missionOf } from '@/field/missions'
 import { DEPOT_USES, DROP_SECONDS, ZONE_LABEL, detected, field, fieldLayout, useFieldStore, type WeaponState } from '@/field/fieldState'
 import { SCHEMATIC, ZONES, drawMap, partCondition, weaponStatus } from '@/field/instruments'
-import { formatDecimal } from '@/lib/format'
+import { formatDecimal, formatNumber } from '@/lib/format'
+import { formatLength, worldKmh } from '@/lib/scale'
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
 
 /* ============================================================================
@@ -126,8 +127,8 @@ export function FieldHud() {
         {player.stalled ? <p className="mt-2 text-label text-warn">Attuatori delle gambe al limite: il mech non può marciare senza cadere</p> : null}
         {player.leak > 0 ? <p className="mt-2 text-label text-crit">Perdita dal serbatoio: −{formatDecimal(player.leak * 100, 2)}% al secondo · {repairKey} per tappare</p> : null}
         <div className="mt-3 grid grid-cols-3 gap-2">
-          <Readout label="Velocità" value={`${Math.round(player.speed * 3.6)}`} unit="km/h" />
-          <Readout label="Massa" value={formatDecimal((player.massKg + player.ammoMass + player.cargoMass) / 1000)} unit="t" />
+          <Readout label="Velocità" value={`${worldKmh(player.speed)}`} unit="km/h" />
+          <Readout label="Massa" value={formatNumber(player.massKg + player.ammoMass + player.cargoMass)} unit="t" />
           <Readout label="Ricambi" value={`${player.plates}·${player.bolts}`} unit="" />
         </div>
       </div>}
@@ -292,7 +293,7 @@ function Reticle({ heading }: { heading: number }) {
             <path key={`${hit.at}-${hit.x}`} d="M -46 -126 A 134 134 0 0 1 46 -126 L 38 -116 A 122 122 0 0 0 -38 -116 Z" className="hud-incoming" opacity={1 - (field.time - hit.at) / INCOMING_SECONDS} transform={`rotate(${bearing(hit.x - position.x, hit.z - position.z) - heading})`} />
           ))}
       </svg>
-      <p className="num absolute left-[96px] top-[42px] whitespace-nowrap text-label text-fg">{range > 0 ? `${Math.round(range)} m` : '— m'}</p>
+      <p className="num absolute left-[96px] top-[42px] whitespace-nowrap text-label text-fg">{range > 0 ? formatLength(range) : '—'}</p>
     </div>
   )
 }
@@ -310,7 +311,7 @@ function MarkedEnemy() {
     <div className="hud-panel absolute left-1/2 top-[196px] w-[240px] -translate-x-1/2">
       <div className="flex items-baseline justify-between gap-3">
         <span className="truncate text-label text-fg">{enemy.loadout.callsign}</span>
-        <span className="num text-meta text-fg-2">{enemy.alive ? `${Math.round(enemy.position.distanceTo(position))} m` : 'fuori combattimento'}</span>
+        <span className="num text-meta text-fg-2">{enemy.alive ? formatLength(enemy.position.distanceTo(position)) : 'fuori combattimento'}</span>
       </div>
       <span className="meter-track mt-1.5 block">
         <span className="meter-fill block" data-status={integrity < 0.35 ? 'crit' : integrity < 0.6 ? 'warn' : 'neutral'} style={{ transform: `scaleX(${enemy.alive ? integrity : 0})` }} />
@@ -397,7 +398,7 @@ function Minimap() {
       <canvas ref={canvas} width={MINIMAP} height={MINIMAP} className="block" aria-label="Minimappa" />
       <p className="mt-1 flex justify-between text-meta text-fg-3">
         <span>Depositi: {field.depotUses.map((uses) => `${uses}/${DEPOT_USES}`).join(' · ')}</span>
-        <span>Radar {Math.round(field.player.sensors.range)} m</span>
+        <span>Radar {formatLength(field.player.sensors.range)}</span>
       </p>
     </div>
   )
@@ -416,7 +417,7 @@ function VisorReadouts({ integrity }: { integrity: number }) {
     <>
       <div className="visor-readout absolute right-[calc(50%+170px)] top-1/2 -translate-y-1/2 text-right">
         <p className="num">
-          {Math.round(player.speed * 3.6)} <span>km/h</span>
+          {worldKmh(player.speed)} <span>km/h</span>
         </p>
         <p className={`num ${tone}`}>
           {Math.round(integrity * 100)} <span>%</span>

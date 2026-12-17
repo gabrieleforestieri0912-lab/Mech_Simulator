@@ -108,6 +108,16 @@ Prima di partire si scelgono munizioni, **carburante** (25–100% del serbatoio)
 - Le armi **scaldano**: la seconda barra di ogni arma è il calore. Da *calda* a *surriscaldata*: oltre, ogni colpo danneggia l'arma, e a salute zero è **fusa** e non spara più. Smettere di sparare la raffredda in una decina di secondi.
 - `X` **sgancia** l'arma selezionata: si stacca e cade, con il suo peso e le sue munizioni. Al rientro va sostituita.
 
+### Rapporto e storico
+
+![Rapporto di missione](assets/rapporto.jpg)
+
+Al rientro in hangar compare il **rapporto**: ostili, colpi sparati e a segno, precisione, danni inflitti e subiti, distanza, velocità massima, palazzi crollati, riparazioni, stato di ogni zona e paga. Si chiude con `Esc`. Tutte le missioni restano nella scheda **Missioni**, con i totali di carriera.
+
+### Cosa si salva
+
+Tutto il progresso si salva da solo mentre giochi: mech e livree, crediti, materiali, magazzino, lavori, prestiti, reputazione, storico. Chiudendo e riaprendo si riparte da lì. Non si salva una missione in corso: se chiudi sul campo, al riavvio il mech è in hangar. Da *Opzioni* → *Partite* (`P`) tieni altre copie, le esporti in un file e le riporti su un altro computer.
+
 ### Visiera e schema dei danni
 
 In **cabina** gli strumenti sono tre schermi sulla plancia: basta abbassare lo sguardo.

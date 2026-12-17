@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { resolveLoadout } from '@/data/partsCatalog'
 import { formatDecimal, formatNumber, formatTons } from '@/lib/format'
+import { WORLD_SCALE, formatLength } from '@/lib/scale'
 import { PAINT_SCHEMES } from '@/lib/palette'
 import { computeBuildStats } from '@/lib/stats'
 import { formatSimSpan, paintJob, useCompanyStore } from '@/store/useCompanyStore'
@@ -109,12 +110,12 @@ export function BuildPanel() {
           label="Energia assorbita"
           value={stats.powerDraw}
           max={Math.max(0.1, stats.powerOutput)}
-          display={`${formatDecimal(stats.powerDraw)} / ${formatDecimal(stats.powerOutput)} MW`}
+          display={`${formatDecimal(stats.powerDraw)} / ${formatDecimal(stats.powerOutput)} GW`}
           status={stats.powerDeficit ? 'crit' : 'neutral'}
           hint={
             stats.powerDeficit
-              ? `Deficit ${formatDecimal(Math.abs(stats.powerBalance))} MW`
-              : `Riserva ${formatDecimal(stats.powerBalance)} MW`
+              ? `Deficit ${formatDecimal(Math.abs(stats.powerBalance))} GW`
+              : `Riserva ${formatDecimal(stats.powerBalance)} GW`
           }
         />
       </div>
@@ -123,14 +124,14 @@ export function BuildPanel() {
         <Stat label="Stabilità" value={String(Math.round(stats.stability))} unit="%" status={stabilityStatus} />
         <Stat label="Equilibrio" value={String(Math.round(stats.balance))} unit="%" status={balanceStatus} />
         <Stat label="Corazza" value={formatNumber(stats.totalArmor)} />
-        <Stat label="Rinculo" value={formatDecimal(stats.totalRecoil / 1000)} unit="kN·s" />
-        <Stat label="Altezza" value={formatDecimal(stats.height)} unit="m" />
+        <Stat label="Rinculo" value={formatDecimal(stats.totalRecoil / 1000)} unit="MN·s" />
+        <Stat label="Altezza" value={formatNumber(stats.height * WORLD_SCALE)} unit="m" />
         <Stat label="Moduli" value={String(moduleCount)} />
       </div>
       <div className="mt-4 flex items-baseline justify-between gap-2">
         <span className="label">Baricentro</span>
         <span className="num text-label text-fg-2">
-          X {formatDecimal(stats.com[0], 2)} m · Z {formatDecimal(stats.com[2], 2)} m
+          X {formatLength(stats.com[0])} · Z {formatLength(stats.com[2])}
         </span>
       </div>
 

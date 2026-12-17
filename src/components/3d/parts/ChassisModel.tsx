@@ -9,7 +9,7 @@ import type { MechaMaterials } from '../materials'
 import { useMechaMaterials } from '../materials'
 import { Segment } from '../StaticBatch'
 import { Joint, Loft, Prism, shell, type LoftStation } from './Armor'
-import { Antenna, Beacon, Bolt, Cable, Decal, Hatch, PanelSeam, RivetRow, VentSlats } from './Greebles'
+import { Antenna, Beacon, Bolt, Cable, Decal, Hatch, PanelSeam, Portholes, RivetRow, VentSlats } from './Greebles'
 import { SparkAnchor } from '../CircuitSparks'
 
 /** Nome del guscio esterno della cabina: dal posto di guida si nasconde, lì dentro c'è l'abitacolo. */
@@ -171,6 +171,8 @@ function Equipment({ rig, style, materials }: { rig: MechRig; style: ChassisStyl
           </group>
           {/* Di lato e dietro: +X è la sinistra del pilota, quindi rossa. */}
           <Beacon position={[side * (w / 2 + 0.36), shoulderY - 0.2, 0]} color={side > 0 ? '#ff2a1c' : '#19e06a'} size={0.045} material={materials.beacon} />
+          <Portholes position={[side * ((w / 2) * HULL_SIDE[style] + 0.02), bottomY + h * 0.68, d * 0.02]} facing={side > 0 ? 'x' : '-x'} size={[d * 0.62, h * 0.17]} material={materials.portholes} />
+          <Portholes position={[side * w * 0.2, bottomY + h * 0.86, back - 0.02]} facing="-z" size={[w * 0.26, h * 0.1]} material={materials.portholes} />
           <Decal mark={side > 0 ? 'lift' : 'warning'} position={[side * ((w / 2) * HULL_SIDE[style] + 0.03), bottomY + h * 0.24, -d * 0.16]} facing={side > 0 ? 'x' : '-x'} width={d * 0.24} material={materials.decal} />
         </group>
       ))}
@@ -206,8 +208,7 @@ function Equipment({ rig, style, materials }: { rig: MechRig; style: ChassisStyl
  * in prima persona). Ogni telaio ha la sua faccia: il bastion una testa corazzata
  * con la feritoia vetrata, lo stiletto un tettuccio da caccia lungo dietro un muso
  * a punta, il colossus una cupola a gabbia, il warden una torretta con la fascia
- * vetrata tutt'intorno, la citadel un ponte di comando panoramico. Maniglioni e
- * pioli per salirci restano comuni.
+ * vetrata tutt'intorno, la citadel un ponte di comando panoramico.
  */
 function Cockpit({ rig, style, materials }: { rig: MechRig; style: ChassisStyle; materials: MechaMaterials }) {
   const { position, span, length, rise } = cockpitFrame(rig.hull)
@@ -229,15 +230,10 @@ function Cockpit({ rig, style, materials }: { rig: MechRig; style: ChassisStyle;
         </group>
       ))}
       <SparkAnchor position={[span * 0.4, rise * 0.1, -length * 0.2]} />
-      {/* Maniglioni ai lati e pioli sulla prua. */}
+      {/* Anelli d'ormeggio per le gru, ai lati. */}
       {[-1, 1].map((side) => (
         <mesh key={side} position={[side * (span / 2 + 0.1), 0.12, 0]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel}>
           <torusGeometry args={[0.16, 0.018, 6, 12, Math.PI]} />
-        </mesh>
-      ))}
-      {[0, 1, 2].map((k) => (
-        <mesh key={k} position={[0, -0.18 - k * 0.22, length / 2 + 0.06]} rotation={[0, 0, Math.PI / 2]} material={materials.steel}>
-          <cylinderGeometry args={[0.018, 0.018, 0.3, 8]} />
         </mesh>
       ))}
     </group>

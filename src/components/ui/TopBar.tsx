@@ -134,7 +134,7 @@ function MissionTitle() {
   return (
     <div className="flex min-w-0 items-baseline gap-3 text-label">
       <span className="font-medium text-fg">{bay.loadout.callsign}</span>
-      <span className="text-fg-3">{label} · {MAPS[map].place}, 480 × 480 m</span>
+      <span className="text-fg-3">{label} · {MAPS[map].place}, 24 × 24 km</span>
     </div>
   );
 }

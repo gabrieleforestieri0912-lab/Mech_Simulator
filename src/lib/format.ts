@@ -8,20 +8,17 @@ export function formatDecimal(value: number, digits = 1): string {
   return value.toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
-export function formatKg(kg: number): string {
-  return `${formatNumber(kg)} kg`
-}
-
-export function formatTons(kg: number): string {
-  return `${formatDecimal(kg / 1000)} t`
+/** Masse di catalogo in tonnellate: un mech di 260 m pesa quanto una nave. */
+export function formatTons(tons: number): string {
+  return `${formatNumber(tons)} t`
 }
 
 /** Potenza con segno: negativa = consumo, positiva = generazione. */
-export function formatMW(mw: number): string {
-  const sign = mw >= 0 ? '+' : '−'
-  // L'elettronica consuma decine di kW: in MW sarebbe "0,0".
-  if (mw !== 0 && Math.abs(mw) < 0.95) return `${sign}${Math.round(Math.abs(mw) * 1000)} kW`
-  return `${sign}${formatDecimal(Math.abs(mw))} MW`
+export function formatPower(gw: number): string {
+  const sign = gw >= 0 ? '+' : '−'
+  // L'elettronica consuma decine di MW: in GW sarebbe "0,0".
+  if (gw !== 0 && Math.abs(gw) < 0.95) return `${sign}${Math.round(Math.abs(gw) * 1000)} MW`
+  return `${sign}${formatDecimal(Math.abs(gw))} GW`
 }
 
 export function formatTime(date = new Date()): string {

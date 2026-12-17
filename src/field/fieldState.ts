@@ -172,9 +172,26 @@ export interface FieldRuntime {
   depotUses: number[]
   /** Sosta in corso su un deposito: indice e secondi accumulati. */
   resupply: { current: { depot: number; held: number } }
+  stats: MissionStats
   messages: Array<{ id: number; at: number; text: string; level: 'info' | 'warning' | 'critical' }>
   ejectAt: number
 }
+
+/** Ciò che si conta durante una missione, nelle unità della scena. */
+export interface MissionStats {
+  /** Colpi sparati dal pilota, e quelli finiti su un ostile o un bersaglio. */
+  shots: number
+  hits: number
+  damageDealt: number
+  damageTaken: number
+  distance: number
+  topSpeed: number
+  buildings: number
+  repairs: number
+  smoke: number
+}
+
+const noStats = (): MissionStats => ({ shots: 0, hits: 0, damageDealt: 0, damageTaken: 0, distance: 0, topSpeed: 0, buildings: 0, repairs: 0, smoke: 0 })
 
 export interface Sensors {
   range: number
@@ -260,6 +277,7 @@ export const field: FieldRuntime = {
   targets: [],
   depotUses: [],
   resupply: { current: { depot: -1, held: 0 } },
+  stats: noStats(),
   messages: [],
   ejectAt: 0
 }
@@ -411,6 +429,7 @@ export interface MissionReport {
   bayId: number
   result: FieldResult
   mode: FieldMode
+  map: MapId
   difficulty: Difficulty
   zones: Record<Zone, number>
   integrity: number
@@ -418,6 +437,7 @@ export interface MissionReport {
   kills: number
   targetsDown: number
   duration: number
+  stats: MissionStats
 }
 
 type ReportListener = (report: MissionReport) => void
@@ -459,6 +479,7 @@ export function resetRuntime(): void {
   field.objectives = []
   field.targets = []
   field.messages = []
+  field.stats = noStats()
   field.depotUses = fieldLayout().depots.map(() => DEPOT_USES)
   field.drop = { progress: 0, released: false }
   field.ejectAt = 0

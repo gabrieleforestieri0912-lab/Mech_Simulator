@@ -154,6 +154,34 @@ function wear(ctx: CanvasRenderingContext2D, width: number, height: number, seed
   ctx.globalCompositeOperation = 'source-over'
 }
 
+let portholes: THREE.Texture | null = null
+/** Lato di una ripetizione delle finestre, in unità della scena: dodici file da otto oblò. */
+export const PORTHOLE_TILE = 0.62
+
+/** Ponti abitati: file di oblò accesi a caso, sul trasparente. */
+export function getPortholes(): THREE.Texture {
+  if (portholes) return portholes
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  const random = mulberry32(91)
+  if (ctx) {
+    for (let row = 0; row < 8; row += 1) {
+      for (let col = 0; col < 12; col += 1) {
+        if (random() < 0.4) continue
+        const lit = random()
+        ctx.fillStyle = lit < 0.62 ? '#ffdf9e' : lit < 0.82 ? '#d9ecf5' : '#3c3a33'
+        ctx.fillRect(col * 21.3 + 5, row * 32 + 11, 12, 9)
+      }
+    }
+  }
+  portholes = new THREE.CanvasTexture(canvas)
+  portholes.wrapS = portholes.wrapT = THREE.RepeatWrapping
+  portholes.colorSpace = THREE.SRGBColorSpace
+  portholes.anisotropy = 8
+  return portholes
+}
+
 export type Marking = 'warning' | 'lift' | 'hydraulic' | 'serial' | 'unit' | 'stripes'
 
 interface MarkingSheet {
