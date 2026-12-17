@@ -1112,6 +1112,70 @@ polyline.elev-shape {
   animation: hud-alert-in 220ms var(--ease) both;
 }
 
+/* Bordo del casco: gli angoli del campo visivo li chiude la calotta, con il filo della visiera. */
+.helmet-rim {
+  position: absolute;
+  inset: 4% -5% -9%;
+  border-radius: 44% 44% 38% 38% / 56% 56% 40% 40%;
+  box-shadow:
+    0 0 0 60vw rgba(5, 7, 8, 0.97),
+    inset 0 0 0 2px rgba(150, 225, 250, 0.16),
+    inset 0 0 70px 18px rgba(3, 8, 11, 0.62);
+}
+
+.field-hud[data-inside='true'] .hud-objective {
+  left: 9%;
+  top: 170px;
+}
+
+.field-hud[data-inside='true'] .hud-side {
+  right: 9%;
+  top: 170px;
+  width: 196px;
+}
+
+.visor-readout {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--holo);
+}
+
+.visor-readout p.num {
+  font-size: 19px;
+  line-height: 25px;
+}
+
+.visor-readout span {
+  font-size: 12px;
+  color: var(--holo-3);
+}
+
+/* Accensione della visiera: tre lampi e poi resta. Una volta sola, all'atterraggio. */
+.visor-boot {
+  animation: visor-boot 900ms steps(1, end) both;
+}
+
+@keyframes visor-boot {
+  0%,
+  22%,
+  44% {
+    opacity: 0;
+  }
+  10%,
+  30% {
+    opacity: 0.55;
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visor-boot {
+    animation: none;
+  }
+}
+
 @keyframes hud-alert-in {
   from {
     opacity: 0;

@@ -1,6 +1,6 @@
 {
   "name": "aegis-mechbay",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Mech Simulator: officina e missioni di mech bipedi (Electron + React Three Fiber + Rapier)",
   "main": "./out/main/index.js",
   "author": "Mech Simulator",
@@ -32,7 +32,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "esbuild tests/azienda.test.ts tests/marcia.test.ts --bundle --platform=node --alias:@=./src --outdir=out/tests --out-extension:.js=.cjs --log-level=warning --log-override:empty-import-meta=silent && node out/tests/azienda.test.cjs && node out/tests/marcia.test.cjs",
     "build": "npm run typecheck && electron-vite build",
-    "dist": "npm run build && electron-builder --win",
+    "dist": "npm run build && electron-builder --win --publish never",
     "preview": "electron-vite preview"
   },
   "dependencies": {
@@ -79,10 +79,10 @@
     "npmRebuild": false,
     "win": {
       "target": [
-        "nsis"
+        "nsis",
+        "portable"
       ],
-      "icon": "build/icon.png",
-      "artifactName": "Mech-Simulator-${version}-Setup.${ext}"
+      "icon": "build/icon.png"
     },
     "nsis": {
       "oneClick": false,
@@ -94,7 +94,11 @@
         "en_US"
       ],
       "shortcutName": "Mech Simulator",
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Mech-Simulator-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "Mech-Simulator-Portable.${ext}"
     }
   }
 }

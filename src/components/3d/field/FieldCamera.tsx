@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
-import { getBayLayout } from '@/data/bays'
-import { DROP_ALTITUDE, ammoMassOf, dropPose, field, pushMessage, useFieldStore } from '@/field/fieldState'
+import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
+import { DROP_ALTITUDE, DROP_INSIDE_FROM, ammoMassOf, dropPose, field, pushMessage, useFieldStore } from '@/field/fieldState'
 import { ejectBus, shakeBus, stepBus } from '@/lib/events'
 import type { BayId } from '@/types/mecha'
 import { weaponSlotName } from '../MechaModel'
@@ -26,7 +26,8 @@ const LOOK_SENSITIVITY = 0.0022
 const LOOK_YAW_LIMIT = 1.9
 /** Secondi dopo il rilascio di A/D in cui la vista resta solidale allo scafo. */
 const KEY_TURN_SETTLE = 1
-const LOOK_PITCH: [number, number] = [-0.55, 0.6]
+/** Verso l'alto si arriva al vetro sul tetto: da lì si vede l'elicottero. */
+const LOOK_PITCH: [number, number] = [-0.55, 0.95]
 const MISSION_FAR = 900
 
 /** Le frecce valgono sempre, oltre ai tasti scelti nelle opzioni. */
@@ -80,7 +81,8 @@ export function FieldCamera() {
       euler: new THREE.Euler(0, 0, 0, 'YXZ'),
       eye: new THREE.Vector3(),
       forward: new THREE.Vector3(),
-      drop: new THREE.Vector3()
+      drop: new THREE.Vector3(),
+      base: new THREE.Vector3()
     }),
     [rapier]
   )
@@ -94,6 +96,7 @@ export function FieldCamera() {
     camera.far = MISSION_FAR
     camera.updateProjectionMatrix()
     return () => {
+      field.cabin.active = false
       if (saved.current) {
         camera.fov = saved.current.fov
         camera.far = saved.current.far
@@ -210,13 +213,22 @@ export function FieldCamera() {
     const rig = field.playerRig
     const layout = getBayLayout(activeBay)
 
-    if (phase === 'drop' || !rig) {
+    const dropping = phase === 'drop'
+    field.cabin.active = false
+    if (!rig || (dropping && (field.view !== 'cockpit' || field.drop.progress < DROP_INSIDE_FROM))) {
       // Sgancio: inquadratura esterna, di lato, sul mecha appeso e sull'elicottero.
       const pose = dropPose(field.drop.progress, layout.yaw, scratch.drop)
       const target = eye.set(layout.position[0] + pose.x, pose.y + 6, layout.position[2] + pose.z)
       camera.position.set(target.x + Math.cos(layout.yaw) * 34, Math.max(6, target.y + 4), target.z - Math.sin(layout.yaw) * 34 + 10)
       camera.lookAt(target.x, target.y + Math.min(8, DROP_ALTITUDE * 0.1), target.z)
+      lastHeading.current = layout.yaw
       return
+    }
+    // Appeso ai cavi: gli occhi scendono con il mech, che non è ancora un corpo fisico.
+    const base = scratch.base.copy(field.player.position)
+    if (dropping) {
+      dropPose(field.drop.progress, layout.yaw, scratch.drop)
+      base.set(layout.position[0] + scratch.drop.x, PLATFORM_TOP - (rig.suspension?.staticSag ?? 0) + scratch.drop.y, layout.position[2] + scratch.drop.z)
     }
 
     // Lo sguardo è fermo nel mondo mentre il mech si gira verso di lui: la rotazione dello scafo
@@ -233,7 +245,10 @@ export function FieldCamera() {
     if (field.view === 'cockpit' && !ejecting) {
       // Posto di guida: sopra il muso, guardando avanti lungo lo scafo.
       const pit = cockpitFrame(rig.hull)
-      eye.set(pit.position[0], pit.position[1] + pit.rise * 0.62, pit.position[2] + pit.length * 0.18).applyQuaternion(hull).add(field.player.position)
+      eye.set(pit.position[0], pit.position[1] + pit.rise * 0.62, pit.position[2] + pit.length * 0.18).applyQuaternion(hull).add(base)
+      field.cabin.active = true
+      field.cabin.position.copy(eye)
+      field.cabin.heading = field.player.heading
     } else {
       // Vista esterna: alle spalle e in alto, nella direzione dello sguardo.
       const back = ejecting ? 24 : 15 * rig.scale
@@ -248,7 +263,8 @@ export function FieldCamera() {
     bob.current.dip = Math.max(0, bob.current.dip - delta * 6)
     if (field.view === 'cockpit' && !ejecting) eye.y -= bob.current.dip * bob.current.dip * 0.08 * rig.scale
     camera.position.copy(eye)
-    const sway = field.view === 'cockpit' && !ejecting ? Math.sin(bob.current.phase) * 0.012 * walking : 0
+    // Sotto l'elicottero la testa segue il dondolio del carico.
+    const sway = field.view === 'cockpit' && !ejecting ? Math.sin(bob.current.phase) * (dropping ? 0.018 : 0.012 * walking) : 0
     euler.set(field.look.pitch + Math.abs(sway) * 0.4, field.player.heading + field.look.yaw + Math.PI, 0)
     look.setFromEuler(euler)
     camera.quaternion.copy(look)

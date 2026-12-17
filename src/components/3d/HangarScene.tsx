@@ -10,6 +10,7 @@ import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { BayPlatform } from './BayPlatform'
 import { CameraRig } from './CameraRig'
+import { CockpitInterior } from './field/CockpitInterior'
 import { Enemies } from './field/Enemies'
 import { FieldCamera } from './field/FieldCamera'
 import { FieldEffects } from './field/FieldEffects'
@@ -121,6 +122,8 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
         <CircuitSparks />
         {/* Camera e regia della missione interrogano il mondo fisico: stanno dentro <Physics>. */}
         <FieldCamera />
+        {/* Dopo la camera: si mette dove lei ha appena messo gli occhi del pilota. */}
+        <CockpitInterior />
         <FieldEffects />
         <FieldDirector />
         <Helicopter />

@@ -80,6 +80,7 @@ export function SoundBridge() {
   const level: EngineLevel = testMode ? (engineOn ? 'running' : 'idle') : 'off'
 
   const busyAt = useRef(-100)
+  const alarmed = useRef(0)
   const engineMission = useRef<EngineLevel>('idle')
 
   useFrame(({ camera }) => {
@@ -98,6 +99,12 @@ export function SoundBridge() {
     sound.setEngine(mission ? engineMission.current : level, tons)
     sound.setGait(mission ? field.player.speed : 0, at, tons)
     sound.setOutdoor(testMode)
+    // Ogni avviso critico ha la sua cicala, ma solo per chi sta in cabina.
+    const latest = field.messages[0]
+    if (mission && latest && latest.id !== alarmed.current) {
+      alarmed.current = latest.id
+      if (latest.level === 'critical' && field.cabin.active) sound.alarm()
+    }
   })
 
   return null

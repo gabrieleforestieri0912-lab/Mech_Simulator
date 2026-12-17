@@ -2,9 +2,14 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
-## [Non rilasciato]
+## [1.1.0] — 2026-12-17
 
 ### Aggiunto
+- **Eseguibili su GitHub**: a ogni etichetta `v…` un flusso di lavoro costruisce installer e versione portatile e li allega alla Release (`.github/workflows/release.yml`).
+- **Abitacolo in prima persona** (`CockpitInterior.tsx`, `cabinGeometry.ts`): plancia con tre schermi che funzionano (danni e riserve, navigazione, armi), pannello spie, cloche che si muovono con i comandi nelle mani del pilota, pedali, interruttori, piastrine che dondolano. I montanti del parabrezza cambiano con lo scafo. Il vetro si sporca e si crepa quando il mech è messo male.
+- **Visiera del casco**: in cabina restano bussola, mirino, velocità, integrità e arma scelta; il resto è sugli schermi. Si accende all'atterraggio.
+- **Discesa vissuta da dentro**: dopo l'arrivo lo sgancio continua dal posto di guida, e guardando in alto si vede l'elicottero.
+- **Suoni**: battito delle pale e turbine, cicala per gli avvisi critici, mondo esterno ovattato dal vetro blindato.
 - **Installer per Windows** (`npm run dist`, electron-builder): icona, collegamento sul desktop, disinstallazione che conserva le partite. Non è firmato: serve un certificato.
 - **Partite salvate** (`lib/saves.ts`, *Opzioni* `P`): più partite con nome come file nella cartella dell'app, esportazione e importazione, nuova partita, cinque copie automatiche a rotazione.
 - **Opzioni** (`OptionsPanel.tsx`, `useSettingsStore.ts`): volume, sensibilità dello sguardo, tasti di missione riassegnabili. In missione, opzioni e guida mettono in pausa.
@@ -60,6 +65,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 
 ### Modificato
 
+- **Elicottero ridisegnato**: cellula con piloni, turbine, pinne, vetrata, oblò, rampa e carrello, vernice consumata. L'assetto viene dall'accelerazione, le pale si flettono, il flusso alza polvere, quattro bretelle reggono il mech, luci di via e lampeggianti.
 - **Mech ridisegnati come macchine pesanti**: piastre sfaccettate e imbullonate su distanziali, spigoli smussati con il metallo a vista, fango sulle gambe, vernice satinata, vetri blindati fumé, lamiere di misure diverse, piedi con suola, tasselli e dita incernierate. Spallacci a falde al posto delle cupole.
 - **Via il reattore dalla schiena**: sta dentro lo scafo. Dietro ci sono i portelli del vano motore con le feritoie, due ventole, gli scarichi con il coperchio a molla, ganci e cavo di traino. Il nucleo si colpisce solo dai portelli.
 - **Camminata vera** (`sim/gait.ts`): il piede in appoggio resta fermo sul terreno, quello in volo torna avanti, la falcata si allunga con la velocità. Tallone che si stacca, dita che restano piatte, scafo che si carica sulla gamba in appoggio. Vale anche per gli ostili.

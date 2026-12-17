@@ -110,7 +110,14 @@ export function mergeSolids(solids: Solid[]): THREE.BufferGeometry {
     color.set(solid.color)
     const count = geometry.attributes.position.count
     const colors = new Float32Array(count * 3)
-    for (let i = 0; i < count; i += 1) color.toArray(colors, i * 3)
+    // I prismi portano già nel colore l'usura degli spigoli: la tinta la moltiplica.
+    const wear = geometry.attributes.color as THREE.BufferAttribute | undefined
+    for (let i = 0; i < count; i += 1) {
+      const tone = wear ? wear.getX(i) : 1
+      colors[i * 3] = color.r * tone
+      colors[i * 3 + 1] = color.g * tone
+      colors[i * 3 + 2] = color.b * tone
+    }
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     return geometry
   })

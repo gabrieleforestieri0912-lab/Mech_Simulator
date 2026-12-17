@@ -24,6 +24,8 @@ export type CameraView = 'cockpit' | 'chase'
 export const DROP_SECONDS = 9
 /** Quota iniziale del mecha appeso sotto l'elicottero, metri. */
 export const DROP_ALTITUDE = 46
+/** Da qui in poi lo sgancio si vede dal posto di guida: l'arrivo si guarda da fuori. */
+export const DROP_INSIDE_FROM = 0.36
 /** Sotto questa integrità il mecha non combatte più ed espelle il pilota. */
 export const EJECT_THRESHOLD = 0.15
 /** Distanza entro cui un deposito rifornisce, metri. */
@@ -97,6 +99,8 @@ export interface FieldRuntime {
    */
   look: { yaw: number; pitch: number; holdUntil: number }
   view: CameraView
+  /** Posto di guida: dove sono gli occhi del pilota, senza sobbalzi, e se la camera è lì. */
+  cabin: { active: boolean; position: THREE.Vector3; heading: number }
   player: {
     position: THREE.Vector3
     heading: number
@@ -196,6 +200,7 @@ export const field: FieldRuntime = {
   selection: 'all',
   look: { yaw: 0, pitch: 0, holdUntil: 0 },
   view: 'cockpit',
+  cabin: { active: false, position: new THREE.Vector3(), heading: 0 },
   player: {
     position: new THREE.Vector3(),
     heading: 0,
@@ -427,6 +432,7 @@ export function resetRuntime(): void {
   field.depotUses = fieldLayout().depots.map(() => DEPOT_USES)
   field.drop = { progress: 0, released: false }
   field.ejectAt = 0
+  field.cabin.active = false
   field.wind = { direction: Math.random() * Math.PI * 2, speed: 3 + Math.random() * 6, drift: (Math.random() - 0.5) * 0.02 }
 }
 

@@ -92,7 +92,7 @@ Nome della baia e stato (in montaggio o in collaudo), promemoria dei tasti `1`�
 4. **Leggi gli avvisi** nella scheda *Build*: carico sotto il 100%, energia non in deficit, equilibrio e stabilità non critici.
 5. **Salva** la build se vuoi poterla richiamare.
 6. **Prepara la missione** nella scheda *Collaudo*: **Poligono** (17 bersagli piccoli, fissi e su rotaia), **Scontro** (mech ostili da eliminare), **Resistenza** (tre ondate) o **Incursione** (tre edifici con la bandiera arancio da demolire); poi la **mappa**, la **difficoltà** e il **carico di munizioni** dal 25 al 100%. Il pannello mostra colpi e peso per arma e la massa in missione.
-7. **Parti** (`T`): un elicottero a due rotori porta il mech appeso a due cavi e lo sgancia sulla piazzola. Dopo nove secondi hai i comandi.
+7. **Parti** (`T`): un elicottero a due rotori porta il mech appeso a quattro bretelle e lo sgancia sulla piazzola. L'arrivo si vede da fuori, la discesa dal posto di guida: guarda in alto per vedere la macchina. Dopo nove secondi hai i comandi.
 8. **Guida e mira** (vedi sotto), poi **rientra** con `T` o aspetta la fine della missione: dopo cinque secondi si torna in hangar.
 
 ### Mirare e colpire
@@ -110,7 +110,15 @@ Prima di partire si scelgono munizioni, **carburante** (25–100% del serbatoio)
 
 ### Visiera e schema dei danni
 
-La plancia è proiettata sul vetro della cabina in azzurro. In basso a sinistra lo **schema del mech**, visto da dietro: scafo, reattore, serbatoio, gambe, braccia e ogni arma prendono il colore della loro salute (azzurro, ambra, rosso), lampeggiano in bianco quando vengono colpiti e sotto compare «Colpito: …».
+In **cabina** gli strumenti sono tre schermi sulla plancia: basta abbassare lo sguardo.
+
+- **Sinistra**: integrità, schema del mech visto da dietro con il colore di ogni parte (azzurro, ambra, rosso; bianco appena colpita), carburante, batteria e ricambi.
+- **Centro**: mappa con il radar, rotta, velocità, distanza del punto mirato e vento.
+- **Destra**: armi con colpi, stato e calore; quella selezionata è in evidenza.
+- Sopra gli schermi sei **spie**: nucleo, serbatoio, gambe, calore, batteria, carburante. Ambra è un avviso, rossa lampeggiante è critica e suona la cicala.
+
+Sulla **visiera del casco** restano bussola, mirino, velocità, integrità, arma scelta e messaggi. Il vetro si crepa sotto il 75, il 50 e il 30% di integrità. Nella vista esterna (`V`) tutti gli strumenti tornano sul vetro, come pannelli.
+
 
 ### Distruggere la città
 
@@ -145,7 +153,7 @@ Consuma decine di kW, non MW: sul bilancio energetico pesa poco, sulla distinta 
 | `X` | Sgancia l'arma selezionata (prima scegline una con `1`–`4`) |
 | `R` (tenuto, da fermi) | Ripara la zona più colpita: una lamiera e otto bulloni, quattro secondi |
 
-La **plancia** ha in alto la bussola con rotta, depositi e ostili avvistati. A destra stanno minimappa e vento: la freccia dice dove spinge i colpi rispetto allo sguardo. Al centro c'è il reticolo, con le tacche di caduta e la distanza del punto mirato. In basso a sinistra integrità per zona, velocità, massa e munizioni, in basso a destra le armi.
+Nella vista esterna la **plancia** ha in alto la bussola con rotta, depositi e ostili avvistati. A destra stanno minimappa e vento: la freccia dice dove spinge i colpi rispetto allo sguardo. Al centro c'è il reticolo, con le tacche di caduta e la distanza del punto mirato. In basso a sinistra integrità per zona, velocità, massa e munizioni, in basso a destra le armi.
 
 - **Mischia**: le lame colpiscono ciò che hanno davanti entro pochi metri.
 - **Nessun aggancio automatico**: si colpisce solo dove si mira. A distanza bisogna alzare il tiro per la caduta e correggere per il vento, i missili più dei proiettili; le armi a energia non risentono del vento.
@@ -154,7 +162,7 @@ La **plancia** ha in alto la bussola con rotta, depositi e ostili avvistati. A d
 - **Espulsione**: al 15% d'integrità, o con il telaio a terra per più di quattro secondi, il pilota viene espulso e la missione è persa.
 ![Missione di scontro in cabina](assets/test.jpg)
 
-*Scontro con il GOLIATH: visiera olografica, schema del mech con le gambe appena colpite, barra di missione con munizioni, batteria, carburante e ricambi, palazzi che bruciano e un ostile a destra.*
+*Scontro dalla cabina del GOLIATH: visiera del casco, schermi della plancia, mani sulle cloche.*
 
 - **Marcia**: il mech accelera e vira con gradualità e frena più deciso, in due o tre secondi. In velocità vira più largo, perché un mech alto su due piedi si rovescerebbe. Una build con deficit di potenza sulle gambe o fuori equilibrio può cadere anche solo camminando.
 

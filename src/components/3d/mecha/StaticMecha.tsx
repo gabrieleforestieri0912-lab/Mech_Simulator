@@ -67,10 +67,13 @@ export function StaticMecha({ bay, rig, pose, active, hidden = false, hoist = fa
     const group = root.current
     if (!group) return
     if (!hoist) {
+      group.visible = !hidden
       group.position.set(layout.position[0], rideHeight, layout.position[2])
       group.rotation.set(0, layout.yaw, 0)
       return
     }
+    // Visto da dentro si nasconde tutto: al suo posto c'è l'abitacolo.
+    group.visible = !field.cabin.active
     dropPose(field.drop.progress, layout.yaw, offset)
     group.position.set(layout.position[0] + offset.x, rideHeight + offset.y, layout.position[2] + offset.z)
     // Appeso a due cavi il carico oscilla piano, di più finché è in volo.

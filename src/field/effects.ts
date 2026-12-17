@@ -199,6 +199,27 @@ export function spawnExhaust(position: THREE.Vector3, heading: number, hull: { w
   }
 }
 
+/** Polvere spazzata via dal flusso di un elicottero: un anello che corre verso l'esterno. `strength` 0-1. */
+export function spawnWash(centre: THREE.Vector3, strength: number): void {
+  for (let k = 0; k < 2; k += 1) {
+    const angle = Math.random() * Math.PI * 2
+    const radius = 5 + Math.random() * 6
+    const puff = next(effects.puffs, 'puffs')
+    puff.active = true
+    puff.kind = 'dust'
+    puff.age = 0
+    puff.seed = Math.random()
+    puff.position.set(centre.x + Math.cos(angle) * radius, 0.4 + Math.random() * 0.5, centre.z + Math.sin(angle) * radius)
+    const speed = (7 + Math.random() * 7) * strength
+    puff.velocity.set(Math.cos(angle) * speed, 0.5 + Math.random() * 0.9, Math.sin(angle) * speed)
+    puff.size = 1.6 + Math.random() * 1.6
+    puff.grow = 1.4
+    puff.life = 2 + Math.random() * 1.6
+    puff.alpha = 0.12 + strength * 0.16
+    puff.shade = 0.46 + Math.random() * 0.1
+  }
+}
+
 /** Esplosione: palla di fuoco, fumo nero, schegge. `power` 0-1+, `rubble` se ha preso cemento. */
 export function explode(position: THREE.Vector3, power: number, rubble: boolean): void {
   const p = Math.max(0.3, power)

@@ -1,0 +1,371 @@
+import * as THREE from 'three'
+import type { ChassisStyle, Vec3 } from '@/types/mecha'
+import { getPrismGeometry, type PrismSpec } from '../parts/Armor'
+import { box, cylinder, mergeSolids, rod, type Solid } from '../staticGeometry'
+
+/* ============================================================================
+ * Abitacolo
+ * L'interno della cabina attorno agli occhi del pilota, che sono l'origine.
+ * +Z è avanti, +Y in alto; guardando avanti la destra del pilota è −X. È
+ * grande quanto una cabina vera su qualunque mech, Titan compreso: dentro c'è
+ * sempre una persona. La luce è cotta nei vertici: entra dal parabrezza e
+ * dagli schermi, e non costa nulla a ogni fotogramma.
+ * ========================================================================== */
+
+const SHELL = '#454c50'
+const PANEL = '#2b3034'
+const DARK = '#171a1d'
+const RUBBER = '#0d0f10'
+const METAL = '#8d949a'
+const YELLOW = '#b8923a'
+const RED = '#9c3128'
+const SUIT = '#4c4d3d'
+const GLOVE = '#23241f'
+const STRAP = '#6b6348'
+
+export interface ScreenFrame {
+  position: Vec3
+  yaw: number
+  /** Inclinazione verso l'alto, radianti. */
+  tilt: number
+  size: [number, number]
+}
+
+/** Schermi della plancia: sinistra del pilota (+X), centro, destra. */
+export const SCREENS: Record<'condition' | 'navigation' | 'armament', ScreenFrame> = {
+  condition: { position: [0.375, -0.342, 0.74], yaw: 0.42, tilt: 0.42, size: [0.31, 0.215] },
+  navigation: { position: [0, -0.352, 0.82], yaw: 0, tilt: 0.42, size: [0.31, 0.215] },
+  armament: { position: [-0.375, -0.342, 0.74], yaw: -0.42, tilt: 0.42, size: [0.31, 0.215] }
+}
+export const CAUTION_FRAME: ScreenFrame = { position: [0, -0.204, 0.85], yaw: 0, tilt: 0.24, size: [0.6, 0.034] }
+/** Base delle due cloche: la sinistra guida, la destra mira e spara. */
+export const STICK_BASE: Vec3 = [0.61, -0.53, 0.6]
+
+/** Orientamento di uno schermo: il piano guarda il pilota. */
+export function screenRotation({ yaw, tilt }: ScreenFrame): THREE.Euler {
+  return new THREE.Euler(-tilt, Math.PI + yaw, 0, 'YXZ')
+}
+
+function prism(spec: PrismSpec, position: Vec3, color: string, rotation?: Vec3): Solid {
+  return { geometry: getPrismGeometry(spec).clone(), position, rotation, color }
+}
+
+/** Montante a sezione rettangolare steso fra due punti. */
+function beam(from: Vec3, to: Vec3, width: number, depth: number, color: string): Solid {
+  const a = new THREE.Vector3(...from)
+  const b = new THREE.Vector3(...to)
+  const direction = new THREE.Vector3().subVectors(b, a)
+  const geometry = getPrismGeometry({ bottom: [width, depth], top: [width, depth], height: direction.length() }).clone()
+  geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize()))
+  return { geometry, position: a.add(b).multiplyScalar(0.5).toArray() as Vec3, color }
+}
+
+/** Fonde i solidi dopo averli resi compatibili: i prismi non hanno indici, le primitive sì. */
+function merge(solids: Solid[]): THREE.BufferGeometry {
+  return mergeSolids(solids.map((solid) => (solid.geometry.index ? { ...solid, geometry: solid.geometry.toNonIndexed() } : solid)))
+}
+
+/** Luce del giorno dal parabrezza, un poco dai lati, il chiarore azzurro degli schermi. */
+function light(geometry: THREE.BufferGeometry, offset: Vec3 = [0, 0, 0]): THREE.BufferGeometry {
+  const { position, normal, color } = geometry.attributes
+  const lamps: Array<{ at: THREE.Vector3; tint: THREE.Color; power: number; reach: number }> = [
+    { at: new THREE.Vector3(0, 0.35, 1.5), tint: new THREE.Color('#e6ecef'), power: 4.6, reach: 1.1 },
+    { at: new THREE.Vector3(1.3, 0.4, 0.5), tint: new THREE.Color('#dfe6ea'), power: 2, reach: 0.8 },
+    { at: new THREE.Vector3(-1.3, 0.4, 0.5), tint: new THREE.Color('#dfe6ea'), power: 2, reach: 0.8 },
+    { at: new THREE.Vector3(0, -0.3, 0.5), tint: new THREE.Color('#63cdf0'), power: 0.6, reach: 0.35 }
+  ]
+  const p = new THREE.Vector3()
+  const n = new THREE.Vector3()
+  const ray = new THREE.Vector3()
+  for (let i = 0; i < position.count; i += 1) {
+    p.fromBufferAttribute(position, i).add(ray.set(...offset))
+    n.fromBufferAttribute(normal, i)
+    // In basso e dietro la luce non arriva quasi.
+    const depth = THREE.MathUtils.clamp(0.55 + p.y * 0.35 + p.z * 0.25, 0.22, 1)
+    const sum = [0.42 * depth, 0.44 * depth, 0.47 * depth]
+    for (const { at, tint, power, reach } of lamps) {
+      ray.subVectors(at, p)
+      const distance = ray.length()
+      const facing = Math.max(0, n.dot(ray.divideScalar(distance)))
+      const amount = (facing * power * depth) / (1 + (distance / reach) ** 2)
+      sum[0] += tint.r * amount
+      sum[1] += tint.g * amount
+      sum[2] += tint.b * amount
+    }
+    color.setXYZ(i, color.getX(i) * sum[0], color.getY(i) * sum[1], color.getZ(i) * sum[2])
+  }
+  return geometry
+}
+
+/** Cornice di uno schermo con i tasti sui lati, nel sistema dello schermo. */
+function bezel(frame: ScreenFrame): Solid[] {
+  const [w, h] = frame.size
+  const solids: Solid[] = [
+    box([w + 0.07, h + 0.07, 0.03], [0, 0, -0.022], DARK),
+    box([w + 0.07, 0.03, 0.03], [0, h / 2 + 0.018, 0.002], PANEL),
+    box([w + 0.07, 0.03, 0.03], [0, -h / 2 - 0.018, 0.002], PANEL),
+    box([0.03, h + 0.07, 0.03], [w / 2 + 0.018, 0, 0.002], PANEL),
+    box([0.03, h + 0.07, 0.03], [-w / 2 - 0.018, 0, 0.002], PANEL)
+  ]
+  for (let k = 0; k < 5; k += 1) {
+    const x = (k - 2) * w * 0.19
+    solids.push(box([0.026, 0.013, 0.012], [x, -h / 2 - 0.018, 0.02], METAL), box([0.026, 0.013, 0.012], [x, h / 2 + 0.018, 0.02], METAL))
+  }
+  const matrix = new THREE.Matrix4().compose(new THREE.Vector3(...frame.position), new THREE.Quaternion().setFromEuler(screenRotation(frame)), new THREE.Vector3(1, 1, 1))
+  for (const solid of solids) {
+    solid.geometry.translate(...solid.position).applyMatrix4(matrix)
+    solid.position = [0, 0, 0]
+  }
+  return solids
+}
+
+/** Fila di interruttori a levetta su un piano orizzontale. */
+function toggles(x: number, y: number, z: number, count: number, up: boolean): Solid[] {
+  const s = up ? 1 : -1
+  return Array.from({ length: count }, (_, k) => k).flatMap((k) => [
+    cylinder(0.012, 0.01, [x + k * 0.045, y, z], METAL, 8),
+    rod([x + k * 0.045, y, z], [x + k * 0.045, y + s * 0.03, z + (k % 3 === 0 ? -0.014 : 0.014)], 0.004, METAL, 5)
+  ])
+}
+
+/**
+ * Montanti del parabrezza, uno schema per scafo: la feritoia del bastion, il
+ * tettuccio libero dello stiletto, la gabbia del colossus, la fascia larga del
+ * warden, le tre vetrate della citadel. Il centro resta sempre sgombro.
+ */
+function windscreen(style: ChassisStyle): Solid[] {
+  const solids: Solid[] = []
+  const mirrored = (make: (side: number) => Solid[]) => solids.push(...make(-1), ...make(1))
+  // Montanti principali e traversa alta, comuni a tutti.
+  mirrored((s) => [beam([s * 0.82, -0.26, 0.98], [s * 0.6, 0.56, 0.66], 0.085, 0.1, SHELL), beam([s * 0.75, -0.24, 0.945], [s * 0.555, 0.52, 0.645], 0.02, 0.05, RUBBER)])
+  solids.push(beam([-0.64, 0.5, 0.68], [0.64, 0.5, 0.68], 0.09, 0.1, SHELL))
+  if (style === 'bastion') {
+    solids.push(prism({ bottom: [1.3, 0.05], top: [1.2, 0.06], height: 0.16 }, [0, 0.4, 0.76], SHELL, [0.45, 0, 0]))
+    mirrored((s) => [beam([s * 0.36, -0.22, 1.0], [s * 0.3, 0.46, 0.72], 0.045, 0.07, SHELL)])
+  } else if (style === 'stiletto') {
+    const arch = new THREE.TorusGeometry(0.74, 0.026, 8, 28, Math.PI)
+    solids.push({ geometry: arch, position: [0, -0.16, 0.36], rotation: [0.12, 0, 0], color: SHELL })
+  } else if (style === 'colossus') {
+    mirrored((s) => [beam([s * 0.46, -0.22, 1.04], [s * 0.27, 0.52, 0.68], 0.034, 0.05, SHELL)])
+    solids.push(beam([-0.72, 0.31, 0.8], [0.72, 0.31, 0.8], 0.032, 0.04, SHELL))
+  } else if (style === 'citadel') {
+    mirrored((s) => [beam([s * 0.4, -0.22, 1.0], [s * 0.4, 0.52, 0.7], 0.06, 0.08, SHELL), box([0.012, 0.5, 0.01], [s * 0.4, 0.12, 0.8], METAL, [-0.39, 0, 0])])
+  }
+  return solids
+}
+
+/** Tutto ciò che nella cabina non si muove. */
+function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
+  const solids: Solid[] = [...windscreen(style), ...Object.values(SCREENS).flatMap(bezel)]
+  const add = (...items: Solid[]) => solids.push(...items)
+
+  // Plancia: corpo inclinato, ali laterali, palpebra antiriflesso di gomma.
+  add(
+    prism({ bottom: [0.46, 0.06], top: [0.46, 0.06], height: 0.46 }, [0, -0.4, 0.872], PANEL, [0.42, 0, 0]),
+    prism({ bottom: [0.5, 0.06], top: [0.46, 0.06], height: 0.42 }, [0.4, -0.385, 0.792], PANEL, [0.42, 0.42, 0]),
+    prism({ bottom: [0.5, 0.06], top: [0.46, 0.06], height: 0.42 }, [-0.4, -0.385, 0.792], PANEL, [0.42, -0.42, 0]),
+    prism({ bottom: [1.66, 0.36], top: [1.5, 0.3], height: 0.04 }, [0, -0.155, 0.99], RUBBER),
+    cylinder(0.02, 1.5, [0, -0.156, 0.845], RUBBER, 10, [0, 0, Math.PI / 2]),
+    box([1.8, 1.1, 0.05], [0, -0.72, 1.12], DARK)
+  )
+
+  for (const s of [-1, 1]) {
+    // Fianchi: parete bassa imbottita, davanzale, pannello cieco dietro la spalla.
+    add(
+      prism({ bottom: [0.07, 1.9], top: [0.06, 1.95], height: 0.92 }, [s * 0.9, -0.72, 0.1], PANEL),
+      beam([s * 0.87, -0.25, 1.0], [s * 0.87, -0.25, -0.85], 0.07, 0.05, SHELL),
+      beam([s * 0.87, -0.22, -0.12], [s * 0.7, 0.58, -0.12], 0.07, 0.09, SHELL),
+      prism({ bottom: [0.05, 0.74], top: [0.05, 0.74], height: 0.84 }, [s * 0.79, 0.17, -0.49], PANEL, [0, 0, s * 0.21]),
+      beam([s * 0.62, 0.56, 0.68], [s * 0.62, 0.6, -0.85], 0.08, 0.07, SHELL),
+      // Console laterale con manopole e leve
+      prism({ bottom: [0.3, 0.8], top: [0.26, 0.74], height: 0.2 }, [s * 0.7, -0.68, 0.2], PANEL),
+      box([0.22, 0.006, 0.6], [s * 0.7, -0.577, 0.2], DARK),
+      ...toggles(s * 0.7 - 0.09, -0.572, 0.02, 5, true),
+      ...toggles(s * 0.7 - 0.09, -0.572, 0.12, 5, true),
+      cylinder(0.026, 0.03, [s * 0.65, -0.56, 0.26], DARK, 14),
+      cylinder(0.026, 0.03, [s * 0.75, -0.56, 0.26], DARK, 14),
+      // Cavi lungo il montante e maniglia d'uscita
+      rod([s * 0.8, -0.3, 0.86], [s * 0.6, 0.48, 0.58], 0.009, RUBBER, 6),
+      rod([s * 0.83, -0.3, 0.84], [s * 0.63, 0.48, 0.56], 0.005, '#5c2a24', 6),
+      beam([s * 0.76, 0.12, -0.05], [s * 0.71, 0.32, -0.05], 0.022, 0.022, YELLOW),
+      // Gambe del pilota in tuta e pedali
+      rod([s * 0.12, -0.74, 0.02], [s * 0.18, -0.7, 0.52], 0.088, SUIT, 20),
+      { geometry: new THREE.SphereGeometry(0.095, 20, 14), position: [s * 0.18, -0.7, 0.53], color: SUIT },
+      rod([s * 0.18, -0.72, 0.55], [s * 0.17, -1.12, 0.8], 0.07, SUIT, 18),
+      box([0.11, 0.1, 0.22], [s * 0.17, -1.16, 0.88], RUBBER),
+      box([0.15, 0.02, 0.2], [s * 0.17, -1.13, 1.0], METAL, [-0.7, 0, 0]),
+      // Cinghie sulle cosce e tasca portacarte
+      box([0.19, 0.02, 0.05], [s * 0.145, -0.632, 0.24], STRAP)
+    )
+  }
+
+  // Tetto con il vetro superiore fra la traversa e il pannello: da lì si vede l'elicottero.
+  add(
+    prism({ bottom: [1.3, 0.95], top: [1.26, 0.95], height: 0.05 }, [0, 0.62, -0.38], SHELL),
+    beam([0, 0.56, 0.68], [0, 0.6, 0.08], 0.04, 0.05, SHELL),
+    // Pannello a soffitto: interruttori, protezioni rosse, maniglia d'espulsione
+    prism({ bottom: [0.52, 0.34], top: [0.58, 0.4], height: 0.06 }, [0, 0.565, -0.08], PANEL),
+    ...toggles(-0.2, 0.53, -0.18, 10, false),
+    ...toggles(-0.2, 0.53, -0.04, 10, false),
+    box([0.04, 0.02, 0.05], [0.17, 0.525, 0.04], RED),
+    box([0.04, 0.02, 0.05], [-0.17, 0.525, 0.04], RED),
+    { geometry: new THREE.TorusGeometry(0.05, 0.009, 6, 14, Math.PI), position: [0, 0.53, 0.07], rotation: [Math.PI, 0, 0], color: YELLOW },
+    // Paratia dietro, poggiatesta, pavimento
+    box([1.8, 2, 0.06], [0, -0.35, -0.88], PANEL),
+    prism({ bottom: [0.36, 0.12], top: [0.3, 0.1], height: 0.3 }, [0, 0.06, -0.72], RUBBER),
+    box([1.8, 0.05, 2.3], [0, -1.22, 0.1], DARK)
+  )
+  for (let k = 0; k < 6; k += 1) add(box([0.5, 0.012, 0.02], [0, -0.2 - k * 0.1, -0.845], DARK))
+  return light(merge(solids))
+}
+
+const cabins = new Map<ChassisStyle, THREE.BufferGeometry>()
+export function getCabin(style: ChassisStyle): THREE.BufferGeometry {
+  let cabin = cabins.get(style)
+  if (!cabin) {
+    cabin = buildCabin(style)
+    cabins.set(style, cabin)
+  }
+  return cabin
+}
+
+const sticks = new Map<number, THREE.BufferGeometry>()
+
+/**
+ * Cloche con la mano guantata e l'avambraccio del pilota, origine nello snodo.
+ * `side`: +1 la sinistra del pilota, −1 la destra.
+ */
+export function getStick(side: 1 | -1): THREE.BufferGeometry {
+  const ready = sticks.get(side)
+  if (ready) return ready
+  const solids: Solid[] = [
+    cylinder(0.045, 0.02, [0, 0, 0], DARK, 16),
+    cylinder(0.034, 0.05, [0, 0.03, 0], RUBBER, 12),
+    rod([0, 0.04, 0], [0, 0.12, 0], 0.013, METAL, 10),
+    // Impugnatura inclinata in avanti, con il grilletto e il pulsantino in cima
+    rod([0, 0.11, -0.005], [0, 0.25, 0.02], 0.02, RUBBER, 12),
+    box([0.044, 0.035, 0.05], [0, 0.262, 0.024], DARK, [0.15, 0, 0]),
+    cylinder(0.009, 0.012, [side * 0.008, 0.283, 0.016], RED, 10)
+  ]
+  // Dorso della mano e quattro dita chiuse attorno all'impugnatura, pollice sopra.
+  solids.push(
+    prism({ bottom: [0.034, 0.07], top: [0.038, 0.076], height: 0.094 }, [side * 0.036, 0.182, -0.006], GLOVE, [0.16, 0, side * -0.06]),
+    prism({ bottom: [0.012, 0.05], top: [0.012, 0.052], height: 0.05 }, [side * 0.056, 0.19, -0.004], STRAP, [0.16, 0, side * -0.06])
+  )
+  for (let k = 0; k < 4; k += 1) {
+    const y = 0.145 + k * 0.025
+    const z = 0.012 + k * 0.004
+    solids.push(
+      rod([side * 0.036, y, z + 0.026], [side * -0.006, y + 0.002, z + 0.038], 0.0125, GLOVE, 8),
+      rod([side * -0.006, y + 0.002, z + 0.038], [side * -0.027, y, z + 0.012], 0.0115, GLOVE, 8)
+    )
+  }
+  solids.push(rod([side * 0.032, 0.222, -0.012], [side * 0.004, 0.262, -0.008], 0.013, GLOVE, 8))
+  // Polso, manica e avambraccio che tornano verso il pilota.
+  solids.push(
+    rod([side * 0.036, 0.16, -0.03], [side * 0.03, 0.12, -0.11], 0.032, GLOVE, 12),
+    cylinder(0.042, 0.03, [side * 0.028, 0.112, -0.125], STRAP, 14, [1.1, 0, 0]),
+    rod([side * 0.028, 0.11, -0.13], [side * -0.02, -0.08, -0.5], 0.052, SUIT, 14)
+  )
+  const stick = light(merge(solids), [side * STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]])
+  sticks.set(side, stick)
+  return stick
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vetro                                                                      */
+/* -------------------------------------------------------------------------- */
+
+function canvasTexture(size: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (ctx) draw(ctx)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+let smudges: THREE.Texture | null = null
+
+/** Polvere, aloni del panno e graffi: si notano contro il cielo. */
+export function getSmudges(): THREE.Texture {
+  smudges ??= canvasTexture(512, (ctx) => {
+    for (let k = 0; k < 26; k += 1) {
+      ctx.strokeStyle = `rgba(230,238,242,${0.02 + Math.random() * 0.03})`
+      ctx.lineWidth = 10 + Math.random() * 26
+      ctx.beginPath()
+      ctx.arc(Math.random() * 512, 560 + Math.random() * 200, 260 + Math.random() * 360, Math.PI * 1.15, Math.PI * 1.85)
+      ctx.stroke()
+    }
+    for (let k = 0; k < 420; k += 1) {
+      ctx.fillStyle = `rgba(240,240,232,${0.06 + Math.random() * 0.16})`
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random(), 1 + Math.random())
+    }
+    for (let k = 0; k < 14; k += 1) {
+      const x = Math.random() * 512
+      const y = Math.random() * 512
+      ctx.strokeStyle = 'rgba(245,250,252,0.16)'
+      ctx.lineWidth = 0.6
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + (Math.random() - 0.5) * 90, y + (Math.random() - 0.5) * 40)
+      ctx.stroke()
+    }
+  })
+  return smudges
+}
+
+let crack: THREE.Texture | null = null
+
+/** Impatto sul vetro blindato: cratere opaco, crepe a raggiera e anelli spezzati. */
+export function getCrack(): THREE.Texture {
+  crack ??= canvasTexture(512, (ctx) => {
+    ctx.translate(256, 256)
+    const burst = ctx.createRadialGradient(0, 0, 4, 0, 0, 58)
+    burst.addColorStop(0, 'rgba(245,250,252,0.95)')
+    burst.addColorStop(0.4, 'rgba(225,236,242,0.45)')
+    burst.addColorStop(1, 'rgba(225,236,242,0)')
+    ctx.fillStyle = burst
+    ctx.fillRect(-60, -60, 120, 120)
+    const rays = Array.from({ length: 15 }, (_, k) => (k / 15) * Math.PI * 2 + Math.random() * 0.3)
+    ctx.lineCap = 'round'
+    for (const angle of rays) {
+      let a = angle
+      let x = Math.cos(a) * 12
+      let y = Math.sin(a) * 12
+      const steps = 5 + Math.floor(Math.random() * 7)
+      for (let s = 0; s < steps; s += 1) {
+        a += (Math.random() - 0.5) * 0.5
+        const nx = x + Math.cos(a) * (14 + Math.random() * 16)
+        const ny = y + Math.sin(a) * (14 + Math.random() * 16)
+        // Ogni crepa ha un filo scuro accanto a quello chiaro: si legge sul cielo e sulla città.
+        for (const [shift, tone, width] of [
+          [1.6, `rgba(12,18,22,${0.7 - (s / steps) * 0.45})`, 2.2],
+          [0, `rgba(240,248,252,${0.95 - (s / steps) * 0.5})`, 2.8]
+        ] as const) {
+          ctx.strokeStyle = tone
+          ctx.lineWidth = width * (1 - s / steps) + 0.7
+          ctx.beginPath()
+          ctx.moveTo(x + shift, y + shift)
+          ctx.lineTo(nx + shift, ny + shift)
+          ctx.stroke()
+        }
+        x = nx
+        y = ny
+      }
+    }
+    for (const radius of [38, 66, 104]) {
+      for (let k = 0; k < rays.length; k += 1) {
+        if (Math.random() < 0.45) continue
+        ctx.strokeStyle = 'rgba(235,245,250,0.42)'
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.arc(0, 0, radius + Math.random() * 6, rays[k], rays[(k + 1) % rays.length] > rays[k] ? rays[(k + 1) % rays.length] : rays[k] + 0.4)
+        ctx.stroke()
+      }
+    }
+  })
+  return crack
+}

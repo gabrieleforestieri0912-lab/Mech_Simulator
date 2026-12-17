@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { playerIntegrity } from '@/field/damage'
 import { destruction } from '@/field/destruction'
 import { WAVES, missionOf } from '@/field/missions'
-import { MAP_HALF } from '@/field/fieldMap'
-import { DEPOT_USES, DROP_SECONDS, ZONE_LABEL, detected, field, fieldLayout, useFieldStore, type WeaponState, type Zone } from '@/field/fieldState'
+import { DEPOT_USES, DROP_SECONDS, ZONE_LABEL, detected, field, fieldLayout, useFieldStore, type WeaponState } from '@/field/fieldState'
+import { SCHEMATIC, ZONES, drawMap, partCondition, weaponStatus } from '@/field/instruments'
 import { formatDecimal } from '@/lib/format'
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
 
@@ -15,7 +15,6 @@ import { keyName, useSettingsStore } from '@/store/useSettingsStore'
  * leggendo lo stato della missione, non a ogni fotogramma.
  * ========================================================================== */
 
-const ZONES: Zone[] = ['structure', 'core', 'tank', 'legs', 'arms']
 const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']
 const COMPASS_WIDTH = 560
 /** Gradi visibili sulla bussola. */
@@ -58,16 +57,21 @@ export function FieldHud() {
   const integrity = playerIntegrity()
   const heading = headingDegrees()
   const player = field.player
+  // In cabina gli strumenti sono sugli schermi della plancia: sul casco resta l'essenziale.
+  const inside = field.cabin.active
 
   return (
-    <div className="field-hud pointer-events-none absolute inset-0 z-20 select-none">
-      <VisorFrame />
+    <div className="field-hud pointer-events-none absolute inset-0 z-20 select-none" data-inside={inside}>
+      {inside ? <div className="helmet-rim" aria-hidden /> : <VisorFrame />}
+      {/* La visiera si accende quando il mech prende vita, a cavi sganciati. */}
+      <div key={phase === 'drop' ? 'attesa' : 'acceso'} className={phase === 'drop' ? undefined : 'visor-boot'}>
       <Compass heading={heading} />
 
       {phase === 'combat' || phase === 'ejecting' ? <Reticle /> : null}
+      {inside && phase !== 'drop' ? <VisorReadouts integrity={integrity} /> : null}
 
       {/* Obiettivi e messaggi */}
-      <div className="absolute left-4 top-[116px] w-[300px] space-y-2">
+      <div className="hud-objective absolute left-4 top-[116px] w-[300px] space-y-2">
         <div className="hud-panel">
           <p className="hud-label">{missionOf(mode).label}</p>
           <p className="num text-label text-fg">
@@ -79,8 +83,11 @@ export function FieldHud() {
             <span className="text-fg-3"> · {formatClock(field.time)}</span>
           </p>
         </div>
+        {inside && field.time - player.lastHit.at < 3 ? <p className="hud-message hud-alert text-crit">Colpito: {player.lastHit.label}</p> : null}
+        {inside && player.stalled ? <p className="hud-message text-warn">Attuatori delle gambe al limite: il mech non può marciare senza cadere</p> : null}
+        {inside && player.leak > 0 ? <p className="hud-message text-crit">Perdita dal serbatoio · {repairKey} per tappare</p> : null}
         <ul className="space-y-1">
-          {field.messages.slice(0, 5).map((message) => (
+          {field.messages.slice(0, inside ? 3 : 5).map((message) => (
             <li key={message.id} className={`hud-message ${message.level === 'critical' ? 'text-crit' : message.level === 'warning' ? 'text-warn' : 'text-fg'}`}>
               {message.text}
             </li>
@@ -89,13 +96,13 @@ export function FieldHud() {
       </div>
 
       {/* Colonna destra: la minimappa e, sotto, il vento. Impilate in flusso, non a coordinate fisse. */}
-      <div className="absolute right-4 top-[116px] flex w-[232px] flex-col gap-2">
-        <Minimap />
+      <div className="hud-side absolute right-4 top-[116px] flex w-[232px] flex-col gap-2">
+        {inside ? null : <Minimap />}
         <Wind heading={heading} />
       </div>
 
       {/* Integrità: schema del mech con le zone colpite, e i valori. */}
-      <div className="hud-panel absolute bottom-4 left-4 w-[330px]">
+      {inside ? null : <div className="hud-panel absolute bottom-4 left-4 w-[330px]">
         <div className="flex items-baseline justify-between">
           <span className="hud-label">Integrità</span>
           <span className={`num text-[28px] leading-8 ${integrity < 0.3 ? 'text-crit' : integrity < 0.55 ? 'text-warn' : 'text-fg'}`}>{Math.round(integrity * 100)}%</span>
@@ -122,9 +129,9 @@ export function FieldHud() {
           <Readout label="Massa" value={formatDecimal((player.massKg + player.ammoMass + player.cargoMass) / 1000)} unit="t" />
           <Readout label="Ricambi" value={`${player.plates}·${player.bolts}`} unit="" />
         </div>
-      </div>
+      </div>}
 
-      <Weapons weapons={player.weapons} />
+      {inside ? null : <Weapons weapons={player.weapons} />}
 
       {/* Avvisi a centro schermo */}
       {phase === 'drop' ? (
@@ -151,6 +158,7 @@ export function FieldHud() {
       {field.resupply.current.depot >= 0 && field.resupply.current.held > 0 ? (
         <div className="hud-banner absolute left-1/2 top-[60%] -translate-x-1/2">Rifornimento {Math.round((field.resupply.current.held / 3) * 100)}%</div>
       ) : null}
+      </div>
     </div>
   )
 }
@@ -276,17 +284,6 @@ function Reticle() {
   )
 }
 
-function weaponStatus(state: WeaponState): { text: string; level: 'ok' | 'warn' | 'crit' } {
-  if (state.ejected) return { text: 'sganciata', level: 'crit' }
-  if (state.melted) return { text: 'fusa', level: 'crit' }
-  if (state.health <= 0) return { text: 'distrutta', level: 'crit' }
-  if (state.heat >= 1) return { text: 'surriscaldata', level: 'crit' }
-  if (state.jammedUntil > field.time) return { text: 'inceppata', level: 'warn' }
-  if (state.ammo <= 0) return { text: 'scarica', level: 'warn' }
-  if (state.heat >= 0.75) return { text: 'calda', level: 'warn' }
-  return { text: state.health < 0.35 ? 'danneggiata' : 'pronta', level: state.health < 0.35 ? 'warn' : 'ok' }
-}
-
 function Weapons({ weapons }: { weapons: WeaponState[] }) {
   const { fireAll, eject, repair } = useSettingsStore((state) => state.bindings)
   return (
@@ -338,50 +335,17 @@ function VisorFrame() {
   )
 }
 
-/** Colore della zona sullo schema: integra, danneggiata, grave, persa; bianca appena colpita. */
-function zoneClass(health: number, hitAt: number | undefined): string {
-  if (hitAt !== undefined && field.time - hitAt < 0.6) return 'schematic-hit'
-  if (health <= 0) return 'schematic-lost'
-  if (health < 0.3) return 'schematic-crit'
-  if (health < 0.6) return 'schematic-warn'
-  return 'schematic-ok'
-}
-
 /**
- * Il mech visto da dietro, come lo vede il pilota: scafo, reattore, serbatoio,
- * gambe, braccia e le armi sui loro attacchi. Ogni parte prende il colore
+ * Il mech visto da dietro, come lo vede il pilota. Ogni parte prende il colore
  * della sua salute e lampeggia quando viene colpita.
  */
 function MechSchematic() {
-  const { zones, hitAt, weapons } = field.player
-  const weapon = (mount: WeaponState['mount']) => weapons.find((state) => state.mount === mount)
-  const weaponClass = (mount: WeaponState['mount']) => {
-    const state = weapon(mount)
-    if (!state) return 'schematic-empty'
-    if (state.ejected) return 'schematic-gone'
-    if (state.melted) return 'schematic-lost'
-    if (state.heat >= 1) return 'schematic-hot'
-    return zoneClass(state.health, hitAt[mount])
-  }
   return (
     <svg viewBox="0 0 136 150" className="mech-schematic h-[150px] w-[136px]" role="img" aria-label="Schema dei danni del mech">
-      {/* Armi dorsali */}
-      <rect x={28} y={6} width={22} height={14} rx={2} className={weaponClass('leftShoulder')} />
-      <rect x={86} y={6} width={22} height={14} rx={2} className={weaponClass('rightShoulder')} />
-      {/* Scafo e cabina */}
-      <path d="M40 22 H96 L104 36 V62 L94 74 H42 L32 62 V36 Z" className={zoneClass(zones.structure, hitAt.structure)} />
+      {SCHEMATIC.map(({ part, d }) => (
+        <path key={part} d={d} className={`schematic-${partCondition(part)}`} />
+      ))}
       <path d="M58 24 H78 L82 32 H54 Z" className="schematic-detail" />
-      {/* Reattore e serbatoio */}
-      <circle cx={68} cy={46} r={9} className={zoneClass(zones.core, hitAt.core)} />
-      <rect x={56} y={60} width={24} height={9} rx={2} className={zoneClass(zones.tank, hitAt.tank)} />
-      {/* Braccia con le armi a mano */}
-      <path d="M30 34 L18 40 L14 70 L22 72 L28 46 Z" className={zoneClass(zones.arms, hitAt.arms)} />
-      <path d="M106 34 L118 40 L122 70 L114 72 L108 46 Z" className={zoneClass(zones.arms, hitAt.arms)} />
-      <rect x={8} y={72} width={16} height={20} rx={2} className={weaponClass('leftHand')} />
-      <rect x={112} y={72} width={16} height={20} rx={2} className={weaponClass('rightHand')} />
-      {/* Gambe digitigrade */}
-      <path d="M48 76 L40 104 L48 120 L40 142 H56 L58 120 L56 100 L60 76 Z" className={zoneClass(zones.legs, hitAt.legs)} />
-      <path d="M88 76 L96 104 L88 120 L96 142 H80 L78 120 L80 100 L76 76 Z" className={zoneClass(zones.legs, hitAt.legs)} />
     </svg>
   )
 }
@@ -391,61 +355,7 @@ function Minimap() {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
-    if (!ctx) return
-    const scale = MINIMAP / (MAP_HALF * 2)
-    // Vista dall'alto con +Z in su: +X cade a sinistra.
-    const toX = (x: number) => (MAP_HALF - (x - field.centre.x)) * scale
-    const toY = (z: number) => (MAP_HALF - (z - field.centre.z)) * scale
-    ctx.clearRect(0, 0, MINIMAP, MINIMAP)
-    ctx.fillStyle = 'rgba(25,25,27,0.85)'
-    ctx.fillRect(0, 0, MINIMAP, MINIMAP)
-    fieldLayout().footprints.forEach((print, index) => {
-      if (destruction.structures[index]?.down) return
-      ctx.fillStyle = field.objectives.includes(index) ? '#ff8a3d' : 'rgba(160,160,166,0.45)'
-      ctx.fillRect(toX(field.centre.x + print.x + print.w / 2), toY(field.centre.z + print.z + print.d / 2), Math.max(1, print.w * scale), Math.max(1, print.d * scale))
-    })
-    fieldLayout().depots.forEach((depot, index) => {
-      ctx.fillStyle = field.depotUses[index] > 0 ? '#e3a81c' : 'rgba(227,168,28,0.3)'
-      ctx.fillRect(toX(field.centre.x + depot.x) - 4, toY(field.centre.z + depot.z) - 4, 8, 8)
-    })
-    ctx.fillStyle = '#ededed'
-    for (const target of field.targets) if (target.alive) ctx.fillRect(toX(target.position.x) - 1.5, toY(target.position.z) - 1.5, 3, 3)
-    ctx.fillStyle = '#e5484d'
-    for (const enemy of field.enemies) {
-      if (!detected(enemy)) continue
-      ctx.beginPath()
-      ctx.arc(toX(enemy.position.x), toY(enemy.position.z), 3.5, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    // Il mech, il raggio del radar e il cono dello sguardo.
-    const px = toX(field.player.position.x)
-    const py = toY(field.player.position.z)
-    ctx.strokeStyle = 'rgba(227,168,28,0.35)'
-    ctx.setLineDash([3, 4])
-    ctx.beginPath()
-    ctx.arc(px, py, field.player.sensors.range * scale, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.setLineDash([])
-    const look = field.player.heading + field.look.yaw
-    // Lo sguardo (sin, cos) nel mondo diventa (−sin, −cos) sulla tela.
-    const angle = Math.atan2(-Math.cos(look), -Math.sin(look))
-    ctx.fillStyle = 'rgba(237,237,237,0.12)'
-    ctx.beginPath()
-    ctx.moveTo(px, py)
-    ctx.arc(px, py, 34, angle - 0.6, angle + 0.6)
-    ctx.closePath()
-    ctx.fill()
-    ctx.save()
-    ctx.translate(px, py)
-    ctx.rotate(-field.player.heading)
-    ctx.fillStyle = '#ededed'
-    ctx.beginPath()
-    ctx.moveTo(0, -6)
-    ctx.lineTo(4.5, 5)
-    ctx.lineTo(-4.5, 5)
-    ctx.closePath()
-    ctx.fill()
-    ctx.restore()
+    if (ctx) drawMap(ctx, MINIMAP)
   })
   return (
     <div className="hud-panel p-2">
@@ -455,5 +365,34 @@ function Minimap() {
         <span>Radar {Math.round(field.player.sensors.range)} m</span>
       </p>
     </div>
+  )
+}
+
+/**
+ * Letture proiettate sul casco, ai lati del mirino: solo ciò che serve senza
+ * abbassare gli occhi. Il resto sta sugli schermi della plancia.
+ */
+function VisorReadouts({ integrity }: { integrity: number }) {
+  const { player } = field
+  const chosen = field.selection === 'all' ? null : player.weapons.find((state) => state.mount === field.selection)
+  const status = chosen ? weaponStatus(chosen) : null
+  const tone = integrity < 0.3 ? 'text-crit' : integrity < 0.55 ? 'text-warn' : ''
+  return (
+    <>
+      <div className="visor-readout absolute right-[calc(50%+170px)] top-1/2 -translate-y-1/2 text-right">
+        <p className="num">
+          {Math.round(player.speed * 3.6)} <span>km/h</span>
+        </p>
+        <p className={`num ${tone}`}>
+          {Math.round(integrity * 100)} <span>%</span>
+        </p>
+      </div>
+      <div className="visor-readout absolute left-[calc(50%+170px)] top-1/2 max-w-[260px] -translate-y-1/2">
+        <p className="truncate">{chosen ? chosen.weapon.name : 'Tutte le armi'}</p>
+        <p className={`num ${status?.level === 'crit' ? 'text-crit' : status?.level === 'warn' ? 'text-warn' : ''}`}>
+          {chosen && status ? (Number.isFinite(chosen.ammo) ? `${chosen.ammo} · ${status.text}` : status.text) : `${player.weapons.filter((state) => weaponStatus(state).level !== 'crit').length} pronte`}
+        </p>
+      </div>
+    </>
   )
 }

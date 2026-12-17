@@ -111,7 +111,9 @@ Nessun post-processing e nessuna nebbia: vedi [rendering-e-prestazioni.md](rende
 - `FieldCamera.tsx`: comandi del pilota, puntatore bloccato, cabina o vista esterna, raggio di mira che scrive il punto mirato e la distanza.
 - `Helicopter.tsx`: il velivolo dello sgancio con i due cavi; `StaticMecha` con `hoist` appende il mech sotto di lui finché il modello simulato non tocca terra.
 - `Enemies.tsx`, `enemyRoster.ts`: i mech ostili, corpi cinematici con il loro rig e il modello fuso, che seguono la griglia delle strade, aggirano gli edifici, controllano la linea di vista ed emettono colpi veri su `fireBus` con `owner: 'enemy'`.
-- `ui/FieldHud.tsx`: la plancia, aggiornata dieci volte al secondo.
+- `ui/FieldHud.tsx`: la visiera, aggiornata dieci volte al secondo; nella vista esterna anche gli strumenti.
+- `CockpitInterior.tsx` e `cabinGeometry.ts`: l'abitacolo. `FieldCamera` scrive in `field.cabin` dove sono gli occhi del pilota, l'abitacolo si mette lì e nasconde il guscio esterno (`COCKPIT_SHELL`). Una sola mesh con la luce cotta nei vertici, più cloche e schermi.
+- `field/instruments.ts`: letture e disegno degli strumenti, condivisi fra schermi della cabina e visiera.
 
 `city/cityGeometry.ts` resta la libreria di pezzi di città (rovine, barriere, sacchi, auto, filo spinato) usata dalla mappa.
 

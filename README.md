@@ -6,7 +6,11 @@ Officina, montaggio e missioni di mech bipedi con fisica reale
 
 Electron 45 · React 18 · Three.js 0.170 · React Three Fiber 8 · Rapier 1.5 · TypeScript 5.6
 
+**[Scarica per Windows](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-Setup.exe)** · [versione portatile](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-Portable.exe) · [tutte le versioni](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases)
+
 </div>
+
+> Windows 10 o 11 a 64 bit. I file non sono firmati: se compare «PC protetto da Windows», scegli *Ulteriori informazioni* e poi *Esegui comunque*.
 
 ![Panoramica dell'hangar](docs/assets/overview.jpg)
 
@@ -84,7 +88,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - Traccianti, vampe di volata, scintille e scuotimento della camera.
 
 ### Missione sul campo
-- Premendo `T` un **elicottero da trasporto a due rotori** porta il mech appeso a due cavi sopra un quartiere semidistrutto di **480 × 480 m** e lo sgancia sulla piazzola.
+- Premendo `T` un **elicottero da trasporto a due rotori** porta il mech appeso a quattro bretelle sopra un quartiere semidistrutto di **480 × 480 m** e lo sgancia sulla piazzola.
 - Si guida il mech **in prima persona** dalla cabina (o da fuori con `V`): `W`/`S` avanti e indietro, `A`/`D` virata, e il mouse muove lo sguardo: **scafo e gambe si girano verso dove guardi**. Un bipede arriva a **8 m/s** (29 km/h, meno se carico o danneggiato). La marcia passa dalla fisica: accelerazione, frenata e virata sono limitate dal punto in cui il mech si ribalterebbe, calcolato dall'appoggio dei piedi e dall'altezza del baricentro.
 - **Mira manuale con calcolatore di tiro**: le armi puntano dove guarda il pilota, non sul nemico. I servocomandi compensano la caduta dei colpi e, quando la canna è entro 8° dalla linea di tiro, il calcolatore corregge l'ultimo grado: il colpo va sul mirino se la linea è libera. Il **vento** cambia direzione e forza durante la missione e devia i colpi, i missili più dei proiettili.
 - **Missili veri**: escono lenti dal tubo, accendono il motore, accelerano fino a 140 m/s, si dirigono sul punto mirato e lasciano una **scia di fumo** chiaro con la fiammata del motore. Volano fino a 9 secondi. Le gittate delle armi vanno da 220 a 450 m (480 per l'obice Titan).
@@ -93,7 +97,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Danni per zona**: struttura, nucleo, serbatoio, gambe e braccia. Un serbatoio perforato perde integrità da solo, un nucleo colpito toglie potenza alle armi a energia, gambe danneggiate rallentano. Le armi si **danneggiano, si inceppano o si distruggono**.
 - **Munizioni limitate**: si sceglie il carico prima di partire (25–100%). Ogni colpo pesa e la massa entra nella fisica. Si ricarica solo fermandosi su uno dei **tre depositi**, due volte ciascuno.
 - Sotto il **15% di integrità**, o con il telaio a terra, il pilota viene **espulso** e la missione finisce.
-- **Visiera olografica**: la plancia è proiettata sul vetro in azzurro traslucido, con righe di scansione, angoli del vetro e uno **schema 2D del mech** visto da dietro, dove ogni parte (scafo, reattore, serbatoio, gambe, braccia, ogni arma) prende il colore della sua salute e lampeggia quando viene colpita.
+- **Cabina vera**: in prima persona si sta seduti in un abitacolo 3D, con le mani sulle cloche. Tre schermi mostrano danni e riserve, mappa con il radar e armi; le spie si accendono con i guasti e il vetro si crepa. Sulla **visiera del casco** restano bussola, mirino, velocità e arma scelta. Nella vista esterna (`V`) gli stessi strumenti tornano sul vetro.
 - **Barra di missione** al posto di baie e materiali: munizioni per tipo, batteria, carburante, lamiere e bulloni.
 - **Carburante e batteria**: il reattore consuma carburante e ricarica la batteria; le armi a energia e l'elettronica vanno a batteria. A serbatoio vuoto si va a batteria, a batteria scarica il mech si ferma. Si fa il pieno ai depositi.
 - **Riparazioni in campo**: tenendo `R` da fermi, una lamiera e otto bulloni rimettono a posto la zona più colpita (il serbatoio si tappa).
@@ -161,7 +165,7 @@ npm start
 | `npm run typecheck` | Typecheck separato di `electron/` e `src/` |
 | `npm run build` | Typecheck + build di produzione in `out/` |
 | `npm test` | Prove automatiche di azienda, salvataggi, mappe e marcia |
-| `npm run dist` | Build e installer per Windows in `release/` |
+| `npm run dist` | Build, installer e versione portatile per Windows in `release/` |
 | `npm start` | Avvia l'anteprima della build già generata |
 | `npm run preview` | Alias di `electron-vite preview` |
 
@@ -333,7 +337,7 @@ Dettagli e possibili estensioni in [docs/sviluppo.md](docs/sviluppo.md#roadmap-t
 
 ## Repository
 
-Il codice è ospitato nel repository **privato** [`Mech_Simulator`](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator).
+Il codice è ospitato nel repository [`Mech_Simulator`](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator).
 
 ```bash
 # con gh già autenticato sull'account proprietario
@@ -343,7 +347,7 @@ npm install
 npm run dev
 ```
 
-Senza `gh`, clona via HTTPS con un token/PAT che abbia accesso al repository (le credenziali Git vengono chieste al primo push/clone):
+Senza `gh`:
 
 ```bash
 git clone https://github.com/gabrieleforestieri0912-lab/Mech_Simulator.git

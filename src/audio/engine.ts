@@ -15,6 +15,12 @@ import type { Vec3, WeaponClass } from '@/types/mecha'
 const PLATE_MODES = [1, 1.59, 2.14, 2.65, 3.6, 4.52, 5.9, 7.3]
 /** Durata della coda del riverbero, secondi: un capannone di 64 × 80 m in lamiera. */
 const REVERB_SECONDS = 2.6
+/** Taglio degli acuti dentro la cabina e fuori, Hz. */
+const CABIN_CUTOFF = 2400
+const OPEN_CUTOFF = 20000
+/** Pale al secondo che passano sopra la fusoliera: tre per rotore, a 225 giri. */
+const BLADE_RATE = 11
+
 /** Distanza a cui un suono perde metà del volume, metri. */
 const HALF_GAIN_DISTANCE = 14
 
@@ -52,6 +58,10 @@ class SoundEngine {
   private master!: GainNode
   private dry!: GainNode
   private reverbSend!: GainNode
+  /** Tutto ciò che viene da fuori passa da qui: in cabina il vetro blindato toglie gli acuti. */
+  private cabin!: BiquadFilterNode
+  private inside = false
+  private rotor: { gain: GainNode; distance: GainNode; panner: StereoPannerNode; sources: AudioScheduledSourceNode[] } | null = null
   private reverbReturn!: GainNode
   private noise!: AudioBuffer
   private brown!: AudioBuffer
@@ -128,15 +138,21 @@ class SoundEngine {
     this.master.connect(compressor)
     this.applyVolume()
 
+    this.cabin = ctx.createBiquadFilter()
+    this.cabin.type = 'lowpass'
+    this.cabin.frequency.value = this.inside ? CABIN_CUTOFF : OPEN_CUTOFF
+    this.cabin.Q.value = 0.4
+    this.cabin.connect(this.master)
+
     this.dry = ctx.createGain()
-    this.dry.connect(this.master)
+    this.dry.connect(this.cabin)
 
     const reverb = ctx.createConvolver()
     reverb.buffer = this.hallImpulse(ctx)
     const reverbReturn = ctx.createGain()
     reverbReturn.gain.value = 0.55
     reverb.connect(reverbReturn)
-    reverbReturn.connect(this.master)
+    reverbReturn.connect(this.cabin)
     this.reverbReturn = reverbReturn
     this.reverbSend = ctx.createGain()
     this.reverbSend.connect(reverb)
@@ -459,6 +475,107 @@ class SoundEngine {
     grindGain.connect(gain)
     for (const source of [motor, motor2, grind]) source.start()
     return { gain, distance, panner, motor, motor2, filter }
+  }
+
+  /** Dentro o fuori dalla cabina. */
+  setCabin(inside: boolean): void {
+    if (inside === this.inside) return
+    this.inside = inside
+    if (this.ctx) this.cabin.frequency.setTargetAtTime(inside ? CABIN_CUTOFF : OPEN_CUTOFF, this.ctx.currentTime, 0.12)
+  }
+
+  /** Cicala della plancia: tre note corte, sopra ogni altro rumore. */
+  alarm(): void {
+    const ctx = this.ctx
+    if (!ctx || !this.ready) return
+    for (let k = 0; k < 3; k += 1) {
+      const at = ctx.currentTime + k * 0.19
+      const osc = ctx.createOscillator()
+      osc.type = 'square'
+      osc.frequency.value = k % 2 ? 880 : 1180
+      const amp = ctx.createGain()
+      amp.gain.setValueAtTime(0.0001, at)
+      amp.gain.exponentialRampToValueAtTime(0.05, at + 0.01)
+      amp.gain.setValueAtTime(0.05, at + 0.1)
+      amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.14)
+      osc.connect(amp)
+      amp.connect(this.master)
+      osc.start(at)
+      osc.stop(at + 0.16)
+    }
+  }
+
+  /** Elicottero in volo in `position`; `null` quando se n'è andato. */
+  setRotor(position: Vec3 | null): void {
+    const ctx = this.ctx
+    if (!ctx) return
+    if (!position) {
+      const rotor = this.rotor
+      if (!rotor) return
+      this.rotor = null
+      rotor.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3)
+      window.setTimeout(() => {
+        for (const source of rotor.sources) source.stop()
+        rotor.panner.disconnect()
+      }, 2000)
+      return
+    }
+    if (!this.ready) return
+    this.rotor ??= this.createRotor()
+    this.place(this.rotor.panner, this.rotor.distance, position, 0.08)
+  }
+
+  /** Battito delle pale (rumore grave tagliato a ogni passaggio) e sibilo delle due turbine. */
+  private createRotor(): NonNullable<SoundEngine['rotor']> {
+    const ctx = this.ctx!
+    const gain = ctx.createGain()
+    gain.gain.value = 0.0001
+    gain.gain.setTargetAtTime(1, ctx.currentTime, 0.6)
+    const distance = ctx.createGain()
+    const panner = ctx.createStereoPanner()
+    gain.connect(distance)
+    distance.connect(panner)
+    panner.connect(this.dry)
+
+    const air = ctx.createBufferSource()
+    air.buffer = this.brown
+    air.loop = true
+    const low = ctx.createBiquadFilter()
+    low.type = 'lowpass'
+    low.frequency.value = 420
+    const chop = ctx.createGain()
+    chop.gain.value = 0.75
+    air.connect(low)
+    low.connect(chop)
+    chop.connect(gain)
+    const beat = ctx.createOscillator()
+    beat.type = 'sawtooth'
+    beat.frequency.value = BLADE_RATE
+    const depth = ctx.createGain()
+    depth.gain.value = 0.7
+    beat.connect(depth)
+    depth.connect(chop.gain)
+
+    const thump = ctx.createOscillator()
+    thump.type = 'triangle'
+    thump.frequency.value = BLADE_RATE * 2
+    const thumpGain = ctx.createGain()
+    thumpGain.gain.value = 0.3
+    thump.connect(thumpGain)
+    thumpGain.connect(gain)
+
+    const sources: AudioScheduledSourceNode[] = [air, beat, thump]
+    for (const frequency of [1480, 1532]) {
+      const turbine = ctx.createOscillator()
+      turbine.frequency.value = frequency
+      const level = ctx.createGain()
+      level.gain.value = 0.014
+      turbine.connect(level)
+      level.connect(gain)
+      sources.push(turbine)
+    }
+    for (const source of sources) source.start()
+    return { gain, distance, panner, sources }
   }
 
   /** Il mech urta un ostacolo: un muro, un'auto, una barriera. `intensity` 0-1+. */

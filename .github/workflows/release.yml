@@ -1,0 +1,47 @@
+# Costruisce gli eseguibili per Windows e li allega a una Release.
+# Parte quando si pubblica un'etichetta di versione: git tag v1.2.0 && git push origin v1.2.0
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: L'etichetta corrisponde alla versione
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+
+      - name: Pubblica la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          sha256sum Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe > SHA256SUMS.txt
+          {
+            echo "**Mech-Simulator-Setup.exe** installa il gioco con il collegamento sul desktop."
+            echo "**Mech-Simulator-Portable.exe** si avvia senza installare nulla."
+            echo
+            echo "Windows 10 o 11 a 64 bit. I file non sono firmati: se compare «PC protetto da Windows», scegli *Ulteriori informazioni* e poi *Esegui comunque*. In SHA256SUMS.txt ci sono le impronte per controllare il download."
+            echo
+            echo "Novità: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
+          } > note.md
+          gh release create "$GITHUB_REF_NAME" Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --title "Mech Simulator ${GITHUB_REF_NAME#v}" --notes-file note.md

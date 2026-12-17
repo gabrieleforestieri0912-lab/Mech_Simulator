@@ -12,6 +12,9 @@ import { Joint, Loft, Prism, shell, type LoftStation } from './Armor'
 import { Antenna, Bolt, Cable, Hatch, PanelSeam, RivetRow, VentSlats } from './Greebles'
 import { SparkAnchor } from '../CircuitSparks'
 
+/** Nome del guscio esterno della cabina: dal posto di guida si nasconde, lì dentro c'è l'abitacolo. */
+export const COCKPIT_SHELL = 'cockpit-shell'
+
 interface ChassisModelProps {
   chassis: ChassisPart
   rig: MechRig
@@ -117,7 +120,9 @@ export function ChassisModel({ chassis, rig, palette, callsign, pose }: ChassisM
         )
       })}
 
-      <Cockpit rig={rig} style={style} materials={materials} />
+      <Segment name={COCKPIT_SHELL}>
+        <Cockpit rig={rig} style={style} materials={materials} />
+      </Segment>
       <RearDeck rig={rig} traits={traits} materials={materials} pose={pose} />
       <HullDetails rig={rig} style={style} materials={materials} />
 

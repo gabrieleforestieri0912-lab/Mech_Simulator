@@ -241,8 +241,9 @@ document.querySelector('canvas').getContext('webgl2')
 npm run dist
 ```
 
-Fa la build e crea `release/Mech-Simulator-<versione>-Setup.exe` con electron-builder; la configurazione è nel campo `build` di `package.json`. `release/win-unpacked/` contiene l'app già pronta, per provarla senza installarla. Nel pacchetto entra solo `out/`: le librerie sono già dentro il bundle del renderer.
+Fa la build e crea con electron-builder `release/Mech-Simulator-Setup.exe` (installer) e `release/Mech-Simulator-Portable.exe` (si avvia senza installare); la configurazione è nel campo `build` di `package.json`. `release/win-unpacked/` contiene l'app già pronta, per provarla senza installarla. Nel pacchetto entra solo `out/`: le librerie sono già dentro il bundle del renderer.
 
+- **Pubblicare una versione**: aggiorna `version` in `package.json` (`npm version 1.2.0 --no-git-tag-version`) e il changelog, fai il commit, poi `git tag v1.2.0` e `git push origin v1.2.0`. Il flusso `.github/workflows/release.yml` prova, costruisce e allega gli eseguibili alla Release. I nomi dei file non cambiano, così i collegamenti `releases/latest/download/…` portano sempre all'ultima.
 - **Icona**: `build/icon.png`, 512 × 512.
 - **Firma**: senza certificato electron-builder la salta e Windows mostra l'avviso di SmartScreen. Con un certificato di firma del codice basta impostare `CSC_LINK` (percorso del `.pfx`) e `CSC_KEY_PASSWORD` nell'ambiente prima di `npm run dist`. Non metterli nel repository.
 - **Aggiornamenti automatici**: non ci sono. Si installa la versione nuova sopra la vecchia; le partite restano.
