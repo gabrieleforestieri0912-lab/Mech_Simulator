@@ -191,12 +191,12 @@ Durante un collaudo il mecha in prova sta nel campo di prova in città, montato 
 
 | Baia | Nominativo | Massa | Portata | Carico | Potenza (prodotta / assorbita) | Bilancio | Corazza | Rinculo | Stabilità | Equilibrio | Altezza | Armi | Elettronica |
 | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 1 | VALKYRIE | 23.740 kg | 26.000 kg | 91,3% | 12,0 / 11,4 MW | +0,6 | 8.070 | 9,8 kN·s | 70 | 86 | 5,12 m | 4 | TALON FC-3 |
-| 2 | WRAITH | 14.060 kg | 15.000 kg | 93,7% | 7,0 / 7,5 MW | −0,5 | 4.330 | 1,5 kN·s | 52 | 83 | 4,75 m | 3 | LONGSIGHT R2 |
-| 3 | GOLIATH | 31.940 kg | 36.000 kg | 88,7% | 20,0 / 8,6 MW | +11,4 | 11.220 | 10,7 kN·s | 81 | 90 | 5,30 m | 3 | TALON FC-3 |
-| 4 | SENTINEL | 20.280 kg | 34.000 kg | 59,6% | 9,0 / 6,4 MW | +2,6 | 7.210 | 3,1 kN·s | 86 | 96 | 4,67 m | 2 | SENTRY S1 |
-| 5 | REVENANT | 18.120 kg | 20.000 kg | 90,6% | 12,0 / 10,4 MW | +1,6 | 5.710 | 1,8 kN·s | 66 | 93 | 5,05 m | 3 | NIGHTVEIL EW-4 |
-| 6 | LEVIATHAN | 105.600 kg | 115.000 kg | 91,8% | 62,0 / 34,7 MW | +27,3 | 34.600 | 134,3 kN·s | 63 | 89 | 8,72 m | 4 | BASTION C2 SUITE |
+| 1 | VALKYRIE | 23.740 kg | 26.000 kg | 91,3% | 12,0 / 11,4 MW | +0,6 | 8.070 | 9,8 kN·s | 68 | 78 | 5,12 m | 4 | TALON FC-3 |
+| 2 | WRAITH | 14.060 kg | 15.000 kg | 93,7% | 7,0 / 7,5 MW | −0,5 | 4.330 | 1,5 kN·s | 50 | 74 | 4,75 m | 3 | LONGSIGHT R2 |
+| 3 | GOLIATH | 31.940 kg | 36.000 kg | 88,7% | 20,0 / 8,6 MW | +11,4 | 11.220 | 10,7 kN·s | 79 | 90 | 5,30 m | 3 | TALON FC-3 |
+| 4 | SENTINEL | 20.280 kg | 34.000 kg | 59,6% | 9,0 / 6,4 MW | +2,6 | 7.210 | 3,1 kN·s | 84 | 90 | 4,67 m | 2 | SENTRY S1 |
+| 5 | REVENANT | 18.120 kg | 20.000 kg | 90,6% | 12,0 / 10,4 MW | +1,6 | 5.710 | 1,8 kN·s | 63 | 82 | 5,05 m | 3 | NIGHTVEIL EW-4 |
+| 6 | LEVIATHAN | 105.600 kg | 115.000 kg | 91,8% | 62,0 / 34,7 MW | +27,3 | 34.600 | 134,3 kN·s | 63 | 77 | 8,72 m | 4 | BASTION C2 SUITE |
 
 Avvisi presenti sulle configurazioni di fabbrica:
 

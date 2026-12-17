@@ -130,7 +130,9 @@ Il thread principale resta libero il 7–10% del tempo: il margine è stretto. L
 ### Stazione e materiali lucidi
 
 - La **stazione esterna** è luce cotta nel colore per vertice: quattro draw call più cielo, radar e tre luci d'ostacolo. Dall'interno si vede solo dal portone; è disegnata dopo il capannone (`renderOrder` 4, il cielo 5) così il test di profondità scarta i pixel coperti. Con il cielo e il terreno disegnati per primi la panoramica perdeva 5 ms di scheda video (25,4 → 20,5 ms).
-- La **mano di trasparente** (`clearcoat`) sta solo sulla corazza principale e sui vetri delle cabine: in panoramica costa circa 1 ms, con un mech a pieno schermo circa 3 ms (29,2 → 32,4 ms misurati a 1551 × 879).
+- La **mano di trasparente** (`clearcoat`) sta solo sui vetri delle cabine. Sulla corazza costava fino a 3 ms a mech pieno schermo e su una vernice satinata non si vedeva.
+- **Usura e fango** sono colore dei vertici: gli smussi dei solidi sono più chiari, e `StaticBatch` alla fusione aggiunge fango in basso e ombra sulle facce rivolte a terra. A fotogramma non costano nulla. Servono i materiali `weathered`, copie che leggono quel colore.
+- Il mech della **baia aperta** è a segmenti come in missione, gli altri sono fusi in un pezzo solo. Misure prima e dopo il ridisegno: 22–26 ms in baia 3, 13–17 in baia 1, 13–15 nella baia Titan, alla pari.
 - Misure di questa versione, finestra 1551 × 879, GPU integrata di riferimento: hangar in panoramica 58–61 fps, vista baia 62, vista Stazione 101; missione di scontro 73 fermi, 67 in marcia, 62 sparando; poligono 84, 77, 71.
 
 ## 4. Ombre

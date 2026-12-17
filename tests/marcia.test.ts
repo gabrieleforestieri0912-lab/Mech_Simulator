@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
 import { resolveLoadout } from '@/data/partsCatalog'
 import { FUEL_CAPACITY, SPARE_KIT, ammoMassOf, loadoutWeapons } from '@/field/fieldState'
+import { createGait, stepGait } from '@/sim/gait'
 import { createLegPose } from '@/sim/legKinematics'
 import { buildMassModel, summarizeMass, withCargo } from '@/sim/massModel'
 import { computeMechRig } from '@/sim/rig'
@@ -60,6 +61,25 @@ async function main(): Promise<void> {
     assert.ok(!run.fallen && run.speed > 1, report)
     console.log(`ok  marcia ${report}`)
   }
+  // Il piede in appoggio sta fermo nel mondo: la sua corsa sotto lo scafo annulla la marcia.
+  for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
+    const rig = computeMechRig(DEFAULT_LOADOUTS[id])
+    for (const speed of [1, 3, 4.5, -2]) {
+      const gait = createGait(2)
+      const pose = createLegPose(2, 0)
+      let worst = 0
+      for (let step = 0; step < 900; step += 1) {
+        const before = pose.stride[0]
+        const wasPlanted = gait.lift[0] === 0
+        stepGait(gait, pose, rig.legs, speed, 0, rig.hipHeight, rig.scale, true, 1 / 120)
+        const planted = wasPlanted && gait.lift[0] === 0 && step > 600
+        if (planted) worst = Math.max(worst, Math.abs((pose.stride[0] - before) * rig.scale * 120 + speed))
+      }
+      assert.ok(worst < 0.15, `${DEFAULT_LOADOUTS[id].callsign} a ${speed} m/s: il piede slitta di ${worst.toFixed(2)} m/s`)
+    }
+  }
+  console.log('ok  a ogni velocità fino a 4,5 m/s il piede in appoggio non slitta')
+
   const whole = march(1)
   const light = march(1, 'rightShoulder')
   assert.ok(!light.fallen)

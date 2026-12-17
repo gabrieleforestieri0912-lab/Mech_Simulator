@@ -119,7 +119,9 @@ La stessa prova nell'app, con i tasti veri (`W`, `A`, `S`, `D`, `F` tramite gli 
 
 In missione la massa segue ciò che il mech ha a bordo: `PhysicsMecha` aggiorna a passi di 20 kg la massa del collider del carico (munizioni, carburante, ricambi) e azzera quella delle armi sganciate.
 
-Il modello 3D legge dal canale di posa (`LegPose`) schiacciamento, sollevamento e inclinazione, e piega le gambe con la cinematica inversa: i piedi restano piantati e paralleli al terreno mentre lo scafo si muove.
+Il modello 3D legge dal canale di posa (`LegPose`) schiacciamento, alzata, falcata e inclinazione dei piedi, e piega le gambe con la cinematica inversa.
+
+`stepGait` ricava la falcata dalla velocità vera dello scafo: in appoggio il piede scorre sotto il mech alla velocità di marcia con segno opposto, quindi nel mondo sta fermo. Il passo si allunga fino a 0,84 volte l'altezza dell'anca, poi aumenta la cadenza fino a un ciclo ogni 0,62 s; oltre circa 4,8 m/s la suola comincia a slittare un poco, perché una macchina così non corre. `tests/marcia.test.ts` lo verifica per tutte le gambe di fabbrica. È solo posa: i pad della fisica restano a terra come prima.
 
 ## 5. Braccia
 
@@ -157,7 +159,7 @@ Ogni colpo è un punto materiale (`ProjectileSystem`):
 - in missione il **vento** sposta i colpi in volo: i missili ne risentono per il 42%, i proiettili per il 16%, i fasci per niente (`WIND_RESPONSE`);
 - a ogni passo il tratto percorso è verificato con un **raggio contro i collider reali**: nessun attraversamento anche a frame bassi;
 - colpisce **ciò che incontra** (bersaglio, terreno, edifici, mech). Chi è stato colpito si riconosce dal `userData` del corpo rigido (`player`, `enemy`, `target`);
-- su un mech il punto d'impatto, riportato nel riferimento dello scafo, decide la **zona** (`locateHullHit`): gambe sotto il fondo dello scafo, struttura e arma vicino ai piloni dorsali, nucleo attorno al reattore, serbatoio in basso dietro, struttura altrove. Il danno si moltiplica per zona (nucleo ×1,35, serbatoio ×1,1, gambe ×0,8, braccia ×0,7).
+- su un mech il punto d'impatto, riportato nel riferimento dello scafo, decide la **zona** (`locateHullHit`): gambe sotto il fondo dello scafo, struttura e arma vicino ai piloni dorsali, nucleo dai portelli posteriori, serbatoio in basso dietro, struttura altrove. Il danno si moltiplica per zona (nucleo ×1,35, serbatoio ×1,1, gambe ×0,8, braccia ×0,7).
 
 La velocità di volo sullo schermo è `projectileSpeed` (ridotta per restare visibile); il rinculo usa invece la velocità di volata reale `muzzleVelocity`.
 
@@ -207,7 +209,8 @@ Un loadout Titan viene costruito alla scala di progetto e poi ingrandito di `MEC
 | --- | --- |
 | schiacciamento nominale, corsa, picco degli attuatori | `src/sim/suspension.ts` |
 | controllo d'assetto (`LEVELLING`) | `src/sim/suspension.ts` |
-| attrito, andatura, soglia di caduta, brownout | `src/sim/suspensionSolver.ts` |
+| attrito, soglia di caduta, brownout | `src/sim/suspensionSolver.ts` |
+| falcata, cadenza, spinta del piede, ondeggiare dello scafo | `src/sim/gait.ts` |
 | limiti della marcia comandata | `DRIVE_ACCEL`, `LATERAL_ACCEL`, `TURN_ACCEL`, `YAW_GAIN` in `src/sim/suspensionSolver.ts` |
 | velocità massime per tipo di gambe | `MAX_SPEED`, `MAX_TURN` in `mecha/PhysicsMecha.tsx` |
 | vento, danni per zona, espulsione | `field/fieldState.ts`, `field/damage.ts`, `ProjectileSystem.tsx` |

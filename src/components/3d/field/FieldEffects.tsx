@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { DEBRIS_POOL, FIRE_POOL, PUFF_POOL, effects, explode, spawnDebris, spawnPuffs, stepEffects } from '@/field/effects'
 import { field, useFieldStore } from '@/field/fieldState'
-import { blastBus, impactBus } from '@/lib/events'
+import { blastBus, impactBus, stepBus } from '@/lib/events'
 import { getWeatheringTexture } from '@/lib/surfaces'
 
 /* ============================================================================
@@ -195,7 +195,10 @@ function EffectMeshes() {
     })
     // Solo le esplosioni hanno la palla di fuoco: crolli e urti portano già polvere e macerie.
     const offBlast = blastBus.on((blast) => blast.sound === 'explosion' && explode(point.set(...blast.position), blast.power, blast.rubble))
+    // Il piede che si posa solleva la polvere della strada, di più se il mech pesa.
+    const offStep = stepBus.on((step) => spawnPuffs('dust', point.set(step.position[0], 0.15, step.position[2]), 4, { radius: 0.55, size: 0.45 + Math.min(1, step.tons / 70), rise: 0.22, life: 1.5, alpha: 0.13, shade: 0.42 }))
     return () => {
+      offStep()
       offImpact()
       offBlast()
     }

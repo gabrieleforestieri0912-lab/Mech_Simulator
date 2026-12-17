@@ -165,7 +165,7 @@ function PartSubject({ part }: { part: Part }) {
   const palette = useMemo(() => getPalette('gunmetal'), [])
   let model: ReactNode = null
   if (part.category === 'weapon') model = <WeaponModel weapon={part} palette={weaponFinish(part.id)} muzzleName="studio-muzzle" />
-  if (part.category === 'chassis') model = <ChassisModel chassis={part} rig={rig.design} palette={palette} callsign="" />
+  if (part.category === 'chassis') model = <ChassisModel chassis={part} rig={rig.design} palette={palette} callsign="" pose={pose} />
   if (part.category === 'legs') model = <LegsModel legs={part} rig={rig.design} palette={palette} pose={pose} />
   if (part.category === 'arms') model = <ArmModel arms={part} rig={rig.design.arms[0]} palette={palette} />
   if (part.category === 'reactor') model = <ReactorModel reactor={part} palette={palette} position={[0, 0, 0]} />

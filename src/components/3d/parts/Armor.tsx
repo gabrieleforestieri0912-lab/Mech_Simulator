@@ -1,5 +1,6 @@
 import type { ThreeElements } from '@react-three/fiber'
 import * as THREE from 'three'
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Vec3 } from '@/types/mecha'
 
 /* ============================================================================
@@ -30,46 +31,90 @@ const UV_SCALE = 0.6
  */
 const prismCache = new Map<string, THREE.BufferGeometry>()
 
+/** Smusso degli spigoli, metri: prende la luce, e la vernice lì se ne va per prima. */
+const CHAMFER = 0.02
+/** Quanto si schiarisce uno spigolo consumato: da vernice quasi intatta a metallo a vista. */
+const EDGE_WEAR: [number, number] = [1.05, 1.9]
+
+/** Valore 0-1 ripetibile per un punto: l'usura cambia lungo lo spigolo ma è sempre la stessa. */
+function grain(x: number, y: number, z: number): number {
+  const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453
+  return v - Math.floor(v)
+}
+
+function edgeWear(point: THREE.Vector3): number {
+  const t = grain(point.x, point.y, point.z)
+  return EDGE_WEAR[0] + (EDGE_WEAR[1] - EDGE_WEAR[0]) * t * t
+}
+
+/**
+ * Prisma con tutti gli spigoli smussati, a facce piane. Il colore dei vertici
+ * porta l'usura: uno sulle facce, più chiaro sugli smussi.
+ */
 function buildPrism({ bottom, top, height, topShift = [0, 0] }: PrismSpec): THREE.BufferGeometry {
   const y = height / 2
-  const corner = (size: Size2, shift: Size2, level: number, sx: number, sz: number) =>
+  const at = (size: Size2, shift: Size2, level: number, sx: number, sz: number) =>
     new THREE.Vector3(shift[0] + (sx * size[0]) / 2, level, shift[1] + (sz * size[1]) / 2)
-
-  const b = [corner(bottom, [0, 0], -y, -1, -1), corner(bottom, [0, 0], -y, 1, -1), corner(bottom, [0, 0], -y, 1, 1), corner(bottom, [0, 0], -y, -1, 1)]
-  const t = [corner(top, topShift, y, -1, -1), corner(top, topShift, y, 1, -1), corner(top, topShift, y, 1, 1), corner(top, topShift, y, -1, 1)]
-
-  // Ogni faccia è un quadrilatero con i vertici in senso antiorario visti da fuori.
+  const ring = (size: Size2, shift: Size2, level: number) => [at(size, shift, level, -1, -1), at(size, shift, level, 1, -1), at(size, shift, level, 1, 1), at(size, shift, level, -1, 1)]
+  const corners = [...ring(bottom, [0, 0], -y), ...ring(top, topShift, y)]
   const faces = [
-    [t[3], t[2], t[1], t[0]],
-    [b[0], b[1], b[2], b[3]],
-    [b[3], b[2], t[2], t[3]],
-    [b[1], b[0], t[0], t[1]],
-    [b[2], b[1], t[1], t[2]],
-    [b[0], b[3], t[3], t[0]]
+    [7, 6, 5, 4],
+    [0, 1, 2, 3],
+    [3, 2, 6, 7],
+    [1, 0, 4, 5],
+    [2, 1, 5, 6],
+    [0, 3, 7, 4]
   ]
+  const cut = Math.min(CHAMFER, Math.min(height, ...bottom, ...top) * 0.2)
+  const centre = corners.reduce((sum, corner) => sum.add(corner), new THREE.Vector3()).divideScalar(8)
+
+  /** Angolo di una faccia arretrato lungo i suoi due lati. */
+  const inset = faces.map((face) =>
+    face.map((corner, i) => {
+      const origin = corners[corner]
+      const toward = (other: number) => new THREE.Vector3().subVectors(corners[other], origin).normalize().multiplyScalar(cut)
+      return origin.clone().add(toward(face[(i + 1) % 4])).add(toward(face[(i + 3) % 4]))
+    })
+  )
 
   const positions: number[] = []
   const uvs: number[] = []
-  for (const [p0, p1, p2, p3] of faces) {
-    const u = p0.distanceTo(p1) * UV_SCALE
-    const v = p1.distanceTo(p2) * UV_SCALE
-    const corners: Array<[THREE.Vector3, number, number]> = [
-      [p0, 0, 0],
-      [p1, u, 0],
-      [p2, u, v],
-      [p0, 0, 0],
-      [p2, u, v],
-      [p3, 0, v]
-    ]
-    for (const [point, cu, cv] of corners) {
+  const colors: number[] = []
+  const triangle = (points: [THREE.Vector3, THREE.Vector3, THREE.Vector3], worn: boolean) => {
+    const [p0, p1, p2] = points
+    const normal = new THREE.Vector3().subVectors(p1, p0).cross(new THREE.Vector3().subVectors(p2, p0))
+    // Il solido è convesso: una faccia che guarda il centro è girata al contrario.
+    const ordered = normal.dot(new THREE.Vector3().subVectors(p0, centre)) < 0 ? [p0, p2, p1] : points
+    for (const point of ordered) {
       positions.push(point.x, point.y, point.z)
-      uvs.push(cu, cv)
+      uvs.push((point.x + point.z) * UV_SCALE, point.y * UV_SCALE)
+      const tone = worn ? edgeWear(point) : 1
+      colors.push(tone, tone, tone)
     }
+  }
+  const quad = (p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3, p3: THREE.Vector3, worn: boolean) => {
+    triangle([p0, p1, p2], worn)
+    triangle([p0, p2, p3], worn)
+  }
+
+  inset.forEach(([p0, p1, p2, p3]) => quad(p0, p1, p2, p3, false))
+  /** Il punto della faccia `face` che corrisponde allo spigolo `corner`. */
+  const pointOf = (face: number, corner: number) => inset[face][faces[face].indexOf(corner)]
+  for (let i = 0; i < faces.length; i += 1) {
+    for (let j = i + 1; j < faces.length; j += 1) {
+      const shared = faces[i].filter((corner) => faces[j].includes(corner))
+      if (shared.length === 2) quad(pointOf(i, shared[0]), pointOf(i, shared[1]), pointOf(j, shared[1]), pointOf(j, shared[0]), true)
+    }
+  }
+  for (let corner = 0; corner < 8; corner += 1) {
+    const [f0, f1, f2] = faces.flatMap((face, index) => (face.includes(corner) ? [index] : []))
+    triangle([pointOf(f0, corner), pointOf(f1, corner), pointOf(f2, corner)], true)
   }
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   geometry.computeVertexNormals()
   return geometry
 }
@@ -140,7 +185,9 @@ export interface LoftStation {
 }
 
 /** Segmenti attorno alla sezione: abbastanza per una curva liscia a distanza di camera. */
-const LOFT_SEGMENTS = 16
+const LOFT_SEGMENTS = 20
+/** Sopra questo angolo fra due facce lo spigolo resta vivo: lamiera piegata, non plastica gonfiata. */
+const CREASE = 0.42
 const loftCache = new Map<string, THREE.BufferGeometry>()
 
 /**
@@ -156,15 +203,22 @@ function superellipse(angle: number, roundness: number): [number, number] {
 
 function buildLoft(stations: LoftStation[], roundness: number): THREE.BufferGeometry {
   const positions: number[] = []
+  const colors: number[] = []
   const indices: number[] = []
   const ring = LOFT_SEGMENTS
   const profile = Array.from({ length: ring }, (_, k) => superellipse((k / ring) * Math.PI * 2, roundness))
 
-  for (const station of stations) {
-    for (const [px, py] of profile) {
-      positions.push((px * station.width) / 2, (py * station.height) / 2 + (station.lift ?? 0), station.at)
-    }
+  const last = stations.length - 1
+  const put = (station: LoftStation, px: number, py: number, worn: boolean) => {
+    const point = new THREE.Vector3((px * station.width) / 2, (py * station.height) / 2 + (station.lift ?? 0), station.at)
+    positions.push(point.x, point.y, point.z)
+    const tone = worn ? edgeWear(point) : 1
+    colors.push(tone, tone, tone)
   }
+  // Il bordo delle due bocche è consumato come gli spigoli dei prismi.
+  stations.forEach((station, index) => {
+    for (const [px, py] of profile) put(station, px, py, index === 0 || index === last)
+  })
   // Fianco: anelli consecutivi cuciti a quadrilateri, con l'ultimo punto che torna al primo.
   for (let i = 0; i < stations.length - 1; i += 1) {
     for (let k = 0; k < ring; k += 1) {
@@ -182,8 +236,8 @@ function buildLoft(stations: LoftStation[], roundness: number): THREE.BufferGeom
   ] as const) {
     const station = stations[index]
     const start = positions.length / 3
-    positions.push(0, station.lift ?? 0, station.at)
-    for (const [px, py] of profile) positions.push((px * station.width) / 2, (py * station.height) / 2 + (station.lift ?? 0), station.at)
+    put(station, 0, 0, false)
+    for (const [px, py] of profile) put(station, px, py, false)
     for (let k = 0; k < ring; k += 1) {
       const a = start + 1 + k
       const b = start + 1 + ((k + 1) % ring)
@@ -196,9 +250,9 @@ function buildLoft(stations: LoftStation[], roundness: number): THREE.BufferGeom
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   // Le UV vere le assegna StaticBatch proiettando sul cubo: qui serve solo che l'attributo esista.
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((positions.length / 3) * 2), 2))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   geometry.setIndex(indices)
-  geometry.computeVertexNormals()
-  return geometry
+  return toCreasedNormals(geometry, CREASE)
 }
 
 export function getLoftGeometry(stations: LoftStation[], roundness: number): THREE.BufferGeometry {

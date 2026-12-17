@@ -40,10 +40,14 @@ export function useLegSuspension({ body, rig, comHeight, pose, engineOn, mass, o
     if (!hull) return
     if (stepSuspension(world, hull, rig, pose, solver, engineOn, SUSPENSION_QUERY)) onFallenRef.current?.()
     for (let leg = 0; leg < lifted.length; leg += 1) {
-      const lift = solver.lift[leg] ?? 0
+      const lift = solver.gait.lift[leg] ?? 0
       if (lifted[leg] > 0 && lift <= 0 && !solver.fallen) {
+        // Dove si posa il piede: sotto la sua anca, mezzo passo avanti.
         const { x, y, z } = hull.translation()
-        stepBus.emit({ position: [x, y, z], tons: mass / 1000 })
+        const side = rig.legs[leg].hip[0]
+        const ahead = (pose.stride[leg] ?? 0) * rig.scale
+        const { forward } = solver
+        stepBus.emit({ position: [x + forward.z * side + forward.x * ahead, y, z - forward.x * side + forward.z * ahead], tons: mass / 1000 })
       }
       lifted[leg] = lift
     }

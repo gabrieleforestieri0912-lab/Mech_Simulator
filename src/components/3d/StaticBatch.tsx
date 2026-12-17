@@ -23,7 +23,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const SETTLE_FRAMES = 2
 /** Tempo di fusione concesso a un fotogramma: oltre, i batch che restano aspettano il successivo. */
 const BAKE_BUDGET_MS = 4
-const KEPT_ATTRIBUTES = ['position', 'normal', 'uv']
+const KEPT_ATTRIBUTES = ['position', 'normal', 'uv', 'color']
 const BATCH_ROOT = 'batchRoot'
 const BATCH_OUTPUT = 'batchOutput'
 
@@ -43,7 +43,7 @@ interface Baked {
 }
 
 /** Copia della geometria nel sistema di `root`, ridotta agli attributi comuni a tutte. */
-function normalised(mesh: THREE.Mesh, rootInverse: THREE.Matrix4, scratch: THREE.Matrix4): THREE.BufferGeometry {
+function normalised(mesh: THREE.Mesh, rootInverse: THREE.Matrix4): THREE.BufferGeometry {
   const source = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()
   for (const name of Object.keys(source.attributes)) {
     if (!KEPT_ATTRIBUTES.includes(name)) source.deleteAttribute(name)
@@ -52,10 +52,59 @@ function normalised(mesh: THREE.Mesh, rootInverse: THREE.Matrix4, scratch: THREE
   if (!source.attributes.uv) {
     source.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(source.attributes.position.count * 2), 2))
   }
+  if (!source.attributes.color) {
+    source.setAttribute('color', new THREE.BufferAttribute(new Float32Array(source.attributes.position.count * 3).fill(1), 3))
+  }
   source.morphAttributes = {}
-  source.applyMatrix4(scratch.multiplyMatrices(rootInverse, mesh.matrixWorld))
+  source.applyMatrix4(mesh.matrixWorld)
+  weather(source)
+  source.applyMatrix4(rootInverse)
   projectUvs(source)
   return source
+}
+
+/** Fino a che altezza arrivano gli schizzi di fango, metri. */
+const MUD_HEIGHT = 1.9
+const MUD = [0.8, 0.66, 0.5]
+
+/**
+ * Sporco cotto nel colore dei vertici, in coordinate del mondo: fango che
+ * sfuma salendo dai piedi e ombra sulle facce che guardano a terra, dove la
+ * luce dell'officina non arriva. Non costa nulla a ogni fotogramma.
+ */
+function weather(geometry: THREE.BufferGeometry): void {
+  const { position, normal, color } = geometry.attributes
+  for (let i = 0; i < position.count; i += 1) {
+    const y = position.getY(i)
+    const blotch = 0.65 + 0.35 * Math.sin(position.getX(i) * 9.1 + y * 5.3) * Math.sin(position.getZ(i) * 7.7 - y * 3.1)
+    const mud = Math.min(1, Math.max(0, 1 - y / MUD_HEIGHT)) ** 1.6 * blotch
+    const shade = 1 - 0.38 * Math.max(0, -normal.getY(i))
+    color.setXYZ(
+      i,
+      color.getX(i) * shade * (1 + (MUD[0] - 1) * mud),
+      color.getY(i) * shade * (1 + (MUD[1] - 1) * mud),
+      color.getZ(i) * shade * (1 + (MUD[2] - 1) * mud)
+    )
+  }
+}
+
+const weatheredMaterials = new WeakMap<THREE.Material, THREE.Material>()
+
+/**
+ * La versione di una vernice che legge il colore dei vertici. Solo per i
+ * materiali con texture: ottiche, spie e vetri restano quelli condivisi, che
+ * qualcuno anima.
+ */
+function weathered(material: THREE.Material): THREE.Material {
+  const source = material as THREE.MeshStandardMaterial
+  if (!source.isMeshStandardMaterial || !source.roughnessMap) return material
+  let variant = weatheredMaterials.get(material)
+  if (!variant) {
+    variant = source.clone()
+    variant.vertexColors = true
+    weatheredMaterials.set(material, variant)
+  }
+  return variant
 }
 
 /** Metri di superficie per ripetizione delle texture della vernice. */
@@ -115,19 +164,18 @@ function absorbable(root: THREE.Group): THREE.Mesh[] {
 function bake(root: THREE.Group): { batches: Batch[]; absorbed: THREE.Mesh[] } {
   root.updateWorldMatrix(true, true)
   const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert()
-  const scratch = new THREE.Matrix4()
   const groups = new Map<string, Omit<Batch, 'geometry'> & { geometries: THREE.BufferGeometry[] }>()
   const absorbed = absorbable(root)
 
   // Un batch per materiale: tutto ciò che è opaco proietta e riceve ombra.
   for (const mesh of absorbed) {
-    const material = mesh.material as THREE.Material
+    const material = weathered(mesh.material as THREE.Material)
     let group = groups.get(material.uuid)
     if (!group) {
       group = { material, castShadow: !material.transparent, geometries: [] }
       groups.set(material.uuid, group)
     }
-    group.geometries.push(normalised(mesh, rootInverse, scratch))
+    group.geometries.push(normalised(mesh, rootInverse))
   }
 
   const batches: Batch[] = []

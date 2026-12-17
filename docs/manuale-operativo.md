@@ -150,7 +150,7 @@ La **plancia** ha in alto la bussola con rotta, depositi e ostili avvistati. A d
 - **Mischia**: le lame colpiscono ciò che hanno davanti entro pochi metri.
 - **Nessun aggancio automatico**: si colpisce solo dove si mira. A distanza bisogna alzare il tiro per la caduta e correggere per il vento, i missili più dei proiettili; le armi a energia non risentono del vento.
 - **Munizioni**: finite, l'arma tace. Ci si ricarica fermandosi qualche secondo su un **deposito** (riquadri gialli in minimappa), due volte per deposito. Le munizioni pesano: un carico pieno rende il mech più lento e meno stabile.
-- **Danni**: un colpo allo **scafo** consuma la struttura, al **reattore** il nucleo (le armi a energia sparano più piano), dietro in basso il **serbatoio** (perde integrità da solo), alle **gambe** rallenta, alle **braccia** rovina le armi a mano. Le armi danneggiate si inceppano più spesso; a zero sono distrutte.
+- **Danni**: un colpo allo **scafo** consuma la struttura, ai portelli posteriori il nucleo (le armi a energia sparano più piano), dietro in basso il **serbatoio** (perde integrità da solo), alle **gambe** rallenta, alle **braccia** rovina le armi a mano. Le armi danneggiate si inceppano più spesso; a zero sono distrutte.
 - **Espulsione**: al 15% d'integrità, o con il telaio a terra per più di quattro secondi, il pilota viene espulso e la missione è persa.
 ![Missione di scontro in cabina](assets/test.jpg)
 

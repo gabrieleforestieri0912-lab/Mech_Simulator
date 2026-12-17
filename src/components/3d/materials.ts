@@ -11,7 +11,7 @@ import type { PaintDefinition } from '@/types/mecha'
  * spia, non quanto un faro.
  */
 export interface MechaMaterials {
-  /** Corazza nella tinta della livrea, sotto una mano di trasparente lucido. */
+  /** Corazza nella tinta della livrea. */
   primary: THREE.MeshStandardMaterial
   /** Struttura e piastre interne. */
   secondary: THREE.MeshStandardMaterial
@@ -25,7 +25,7 @@ export interface MechaMaterials {
   lens: THREE.MeshStandardMaterial
   /** Vetro scuro delle cupole. */
   glass: THREE.MeshStandardMaterial
-  /** Tettuccio della cabina: vetro azzurrato e lucido, riflette il cielo. */
+  /** Tettuccio della cabina: vetro blindato fumé, riflette il cielo. */
   canopy: THREE.MeshStandardMaterial
   /** Schermi della consolle di pilotaggio. */
   screen: THREE.MeshStandardMaterial
@@ -37,17 +37,16 @@ export interface MechaMaterials {
 
 const LENS_EMISSION = 0.28
 /** Rilievo dei giunti e delle ammaccature: abbastanza da prendere la luce radente. */
-const PAINT_RELIEF = new THREE.Vector2(0.55, 0.55)
+const PAINT_RELIEF = new THREE.Vector2(0.8, 0.8)
 
 /**
- * Vernice su lamiera. `gloss` è la mano di trasparente: solo la corazza ce l'ha e
- * riflette l'officina e il cielo come una carrozzeria (costa circa il 10% di scheda
- * video quando un mech riempie lo schermo, per questo non va sulle parti interne).
- * La rugosità della vernice sotto resta quella della livrea, con lo sporco sopra.
+ * Vernice su lamiera: satinata, come una macchina da lavoro. Niente mano di
+ * trasparente: a mech pieno schermo costava 3 ms di scheda video, e su una
+ * vernice opaca e sporca non si vedeva.
  */
-function painted(color: string, roughness: number, metalness: number, gloss = 0): THREE.MeshStandardMaterial {
+function painted(color: string, roughness: number, metalness: number): THREE.MeshStandardMaterial {
   const wear = getWornPaint()
-  const options = {
+  return new THREE.MeshStandardMaterial({
     color,
     roughness,
     metalness,
@@ -55,9 +54,7 @@ function painted(color: string, roughness: number, metalness: number, gloss = 0)
     roughnessMap: wear.roughnessMap,
     normalMap: wear.normalMap,
     normalScale: PAINT_RELIEF
-  }
-  if (gloss <= 0) return new THREE.MeshStandardMaterial(options)
-  return new THREE.MeshPhysicalMaterial({ ...options, clearcoat: gloss, clearcoatRoughness: 0.14 })
+  })
 }
 
 /** Acciaio lavorato a macchina, unto e rigato: riflette l'officina. */
@@ -78,8 +75,8 @@ let screen: THREE.MeshStandardMaterial | null = null
 
 function canopyMaterial(): THREE.MeshStandardMaterial {
   // Opaco e lucido: un vetro trasparente su sei mech costava quasi due millisecondi di scheda video.
-  // Il riflesso lo fa la mano di trasparente: vetro scuro sotto, specchio sopra.
-  canopy ??= new THREE.MeshPhysicalMaterial({ color: '#2f5468', roughness: 0.04, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.4 })
+  // Vetro blindato fumé: scuro sotto, il riflesso lo fa la mano di trasparente sopra.
+  canopy ??= new THREE.MeshPhysicalMaterial({ color: '#1a2226', roughness: 0.06, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.4 })
   return canopy
 }
 
@@ -123,14 +120,14 @@ function createLens(color: string): THREE.MeshStandardMaterial {
 
 function createMechaMaterials(palette: PaintDefinition): MechaMaterials {
   return {
-    primary: painted(palette.primary, palette.roughness * 0.75, palette.metalness, 0.85),
+    primary: painted(palette.primary, palette.roughness * 0.85, palette.metalness),
     secondary: painted(palette.secondary, 0.45, 0.25),
     dark: painted(palette.dark, 0.38, 0.45),
     accent: painted(palette.accent, 0.42, 0.1),
     steel: steelMaterial(),
     lens: lensOf(palette.lens),
     // Vetro fumé: abbastanza chiaro da leggerne la forma, scuro quanto basta da non vederci dentro.
-    glass: new THREE.MeshStandardMaterial({ color: '#46545e', roughness: 0.22, metalness: 0.45 }),
+    glass: new THREE.MeshStandardMaterial({ color: '#262e33', roughness: 0.16, metalness: 0.45 }),
     canopy: canopyMaterial(),
     screen: screenMaterial(),
     statusGreen: (statusGreen ??= statusLight('#62e08a')),

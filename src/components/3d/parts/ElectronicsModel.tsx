@@ -6,6 +6,7 @@ import type { MechRig } from '@/sim/rig'
 import type { ElectronicsPart, PaintDefinition } from '@/types/mecha'
 import { useMechaMaterials } from '../materials'
 import { Segment } from '../StaticBatch'
+import { useWhip } from './motion'
 import { SparkAnchor } from '../CircuitSparks'
 
 interface ElectronicsModelProps {
@@ -23,6 +24,8 @@ interface ElectronicsModelProps {
 export function ElectronicsModel({ electronics, rig, palette }: ElectronicsModelProps) {
   const materials = useMechaMaterials(palette)
   const spin = useRef<THREE.Group>(null)
+  const whips = useRef<THREE.Group>(null)
+  useWhip(whips)
   const { deckY, depth, width } = rig.hull
   const size = 0.75 + electronics.sensorRange / 600
 
@@ -107,11 +110,15 @@ export function ElectronicsModel({ electronics, rig, palette }: ElectronicsModel
       ) : null}
 
       {/* Antenne a frusta del collegamento dati: una per canale, fino a quattro. */}
+      <group ref={whips}>
+        <Segment>
       {Array.from({ length: Math.min(4, electronics.datalink) }, (_, k) => (
         <mesh key={k} position={[(k % 2 ? 1 : -1) * (0.3 + 0.05 * k), 0.5, -0.22 - 0.04 * k]} material={materials.dark}>
           <cylinderGeometry args={[0.008, 0.012, 0.75, 6]} />
         </mesh>
       ))}
+        </Segment>
+      </group>
     </group>
   )
 }

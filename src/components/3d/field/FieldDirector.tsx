@@ -7,7 +7,7 @@ import { getElectronics } from '@/data/partsCatalog'
 import { MAX_LEAK, ZONE_SHARE } from '@/field/damage'
 import { WAVES, WAVE_BREAK, enemyCount, missionOf, pickObjectives } from '@/field/missions'
 import { crushAt, destruction, resetDestruction } from '@/field/destruction'
-import { addFire, resetEffects, spawnPuffs } from '@/field/effects'
+import { addFire, resetEffects, spawnExhaust, spawnPuffs } from '@/field/effects'
 import { blastBus } from '@/lib/events'
 import {
   BARE_SENSORS,
@@ -274,6 +274,7 @@ function tickSystems(delta: number): void {
   const player = field.player
   const march = Math.min(1, player.speed / 4)
   if (player.fuel > 0) {
+    if (field.playerRig && march > 0.1 && Math.floor(field.time * 12) !== Math.floor((field.time - delta) * 12)) spawnExhaust(player.position, player.heading, field.playerRig.hull, march)
     const before = player.fuel
     player.fuel = Math.max(0, player.fuel - (FUEL_IDLE + FUEL_MARCH * march) * delta)
     player.battery = Math.min(1, player.battery + BATTERY_CHARGE * delta)

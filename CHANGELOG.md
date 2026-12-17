@@ -60,6 +60,13 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 
 ### Modificato
 
+- **Mech ridisegnati come macchine pesanti**: piastre sfaccettate e imbullonate su distanziali, spigoli smussati con il metallo a vista, fango sulle gambe, vernice satinata, vetri blindati fumé, lamiere di misure diverse, piedi con suola, tasselli e dita incernierate. Spallacci a falde al posto delle cupole.
+- **Via il reattore dalla schiena**: sta dentro lo scafo. Dietro ci sono i portelli del vano motore con le feritoie, due ventole, gli scarichi con il coperchio a molla, ganci e cavo di traino. Il nucleo si colpisce solo dai portelli.
+- **Camminata vera** (`sim/gait.ts`): il piede in appoggio resta fermo sul terreno, quello in volo torna avanti, la falcata si allunga con la velocità. Tallone che si stacca, dita che restano piatte, scafo che si carica sulla gamba in appoggio. Vale anche per gli ostili.
+- **Martinetti idraulici** a cavallo di ginocchio e garretto: lo stelo esce e rientra quanto la gamba si apre.
+- **Mech acceso in baia** (`IdleMecha.tsx`): respira, sposta il peso, prova il brandeggio delle armi. Spento con la riduzione del movimento del sistema.
+- **Moti secondari**: antenne a frusta, ventole e scarichi che seguono lo sforzo, rinculo con freno e ricuperatore, canne rotanti che girano per inerzia, polvere sotto i piedi.
+- **Esposizione all'aperto** più chiusa: la vernice non sbianca sotto il cielo.
 - **Massa simulata dal vivo**: colpi sparati, carburante bruciato e armi sganciate alleggeriscono il corpo fisico, non solo la cifra in plancia.
 - **REVENANT** di fabbrica con reattore ATLAS e senza railgun: cammina (5,9 m/s nella prova) e si può certificare. Chi aveva ancora quello vecchio lo trova aggiornato, con i pezzi tolti in magazzino.
 - **Electron 45**, Vite 7, electron-vite 5: nessuna vulnerabilità nota nelle dipendenze dell'app.
@@ -116,6 +123,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - **Finestra stretta**: barre in alto tagliate a 1280 px. Intestazioni numeriche delle tabelle allineate ai valori.
 - Colpo contato due volte con fotogrammi lenti, munizioni degli ostili consumate senza sparare, avviso di batteria muto nella missione successiva, velocità calcolata senza carburante e ricambi, numero di moduli senza l'elettronica, voto di gittata sempre al massimo, profili che parlavano ancora di quadrupedi e cingoli.
 - **Electron**: una sola copia aperta alla volta (due si sovrascrivevano i salvataggi), un file trascinato sulla finestra non la porta più via dall'app, si aprono fuori solo link `https`.
+- **Schermo nero in sviluppo** dopo un cambio di dipendenze: Electron teneva in cache un pezzo di Rapier della volta prima e ne caricava due copie.
 - Revisione del codice nuovo: stato per missione non azzerato (velocità, telemetro, polvere degli urti), serbatoio squarciato non riparabile e perdita che restava, build salvate con le gambe ritirate non ricaricabili, avvisi di calore spenti dopo la batteria scarica, chiavi duplicate nei messaggi, texture degli effetti non liberate, massa non aggiornata con carburante e sgancio, oggetti senza geometria che perdevano il collider, barra spaziatrice che cambiava l'arma, avviamento del generatore ripetuto a ogni colpo, rapporto di missione sulla baia sbagliata.
 - **Cadute in marcia**: la versione intermedia della marcia comandata faceva cadere i bipedi alla prima partenza. Ora tutte le build di fabbrica marciano, virano, frenano e fanno retromarcia con i tasti veri senza cadere; il REVENANT, che non regge la marcia, resta fermo.
 - **Mech del pilota invisibile ai colpi nemici**: il suo filtro di collisione escludeva il livello dei proiettili e Rapier controlla i gruppi nei due sensi.

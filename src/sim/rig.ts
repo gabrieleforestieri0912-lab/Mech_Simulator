@@ -99,6 +99,7 @@ export interface MechRig {
   legType: LegType | null
   hipHeight: number
   hull: HullRig
+  /** Centro del reattore, nel vano motore interno. */
   reactor: Vec3
   legs: LegRig[]
   pads: PadRig[]
@@ -353,7 +354,8 @@ function designGeometry(resolved: ResolvedLoadout): Geometry {
     legType: legs?.legType ?? null,
     hipHeight,
     hull,
-    reactor: [0, bottomY + height * 0.55, -depth / 2 - 0.3],
+    // Dentro lo scafo, dietro la cabina: da fuori si vedono solo i portelli del vano motore.
+    reactor: [0, bottomY + height * 0.5, -depth * 0.22],
     ...buildUndercarriage(legs),
     arms: armRigs,
     mountPositions: { leftShoulder: pylon(-1), rightShoulder: pylon(1), leftHand: hand(-1), rightHand: hand(1) },

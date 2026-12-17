@@ -117,6 +117,7 @@ function next<T extends { active: boolean }>(pool: T[], key: keyof typeof effect
 }
 
 const scratch = new THREE.Vector3()
+const exhaust = new THREE.Vector3()
 
 /** Pezzi di cemento lanciati da `origin`: `speed` m/s, `size` m (il lato più lungo). */
 export function spawnDebris(origin: THREE.Vector3, count: number, speed: number, size: number, options: { up?: number; spread?: number; life?: number } = {}): void {
@@ -186,6 +187,16 @@ export function addFire(position: THREE.Vector3, seconds: number, size = 1): voi
     carry: { fire: 0, smoke: 0 }
   })
   if (effects.emitters.length > 24) effects.emitters.shift()
+}
+
+/** Sbuffo di scarico dai due tubi sul retro dello scafo. `hull` in metri reali. */
+export function spawnExhaust(position: THREE.Vector3, heading: number, hull: { width: number; depth: number; deckY: number }, effort: number): void {
+  for (const side of [-1, 1]) {
+    const x = side * hull.width * 0.36
+    const z = -hull.depth / 2 - 0.15
+    exhaust.set(position.x + Math.cos(heading) * x + Math.sin(heading) * z, hull.deckY + 0.35, position.z - Math.sin(heading) * x + Math.cos(heading) * z)
+    spawnPuffs('smoke', exhaust, 1, { radius: 0.06, size: 0.3 + effort * 0.2, rise: 2, life: 0.9, alpha: 0.05 + effort * 0.06, shade: 0.2 })
+  }
 }
 
 /** Esplosione: palla di fuoco, fumo nero, schegge. `power` 0-1+, `rubble` se ha preso cemento. */

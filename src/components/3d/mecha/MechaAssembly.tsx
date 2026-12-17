@@ -9,8 +9,11 @@ import { useHangarStore } from '@/store/useHangarStore'
 import { DisarmedHologram } from '../DisarmedHologram'
 import { useFieldStore } from '@/field/fieldState'
 import type { BayId, BayState } from '@/types/mecha'
+import { IdleMecha } from './IdleMecha'
 import { PhysicsMecha } from './PhysicsMecha'
 import { StaticMecha } from './StaticMecha'
+
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 interface MechaAssemblyProps {
   bayId: BayId
@@ -79,6 +82,14 @@ export function MechaAssembly({ bayId, active, cleared = false }: MechaAssemblyP
     const status = state.wear[bay.id]?.status
     return status === 'empty' || status === 'recovering'
   })
+  // Il mech della baia aperta è acceso: entra quando è fuso, fino ad allora resta quello fermo.
+  const opened = useHangarStore((state) => state.cameraMode === 'bay')
+  const idling = active && opened && !testing && !scrapped && !REDUCED_MOTION
+  const [idleReady, setIdleReady] = useState(false)
+  const markIdleReady = useCallback(() => setIdleReady(true), [])
+  useEffect(() => {
+    if (!idling) setIdleReady(false)
+  }, [idling])
   const disarmed = useMemo(() => isDisarmed(bay.loadout), [bay.loadout])
   // Davanti al centro dello scafo, all'altezza del ponte: è lì che mancano le armi.
   const hologram = useMemo(() => {
@@ -94,10 +105,11 @@ export function MechaAssembly({ bayId, active, cleared = false }: MechaAssemblyP
   return (
     <>
       {disarmed && !cleared && !testing && <DisarmedHologram position={hologram.position} size={hologram.size} />}
+      {idling && <IdleMecha bay={bay} rig={rig} onReady={markIdleReady} />}
       {testing && simulated && <PhysicsMecha bay={bay} rig={rig} resolved={resolved} pose={pose} onReady={markSimulatedReady} mission />}
       {/* In missione i modelli fermi non servono: smontati, non solo nascosti, perché three.js
           ricalcola ogni frame le matrici anche degli oggetti invisibili (circa 900 per mech). */}
-      {cleared || (testing && simulatedReady) ? null : <StaticMecha bay={bay} rig={rig} pose={pose} active={active} hidden={false} hoist={testing && hanging} />}
+      {cleared || (testing && simulatedReady) ? null : <StaticMecha bay={bay} rig={rig} pose={pose} active={active} hidden={idling && idleReady} hoist={testing && hanging} />}
     </>
   )
 }

@@ -179,8 +179,8 @@ function designMassModel(resolved: ResolvedLoadout, rig: MechRig, travel: number
       id: 'reactor',
       body: 'hull',
       mass: reactor.weight,
-      center: [rig.reactor[0], rig.reactor[1], rig.reactor[2] - 0.12],
-      shape: { kind: 'box', half: [0.48, 0.52, 0.3] },
+      center: [rig.reactor[0], rig.reactor[1], rig.reactor[2]],
+      shape: { kind: 'box', half: [0.4, 0.42, 0.26] },
       friction: 0.7
     })
   }

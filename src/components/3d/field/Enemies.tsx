@@ -5,9 +5,11 @@ import * as THREE from 'three'
 import { fireBus, shotBus } from '@/lib/events'
 import { muzzleName } from '@/lib/names'
 import { field, fieldLayout, useFieldStore, type EnemyState, type WeaponState } from '@/field/fieldState'
+import { spawnExhaust } from '@/field/effects'
 import { MAP_HALF } from '@/field/fieldMap'
 import { DIFFICULTIES } from '@/field/missions'
 import { dispersion, gravityScale, shotMomentum, solveLaunchElevation } from '@/sim/ballistics'
+import { createGait, stepGait } from '@/sim/gait'
 import { createLegPose } from '@/sim/legKinematics'
 import { GRAVITY } from '@/sim/suspension'
 import type { BayId } from '@/types/mecha'
@@ -34,8 +36,6 @@ const ENGAGE_MIN = 32
 const ENGAGE_MAX = 75
 const WALK_SPEED = 2.6
 const TURN_RATE = 0.9
-const STEP_HEIGHT = 0.22
-const GAIT_PERIOD = 1.15
 /** Ritmo di fuoco: raffiche di qualche secondo e pause per ricentrare. */
 const BURST_ON = 2.2
 const BURST_OFF = 1.6
@@ -89,7 +89,8 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
   const pose = useMemo(() => createLegPose(rig?.legs.length ?? 2, sag / (rig?.scale ?? 1)), [rig, sag])
   const weapons = useMemo<WeaponState[]>(() => enemyWeapons(enemy), [enemy])
   const signature = useMemo(() => JSON.stringify(enemy.loadout), [enemy.loadout])
-  const memory = useRef({ sightAt: 0, visible: false, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, gait: 0, strafe: Math.random() < 0.5 ? -1 : 1 })
+  const memory = useRef({ sightAt: 0, visible: false, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1 })
+  const gait = useMemo(() => createGait(rig?.legs.length ?? 2), [rig])
   const scratch = useMemo(
     () => ({
       ray: new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }),
@@ -214,6 +215,8 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
       if (!found || (enemy.state === 'engage' && blocked(baseX + move.x * probe * 2, baseZ + move.z * probe * 2, radius))) enemy.route.length = 0
     }
     const walking = move.lengthSq() > 1e-4
+    const headingBefore = enemy.heading
+    let forward = 0
     if (walking) {
       const want = Math.atan2(move.x, move.z)
       let turn = want - enemy.heading
@@ -224,12 +227,11 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
       const limit = MAP_HALF - 22
       enemy.position.x = THREE.MathUtils.clamp(enemy.position.x, field.centre.x - limit, field.centre.x + limit)
       enemy.position.z = THREE.MathUtils.clamp(enemy.position.z, field.centre.z - limit, field.centre.z + limit)
-      memo.gait += delta
+      // Camminano anche di lato: i piedi seguono la parte di moto lungo lo scafo.
+      forward = speed * (move.x * Math.sin(enemy.heading) + move.z * Math.cos(enemy.heading))
     }
-    for (const leg of rig.legs) {
-      const cycle = (memo.gait / GAIT_PERIOD + leg.gaitPhase) % 1
-      pose.lift[leg.index] = walking && cycle < 0.26 ? Math.sin((Math.PI * cycle) / 0.26) * STEP_HEIGHT : 0
-    }
+    stepGait(gait, pose, rig.legs, forward, (enemy.heading - headingBefore) / Math.max(1e-3, delta), rig.hipHeight, rig.scale, walking, delta)
+    if (walking && Math.floor(field.time * 8) !== Math.floor((field.time - delta) * 8)) spawnExhaust(enemy.position, enemy.heading, rig.hull, 0.6)
     body.current?.setNextKinematicTranslation({ x: enemy.position.x, y: 0, z: enemy.position.z })
     body.current?.setNextKinematicRotation(scratch.quaternion.setFromAxisAngle(UP, enemy.heading))
     if (group) {

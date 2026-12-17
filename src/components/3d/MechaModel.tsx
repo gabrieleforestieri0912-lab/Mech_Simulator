@@ -1,6 +1,7 @@
-import { memo, useMemo } from 'react'
+import { memo, useMemo, useRef, type ReactNode } from 'react'
+import { useFrame } from '@react-three/fiber'
 import type * as THREE from 'three'
-import { getArms, getChassis, getElectronics, getLegs, getReactor, getWeapon } from '@/data/partsCatalog'
+import { getArms, getChassis, getElectronics, getLegs, getWeapon } from '@/data/partsCatalog'
 import { getPalette, weaponFinish } from '@/lib/palette'
 import { muzzleName } from '@/lib/names'
 import type { LegPose } from '@/sim/legKinematics'
@@ -12,7 +13,6 @@ import { ChassisModel } from './parts/ChassisModel'
 import { ElectronicsModel } from './parts/ElectronicsModel'
 import { LegsModel } from './parts/LegsModel'
 import { Segment } from './StaticBatch'
-import { ReactorModel } from './parts/ReactorModel'
 import { WeaponModel } from './parts/WeaponModel'
 import { HAND_LIMITS, WeaponMount } from './parts/WeaponMount'
 
@@ -48,7 +48,6 @@ export const MechaModel = memo(function MechaModel({ loadout, bayId, rig, pose, 
   const palette = useMemo(() => getPalette(loadout.paint), [loadout.paint])
   const chassis = getChassis(loadout.chassisId)
   const legs = getLegs(loadout.legsId)
-  const reactor = getReactor(loadout.reactorId)
   const electronics = getElectronics(loadout.electronicsId)
 
   if (!chassis || !legs) return <PlaceholderFrame bayId={bayId} />
@@ -57,30 +56,49 @@ export const MechaModel = memo(function MechaModel({ loadout, bayId, rig, pose, 
   return (
     <Segment name={`mecha-bay${bayId}`} scale={rig.scale}>
       <LegsModel legs={legs} rig={design} palette={palette} pose={pose} />
-      <ChassisModel chassis={chassis} rig={design} palette={palette} callsign={loadout.callsign} />
-      {reactor && <ReactorModel reactor={reactor} palette={palette} position={design.reactor} />}
-      {electronics && <ElectronicsModel electronics={electronics} rig={design} palette={palette} />}
+      <UpperBody pose={pose} pivot={design.hipHeight}>
+        {/* Il reattore è dentro lo scafo: non si disegna. */}
+        <ChassisModel chassis={chassis} rig={design} palette={palette} callsign={loadout.callsign} pose={pose} />
+        {electronics && <ElectronicsModel electronics={electronics} rig={design} palette={palette} />}
 
-      {DORSAL_MOUNTS.map((mount) => {
-        const hardpoint = chassis.hardpoints.find((entry) => entry.id === mount)
-        if (!hardpoint) return null
-        const weapon = getWeapon(loadout.weapons[mount])
-        return (
-          <WeaponMount key={mount} position={design.mounts[mount].position} aim={design.mounts[mount].aim} cradle palette={palette} size={hardpoint.size} aimAt={aimAt} slotName={weaponSlotName(bayId, mount)} muzzleSpeed={fallingSpeed(weapon)}>
-            {weapon ? <WeaponModel weapon={weapon} palette={weaponFinish(weapon.id)} muzzleName={muzzleName(bayId, mount)} /> : null}
-          </WeaponMount>
-        )
-      })}
+        {DORSAL_MOUNTS.map((mount) => {
+          const hardpoint = chassis.hardpoints.find((entry) => entry.id === mount)
+          if (!hardpoint) return null
+          const weapon = getWeapon(loadout.weapons[mount])
+          return (
+            <WeaponMount key={mount} position={design.mounts[mount].position} aim={design.mounts[mount].aim} cradle palette={palette} size={hardpoint.size} aimAt={aimAt} slotName={weaponSlotName(bayId, mount)} muzzleSpeed={fallingSpeed(weapon)}>
+              {weapon ? <WeaponModel weapon={weapon} palette={weaponFinish(weapon.id)} muzzleName={muzzleName(bayId, mount)} /> : null}
+            </WeaponMount>
+          )
+        })}
 
-      {showArms &&
-        design.arms.map((arm) => (
-          <group key={arm.side} position={arm.pivot}>
-            <MechaArm loadout={loadout} bayId={bayId} rig={design} arm={arm} aimAt={aimAt} />
-          </group>
-        ))}
+        {showArms &&
+          design.arms.map((arm) => (
+            <group key={arm.side} position={arm.pivot}>
+              <MechaArm loadout={loadout} bayId={bayId} rig={design} arm={arm} aimAt={aimAt} />
+            </group>
+          ))}
+      </UpperBody>
     </Segment>
   )
 })
+
+/**
+ * Tutto ciò che sta sopra la ralla. In marcia si carica sulla gamba in appoggio:
+ * pochi centimetri e poco più di un grado, presi dalla posa delle gambe.
+ */
+function UpperBody({ pose, pivot, children }: { pose: LegPose; pivot: number; children: ReactNode }) {
+  const ref = useRef<THREE.Group>(null)
+  useFrame(() => {
+    ref.current?.position.set(pose.sway[0], pivot + pose.sway[1], 0)
+    ref.current?.rotation.set(0, 0, pose.sway[2])
+  })
+  return (
+    <group ref={ref} position={[0, pivot, 0]}>
+      <Segment position={[0, -pivot, 0]}>{children}</Segment>
+    </group>
+  )
+}
 
 /** Velocità dei colpi che cadono per gravità, per l'alzo dei servocomandi. */
 function fallingSpeed(weapon: WeaponPart | undefined): number {

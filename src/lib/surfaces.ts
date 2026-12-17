@@ -130,8 +130,16 @@ export interface WornPaint {
 }
 
 const PAINT_SIZE = 512
-/** Passo dei giunti fra le lamiere: un quarto della piastrella, circa 40 cm sui pezzi dei mecha. */
-const SEAM_STEP = 128
+/**
+ * File di lamiere: da riga, a riga, e dove cadono i giunti verticali. Misure tutte
+ * diverse, come su una macchina vera: un passo regolare si legge come un muro di mattoni.
+ */
+const PLATE_ROWS: Array<[from: number, to: number, joints: number[]]> = [
+  [0, 168, [70, 330]],
+  [168, 250, [205]],
+  [250, 420, [18, 260, 428]],
+  [420, 512, [350]]
+]
 
 let wornPaint: WornPaint | null = null
 
@@ -153,15 +161,13 @@ export function getWornPaint(): WornPaint {
   const rough = new Float32Array(size * size)
 
   for (let y = 0; y < size; y += 1) {
-    // Le file di lamiere sono sfalsate di mezzo passo, come su una corazza imbullonata.
-    const row = Math.floor(y / SEAM_STEP)
-    const offset = (row % 2) * (SEAM_STEP / 2) * 1.5
+    const row = PLATE_ROWS.findIndex(([from, to]) => y >= from && y < to)
+    const [from, to, joints] = PLATE_ROWS[row]
     for (let x = 0; x < size; x += 1) {
       const i = y * size + x
-      const sx = (x + offset) % SEAM_STEP
-      const sy = y % SEAM_STEP
-      const seamDistance = Math.min(sx, SEAM_STEP - sx, sy, SEAM_STEP - sy)
-      const seam = seamDistance < 1.5 ? 1 : 0
+      const across = Math.min(...joints.map((joint) => Math.min(Math.abs(x - joint), size - Math.abs(x - joint))))
+      const seamDistance = Math.min(across, y - from, to - 1 - y)
+      const seam = seamDistance < 1.2 ? 1 : 0
       height[i] = (dents[i] - 0.5) * 0.35 - seam * 0.55
       const dirt = smoothstep(0.42, 0.78, grime[i])
       albedo[i] = 1 - dirt * 0.32 - seam * 0.16 - (speckle[i] > 0.8 ? 0.06 : 0)
@@ -170,12 +176,15 @@ export function getWornPaint(): WornPaint {
   }
 
   // Rivetti lungo i giunti orizzontali.
-  for (let y = SEAM_STEP; y <= size; y += SEAM_STEP) {
-    const row = Math.floor((y - 1) / SEAM_STEP)
-    const offset = (row % 2) * (SEAM_STEP / 2) * 1.5
-    for (let x = 12; x < size; x += 24) {
-      const cx = (x - offset + size) % size
-      for (const cy of [y - 6, y + 6]) {
+  for (const [from, to, joints] of PLATE_ROWS) {
+    // Quattro bulloni agli angoli di ogni lamiera: il resto è saldato.
+    for (const joint of joints) {
+      for (const [cx, cy] of [
+        [joint + 9, from + 9],
+        [joint - 9, from + 9],
+        [joint + 9, to - 10],
+        [joint - 9, to - 10]
+      ]) {
         for (let dy = -3; dy <= 3; dy += 1) {
           for (let dx = -3; dx <= 3; dx += 1) {
             const r = Math.hypot(dx, dy)

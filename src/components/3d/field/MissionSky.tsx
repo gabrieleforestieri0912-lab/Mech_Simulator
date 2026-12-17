@@ -50,10 +50,15 @@ export function MissionSky() {
     const before = { background: scene.background, environment: scene.environment, intensity: scene.environmentIntensity, fog: scene.fog }
     scene.background = target.texture
     scene.environment = environment.texture
-    scene.environmentIntensity = 0.55
+    // Basso: il cielo velato è enorme e chiaro, e schiarirebbe la vernice fino a farla sembrare gesso.
+    scene.environmentIntensity = 0.2
+    // Sole pieno: il diaframma si chiude, come farebbe un operatore uscendo dal capannone.
+    const exposure = gl.toneMappingExposure
+    gl.toneMappingExposure = 0.86
     scene.fog = new THREE.Fog(air.horizon, 150, 820)
 
     return () => {
+      gl.toneMappingExposure = exposure
       scene.background = before.background
       scene.environment = before.environment
       scene.environmentIntensity = before.intensity

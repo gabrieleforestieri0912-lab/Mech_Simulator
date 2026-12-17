@@ -1,5 +1,6 @@
 import type { Ray, RigidBody, World } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
+import { createGait, stepGait, type Gait } from './gait'
 import type { LegPose } from './legKinematics'
 import type { MechRig } from './rig'
 import { SUSPENSION_DROOP, computeLevelling, padForce, type LevellingSpec } from './suspension'
@@ -47,12 +48,6 @@ const UNDERPOWERED_SPEED = 0.55
 /** Accelerazione angolare massima della virata, rad/s². */
 const YAW_ACCEL_LIMIT = 1.6
 
-const GAIT_PERIOD = 1.15
-/** Frazione del ciclo in cui il piede è in volo. */
-const SWING_FRACTION = 0.26
-/** Alzata del piede in volo, alla scala di progetto. */
-const STEP_HEIGHT = 0.22
-
 /** Con il reattore in deficit la potenza agli attuatori cala a tratti. */
 const BROWNOUT_SLOT = 0.3
 /** Profondità del calo, in multipli della quota di potenza mancante. */
@@ -84,14 +79,13 @@ export interface SuspensionSolver {
   forward: THREE.Vector3
   target: THREE.Vector3
   time: number
-  gaitTime: number
+  gait: Gait
   /** Il mecha è a terra: gambe e braccia non spingono più. */
   fallen: boolean
   /** Trim d'assetto di ogni pad, metri. */
   trim: Float32Array
   compression: Float32Array
   normal: Float32Array
-  lift: Float32Array
   contacts: THREE.Vector3[]
   velocities: THREE.Vector3[]
   ray: Ray
@@ -145,12 +139,11 @@ export function createSuspensionSolver(rig: MechRig, ray: Ray, comHeight: number
     forward: new THREE.Vector3(),
     target: new THREE.Vector3(),
     time: 0,
-    gaitTime: 0,
+    gait: createGait(rig.legs.length),
     fallen: false,
     trim: new Float32Array(padCount),
     compression: new Float32Array(padCount),
     normal: new Float32Array(padCount),
-    lift: new Float32Array(rig.legs.length),
     contacts: Array.from({ length: padCount }, () => new THREE.Vector3()),
     velocities: Array.from({ length: padCount }, () => new THREE.Vector3()),
     ray,
@@ -173,12 +166,6 @@ function brownout(authority: number, time: number): number {
   if (authority >= 1) return 1
   const noise = Math.abs(Math.sin(Math.floor(time / BROWNOUT_SLOT) * 127.1) * 43758.5453) % 1
   return noise > 0.6 ? Math.max(0, 1 - BROWNOUT_DEPTH * (1 - authority)) : 1
-}
-
-/** Profilo 0-1 del sollevamento del piede nella fase di volo, 0 in appoggio. */
-function swingLift(time: number, phase: number): number {
-  const cycle = (time / GAIT_PERIOD + phase) % 1
-  return cycle < SWING_FRACTION ? Math.sin((Math.PI * cycle) / SWING_FRACTION) : 0
 }
 
 /**
@@ -282,8 +269,8 @@ export function stepSuspension(
   s.forward.set(0, 0, 1).applyQuaternion(s.rotation)
   s.forward.y = 0
   s.forward.normalize()
-  s.gaitTime = walking ? s.gaitTime + dt : 0
-  for (const leg of rig.legs) s.lift[leg.index] = walking ? swingLift(s.gaitTime, leg.gaitPhase) : 0
+  // I piedi seguono la velocità vera dello scafo, non il comando: così la suola non slitta.
+  stepGait(s.gait, pose, rig.legs, s.linear.dot(s.forward), s.angular.y, rig.hipHeight, rig.scale, walking, dt)
 
   /* ------------------------- Reazione normale dei pad ------------------------ */
   let grounded = 0
@@ -312,7 +299,7 @@ export function stepSuspension(
     // il piede prima che lo scafo si sbilanci: per la fisica i pad restano a terra e l'alzata
     // vive solo nella posa del modello. Senza, un bipede su un piede solo si ribalta alla
     // prima spinta laterale.
-    if (!hit || compression <= 0 || (s.lift[pad.leg] > 0 && !driving)) continue
+    if (!hit || compression <= 0 || (walking && !driving && s.gait.lift[pad.leg] > 0)) continue
 
     contact.addScaledVector(s.down, hit.timeOfImpact)
     s.arm.subVectors(contact, s.com)
@@ -376,7 +363,6 @@ export function stepSuspension(
     const mean = sum / Math.max(1, leg.pads.length)
     // La posa è alla scala di progetto, quella in cui è disegnato il modello.
     pose.compression[leg.index] = Math.min(spec.travel + 0.04, Math.max(-SUSPENSION_DROOP, mean)) / rig.scale
-    pose.lift[leg.index] = s.lift[leg.index] * STEP_HEIGHT
   }
 
   return justFell

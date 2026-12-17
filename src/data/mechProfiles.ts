@@ -40,7 +40,7 @@ export const FACTORY_PROFILES: Record<BayId, MechProfile> = {
     designation: 'Piattaforma d\'assedio bipede',
     doctrine:
       'Si piazza e non si sposta più. Il mortaio pesante colpisce oltre gli edifici, il lanciatore copre le vie d\'accesso, il cannone automatico tiene lontana la fanteria. Due gambe larghe e un nucleo ad antimateria ne fanno un fortino che cammina.',
-    strengths: ['Stabilità 81%', 'Riserva di potenza di oltre 11 MW', 'Corazza più spessa della classe standard'],
+    strengths: ['Stabilità 79%', 'Riserva di potenza di oltre 11 MW', 'Corazza più spessa della classe standard'],
     limits: ['Lento', 'Gambe all\'89% del carico']
   },
   4: {
@@ -48,7 +48,7 @@ export const FACTORY_PROFILES: Record<BayId, MechProfile> = {
     designation: 'Torretta di presidio bipede',
     doctrine:
       'Difende un punto: un incrocio, un ponte, l\'ingresso di una base. Il passo corto lo rende difficile da ribaltare, la torretta a tamburo ruota sul posto con due armi automatiche dorsali.',
-    strengths: ['Margine di carico del 40%', 'Stabilità 86%', 'Nessun avviso sulla build'],
+    strengths: ['Margine di carico del 40%', 'Stabilità 84%', 'Nessun avviso sulla build'],
     limits: ['Niente braccia armate', 'Gittata limitata alle armi dorsali']
   },
   5: {
@@ -65,6 +65,6 @@ export const FACTORY_PROFILES: Record<BayId, MechProfile> = {
     doctrine:
       'Una fortezza su due gambe alta quasi nove metri. Il cannone d\'assedio e l\'obice tirano oltre i 400 metri, il cannone automatico e la mannaia proteggono la base. Si muove solo con la scorta: da solo è un bersaglio enorme.',
     strengths: ['105,6 t di macchina, 34.600 punti di corazza', 'Gittata fino a 480 m', 'Riserva di potenza di 27,3 MW'],
-    limits: ['Rinculo dell\'obice all\'82% del ribaltamento', 'Gambe al 92% del carico']
+    limits: ['Rinculo dell\'obice al 75% del ribaltamento', 'Gambe al 92% del carico']
   }
 }

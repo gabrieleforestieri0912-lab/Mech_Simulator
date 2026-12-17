@@ -8,7 +8,7 @@ import { EJECT_THRESHOLD, ZONE_LABEL, field, pushMessage, type EnemyState, type 
 /* ============================================================================
  * Danni per zona
  * Un colpo che arriva su un mecha viene localizzato nel sistema del suo
- * scafo: sotto il ventre sono le gambe, attorno al reattore il nucleo, la
+ * scafo: sotto il ventre sono le gambe, sui portelli del vano motore il nucleo, la
  * parte bassa posteriore è il serbatoio, vicino a un pilone è l'arma che ci
  * sta sopra, il resto è struttura. Ogni zona ha la sua quota d'integrità e il
  * suo effetto sul combattimento.
@@ -47,8 +47,9 @@ export function locateHullHit(local: THREE.Vector3, rig: MechRig): HitLocation {
     const [x, y, z] = at.position
     if (Math.hypot(local.x - x, local.y - y, local.z - z) < 1.1 * rig.scale) return { zone: 'structure', mount }
   }
-  const [rx, ry, rz] = rig.reactor
-  if (Math.hypot(local.x - rx, local.y - ry, local.z - rz) < 0.95 * rig.scale) return { zone: 'core', mount: null }
+  // Il reattore sta dentro: lo si raggiunge solo dai portelli posteriori.
+  const [rx, ry] = rig.reactor
+  if (local.z < -hull.depth * 0.35 && Math.hypot(local.x - rx, local.y - ry) < 0.62 * rig.scale) return { zone: 'core', mount: null }
   if (local.z < -hull.depth * 0.15 && local.y < hull.centerY) return { zone: 'tank', mount: null }
   return { zone: 'structure', mount: null }
 }

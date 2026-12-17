@@ -79,7 +79,10 @@ function createWindow(): void {
   })
 
   if (isDev && process.env['ELECTRON_RENDERER_URL']) {
-    void win.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    // Vite serve alcuni pezzi come immutabili: dopo una nuova ottimizzazione quelli in cache
+    // punterebbero alla versione di prima, e Rapier verrebbe caricato due volte.
+    const url = process.env['ELECTRON_RENDERER_URL']
+    void win.webContents.session.clearCache().then(() => win.loadURL(url))
   } else {
     void win.loadFile(join(__dirname, '../renderer/index.html'))
   }

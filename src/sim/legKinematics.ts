@@ -90,6 +90,14 @@ export interface LegPose {
   compression: Float32Array
   /** Sollevamento del piede durante il passo, metri. */
   lift: Float32Array
+  /** Spostamento del piede avanti (+) e indietro lungo l'asse dello scafo, unità di progetto. */
+  stride: Float32Array
+  /** Inclinazione del piede: positiva con la punta in basso (spinta), negativa all'attacco del tallone. */
+  pitch: Float32Array
+  /** Moto dello scafo sulla ralla: laterale, verticale (unità di progetto) e rollio (radianti). */
+  sway: Float32Array
+  /** Sforzo delle gambe 0-1: lo leggono ventole e scarichi. */
+  effort: number
   /** Verticale del mondo espressa nel sistema del telaio (per tenere i piedi piatti). */
   up: [number, number, number]
 }
@@ -98,6 +106,10 @@ export function createLegPose(legCount: number, restCompression: number): LegPos
   return {
     compression: new Float32Array(legCount).fill(restCompression),
     lift: new Float32Array(legCount),
+    stride: new Float32Array(legCount),
+    pitch: new Float32Array(legCount),
+    sway: new Float32Array(3),
+    effort: 0,
     up: [0, 1, 0]
   }
 }
@@ -106,6 +118,10 @@ export function createLegPose(legCount: number, restCompression: number): LegPos
 export function resetLegPose(pose: LegPose, restCompression: number): void {
   pose.compression.fill(restCompression)
   pose.lift.fill(0)
+  pose.stride.fill(0)
+  pose.pitch.fill(0)
+  pose.sway.fill(0)
+  pose.effort = 0
   pose.up[0] = 0
   pose.up[1] = 1
   pose.up[2] = 0

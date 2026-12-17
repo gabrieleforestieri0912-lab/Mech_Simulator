@@ -16,6 +16,13 @@ interface WeaponModelProps {
   muzzleName: string
 }
 
+/** Spinta del colpo, rigidezza del ricuperatore e freno: 60 ms indietro, tre decimi per tornare. */
+const RECOIL_KICK = 34
+const RECOIL_SPRING = 190
+const RECOIL_BRAKE = 22
+/** Le canne rotanti arrivano a regime al primo colpo e girano a vuoto per un paio di secondi. */
+const SPIN_SPEED = 26
+
 /**
  * Ogni arma è una piccola macchina: corpo, canna, sistemi di alimentazione,
  * rinculo animato e vampa di volata. L'asse +Z è la linea di tiro: il nodo
@@ -27,7 +34,10 @@ export function WeaponModel({ weapon, palette, muzzleName }: WeaponModelProps) {
   const recoilRef = useRef<THREE.Group>(null)
   const spinRef = useRef<THREE.Group>(null)
   const flash = useRef(0)
-  const recoil = useRef(0)
+  /** Corsa della canna, 0-1, e la sua velocità: il freno la ferma, il ricuperatore la riporta. */
+  const recoil = useRef({ travel: 0, rate: 0 })
+  /** Giri del fascio di canne, rad/s. */
+  const spin = useRef(0)
   const glow = getGlowTexture()
   const marking = getStencilTexture(weapon.name.split(' ')[0]?.slice(0, 8) ?? '', palette.accent)
 
@@ -37,14 +47,22 @@ export function WeaponModel({ weapon, palette, muzzleName }: WeaponModelProps) {
       shotBus.on((name) => {
         if (name !== muzzleName) return
         flash.current = 1
-        recoil.current = 1
+        recoil.current.rate = RECOIL_KICK
+        spin.current = SPIN_SPEED
       }),
     [muzzleName]
   )
 
   useFrame((_, delta) => {
     flash.current = Math.max(0, flash.current - delta * 6.5)
-    recoil.current = Math.max(0, recoil.current - delta * 5)
+    // Massa, molla e freno idraulico, a passi fini: con una cadenza alta i colpi si sommano fino al fine corsa.
+    const mass = recoil.current
+    const step = Math.min(delta, 0.05) / 4
+    for (let k = 0; k < 4; k += 1) {
+      mass.rate += (-RECOIL_SPRING * mass.travel - RECOIL_BRAKE * mass.rate) * step
+      mass.travel = Math.min(1.15, mass.travel + mass.rate * step)
+    }
+    spin.current *= Math.exp(-delta * 0.9)
     if (flashRef.current) {
       const scale = 0.1 + flash.current * (0.55 + weapon.barrelLength * 0.12)
       flashRef.current.scale.setScalar(scale)
@@ -52,8 +70,8 @@ export function WeaponModel({ weapon, palette, muzzleName }: WeaponModelProps) {
       material.opacity = flash.current
       flashRef.current.visible = flash.current > 0.01
     }
-    if (recoilRef.current) recoilRef.current.position.z = -recoil.current * (weapon.weaponClass === 'ballistic' ? 0.18 : 0.06)
-    if (spinRef.current && flash.current > 0) spinRef.current.rotation.z += delta * 18
+    if (recoilRef.current) recoilRef.current.position.z = -mass.travel * (weapon.weaponClass === 'ballistic' ? 0.18 : 0.06)
+    if (spinRef.current && spin.current > 0.05) spinRef.current.rotation.z += delta * spin.current
   })
 
   const barrel = weapon.barrelLength

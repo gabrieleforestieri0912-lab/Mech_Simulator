@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ChassisPart, ChassisStyle, PaintDefinition } from '@/types/mecha'
+import type { LegPose } from '@/sim/legKinematics'
 import { cockpitFrame, type MechRig } from '@/sim/rig'
 import { getStencilTexture } from '@/lib/textures'
 import type { MechaMaterials } from '../materials'
@@ -16,6 +17,8 @@ interface ChassisModelProps {
   rig: MechRig
   palette: PaintDefinition
   callsign: string
+  /** Posa delle gambe: lo sforzo muove ventole e scarichi. */
+  pose: LegPose
 }
 
 /** Tratti che distinguono i telai oltre alla sagoma dello scafo. */
@@ -43,11 +46,11 @@ const TRAITS: Record<ChassisStyle, HullTraits> = {
 /**
  * Scafo del camminatore. Ogni stile di telaio ha una sagoma sua: il bastion è
  * una scatola corazzata con gli spigoli smussati e piastre imbullonate, lo
- * stiletto un guscio a goccia con il tettuccio a bolla, il colossus un carapace
+ * stiletto un guscio a goccia con il tettuccio da caccia, il colossus un carapace
  * a cupola su una base larga, il warden una torretta a tamburo, la citadel una
  * cittadella a due piani con la plancia vetrata.
  */
-export function ChassisModel({ chassis, rig, palette, callsign }: ChassisModelProps) {
+export function ChassisModel({ chassis, rig, palette, callsign, pose }: ChassisModelProps) {
   const materials = useMechaMaterials(palette)
   const sensorRef = useRef<THREE.Group>(null)
 
@@ -115,7 +118,7 @@ export function ChassisModel({ chassis, rig, palette, callsign }: ChassisModelPr
       })}
 
       <Cockpit rig={rig} style={style} materials={materials} />
-      <RearDeck rig={rig} traits={traits} materials={materials} />
+      <RearDeck rig={rig} traits={traits} materials={materials} pose={pose} />
       <HullDetails rig={rig} style={style} materials={materials} />
 
       {/* --------------------------- Sensori e antenne -------------------------- */}
@@ -205,7 +208,7 @@ function ArmoredHead({ span, length, rise, materials }: CockpitShape) {
         <boxGeometry args={[width * 0.8, rise * 0.24, 0.05]} />
       </mesh>
       {[-0.27, 0, 0.27].map((k) => (
-        <mesh key={k} position={[k * width, rise * 0.62, length * 0.4]} rotation={[-0.42, 0, 0]} material={materials.accent}>
+        <mesh key={k} position={[k * width, rise * 0.62, length * 0.4]} rotation={[-0.42, 0, 0]} material={materials.dark}>
           <boxGeometry args={[0.035, rise * 0.26, 0.07]} />
         </mesh>
       ))}
@@ -231,16 +234,15 @@ function FighterCanopy({ span, length, rise, materials }: CockpitShape) {
         <sphereGeometry args={[1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
       </mesh>
       {/* Arco del parabrezza e dorsale. */}
-      <mesh position={[0, 0.06, length * 0.3]} scale={[span * 0.42, rise * 0.92 * Math.sqrt(1 - 0.47 * 0.47), 1]} material={materials.accent}>
+      <mesh position={[0, 0.06, length * 0.3]} scale={[span * 0.42, rise * 0.92 * Math.sqrt(1 - 0.47 * 0.47), 1]} material={materials.dark}>
         <torusGeometry args={[1, 0.04 / Math.max(0.3, span * 0.42), 6, 24, Math.PI]} />
       </mesh>
-      <mesh position={[0, 0.06, -length * 0.05]} rotation={[0, Math.PI / 2, 0]} scale={[length * 0.72, rise * 0.92, 1]} material={materials.accent}>
+      <mesh position={[0, 0.06, -length * 0.05]} rotation={[0, Math.PI / 2, 0]} scale={[length * 0.72, rise * 0.92, 1]} material={materials.dark}>
         <torusGeometry args={[1, 0.028 / Math.max(0.3, length * 0.72), 6, 24, Math.PI]} />
       </mesh>
-      {/* Muso a punta davanti al tettuccio. */}
-      <mesh position={[0, 0.04, length * 0.95]} rotation={[Math.PI / 2, 0, 0]} material={materials.primary} castShadow>
-        <cylinderGeometry args={[0.02, span * 0.34, length * 0.6, 16]} />
-      </mesh>
+      {/* Muso a cuneo davanti al tettuccio: due piastre piegate, non un becco. */}
+      <Prism axis="z" bottom={[span * 0.8, rise * 0.5]} top={[span * 0.34, rise * 0.14]} topShift={[0, rise * 0.1]} height={length * 0.62} position={[0, -0.02, length * 0.9]} material={materials.primary} />
+      <Prism axis="z" bottom={[span * 0.5, 0.08]} top={[span * 0.24, 0.05]} topShift={[0, rise * 0.06]} height={length * 0.46} position={[0, rise * 0.24, length * 0.82]} material={materials.secondary} />
       <mesh position={[0, 0.04, length * 1.32]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel}>
         <cylinderGeometry args={[0.012, 0.012, length * 0.24, 6]} />
       </mesh>
@@ -267,8 +269,15 @@ function CageDome({ span, length, rise, materials }: CockpitShape) {
           <torusGeometry args={[1.01, 0.035 / Math.max(0.3, radius), 5, 24, Math.PI]} />
         </mesh>
       ))}
+      {/* Calotta corazzata sopra e dietro: il vetro resta solo dove serve guardare. */}
+      <mesh position={[0, 0.08, 0]} scale={[radius * 1.05, height * 1.05, radius * 1.05]} material={materials.primary} castShadow>
+        <sphereGeometry args={[1, 28, 8, 0, Math.PI * 2, 0, Math.PI * 0.2]} />
+      </mesh>
+      <mesh position={[0, 0.08, 0]} scale={[radius * 1.04, height * 1.04, radius * 1.04]} material={materials.primary} castShadow>
+        <sphereGeometry args={[1, 20, 10, Math.PI, Math.PI, 0, Math.PI / 2]} />
+      </mesh>
       {/* Visiera: un anello spesso davanti, a metà cupola. */}
-      <mesh position={[0, 0.08 + height * 0.45, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[radius * 0.9, radius * 0.9, 1]} material={materials.accent}>
+      <mesh position={[0, 0.08 + height * 0.45, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[radius * 0.9, radius * 0.9, 1]} material={materials.dark}>
         <torusGeometry args={[1, 0.05 / Math.max(0.3, radius), 6, 28, Math.PI]} />
       </mesh>
     </group>
@@ -296,7 +305,7 @@ function VisorTurret({ span, rise, materials }: CockpitShape) {
           <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.dark}>
             <cylinderGeometry args={[0.09, 0.11, 0.12, 12]} />
           </mesh>
-          <mesh position={[0, 0, 0.065]} rotation={[Math.PI / 2, 0, 0]} material={materials.screen}>
+          <mesh position={[0, 0, 0.065]} rotation={[Math.PI / 2, 0, 0]} material={materials.lens}>
             <cylinderGeometry args={[0.065, 0.065, 0.01, 12]} />
           </mesh>
         </group>
@@ -316,7 +325,7 @@ function CommandBridge({ span, length, rise, materials }: CockpitShape) {
           <mesh material={materials.canopy}>
             <boxGeometry args={[width * 0.29, rise * 0.5, 0.05]} />
           </mesh>
-          <mesh position={[width * 0.15, 0, 0.01]} material={materials.accent}>
+          <mesh position={[width * 0.15, 0, 0.01]} material={materials.dark}>
             <boxGeometry args={[0.04, rise * 0.54, 0.07]} />
           </mesh>
         </group>
@@ -502,14 +511,6 @@ function StilettoHull({ rig, materials, chassis }: HullProps) {
         ]}
         material={materials.primary}
       />
-      {/* Tettuccio a bolla */}
-      <mesh position={[0, cy + h * 0.24, front - length * 0.05]} scale={[w * 0.15, h * 0.13, length * 0.42]} material={materials.glass} castShadow>
-        <sphereGeometry args={[1, 20, 12]} />
-      </mesh>
-      {/* Telaio del tettuccio: una costola lungo la mezzeria */}
-      <mesh position={[0, cy + h * 0.24, front - length * 0.05]} scale={[0.03, h * 0.135, length * 0.425]} material={materials.secondary}>
-        <sphereGeometry args={[1, 8, 12]} />
-      </mesh>
       {/* Chiglia sotto il ventre */}
       <Loft
         roundness={2.2}
@@ -662,6 +663,18 @@ function CitadelHull({ rig, materials, chassis }: HullProps) {
         material={materials.primary}
       />
       <Belt y={bottomY + h * 0.6} width={w * 1.0} depth={d * 1.06} roundness={7} materials={materials} />
+      {/* Corazza applicata sul ventre: tre piastre su distanziali, la centrale con i ganci di traino */}
+      {[-1, 0, 1].map((k) => (
+        <group key={k} position={[k * w * 0.29, bottomY + h * 0.25, front + 0.1]} rotation={[-0.06, 0, 0]}>
+          <Prism bottom={[w * 0.25, 0.08]} top={[w * 0.27, 0.1]} height={h * 0.34} material={k === 0 ? materials.secondary : materials.primary} />
+          {[-1, 1].flatMap((x) => [-1, 1].map((y) => <Bolt key={`${x}${y}`} position={[x * w * 0.1, y * h * 0.12, 0.05]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel} scale={0.03} />))}
+        </group>
+      ))}
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * w * 0.07, bottomY + h * 0.16, front + 0.19]} rotation={[0, Math.PI / 2, 0]} material={materials.steel} castShadow>
+          <torusGeometry args={[0.07, 0.022, 8, 14]} />
+        </mesh>
+      ))}
       <Loft
         roundness={6}
         position={[0, bottomY + h * 0.8, -d * 0.04]}
@@ -777,57 +790,140 @@ function SensorHead({ style, width, materials }: { style: ChassisPart['silhouett
 /* Poppa                                                                      */
 /* -------------------------------------------------------------------------- */
 
-function RearDeck({ rig, traits, materials }: { rig: MechRig; traits: HullTraits; materials: MechaMaterials }) {
+/**
+ * Vano motore. Il reattore sta dentro lo scafo: da dietro si vedono i due
+ * portelli con le feritoie, le ventole di raffreddamento dietro la griglia, gli
+ * scarichi con il coperchio a molla e l'attrezzatura di un mezzo da lavoro.
+ * Ventole e coperchi girano e si aprono con lo sforzo delle gambe.
+ */
+function RearDeck({ rig, traits, materials, pose }: { rig: MechRig; traits: HullTraits; materials: MechaMaterials; pose: LegPose }) {
   const { width: w, height: h, depth: d, bottomY, deckY } = rig.hull
-  const back = -d / 2
-  const midY = bottomY + h * 0.56
+  const back = -d / 2 - 0.08
+  const midY = bottomY + h * 0.5
+  const bayWidth = w * 0.72
+  const fanRadius = Math.min(bayWidth * 0.2, h * 0.15)
+  const fanY = midY + h * 0.2
+  const doorHeight = h * 0.36
+  const doorY = midY - h * 0.12
+  const fans = useRef<Array<THREE.Group | null>>([])
+  const lids = useRef<Array<THREE.Group | null>>([])
+  const speed = useRef(0)
+
+  useFrame(({ clock }, delta) => {
+    // Inerzia: le ventole salgono di giri in un paio di secondi e non si fermano mai del tutto.
+    speed.current += (2.5 + pose.effort * 22 - speed.current) * Math.min(1, delta * 0.8)
+    fans.current.forEach((fan, index) => fan && (fan.rotation.z += speed.current * delta * (index ? -1 : 1)))
+    const flutter = Math.sin(clock.elapsedTime * 31) * 0.05 * pose.effort
+    lids.current.forEach((lid) => lid && (lid.rotation.x = -0.12 - pose.effort * 0.75 - flutter))
+  })
 
   return (
     <group>
-      <Prism bottom={[w * 0.74, 0.22]} top={[w * 0.6, 0.16]} height={h * 0.6} position={[0, midY, back - 0.08]} material={materials.secondary} />
-      <VentSlats position={[0, midY + h * 0.14, back - 0.2]} rotation={[0, Math.PI, 0]} count={5} width={w * 0.4} material={materials.dark} />
+      {/* Telaio del vano, più scuro: i portelli ci stanno dentro */}
+      <Prism bottom={[bayWidth, 0.18]} top={[bayWidth * 0.92, 0.16]} height={h * 0.74} position={[0, midY, back]} material={materials.secondary} />
+
+      {([-1, 1] as const).map((side) => (
+        <group key={side}>
+          {/* Portello con feritoie, cerniere e maniglia */}
+          <group position={[side * bayWidth * 0.245, doorY, back - 0.1]}>
+            <Prism bottom={[bayWidth * 0.45, 0.06]} top={[bayWidth * 0.43, 0.06]} height={doorHeight} material={materials.primary} />
+            {[0, 1, 2, 3].map((k) => (
+              <mesh key={k} position={[0, doorHeight * (0.3 - k * 0.16), -0.035]} rotation={[0.5, 0, 0]} material={materials.dark}>
+                <boxGeometry args={[bayWidth * 0.32, 0.05, 0.014]} />
+              </mesh>
+            ))}
+            {[-1, 1].map((end) => (
+              <mesh key={end} position={[side * bayWidth * 0.222, end * doorHeight * 0.32, -0.02]} material={materials.steel}>
+                <cylinderGeometry args={[0.022, 0.022, 0.12, 8]} />
+              </mesh>
+            ))}
+            <mesh position={[-side * bayWidth * 0.17, -doorHeight * 0.34, -0.045]} rotation={[0, Math.PI / 2, 0]} material={materials.steel}>
+              <torusGeometry args={[0.045, 0.012, 5, 10, Math.PI]} />
+            </mesh>
+          </group>
+
+          {/* Ventola nel suo convogliatore, dietro tre sbarre */}
+          <group position={[side * bayWidth * 0.24, fanY, back - 0.08]}>
+            <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.dark}>
+              <cylinderGeometry args={[fanRadius, fanRadius, 0.06, 20]} />
+            </mesh>
+            <mesh position={[0, 0, -0.05]} material={materials.dark} castShadow>
+              <torusGeometry args={[fanRadius * 1.04, 0.026, 8, 24]} />
+            </mesh>
+            <group ref={(node) => (fans.current[side === 1 ? 1 : 0] = node)} position={[0, 0, -0.045]}>
+              <Segment>
+                <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.secondary}>
+                  <cylinderGeometry args={[fanRadius * 0.26, fanRadius * 0.26, 0.04, 12]} />
+                </mesh>
+                {[0, 1, 2, 3, 4, 5].map((k) => (
+                  <group key={k} rotation={[0, 0, (k * Math.PI) / 3]}>
+                    <mesh position={[0, fanRadius * 0.6, 0]} rotation={[0, 0.6, 0]} material={materials.secondary}>
+                      <boxGeometry args={[fanRadius * 0.34, fanRadius * 0.72, 0.01]} />
+                    </mesh>
+                  </group>
+                ))}
+              </Segment>
+            </group>
+            {[-0.5, 0, 0.5].map((k) => (
+              <mesh key={k} position={[0, k * fanRadius, -0.085]} rotation={[0, 0, Math.PI / 2]} material={materials.steel}>
+                <cylinderGeometry args={[0.01, 0.01, fanRadius * 2 * Math.sqrt(1 - k * k), 6]} />
+              </mesh>
+            ))}
+          </group>
+
+          {/* Cassetta attrezzi sul fianco del vano e gancio di traino */}
+          <Prism bottom={[w * 0.12, 0.26]} top={[w * 0.12, 0.22]} height={h * 0.3} position={[side * (bayWidth / 2 + w * 0.05), midY - h * 0.06, back + 0.02]} material={materials.secondary} />
+          <mesh position={[side * bayWidth * 0.3, bottomY + h * 0.12, back - 0.11]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel} castShadow>
+            <torusGeometry args={[0.07, 0.022, 8, 14]} />
+          </mesh>
+          <mesh position={[side * bayWidth * 0.43, fanY + fanRadius * 0.9, back - 0.09]} material={side < 0 ? materials.statusGreen : materials.statusAmber}>
+            <sphereGeometry args={[0.024, 8, 6]} />
+          </mesh>
+          <SparkAnchor position={[side * bayWidth * 0.4, doorY, back - 0.14]} />
+        </group>
+      ))}
+
+      {/* Cavo di traino avvolto sotto i portelli */}
+      {[0, 1].map((k) => (
+        <mesh key={k} position={[0, bottomY + h * 0.14, back - 0.11 - k * 0.03]} scale={[1.5, 0.7, 1]} material={materials.rubber}>
+          <torusGeometry args={[0.11 - k * 0.02, 0.018, 6, 20]} />
+        </mesh>
+      ))}
 
       {traits.stacks &&
         ([-1, 1] as const).map((side) => (
-          <group key={side} position={[side * w * 0.36, deckY - h * 0.16, back - 0.04]} rotation={[-0.2, 0, 0]}>
+          <group key={side} position={[side * w * 0.36, deckY - h * 0.1, back + 0.02]} rotation={[-0.12, 0, 0]}>
             <mesh material={materials.dark} castShadow>
-              <cylinderGeometry args={[0.09, 0.11, h * 0.62, 10]} />
+              <cylinderGeometry args={[0.085, 0.1, h * 0.56, 14]} />
             </mesh>
-            <mesh position={[0, h * 0.31, 0]} material={materials.accent}>
-              <cylinderGeometry args={[0.105, 0.105, 0.05, 10]} />
-            </mesh>
+            {/* Schermo termico forato attorno al tubo */}
+            <Prism bottom={[0.26, 0.05]} top={[0.24, 0.05]} height={h * 0.34} position={[0, -h * 0.02, -0.12]} material={materials.secondary} />
+            {/* Coperchio a molla: lo apre il gas di scarico */}
+            <group ref={(node) => (lids.current[side === 1 ? 1 : 0] = node)} position={[0, h * 0.285, 0.09]}>
+              <Segment>
+                <mesh position={[0, 0, -0.09]} material={materials.steel} castShadow>
+                  <cylinderGeometry args={[0.1, 0.1, 0.018, 14]} />
+                </mesh>
+              </Segment>
+            </group>
           </group>
         ))}
 
       {traits.fins &&
         ([-1, 1] as const).map((side) => (
-          <group key={side} position={[side * w * 0.3, deckY - h * 0.04, back + 0.02]} rotation={[-0.75, 0, side * 0.3]}>
+          <group key={side} position={[side * w * 0.3, deckY - h * 0.04, back + 0.1]} rotation={[-0.75, 0, side * 0.3]}>
             <Prism bottom={[0.06, 0.5]} top={[0.04, 0.16]} topShift={[0, -0.2]} height={h * 0.62} position={[0, h * 0.28, 0]} material={materials.primary} />
           </group>
         ))}
 
       {traits.mast && (
-        <group position={[-w * 0.3, deckY + 0.08, back + 0.16]}>
+        <group position={[-w * 0.3, deckY + 0.08, back + 0.24]}>
           <mesh position={[0, 0.5, 0]} material={materials.dark} castShadow>
-            <cylinderGeometry args={[0.03, 0.045, 1.0, 6]} />
+            <cylinderGeometry args={[0.03, 0.045, 1.0, 8]} />
           </mesh>
           <Prism axis="z" bottom={[0.4, 0.05]} top={[0.3, 0.03]} height={0.22} position={[0, 1.02, 0]} material={materials.secondary} />
         </group>
       )}
-
-      {/* Condotte dal vano reattore al ponte */}
-      {([-1, 1] as const).map((side) => (
-        <Cable
-          key={side}
-          points={[
-            [side * w * 0.24, midY - h * 0.1, back - 0.16],
-            [side * w * 0.3, midY + h * 0.24, back - 0.26],
-            [side * w * 0.18, deckY + 0.06, back + d * 0.16]
-          ]}
-          material={materials.rubber}
-          radius={0.035}
-        />
-      ))}
     </group>
   )
 }

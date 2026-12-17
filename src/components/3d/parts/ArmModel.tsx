@@ -38,9 +38,13 @@ export function ArmModel({ arms, rig, palette, children }: ArmModelProps) {
         <Bolt position={[side * 0.1, 0.33, -0.24]} material={materials.dark} scale={0.03} />
         {/* Scudo laterale appeso allo spallaccio */}
         <group position={[side * 0.42, -0.2 - shieldHeight / 2, 0]} rotation={[0, 0, side * 0.08]}>
-          <Loft axis="y" roundness={6} stations={shell(shieldHeight, [0.09, 0.56], [0.12, 0.94], 0.05)} position={[0, -shieldHeight / 2, 0]} material={materials.primary} />
-          <mesh position={[side * 0.065, shieldHeight * 0.26, 0]} material={materials.accent}>
-            <boxGeometry args={[0.02, 0.06, 0.7]} />
+          <Prism bottom={[0.09, 0.54]} top={[0.11, 0.9]} height={shieldHeight} material={materials.primary} />
+          <Prism bottom={[0.05, 0.36]} top={[0.05, 0.56]} height={shieldHeight * 0.46} position={[side * 0.075, -shieldHeight * 0.1, 0]} material={materials.secondary} />
+          {[-1, 1].map((z) => (
+            <Bolt key={z} position={[side * 0.06, shieldHeight * 0.4, z * 0.34]} rotation={[0, 0, Math.PI / 2]} material={materials.steel} scale={0.028} />
+          ))}
+          <mesh position={[side * 0.056, shieldHeight * 0.26, 0]} material={materials.accent}>
+            <boxGeometry args={[0.012, 0.05, 0.6]} />
           </mesh>
           {arms.style === 'brawler' && (
             <Prism axis="z" bottom={[0.1, 0.4]} top={[0.04, 0.1]} height={0.34} position={[0, shieldHeight * 0.1, 0.6]} material={materials.accent} />
@@ -102,42 +106,33 @@ export function ArmModel({ arms, rig, palette, children }: ArmModelProps) {
         />
       </group>
 
+      {/* Staffa che regge l'interfaccia sotto l'avambraccio: si vede quando l'attacco è vuoto. */}
+      <Prism bottom={[0.16, 0.3]} top={[0.2, 0.4]} height={0.24} position={[rig.weaponPivot[0], rig.weaponPivot[1] + 0.2, rig.weaponPivot[2]]} material={materials.dark} />
       {children ? <group position={rig.weaponPivot}>{children}</group> : null}
     </group>
   )
 }
 
 /**
- * Spallaccio: a cupola per le braccia pesanti, a guscio stampato per le medie,
- * a calotta sottile per le leggere.
+ * Spallaccio a strati: una piastra superiore a falde inclinate, due labbri
+ * davanti e dietro, la struttura scura che si vede nelle fughe. Le braccia
+ * leggere hanno solo la piastra.
  */
 function Pauldron({ style, materials }: { style: ArmStyle; materials: ReturnType<typeof useMechaMaterials> }) {
-  if (style === 'heavy' || style === 'brawler') {
-    return (
-      <>
-        <mesh position={[0, -0.16, 0]} scale={[0.44, 0.3, 0.56]} material={materials.primary} castShadow receiveShadow>
-          <sphereGeometry args={[1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        </mesh>
-        <Loft
-          axis="y"
-          roundness={2.2}
-          position={[0, -0.22, 0]}
-          stations={[
-            { at: 0, width: 0.92, height: 1.16 },
-            { at: 0.07, width: 0.92, height: 1.16 }
-          ]}
-          material={materials.secondary}
-        />
-      </>
-    )
-  }
+  const heavy = style === 'heavy' || style === 'brawler'
   return (
-    <Loft
-      axis="y"
-      roundness={style === 'light' ? 2.4 : 4}
-      position={[0, -0.22, 0]}
-      stations={shell(0.44, [0.78, 1.0], [0.5, 0.62], 0.08)}
-      material={materials.primary}
-    />
+    <>
+      <Prism bottom={[0.66, 0.8]} top={[0.5, 0.6]} height={0.3} position={[0, -0.06, 0]} material={materials.secondary} />
+      <Prism bottom={[0.8, 1.0]} top={[0.5, 0.62]} height={0.2} position={[0, 0.17, 0]} material={materials.primary} />
+      {[-1, 1].map((end) => (
+        <Prism key={end} bottom={[0.8, 0.1]} top={[0.74, 0.08]} height={heavy ? 0.34 : 0.24} position={[0, -0.1, end * 0.49]} rotation={[end * -0.14, 0, 0]} material={heavy ? materials.primary : materials.secondary} />
+      ))}
+      {heavy && <Prism bottom={[0.46, 0.5]} top={[0.36, 0.4]} height={0.06} position={[0, 0.3, 0]} material={materials.secondary} />}
+      {[-1, 1].map((end) => (
+        <mesh key={end} position={[0, 0.27, end * 0.36]} rotation={[0, Math.PI / 2, 0]} material={materials.steel}>
+          <torusGeometry args={[0.06, 0.016, 6, 12, Math.PI]} />
+        </mesh>
+      ))}
+    </>
   )
 }
