@@ -4,12 +4,13 @@ import * as THREE from 'three'
 import { getChassis } from '@/data/partsCatalog'
 import { playerIntegrity } from '@/field/damage'
 import { field, useFieldStore } from '@/field/fieldState'
-import { drawArmament, drawCautions, drawCondition, drawNavigation } from '@/field/instruments'
+import { drawArmament, drawCautions, drawClock, drawCondition, drawNavigation, drawStores } from '@/field/instruments'
+import { worldKmh } from '@/lib/scale'
 import { sound } from '@/audio/engine'
 import { useHangarStore } from '@/store/useHangarStore'
 import { COCKPIT_SHELL } from '../parts/ChassisModel'
 import { useWhip } from '../parts/motion'
-import { CAUTION_FRAME, SCREENS, STICK_BASE, getCabin, getCrack, getSmudges, getStick, screenRotation, type ScreenFrame } from './cabinGeometry'
+import { CAUTION_FRAME, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getCabin, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame } from './cabinGeometry'
 
 /* ============================================================================
  * Cabina in prima persona
@@ -47,12 +48,24 @@ function createInstrument(frame: ScreenFrame, width: number, height: number, dra
   }
 }
 
+/** Che cosa legge ogni quadrante, da 0 a 1. */
+const DIAL_VALUE: Record<(typeof DIALS)[number]['id'], () => number> = {
+  fuel: () => field.player.fuel,
+  battery: () => field.player.battery,
+  heat: () => Math.max(0, ...field.player.weapons.filter((state) => !state.ejected).map((state) => state.heat)),
+  speed: () => worldKmh(field.player.speed) / 200
+}
+
 /** Dove il vetro si crepa, e sotto quale integrità. */
 const CRACKS: Array<{ below: number; position: [number, number, number]; size: number; turn: number }> = [
   { below: 0.75, position: [0.42, 0.16, 0.9], size: 0.5, turn: 0.4 },
   { below: 0.5, position: [-0.46, 0.08, 0.92], size: 0.6, turn: 2.1 },
   { below: 0.3, position: [0.14, 0.3, 0.86], size: 0.6, turn: 4 }
 ]
+
+/** Lancetta con il perno nell'origine, e pala del ventilatore. */
+const NEEDLE = new THREE.BoxGeometry(0.0026, 0.04, 0.0015).translate(0, 0.013, 0)
+const BLADE = new THREE.PlaneGeometry(0.02, 0.036).rotateY(0.5).translate(0, 0.024, 0)
 
 export function CockpitInterior() {
   const phase = useFieldStore((state) => state.phase)
@@ -69,6 +82,8 @@ function Cabin() {
   const right = useRef<THREE.Mesh>(null)
   const cracks = useRef<Array<THREE.Mesh | null>>([])
   const tag = useRef<THREE.Group>(null)
+  const needles = useRef<Array<THREE.Mesh | null>>([])
+  const blades = useRef<THREE.Group>(null)
   useWhip(tag)
 
   const instruments = useMemo(
@@ -76,7 +91,9 @@ function Cabin() {
       createInstrument(SCREENS.condition, 512, 355, drawCondition),
       createInstrument(SCREENS.navigation, 512, 355, drawNavigation),
       createInstrument(SCREENS.armament, 512, 355, drawArmament),
-      createInstrument(CAUTION_FRAME, 820, 48, drawCautions)
+      createInstrument(CAUTION_FRAME, 820, 48, drawCautions),
+      createInstrument(SIDE_FRAMES.stores, 380, 150, drawStores),
+      createInstrument(SIDE_FRAMES.clock, 380, 150, drawClock)
     ],
     []
   )
@@ -142,6 +159,16 @@ function Cabin() {
     right.current?.rotation.set(-h.pitch * 0.22 + h.grip * 0.03, 0, -h.yaw * 0.24)
     if (right.current) right.current.position.y = STICK_BASE[1] - h.grip * 0.004
 
+    // Lancette con la loro inerzia, e un fremito quando il mech cammina.
+    DIALS.forEach(({ id }, index) => {
+      const needle = needles.current[index]
+      if (!needle) return
+      const want = needleAngle(DIAL_VALUE[id]()) + Math.sin(field.time * 43 + index * 2) * tremor * 9
+      needle.rotation.z += (want - needle.rotation.z) * (1 - Math.exp(-delta * 7))
+    })
+    // Il ventilatore va a batteria: con quella scarica si ferma.
+    if (blades.current) blades.current.rotation.z -= delta * 26 * Math.min(1, field.player.battery * 4)
+
     const integrity = playerIntegrity()
     CRACKS.forEach(({ below }, index) => {
       const mesh = cracks.current[index]
@@ -173,6 +200,26 @@ function Cabin() {
           <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
         </mesh>
       ))}
+
+      <mesh geometry={getPapers().geometry} frustumCulled={false}>
+        <meshBasicMaterial map={getPapers().texture} vertexColors transparent color="#b9bdbb" fog={false} />
+      </mesh>
+      {DIALS.map(({ id, frame }, index) => (
+        <group key={id} position={frame.position} rotation={screenRotation(frame)}>
+          <mesh ref={(node) => (needles.current[index] = node)} position={[0, 0, 0.004]} geometry={NEEDLE} frustumCulled={false}>
+            <meshBasicMaterial color="#ff7a2e" fog={false} />
+          </mesh>
+        </group>
+      ))}
+      <group position={FAN.position} rotation={screenRotation(FAN)}>
+        <group ref={blades}>
+          {[0, 1, 2].map((k) => (
+            <mesh key={k} geometry={BLADE} rotation={[0, 0, (k * Math.PI * 2) / 3]} frustumCulled={false}>
+              <meshBasicMaterial color="#3b4246" fog={false} side={THREE.DoubleSide} />
+            </mesh>
+          ))}
+        </group>
+      </group>
 
       {/* Piastrine appese alla traversa: oscillano con i passi. */}
       <group position={[0.5, 0.46, 0.64]}>

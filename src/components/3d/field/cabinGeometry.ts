@@ -38,6 +38,21 @@ export const SCREENS: Record<'condition' | 'navigation' | 'armament', ScreenFram
   armament: { position: [-0.375, -0.342, 0.74], yaw: -0.42, tilt: 0.42, size: [0.31, 0.215] }
 }
 export const CAUTION_FRAME: ScreenFrame = { position: [0, -0.204, 0.85], yaw: 0, tilt: 0.24, size: [0.6, 0.034] }
+/** Quadranti analogici sulla palpebra, due per lato: si leggono anche con gli schermi spenti. */
+export const DIALS: Array<{ id: 'speed' | 'heat' | 'fuel' | 'battery'; frame: ScreenFrame }> = [
+  { id: 'fuel', frame: { position: [0.5, -0.108, 0.862], yaw: 0.46, tilt: 0.12, size: [0.084, 0.084] } },
+  { id: 'battery', frame: { position: [0.392, -0.108, 0.908], yaw: 0.36, tilt: 0.12, size: [0.084, 0.084] } },
+  { id: 'heat', frame: { position: [-0.392, -0.108, 0.908], yaw: -0.36, tilt: 0.12, size: [0.084, 0.084] } },
+  { id: 'speed', frame: { position: [-0.5, -0.108, 0.862], yaw: -0.46, tilt: 0.12, size: [0.084, 0.084] } }
+]
+/** Quadretto delle armi e dei fumogeni, a destra, e orologio di missione, a sinistra. */
+export const SIDE_FRAMES: Record<'stores' | 'clock', ScreenFrame> = {
+  stores: { position: [-0.742, -0.222, 0.72], yaw: -0.8, tilt: 0.3, size: [0.19, 0.075] },
+  clock: { position: [0.742, -0.222, 0.72], yaw: 0.8, tilt: 0.3, size: [0.19, 0.075] }
+}
+/** Ventilatore orientabile in alto a destra. */
+export const FAN: ScreenFrame = { position: [-0.5, 0.37, 0.66], yaw: -0.5, tilt: -0.25, size: [0.1, 0.1] }
+
 /** Base delle due cloche: la sinistra guida, la destra mira e spara. */
 export const STICK_BASE: Vec3 = [0.61, -0.53, 0.6]
 
@@ -116,6 +131,145 @@ function bezel(frame: ScreenFrame): Solid[] {
     solid.geometry.translate(...solid.position).applyMatrix4(matrix)
     solid.position = [0, 0, 0]
   }
+  return solids
+}
+
+/** Porta al suo posto un gruppo descritto nel sistema di uno schermo: +X è la destra del pilota, +Z verso di lui. */
+function mounted(frame: ScreenFrame, solids: Solid[]): Solid[] {
+  const matrix = new THREE.Matrix4().compose(new THREE.Vector3(...frame.position), new THREE.Quaternion().setFromEuler(screenRotation(frame)), new THREE.Vector3(1, 1, 1))
+  for (const solid of solids) {
+    const [rx, ry, rz] = solid.rotation ?? [0, 0, 0]
+    solid.geometry.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ'))).translate(...solid.position).applyMatrix4(matrix)
+    solid.position = [0, 0, 0]
+    solid.rotation = undefined
+  }
+  return solids
+}
+
+/** Tubo corrugato: una curva con gli anelli. */
+function hose(points: Vec3[], radius: number, color: string): Solid[] {
+  const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)))
+  const solids: Solid[] = [{ geometry: new THREE.TubeGeometry(curve, 28, radius, 10), position: [0, 0, 0], color }]
+  const rings = Math.round(curve.getLength() / (radius * 1.5))
+  for (let k = 0; k <= rings; k += 1) {
+    const at = curve.getPointAt(k / rings)
+    const geometry = new THREE.TorusGeometry(radius, radius * 0.2, 5, 12)
+    geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), curve.getTangentAt(k / rings)))
+    solids.push({ geometry, position: at.toArray() as Vec3, color })
+  }
+  return solids
+}
+
+/**
+ * Le cose di chi ci lavora: strumenti di riserva, estintore, quadro dei
+ * fusibili, tubo dell'aria, tazza, lista dei controlli, cavi sotto la plancia.
+ * Ogni oggetto sta dove una mano lo raggiungerebbe.
+ */
+function furnishings(): Solid[] {
+  const solids: Solid[] = []
+  const add = (...items: Solid[]) => solids.push(...items)
+  const across: Vec3 = [Math.PI / 2, 0, 0]
+
+  // Alloggi dei quadranti, con la ghiera e quattro viti.
+  for (const { frame } of DIALS) {
+    const r = frame.size[0] / 2
+    add(
+      ...mounted(frame, [
+        cylinder(r + 0.008, 0.05, [0, 0, -0.029], DARK, 22, across),
+        { geometry: new THREE.TorusGeometry(r + 0.003, 0.0045, 8, 28), position: [0, 0, 0.002], color: METAL },
+        ...[0, 1, 2, 3].map((k) => cylinder(0.0035, 0.004, [Math.cos(k * 1.571 + 0.785) * (r + 0.006), Math.sin(k * 1.571 + 0.785) * (r + 0.006), 0.004], '#5d6367', 6, across))
+      ])
+    )
+  }
+  // Maniglioni sulla palpebra, per tenersi quando il mech cade.
+  for (const s of [-1, 1]) {
+    add(
+      rod([s * 0.1, -0.098, 0.93], [s * 0.3, -0.098, 0.925], 0.0075, '#4b5155', 8),
+      rod([s * 0.1, -0.098, 0.93], [s * 0.1, -0.14, 0.945], 0.0075, '#4b5155', 8),
+      rod([s * 0.3, -0.098, 0.925], [s * 0.3, -0.14, 0.94], 0.0075, '#4b5155', 8)
+    )
+    // Bocchette d'aria rotonde ai capi della plancia.
+    const vent: ScreenFrame = { position: [s * 0.62, -0.235, 0.735], yaw: s * 0.62, tilt: 0.3, size: [0, 0] }
+    add(
+      ...mounted(vent, [
+        cylinder(0.034, 0.03, [0, 0, -0.012], DARK, 18, across),
+        { geometry: new THREE.TorusGeometry(0.034, 0.004, 6, 20), position: [0, 0, 0.004], color: SHELL },
+        ...[-0.018, -0.006, 0.006, 0.018].map((y) => box([0.058, 0.003, 0.014], [0, y, 0], SHELL, [0.5, 0, 0]))
+      ])
+    )
+    // Viti sui bordi delle ali e dei pannelli laterali.
+    for (let k = 0; k < 7; k += 1) add(cylinder(0.005, 0.004, [s * 0.862, -0.36, -0.7 + k * 0.26], METAL, 6, [0, 0, Math.PI / 2]), cylinder(0.005, 0.004, [s * 0.862, -1.05, -0.7 + k * 0.26], METAL, 6, [0, 0, Math.PI / 2]))
+    // Fasci di cavi sotto la plancia, con le fascette.
+    for (let k = 0; k < 4; k += 1) {
+      const x = s * (0.3 + k * 0.034)
+      add(rod([x, -0.58, 0.96], [x + s * 0.05, -0.86, 1.05], 0.009, k % 2 ? RUBBER : ['#5c2a24', '#3d4a35'][k / 2], 6), rod([x + s * 0.05, -0.86, 1.05], [x + s * 0.02, -1.18, 1.02], 0.009, k % 2 ? RUBBER : ['#5c2a24', '#3d4a35'][k / 2], 6))
+    }
+    add(box([0.15, 0.014, 0.03], [s * 0.4, -0.84, 1.04], METAL))
+    // Gomito e braccio del pilota, fino alla spalla.
+    add(
+      { geometry: new THREE.SphereGeometry(0.058, 18, 12), position: [s * 0.59, -0.615, 0.095], color: SUIT },
+      rod([s * 0.59, -0.615, 0.095], [s * 0.27, -0.27, -0.26], 0.06, SUIT, 18),
+      { geometry: new THREE.SphereGeometry(0.085, 18, 12), position: [s * 0.25, -0.25, -0.28], color: SUIT },
+      box([0.1, 0.07, 0.012], [s * 0.47, -0.45, 0.03], STRAP, [-0.6, s * 0.5, 0])
+    )
+    // Pareti: due canaline con i collari, la scatola di derivazione, la rete portaoggetti.
+    for (const y of [-0.33, -0.375]) {
+      add(rod([s * 0.852, y, 0.92], [s * 0.852, y, -0.8], 0.011, y < -0.35 ? '#5b4630' : RUBBER, 8))
+      for (let k = 0; k < 6; k += 1) add(box([0.03, 0.03, 0.014], [s * 0.852, y, 0.82 - k * 0.28], METAL))
+    }
+    add(prism({ bottom: [0.05, 0.16], top: [0.04, 0.14], height: 0.12 }, [s * 0.85, -0.46, 0.52], SHELL), rod([s * 0.845, -0.4, 0.52], [s * 0.852, -0.375, 0.52], 0.009, RUBBER, 6))
+    for (const dz of [-0.06, 0.06]) for (const dy of [-0.045, 0.045]) add(cylinder(0.005, 0.006, [s * 0.822, -0.46 + dy, 0.52 + dz], METAL, 6, [0, 0, Math.PI / 2]))
+    for (let k = 0; k < 7; k += 1) add(rod([s * 0.842, -0.5, 0.3 - k * 0.055], [s * 0.835, -0.64, 0.27 - k * 0.055], 0.0025, STRAP, 4), rod([s * 0.842, -0.5, 0.27 - k * 0.055], [s * 0.835, -0.64, 0.3 - k * 0.055], 0.0025, STRAP, 4))
+    add(rod([s * 0.842, -0.5, 0.32], [s * 0.842, -0.5, -0.08], 0.005, STRAP, 6), rod([s * 0.835, -0.64, 0.32], [s * 0.835, -0.64, -0.08], 0.005, STRAP, 6))
+    // Spallacci dell'imbracatura.
+    add(beam([s * 0.11, -0.12, -0.52], [s * 0.13, -0.46, -0.2], 0.045, 0.008, STRAP), box([0.052, 0.034, 0.014], [s * 0.12, -0.34, -0.3], METAL, [-0.75, 0, 0]))
+  }
+
+  // Sinistra: quadranti delle manette, tazza nel suo anello, quadro dei fusibili.
+  add(
+    prism({ bottom: [0.12, 0.2], top: [0.1, 0.16], height: 0.05 }, [0.71, -0.55, -0.16], DARK),
+    ...[0, 1].flatMap((k) => [rod([0.685 + k * 0.05, -0.53, -0.16], [0.685 + k * 0.05, -0.42, -0.11 + k * 0.02], 0.006, METAL, 8), cylinder(0.014, 0.036, [0.685 + k * 0.05, -0.415, -0.108 + k * 0.02], k ? RED : YELLOW, 12, [0, 0, Math.PI / 2])]),
+    { geometry: new THREE.TorusGeometry(0.04, 0.005, 6, 18), position: [0.79, -0.53, 0.34], rotation: [Math.PI / 2, 0, 0], color: METAL },
+    cylinder(0.034, 0.085, [0.79, -0.525, 0.34], '#8e9488', 18),
+    cylinder(0.03, 0.004, [0.79, -0.487, 0.34], '#2a1a12', 16),
+    { geometry: new THREE.TorusGeometry(0.02, 0.005, 6, 12, Math.PI), position: [0.79, -0.525, 0.302], rotation: [0, Math.PI / 2, -Math.PI / 2], color: '#8e9488' }
+  )
+  for (let row = 0; row < 5; row += 1) for (let k = 0; k < 9; k += 1) add(cylinder(0.009, 0.014, [0.81 - (0.17 + row * 0.055) * 0.21 + 0.004, 0.03 + row * 0.055, -0.2 - k * 0.055], (row * 9 + k) % 13 === 4 ? RED : DARK, 8, [0, 0, Math.PI / 2 + 0.21]))
+
+  // Carte arrotolate nella rete di sinistra, cassetta del pronto soccorso a destra.
+  add(
+    rod([0.825, -0.46, 0.22], [0.82, -0.63, 0.16], 0.019, '#b9b39d', 12),
+    rod([0.826, -0.45, 0.17], [0.822, -0.63, 0.2], 0.015, '#8f9aa0', 12),
+    box([0.05, 0.13, 0.18], [-0.848, -0.46, 0.72], '#4c5b40'),
+    box([0.004, 0.07, 0.024], [-0.821, -0.46, 0.72], '#d9d6c8'),
+    box([0.004, 0.024, 0.07], [-0.821, -0.46, 0.72], '#d9d6c8')
+  )
+
+  // Destra: estintore nella sua staffa, tastierino radio, torcia.
+  add(
+    cylinder(0.05, 0.27, [-0.8, -0.4, 0.12], RED, 18),
+    { geometry: new THREE.SphereGeometry(0.05, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), position: [-0.8, -0.265, 0.12], color: RED },
+    cylinder(0.013, 0.05, [-0.8, -0.2, 0.12], METAL, 10),
+    box([0.026, 0.012, 0.1], [-0.8, -0.175, 0.14], DARK, [0.2, 0, 0]),
+    box([0.115, 0.022, 0.115], [-0.8, -0.34, 0.12], METAL),
+    box([0.115, 0.022, 0.115], [-0.8, -0.48, 0.12], METAL),
+    prism({ bottom: [0.13, 0.17], top: [0.12, 0.15], height: 0.035 }, [-0.71, -0.56, -0.12], DARK),
+    rod([-0.66, 0.3, -0.08], [-0.62, 0.43, -0.08], 0.016, DARK, 12)
+  )
+  for (let row = 0; row < 4; row += 1) for (let k = 0; k < 3; k += 1) add(box([0.024, 0.01, 0.022], [-0.745 + k * 0.035, -0.538, -0.155 + row * 0.034], row === 3 ? YELLOW : '#7c8388'))
+
+  // Tubo dell'aria dalla parete alla tuta, e il ventilatore senza le pale, che girano.
+  add(...hose([[0.84, -0.2, -0.35], [0.66, -0.36, -0.2], [0.42, -0.46, -0.08], [0.2, -0.4, -0.16]], 0.021, '#33383a'))
+  add(
+    ...mounted(FAN, [
+      { geometry: new THREE.TorusGeometry(0.05, 0.003, 6, 26), position: [0, 0, 0.012], color: METAL },
+      { geometry: new THREE.TorusGeometry(0.03, 0.002, 5, 20), position: [0, 0, 0.018], color: METAL },
+      ...[0, 1, 2, 3].map((k) => box([0.1, 0.0025, 0.0025], [0, 0, 0.017], METAL, [0, 0, (k * Math.PI) / 4])),
+      cylinder(0.018, 0.045, [0, 0, -0.03], DARK, 14, across),
+      rod([0, 0, -0.05], [0, 0.08, -0.08], 0.007, DARK, 8)
+    ])
+  )
+  for (const frame of Object.values(SIDE_FRAMES)) add(...mounted(frame, [box([frame.size[0] + 0.03, frame.size[1] + 0.03, 0.03], [0, 0, -0.018], DARK), box([frame.size[0] + 0.03, 0.012, 0.03], [0, frame.size[1] / 2 + 0.01, -0.004], PANEL), box([frame.size[0] + 0.03, 0.012, 0.03], [0, -frame.size[1] / 2 - 0.01, -0.004], PANEL)]))
   return solids
 }
 
@@ -216,6 +370,7 @@ function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
     box([1.8, 0.05, 2.3], [0, -1.22, 0.1], DARK)
   )
   for (let k = 0; k < 6; k += 1) add(box([0.5, 0.012, 0.02], [0, -0.2 - k * 0.1, -0.845], DARK))
+  add(...furnishings())
   return light(merge(solids))
 }
 
@@ -270,6 +425,172 @@ export function getStick(side: 1 | -1): THREE.BufferGeometry {
   const stick = light(merge(solids), [side * STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]])
   sticks.set(side, stick)
   return stick
+}
+
+/* -------------------------------------------------------------------------- */
+/* Quadranti, targhette e carte                                               */
+/* -------------------------------------------------------------------------- */
+
+/** Da sinistra in basso a destra in alto: tre quarti di giro. Restituisce l'angolo della lancetta. */
+export function needleAngle(value: number): number {
+  return Math.PI * 0.75 - THREE.MathUtils.clamp(value, 0, 1) * Math.PI * 1.5
+}
+
+const PAPER = 1024
+/** Riquadri del foglio in pixel dall'alto. */
+const PAPER_BOXES = {
+  fuel: [0, 0, 256, 256],
+  battery: [256, 0, 256, 256],
+  heat: [512, 0, 256, 256],
+  speed: [768, 0, 256, 256],
+  checklist: [0, 256, 384, 560],
+  photo: [400, 272, 300, 340],
+  danger: [400, 640, 560, 120],
+  eject: [400, 780, 560, 90],
+  breakers: [400, 890, 560, 70]
+} as const
+type Paper = keyof typeof PAPER_BOXES
+
+let paper: THREE.Texture | null = null
+
+function getPaper(): THREE.Texture {
+  paper ??= canvasTexture(PAPER, (ctx) => {
+    const font = (size: number, weight = 500) => `${weight} ${size}px 'IBM Plex Sans', sans-serif`
+    const dial = (x: number, label: string, marks: string[], red: [number, number] | null) => {
+      const c = x + 128
+      ctx.fillStyle = '#0d1011'
+      ctx.beginPath()
+      ctx.arc(c, 128, 126, 0, Math.PI * 2)
+      ctx.fill()
+      if (red) {
+        ctx.strokeStyle = '#b8382f'
+        ctx.lineWidth = 12
+        ctx.beginPath()
+        ctx.arc(c, 128, 106, Math.PI * (0.75 + red[0] * 1.5), Math.PI * (0.75 + red[1] * 1.5))
+        ctx.stroke()
+      }
+      ctx.strokeStyle = '#e4e2d6'
+      for (let k = 0; k <= 20; k += 1) {
+        const a = Math.PI * (0.75 + (k / 20) * 1.5)
+        const long = k % 5 === 0
+        ctx.lineWidth = long ? 6 : 3
+        ctx.beginPath()
+        ctx.moveTo(c + Math.cos(a) * 112, 128 + Math.sin(a) * 112)
+        ctx.lineTo(c + Math.cos(a) * (long ? 88 : 100), 128 + Math.sin(a) * (long ? 88 : 100))
+        ctx.stroke()
+      }
+      ctx.fillStyle = '#e4e2d6'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.font = font(30)
+      marks.forEach((mark, k) => {
+        const a = Math.PI * (0.75 + (k / (marks.length - 1)) * 1.5)
+        ctx.fillText(mark, c + Math.cos(a) * 66, 128 + Math.sin(a) * 66)
+      })
+      ctx.font = font(26)
+      ctx.fillStyle = '#b9b7aa'
+      ctx.fillText(label, c, 206)
+    }
+    dial(0, 'carburante', ['0', '½', '1'], [0, 0.15])
+    dial(256, 'batteria', ['0', '½', '1'], [0, 0.2])
+    dial(512, 'calore armi', ['0', '½', '1'], [0.75, 1])
+    dial(768, 'km/h', ['0', '100', '200'], null)
+
+    // Lista dei controlli plastificata, spuntata a matita.
+    const [lx, ly, lw, lh] = PAPER_BOXES.checklist
+    ctx.fillStyle = '#d9d6c8'
+    ctx.fillRect(lx, ly, lw, lh)
+    ctx.fillStyle = '#23262a'
+    ctx.textAlign = 'left'
+    ctx.font = font(34, 600)
+    ctx.fillText('Prima dello sgancio', lx + 24, ly + 44)
+    ctx.font = font(27)
+    const steps = ['Batteria su interno', 'Pressione idraulica', 'Sicure armi inserite', 'Tubo aria collegato', 'Cinture strette', 'Radio sul canale 7', 'Fumogeni armati', 'Cavi: attendere verde', 'Peso sulle gambe', 'Sicure armi tolte']
+    steps.forEach((step, k) => {
+      const y = ly + 100 + k * 44
+      ctx.strokeStyle = '#23262a'
+      ctx.lineWidth = 2.5
+      ctx.strokeRect(lx + 26, y - 12, 22, 22)
+      ctx.fillText(step, lx + 62, y)
+      if (k < 8) {
+        ctx.strokeStyle = '#2f4f8c'
+        ctx.lineWidth = 4
+        ctx.beginPath()
+        ctx.moveTo(lx + 28, y)
+        ctx.lineTo(lx + 36, y + 9)
+        ctx.lineTo(lx + 54, y - 18)
+        ctx.stroke()
+      }
+    })
+    ctx.strokeStyle = 'rgba(60,50,30,0.25)'
+    ctx.lineWidth = 7
+    ctx.beginPath()
+    ctx.arc(lx + 300, ly + 470, 52, 0, 5.6)
+    ctx.stroke()
+
+    // La foto: un mech al tramonto, con due figure davanti.
+    const [px, py, pw, ph] = PAPER_BOXES.photo
+    ctx.fillStyle = '#e8e5da'
+    ctx.fillRect(px, py, pw, ph)
+    const sunset = ctx.createLinearGradient(0, py + 16, 0, py + 270)
+    sunset.addColorStop(0, '#4d6076')
+    sunset.addColorStop(0.65, '#d79a62')
+    sunset.addColorStop(1, '#8a5638')
+    ctx.fillStyle = sunset
+    ctx.fillRect(px + 16, py + 16, pw - 32, 254)
+    ctx.fillStyle = '#1d1a1a'
+    ctx.fillRect(px + 16, py + 232, pw - 32, 38)
+    for (const [x, y, w, h] of [[104, 78, 92, 62], [80, 88, 22, 56], [198, 88, 22, 56], [112, 138, 24, 94], [164, 138, 24, 94], [126, 60, 46, 22]]) ctx.fillRect(px + x, py + y, w, h)
+    for (const x of [52, 68]) {
+      ctx.fillRect(px + x, py + 214, 7, 22)
+      ctx.beginPath()
+      ctx.arc(px + x + 3.5, py + 210, 5, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = '#3a3f52'
+    ctx.font = "italic 26px 'IBM Plex Sans', sans-serif"
+    ctx.fillText('la prima uscita, 2029', px + 28, py + 304)
+
+    const label = (box: Paper, ground: string, ink: string, text: string, size: number) => {
+      const [x, y, w, h] = PAPER_BOXES[box]
+      ctx.fillStyle = ground
+      ctx.fillRect(x, y, w, h)
+      ctx.fillStyle = ink
+      ctx.textAlign = 'center'
+      ctx.font = font(size, 600)
+      ctx.fillText(text, x + w / 2, y + h / 2 + 2)
+    }
+    label('danger', '#c79a26', '#17181a', 'Non toccare con il mech in marcia', 32)
+    label('eject', '#8f2b22', '#f0ebe0', 'Espulsione: tirare forte', 38)
+    label('breakers', '#1a1d20', '#c9c6ba', 'Fusibili: radar, armi, gambe, luci', 30)
+  })
+  return paper
+}
+
+/** Dove sta ogni carta o targhetta; i quadranti si aggiungono da soli. */
+const PAPERS: Array<{ box: Paper; frame: ScreenFrame; turn?: number }> = [
+  { box: 'checklist', frame: { position: [-0.17, -0.602, 0.31], yaw: 0, tilt: 1.35, size: [0.13, 0.19] }, turn: -0.06 },
+  { box: 'photo', frame: { position: [0.672, 0.16, 0.755], yaw: 0.75, tilt: -0.05, size: [0.062, 0.07] }, turn: 0.09 },
+  { box: 'danger', frame: { position: [0.71, -0.496, 0.585], yaw: 0.5, tilt: 0.6, size: [0.12, 0.026] } },
+  { box: 'eject', frame: { position: [0, 0.505, 0.105], yaw: 0, tilt: -0.9, size: [0.16, 0.026] } },
+  { box: 'breakers', frame: { position: [0.752, 0.335, -0.42], yaw: Math.PI / 2, tilt: -0.2, size: [0.3, 0.036] } }
+]
+
+let papers: { geometry: THREE.BufferGeometry; texture: THREE.Texture } | null = null
+
+/** Quadranti, lista, foto e targhette: una mesh sola con una texture sola. */
+export function getPapers(): { geometry: THREE.BufferGeometry; texture: THREE.Texture } {
+  if (papers) return papers
+  const items: typeof PAPERS = [...DIALS.map(({ id, frame }) => ({ box: id as Paper, frame })), ...PAPERS]
+  const solids = items.map(({ box: name, frame, turn = 0 }) => {
+    const [x, y, w, h] = PAPER_BOXES[name]
+    const geometry = name in { fuel: 1, battery: 1, heat: 1, speed: 1 } ? new THREE.CircleGeometry(frame.size[0] / 2, 28) : new THREE.PlaneGeometry(...frame.size)
+    const uv = geometry.attributes.uv
+    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, (x + uv.getX(i) * w) / PAPER, 1 - (y + (1 - uv.getY(i)) * h) / PAPER)
+    return { geometry: geometry.rotateZ(turn), position: [0, 0, 0] as Vec3, color: '#ffffff', frame }
+  })
+  papers = { geometry: mergeSolids(solids.flatMap((solid) => mounted(solid.frame, [solid]))), texture: getPaper() }
+  return papers
 }
 
 /* -------------------------------------------------------------------------- */

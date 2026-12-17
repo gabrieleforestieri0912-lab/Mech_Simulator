@@ -129,6 +129,17 @@ ritardo += velocita * dt
 
 Con rigidezza 18 e smorzamento 3,2 fa due battute ogni tre secondi e si ferma in due. Per una macchina più leggera e nervosa alza la rigidezza a 38. Il passo si divide in parti da 10 ms, altrimenti a fotogrammi lunghi la molla esplode. Il moto viene letto dalla matrice del nodo, quindi vale da solo in hangar, in missione e per gli ostili.
 
+### I passi
+
+L'andatura ([`gait.ts`](../src/sim/gait.ts)) ragiona al contrario di un'animazione: non muove i piedi sotto lo scafo, li pianta nel mondo e lascia che lo scafo ci passi sopra.
+
+1. In appoggio un piede ha una posizione fissa sul terreno. Punto.
+2. Quando tocca a lui si alza e mira a dove sarà la sua anca all'atterraggio, più mezza falcata nella direzione del moto.
+3. La gamba raggiunge quel punto: cinematica inversa nel suo piano, che si apre di lato attorno all'anca e si gira con il piede.
+4. Se il mech si ferma, i piedi fuori posto fanno un ultimo passo.
+
+Così vale una regola sola per avanti, indietro, di lato e sul posto. Il modello legge la posizione dei piedi al momento di disegnare, non al passo fisico: altrimenti tremerebbero.
+
 ## 4. Prestazioni
 
 1. **Fondi ciò che non si muove.** Un mech sono circa 600 mesh. `StaticBatch` le fonde in una per materiale. Nel mech acceso ogni pezzo rigido (`Segment`) è un gruppo a sé e resta mobile. Per bulloni e rivetti è meglio di `InstancedMesh`: finiscono nella stessa draw call della lamiera che li regge, invece di averne una propria.

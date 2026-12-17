@@ -2,7 +2,8 @@ import { formatLength, worldKmh } from '@/lib/scale'
 import { playerIntegrity } from './damage'
 import { destruction } from './destruction'
 import { MAP_HALF } from './fieldMap'
-import { ZONE_LABEL, detected, field, fieldLayout, type WeaponState, type Zone } from './fieldState'
+import { DROP_SECONDS, ZONE_LABEL, detected, field, fieldLayout, type WeaponState, type Zone } from './fieldState'
+import { SMOKE_CHARGES } from './smoke'
 
 /* ============================================================================
  * Strumenti di bordo
@@ -244,6 +245,34 @@ export function drawArmament(ctx: CanvasRenderingContext2D, width: number, heigh
     bar(ctx, 190, y + 42, width - 212, 10, state.heat, state.heat >= 1 ? INK.crit : state.heat >= 0.75 ? INK.warn : INK.soft)
     ctx.globalAlpha = 1
   })
+}
+
+/** Quadretto di destra: una spia per arma, con il numero del suo tasto, e le salve di fumogeni. */
+export function drawStores(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  screen(ctx, width, height)
+  text(ctx, 'Armi', 14, 32, 22, INK.soft)
+  text(ctx, 'Fumo', 14, 106, 22, INK.soft)
+  field.player.weapons.slice(0, 4).forEach((state, index) => {
+    const status = weaponStatus(state)
+    const gone = state.ejected || state.melted
+    ctx.fillStyle = gone ? '#15262d' : LEVEL_INK[status.level]
+    ctx.globalAlpha = gone ? 1 : 0.85
+    ctx.fillRect(96 + index * 70, 10, 56, 40)
+    ctx.globalAlpha = 1
+    text(ctx, String(index + 1), 124 + index * 70, 40, 28, gone ? INK.soft : '#061016', 'center', true)
+  })
+  for (let k = 0; k < SMOKE_CHARGES; k += 1) {
+    ctx.fillStyle = k < field.player.smokeCharges ? INK.text : '#15262d'
+    ctx.fillRect(96 + k * 70, 84, 56, 34)
+  }
+}
+
+/** Orologio di sinistra: tempo sul campo, e ricambi per le riparazioni. */
+export function drawClock(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  screen(ctx, width, height)
+  const seconds = Math.max(0, field.time - DROP_SECONDS)
+  text(ctx, `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`, width / 2, 74, 72, INK.text, 'center', true)
+  text(ctx, `${field.player.plates} lamiere, ${field.player.bolts} bulloni`, width / 2, 124, 24, INK.soft, 'center')
 }
 
 /** Spie della plancia: etichetta e quando si accendono. Lampeggiano le critiche. */

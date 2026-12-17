@@ -269,8 +269,9 @@ export function stepSuspension(
   s.forward.set(0, 0, 1).applyQuaternion(s.rotation)
   s.forward.y = 0
   s.forward.normalize()
-  // I piedi seguono la velocità vera dello scafo, non il comando: così la suola non slitta.
-  stepGait(s.gait, pose, rig.legs, s.linear.dot(s.forward), s.angular.y, rig.hipHeight, rig.scale, walking, dt)
+  // I piedi seguono il moto vero dello scafo, non il comando: anche un urto o uno strattone li fa muovere.
+  const motion = { x: s.origin.x, z: s.origin.z, heading: Math.atan2(s.forward.x, s.forward.z), vx: s.linear.x, vz: s.linear.z, turn: s.angular.y }
+  stepGait(s.gait, pose, rig.legs, motion, rig.hipHeight, rig.scale, walking, dt)
 
   /* ------------------------- Reazione normale dei pad ------------------------ */
   let grounded = 0

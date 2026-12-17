@@ -27,7 +27,11 @@ jobs:
 
       - run: npm ci
       - run: npm test
+      # Senza certificato le due variabili sono vuote e gli eseguibili restano non firmati.
       - run: npm run dist
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
 
       - name: Pubblica la Release
         env:
@@ -39,7 +43,11 @@ jobs:
             echo "**Mech-Simulator-Setup.exe** installa il gioco con il collegamento sul desktop."
             echo "**Mech-Simulator-Portable.exe** si avvia senza installare nulla."
             echo
-            echo "Windows 10 o 11 a 64 bit. I file non sono firmati: se compare «PC protetto da Windows», scegli *Ulteriori informazioni* e poi *Esegui comunque*. In SHA256SUMS.txt ci sono le impronte per controllare il download."
+            if [ "$(powershell -NoProfile -Command "(Get-AuthenticodeSignature Mech-Simulator-Setup.exe).Status" | tr -d '\r')" = Valid ]; then
+              echo "Windows 10 o 11 a 64 bit. I file sono firmati."
+            else
+              echo "Windows 10 o 11 a 64 bit. I file non sono firmati: se compare «PC protetto da Windows», scegli *Ulteriori informazioni* e poi *Esegui comunque*. In SHA256SUMS.txt ci sono le impronte per controllare il download."
+            fi
             echo
             echo "Novità: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
           } > note.md

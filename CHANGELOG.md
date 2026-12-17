@@ -2,6 +2,20 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [1.5.0] — 2026-12-17
+
+### Aggiunto
+- **Cabina**: quattro quadranti con le lancette vive (carburante, batteria, calore, velocità), orologio di missione, quadretto di armi e fumogeni, ventilatore, maniglioni, bocchette, estintore, pronto soccorso, fusibili, canaline, rete portaoggetti, tazza, lista dei controlli, una foto. Il pilota ha le braccia intere.
+- **Firma degli eseguibili** pronta nel flusso di pubblicazione: parte da sola quando nel repository c'è un certificato.
+
+### Modificato
+- **Ordine di rotazione**: gira prima il busto, le gambe lo raggiungono a passi, e le armi puntano solo quando il busto è quasi allineato.
+- **Ostili**: tengono il busto verso il pilota e si spostano di lato o all'indietro; sparano solo se sono rivolti verso di lui.
+
+### Corretto
+- **Passi** (`sim/gait.ts`, riscritto): ogni piede resta piantato in un punto del terreno. Prima pattinava di lato e nelle virate, e scivolava sotto il mech quando si fermava. Le gambe si aprono anche di lato e i piedi non si incrociano.
+- Il piede non trema più mentre lo scafo avanza.
+
 ## [1.4.0] — 2026-12-17
 
 ### Aggiunto

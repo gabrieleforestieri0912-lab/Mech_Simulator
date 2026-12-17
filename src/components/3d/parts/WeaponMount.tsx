@@ -11,6 +11,11 @@ import { MountInterface, type MountSize } from './MountInterface'
 
 /** Velocità di brandeggio e d'alzo dei servocomandi, rad/s. */
 const TRAVERSE_RATE = 1.8
+/**
+ * Le armi aspettano il busto: oltre il secondo angolo restano dritte sulla prua mentre lo scafo
+ * gira, sotto il primo puntano davvero. In mezzo si passa da una cosa all'altra.
+ */
+const WAIT_FOR_HULL: [number, number] = [0.22, 0.5]
 
 export interface AimLimits {
   /** Brandeggio massimo a destra e a sinistra, radianti. */
@@ -64,7 +69,9 @@ export function WeaponMount({ position, aim, aimAt, limits = DORSAL_LIMITS, crad
     const { local, inverse, pivot } = scratch
     base.current.updateWorldMatrix(true, false)
     local.copy(aimAt).applyMatrix4(inverse.copy(base.current.matrixWorld).invert())
-    const wantYaw = THREE.MathUtils.clamp(Math.atan2(local.x, local.z), -limits.yaw, limits.yaw)
+    const bearing = Math.atan2(local.x, local.z)
+    const aligned = 1 - THREE.MathUtils.smoothstep(Math.abs(bearing), WAIT_FOR_HULL[0], WAIT_FOR_HULL[1])
+    const wantYaw = THREE.MathUtils.clamp(bearing, -limits.yaw, limits.yaw) * aligned
     let pitchToAim = Math.atan2(local.y, Math.hypot(local.x, local.z))
     if (muzzleSpeed > 0) {
       // Alzo in più per la caduta del colpo, calcolato in metri veri (il mech può essere in scala).
@@ -73,7 +80,7 @@ export function WeaponMount({ position, aim, aimAt, limits = DORSAL_LIMITS, crad
       const rise = aimAt.y - pivot.y
       pitchToAim += solveLaunchElevation(flat, rise, muzzleSpeed, GRAVITY) - Math.atan2(rise, flat)
     }
-    const wantPitch = THREE.MathUtils.clamp(pitchToAim, limits.pitch[0], limits.pitch[1])
+    const wantPitch = THREE.MathUtils.clamp(pitchToAim, limits.pitch[0], limits.pitch[1]) * aligned
     const step = TRAVERSE_RATE * Math.min(delta, 0.05)
     const yaw = yawGroup.current.rotation.y
     const pitch = -pitchGroup.current.rotation.x

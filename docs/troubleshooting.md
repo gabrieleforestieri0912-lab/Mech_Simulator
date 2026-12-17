@@ -4,6 +4,16 @@ Problemi comuni, cause probabili e soluzioni. Comandi per Windows/PowerShell; su
 
 ## Avvio
 
+### Windows dice che l'installer non è sicuro
+
+Il file non contiene virus: manca la firma di un editore verificato. Scegli *Ulteriori informazioni* e poi *Esegui comunque*. Per controllare che il download sia quello giusto, confronta l'impronta con `SHA256SUMS.txt` della stessa Release:
+
+```powershell
+Get-FileHash .\Mech-Simulator-Setup.exe
+```
+
+Come si toglie l'avviso per tutti: [sviluppo.md](sviluppo.md), voce *Firma*.
+
 ### `npm install` fallisce o Electron non viene scaricato
 - Verifica Node 20+ e npm 10+: `node -v`, `npm -v`.
 - Dietro proxy/firewall, Electron scarica il binario da GitHub: controlla la connessione o configura `ELECTRON_MIRROR`.

@@ -96,7 +96,7 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
   const pose = useMemo(() => createLegPose(rig?.legs.length ?? 2, sag / (rig?.scale ?? 1)), [rig, sag])
   const weapons = useMemo<WeaponState[]>(() => enemyWeapons(enemy), [enemy])
   const signature = useMemo(() => JSON.stringify(enemy.loadout), [enemy.loadout])
-  const memory = useRef({ sightAt: 0, visible: false, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1, turnAt: 0, retreatUntil: -1, tilt: 0, tiltRate: 0, side: 1 })
+  const memory = useRef({ sightAt: 0, visible: false, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1, turnAt: 0, retreatUntil: -1, tilt: 0, tiltRate: 0, side: 1, speed: 0, course: new THREE.Vector3() })
   const gait = useMemo(() => createGait(rig?.legs.length ?? 2), [rig])
   const scratch = useMemo(
     () => ({
@@ -239,21 +239,28 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     }
     const walking = move.lengthSq() > 1e-4
     const headingBefore = enemy.heading
-    let forward = 0
-    if (walking) {
-      const want = Math.atan2(move.x, move.z)
-      let turn = want - enemy.heading
-      turn = Math.atan2(Math.sin(turn), Math.cos(turn))
+    const beforeX = enemy.position.x
+    const beforeZ = enemy.position.z
+    // Chi combatte tiene il busto verso il pilota e si sposta di lato o all'indietro; chi cerca guarda dove va.
+    const facing = enemy.state !== 'patrol' && memo.visible
+    if (walking || facing) {
+      const want = facing ? Math.atan2(target.x - eye.x, target.z - eye.z) : Math.atan2(move.x, move.z)
+      const turn = Math.atan2(Math.sin(want - enemy.heading), Math.cos(want - enemy.heading))
       enemy.heading += THREE.MathUtils.clamp(turn, -TURN_RATE * delta, TURN_RATE * delta)
-      const speed = WALK_SPEED * (0.35 + 0.65 * enemy.zones.legs) * Math.max(0, Math.cos(turn))
-      enemy.position.addScaledVector(move, speed * delta)
+      // Di fianco e all'indietro si va più piano che in avanti.
+      const along = move.x * Math.sin(enemy.heading) + move.z * Math.cos(enemy.heading)
+      const want01 = facing ? 0.55 + 0.45 * Math.max(0, along) : Math.max(0, Math.cos(turn))
+      // Un mech non parte e non si ferma di colpo.
+      memo.speed += (WALK_SPEED * (0.35 + 0.65 * enemy.zones.legs) * want01 * move.length() - memo.speed) * Math.min(1, delta * 2.2)
+      memo.course.lerp(move, Math.min(1, delta * 2.5))
+      enemy.position.addScaledVector(memo.course, memo.speed * delta)
       const limit = MAP_HALF - 22
       enemy.position.x = THREE.MathUtils.clamp(enemy.position.x, field.centre.x - limit, field.centre.x + limit)
       enemy.position.z = THREE.MathUtils.clamp(enemy.position.z, field.centre.z - limit, field.centre.z + limit)
-      // Camminano anche di lato: i piedi seguono la parte di moto lungo lo scafo.
-      forward = speed * (move.x * Math.sin(enemy.heading) + move.z * Math.cos(enemy.heading))
-    }
-    stepGait(gait, pose, rig.legs, forward, (enemy.heading - headingBefore) / Math.max(1e-3, delta), rig.hipHeight, rig.scale, walking, delta)
+    } else memo.speed = 0
+    const dtGait = Math.max(1e-3, delta)
+    const motion = { x: enemy.position.x, z: enemy.position.z, heading: enemy.heading, vx: (enemy.position.x - beforeX) / dtGait, vz: (enemy.position.z - beforeZ) / dtGait, turn: (enemy.heading - headingBefore) / dtGait }
+    stepGait(gait, pose, rig.legs, motion, rig.hipHeight, rig.scale, Math.hypot(motion.vx, motion.vz) > 0.1 || Math.abs(motion.turn) > 0.05, delta)
     if (walking && Math.floor(field.time * 8) !== Math.floor((field.time - delta) * 8)) spawnExhaust(enemy.position, enemy.heading, rig.hull, 0.6)
     body.current?.setNextKinematicTranslation({ x: enemy.position.x, y: 0, z: enemy.position.z })
     body.current?.setNextKinematicRotation(scratch.quaternion.setFromAxisAngle(UP, enemy.heading))
@@ -286,6 +293,8 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     }
     const cycle = (field.time - memo.burstStart) % (BURST_ON + BURST_OFF)
     if (cycle > BURST_ON) return
+    // Spara chi ha già il busto verso il bersaglio: le armi guardano dove guarda lui.
+    if (Math.abs(Math.atan2(Math.sin(Math.atan2(target.x - eye.x, target.z - eye.z) - enemy.heading), Math.cos(Math.atan2(target.x - eye.x, target.z - eye.z) - enemy.heading))) > 0.5) return
     let lineChecked = false
     for (const state of weapons) {
       const weapon = state.weapon

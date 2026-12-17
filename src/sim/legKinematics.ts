@@ -90,8 +90,10 @@ export interface LegPose {
   compression: Float32Array
   /** Sollevamento del piede durante il passo, metri. */
   lift: Float32Array
-  /** Spostamento del piede avanti (+) e indietro lungo l'asse dello scafo, unità di progetto. */
-  stride: Float32Array
+  /** Dove sono i piedi nel mondo: x, z e direzione per gamba. Valgono solo se `planted`. */
+  feet: Float32Array
+  /** I piedi li guida l'andatura; altrimenti stanno sotto le anche (mech fermo in hangar). */
+  planted: boolean
   /** Inclinazione del piede: positiva con la punta in basso (spinta), negativa all'attacco del tallone. */
   pitch: Float32Array
   /** Moto dello scafo sulla ralla: laterale, verticale (unità di progetto) e rollio (radianti). */
@@ -106,7 +108,8 @@ export function createLegPose(legCount: number, restCompression: number): LegPos
   return {
     compression: new Float32Array(legCount).fill(restCompression),
     lift: new Float32Array(legCount),
-    stride: new Float32Array(legCount),
+    feet: new Float32Array(legCount * 3),
+    planted: false,
     pitch: new Float32Array(legCount),
     sway: new Float32Array(3),
     effort: 0,
@@ -118,7 +121,7 @@ export function createLegPose(legCount: number, restCompression: number): LegPos
 export function resetLegPose(pose: LegPose, restCompression: number): void {
   pose.compression.fill(restCompression)
   pose.lift.fill(0)
-  pose.stride.fill(0)
+  pose.planted = false
   pose.pitch.fill(0)
   pose.sway.fill(0)
   pose.effort = 0

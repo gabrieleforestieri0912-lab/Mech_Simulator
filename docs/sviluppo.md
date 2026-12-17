@@ -245,7 +245,13 @@ Fa la build e crea con electron-builder `release/Mech-Simulator-Setup.exe` (inst
 
 - **Pubblicare una versione**: aggiorna `version` in `package.json` (`npm version 1.2.0 --no-git-tag-version`) e il changelog, fai il commit, poi `git tag v1.2.0` e `git push origin v1.2.0`. Il flusso `.github/workflows/release.yml` prova, costruisce e allega gli eseguibili alla Release. I nomi dei file non cambiano, così i collegamenti `releases/latest/download/…` portano sempre all'ultima.
 - **Icona**: `build/icon.png`, 512 × 512.
-- **Firma**: senza certificato electron-builder la salta e Windows mostra l'avviso di SmartScreen. Con un certificato di firma del codice basta impostare `CSC_LINK` (percorso del `.pfx`) e `CSC_KEY_PASSWORD` nell'ambiente prima di `npm run dist`. Non metterli nel repository.
+- **Firma**: senza certificato electron-builder la salta e Windows mostra l'avviso di SmartScreen. Non è un virus: è la mancanza di un editore verificato, e dal codice non si può togliere. Un certificato fatto in casa non serve, perché Windows non lo riconosce. Le strade, a dicembre 2026:
+  - **Microsoft Store**: registrazione gratuita per i privati, firma Microsoft, nessun avviso. Serve un account sviluppatore personale e un pacchetto MSIX (destinazione `appx` di electron-builder, con i dati che dà il Partner Center).
+  - **SignPath Foundation**: firma gratuita per progetti open source come questo, previa domanda. L'editore mostrato è la fondazione. Con un certificato nuovo l'avviso può restare finché i download non costruiscono reputazione.
+  - **Certificato comprato** da un'autorità riconosciuta: si mettono `CSC_LINK` (il `.pfx` in base64) e `CSC_KEY_PASSWORD` fra i *secret* del repository e il flusso firma da solo. Vale la stessa riserva sulla reputazione.
+  - Azure Artifact Signing per i privati è aperto solo in USA e Canada.
+
+  In locale bastano le stesse due variabili nell'ambiente prima di `npm run dist`. Non metterle mai nel repository.
 - **Aggiornamenti automatici**: `electron/updates.ts`, con `electron-updater`. Il gioco installato legge `latest.yml` dall'ultima Release: se nella Release manca quel file nessuno riceve l'aggiornamento, perciò il flusso lo allega insieme a `Mech-Simulator-Setup.exe.blockmap` (serve a scaricare solo le parti cambiate). `electron-updater` sta fra le `devDependencies` perché finisce dentro `out/main`. `appId` in `package.json` e il nome in `setAppUserModelId` devono restare uguali, o Windows non mostra le notifiche. In sviluppo il controllo è spento.
 
 ## 8. Checklist prima di un commit

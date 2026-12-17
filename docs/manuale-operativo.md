@@ -127,6 +127,8 @@ In **cabina** gli strumenti sono tre schermi sulla plancia: basta abbassare lo s
 - **Destra**: armi con colpi, stato e calore; quella selezionata è in evidenza.
 - Sopra gli schermi sei **spie**: nucleo, serbatoio, gambe, calore, batteria, carburante. Ambra è un avviso, rossa lampeggiante è critica e suona la cicala.
 
+Sulla palpebra della plancia quattro **quadranti** ripetono carburante, batteria, calore dell'arma più calda e velocità; ai lati stanno l'orologio di missione con i ricambi e il quadretto con una spia per arma e le salve di fumogeni.
+
 Sulla **visiera del casco** restano bussola, mirino, velocità, integrità, arma scelta e messaggi. Il vetro si crepa sotto il 75, il 50 e il 30% di integrità. Nella vista esterna (`V`) tutti gli strumenti tornano sul vetro, come pannelli.
 
 
@@ -178,6 +180,7 @@ Nella vista esterna la **plancia** ha in alto la bussola con rotta, depositi e o
 
 *Scontro dalla cabina del GOLIATH: visiera del casco, schermi della plancia, mani sulle cloche.*
 
+- **Rotazione**: guardando di lato gira prima il busto, poi le gambe lo raggiungono a passi, e le armi puntano solo quando il busto è quasi allineato. Prima di sparare lascia che si assesti.
 - **Marcia**: il mech accelera e vira con gradualità e frena più deciso, in due o tre secondi. In velocità vira più largo, perché un mech alto su due piedi si rovescerebbe. Una build con deficit di potenza sulle gambe o fuori equilibrio può cadere anche solo camminando.
 
 ## 4. Come leggere i valori

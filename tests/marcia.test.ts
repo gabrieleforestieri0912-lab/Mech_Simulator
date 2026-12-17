@@ -61,24 +61,69 @@ async function main(): Promise<void> {
     assert.ok(!run.fallen && run.speed > 1, report)
     console.log(`ok  marcia ${report}`)
   }
-  // Il piede in appoggio sta fermo nel mondo: la sua corsa sotto lo scafo annulla la marcia.
+  // Il piede in appoggio sta fermo nel mondo, e la gamba ci arriva, comunque si muova lo scafo.
   for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
     const rig = computeMechRig(DEFAULT_LOADOUTS[id])
-    for (const speed of [1, 3, 4.5, -2]) {
+    const { callsign } = DEFAULT_LOADOUTS[id]
+    for (const [name, forward, aside, turn] of [
+      ['avanti', 6, 0, 0],
+      ['indietro', -2, 0, 0],
+      ['di lato', 0, 1.5, 0],
+      ['in diagonale', 1.5, -1.2, 0],
+      ['sul posto', 0, 0, 0.9],
+      ['in curva', 3, 0, 0.5]
+    ] as const) {
       const gait = createGait(2)
       const pose = createLegPose(2, 0)
-      let worst = 0
-      for (let step = 0; step < 900; step += 1) {
-        const before = pose.stride[0]
-        const wasPlanted = gait.lift[0] === 0
-        stepGait(gait, pose, rig.legs, speed, 0, rig.hipHeight, rig.scale, true, 1 / 120)
-        const planted = wasPlanted && gait.lift[0] === 0 && step > 600
-        if (planted) worst = Math.max(worst, Math.abs((pose.stride[0] - before) * rig.scale * 120 + speed))
+      const motion = { x: 5, z: -3, heading: 0.4, vx: 0, vz: 0, turn: 0 }
+      const before = new Float32Array(6)
+      let jump = 0
+      let stretch = 0
+      let steps = 0
+      let both = 0
+      let apart = Infinity
+      for (let step = 0; step < 1800; step += 1) {
+        // Dieci secondi di moto, con partenza e arresto graduali, poi cinque da fermo.
+        const k = Math.min(1, step / 90, Math.max(0, (1200 - step) / 90))
+        const [sin, cos] = [Math.sin(motion.heading), Math.cos(motion.heading)]
+        motion.vx = (forward * sin + aside * cos) * k
+        motion.vz = (forward * cos - aside * sin) * k
+        motion.turn = turn * k
+        motion.x += motion.vx / 120
+        motion.z += motion.vz / 120
+        motion.heading += motion.turn / 120
+        const planted = [gait.lift[0] === 0, gait.lift[1] === 0]
+        before.set(pose.feet)
+        stepGait(gait, pose, rig.legs, motion, rig.hipHeight, rig.scale, k > 0, 1 / 120)
+        if (gait.lift[0] > 0 && gait.lift[1] > 0) both += 1
+        // Distanza laterale fra i due piedi: se scende sotto la larghezza della suola si pestano.
+        apart = Math.min(apart, (pose.feet[3] - pose.feet[0]) * Math.cos(motion.heading) - (pose.feet[4] - pose.feet[1]) * Math.sin(motion.heading))
+        for (const leg of rig.legs) {
+          const i = leg.index * 3
+          const moved = Math.hypot(pose.feet[i] - before[i], pose.feet[i + 1] - before[i + 1])
+          if (step > 0 && planted[leg.index] && gait.lift[leg.index] === 0) jump = Math.max(jump, moved)
+          if (planted[leg.index] && gait.lift[leg.index] > 0) steps += 1
+          const hipX = motion.x + leg.hip[0] * Math.cos(motion.heading)
+          const hipZ = motion.z - leg.hip[0] * Math.sin(motion.heading)
+          const down = rig.hipHeight - leg.kinematics.ankleHeight
+          const hock = Math.hypot(down - leg.kinematics.meta * Math.sin(leg.kinematics.metaPitch), Math.hypot(pose.feet[i] - hipX, pose.feet[i + 1] - hipZ))
+          if (gait.lift[leg.index] === 0) stretch = Math.max(stretch, hock / (leg.kinematics.thigh + leg.kinematics.shin))
+        }
       }
-      assert.ok(worst < 0.15, `${DEFAULT_LOADOUTS[id].callsign} a ${speed} m/s: il piede slitta di ${worst.toFixed(2)} m/s`)
+      const where = `${callsign} ${name}`
+      assert.ok(jump < 1e-4, `${where}: il piede in appoggio si sposta di ${jump}`)
+      assert.equal(both, 0, `${where}: due piedi in aria`)
+      assert.ok(steps > 8, `${where}: cammina`)
+      assert.ok(apart > rig.foot.width * 0.5, `${where}: i piedi si incrociano (${apart.toFixed(2)} contro ${rig.foot.width.toFixed(2)})`)
+      assert.ok(stretch < 1, `${where}: la gamba non arriva al piede (${stretch.toFixed(2)})`)
+      for (const leg of rig.legs) {
+        const i = leg.index * 3
+        const off = Math.hypot(pose.feet[i] - motion.x - leg.hip[0] * Math.cos(motion.heading), pose.feet[i + 1] - motion.z + leg.hip[0] * Math.sin(motion.heading))
+        assert.ok(off < 0.09 * rig.scale && gait.lift[leg.index] === 0, `${where}: da fermo i piedi tornano sotto le anche (${off.toFixed(2)})`)
+      }
     }
   }
-  console.log('ok  a ogni velocità fino a 4,5 m/s il piede in appoggio non slitta')
+  console.log('ok  avanti, indietro, di lato, in diagonale, sul posto e in curva il piede in appoggio non si muove')
 
   const whole = march(1)
   const light = march(1, 'rightShoulder')
