@@ -2,6 +2,34 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [1.6.0] — 2026-12-17
+
+### Aggiunto
+- **Catalogo d'armi a caricatori**: dieci armi standard al posto delle otto di prima, ognuna con taglia, caricatore e ricarica. Raffica L-12 e M-24 (mitragliatrici che accelerano dopo tre secondi e mordono gli scudi), Falco L-20 e M-40 (mitragliatrici a lunga gittata), Vortice S-3 (missili a ricerca, serve l'aggancio), Rovo R-4 (salve di razzi), Grandine A-9 (artiglieria a parabola), Egida (scudo), Maglio P-8 (fucile a pompa), Dardo C-11 (cannone di precisione). Le armi di prima diventano la nuova più simile nei salvataggi.
+- **Taglie degli attacchi**: un'arma si monta solo su un attacco della sua taglia o più grande; l'hangar spiega perché rifiuta.
+- **Scudi** anche sugli ostili: la scheda dell'ostile inquadrato mostra i punti che restano.
+- **Aggancio** (`E` o clic destro, levetta destra premuta): l'ostile più vicino al centro del mirino resta agganciato; le armi lo seguono con l'anticipo ovunque guardi il pilota. Riquadro rosso sulla visiera.
+- **Salto** (`Spazio`, levetta sinistra premuta): circa un terzo dell'altezza del mech; gli attuatori incassano l'atterraggio.
+- **Cabina chiusa**: si guarda fuori solo dal parabrezza; fianchi, tetto e paratia sono pareti di strumenti con schermi, manopole, levette, tastierini e spie accese, e un fascio di cavi ad arco sul tetto.
+
+### Modificato
+- **Marcia a velocità costante**: con `W` il mech va subito alla sua velocità, al rilascio si ferma (guida diretta in `sim/suspensionSolver.ts`).
+- **Busto quasi istantaneo**: lo scafo segue lo sguardo fino a 3 rad/s, le armi brandeggiano a 4,5 rad/s.
+- **Camera dell'hangar**: in panoramica sta ferma davanti alla fila e si gira su se stessa, quanto basta a vedere tutti e sei i mech. Niente zoom né spostamenti, in panoramica e nelle baie.
+- **Cabine esterne** incassate nel muso (`COCKPIT_SEAT` in `sim/rig.ts`): il tettuccio dei caccia esce dal naso, la cupola dal muso tozzo, la torretta dal tamburo, il ponte dalla plancia della cittadella. Tolti il muso a cuneo staccato davanti al tettuccio, gli anelli d'ormeggio e i fari a sbalzo.
+- **Gambe sovraccariche o sottoalimentate** (`sim/suspension.ts`, `sim/suspensionSolver.ts`): gli attuatori lavorano oltre la targa invece di cedere e il mech marcia più piano; i cali di potenza tolgono spinta ai passi, non sostegno.
+
+### Aggiunto
+- **Partita su file continua**: *Ultima sessione* si riscrive ogni due minuti, alla chiusura e prima di installare un aggiornamento; se all'avvio la memoria interna è vuota, la partita si ripristina dal file più recente.
+- Test di marcia di ogni scafo su ogni paio di gambe.
+
+### Corretto
+- Alcuni mech non camminavano: con gambe leggere sotto uno scafo pesante restavano fermi, con il reattore in deficit cadevano nei cali di potenza.
+- **Cabina in prima persona** disegnata sopra il mondo (`CockpitInterior.tsx`): corazze, spalle e armi del mech non la attraversano più. La maniglia d'uscita gialla, che galleggiava fuori dal finestrino, è sul montante.
+
+### Rimosso
+- Edifici dentro l'hangar.
+
 ## [1.5.0] — 2026-12-17
 
 ### Aggiunto

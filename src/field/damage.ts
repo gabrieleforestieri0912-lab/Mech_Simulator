@@ -79,11 +79,39 @@ function damageWeapon(state: WeaponState, damage: number): void {
   if (state.health <= 0) pushMessage(`${state.weapon.name} distrutta`, 'critical')
 }
 
+/** Metà dell'arco coperto da uno scudo davanti allo scafo, radianti. */
+const SHIELD_ARC = 1.15
+
+/**
+ * Lo scudo prende il colpo se arriva dal davanti: assorbe quanto può dei suoi punti
+ * (moltiplicati per il bonus dell'arma contro gli scudi) e lascia passare il resto.
+ * @returns il danno che arriva allo scafo.
+ */
+function throughShield(shield: { points: number }, position: THREE.Vector3, heading: number, from: readonly [number, number, number] | undefined, damage: number, bonus = 1): number {
+  if (!from || shield.points <= 0) return damage
+  const bearing = Math.atan2(from[0] - position.x, from[2] - position.z)
+  if (Math.abs(Math.atan2(Math.sin(bearing - heading), Math.cos(bearing - heading))) > SHIELD_ARC) return damage
+  const hit = damage * bonus
+  const absorbed = Math.min(shield.points, hit)
+  shield.points -= absorbed
+  return (hit - absorbed) / bonus
+}
+
 /** Danneggia il mecha del pilota. */
-export function damagePlayer(location: HitLocation, damage: number, from?: readonly [number, number, number]): void {
+export function damagePlayer(location: HitLocation, damage: number, from?: readonly [number, number, number], shieldBonus?: number): void {
   const player = field.player
   if (player.hp <= 0) return
   if (from) player.incoming = [{ at: field.time, x: from[0], z: from[2] }, ...player.incoming].slice(0, 4)
+  const guard = player.weapons.find((state) => state.shield > 0 && !state.ejected)
+  if (guard) {
+    const cover = { points: guard.shield }
+    damage = throughShield(cover, player.position, player.heading, from, damage, shieldBonus)
+    guard.shield = cover.points
+    guard.health = guard.shield / Math.max(1, guard.shieldMax)
+    player.hitAt[guard.mount] = field.time
+    if (guard.shield <= 0) pushMessage(`${guard.weapon.name} distrutto`, 'critical')
+    if (damage <= 0) return
+  }
   const effective = damage * ZONE_DAMAGE[location.zone]
   field.stats.damageTaken += Math.min(player.hp, effective)
   player.hp = Math.max(0, player.hp - effective)
@@ -137,9 +165,19 @@ function damageEnemy(enemy: EnemyState, location: HitLocation, damage: number): 
   return false
 }
 
-/** Colpo del pilota su un ostile, con l'avviso quando lo mette fuori combattimento. */
-export function strikeEnemy(enemy: EnemyState, location: HitLocation, damage: number): void {
+/** Colpo del pilota su un ostile, con l'avviso quando lo mette fuori combattimento. Lo scudo prende i colpi dal davanti. */
+export function strikeEnemy(enemy: EnemyState, location: HitLocation, damage: number, from?: readonly [number, number, number], shieldBonus?: number): void {
   if (!enemy.alive) return
+  if (enemy.shield > 0) {
+    const cover = { points: enemy.shield }
+    damage = throughShield(cover, enemy.position, enemy.heading, from, damage, shieldBonus)
+    enemy.shield = cover.points
+    if (damage <= 0) {
+      field.player.strike = { at: field.time, kill: false }
+      field.player.marked = { id: enemy.id, at: field.time }
+      return
+    }
+  }
   const kill = damageEnemy(enemy, location, damage)
   field.player.strike = { at: field.time, kill }
   field.player.marked = { id: enemy.id, at: field.time }

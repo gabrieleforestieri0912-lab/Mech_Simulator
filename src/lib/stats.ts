@@ -1,4 +1,4 @@
-import { ALL_MOUNTS, MOUNT_LABELS, resolveLoadout } from '@/data/partsCatalog'
+import { ALL_MOUNTS, MOUNT_LABELS, fitsMount, resolveLoadout } from '@/data/partsCatalog'
 import { formatDecimal } from '@/lib/format'
 import { formatLength } from '@/lib/scale'
 import { cycleMomentum } from '@/sim/ballistics'
@@ -173,12 +173,11 @@ export function computeBuildStats(loadout: Loadout): BuildStats {
         message: `${MOUNT_LABELS[id].label}: servono le braccia`
       })
     }
-    const hardpoint = chassis?.hardpoints.find((entry) => entry.id === id)
-    if (hardpoint?.size === 'light' && weapon.weight > 2000) {
+    if (!fitsMount(loadout, id, weapon)) {
       warnings.push({
         id: `hardpoint-${id}`,
-        severity: 'warning',
-        message: `${weapon.name} è troppo pesante per l'attacco: ${MOUNT_LABELS[id].label.toLowerCase()}`
+        severity: 'critical',
+        message: `${weapon.name} è troppo grande per l'attacco: ${MOUNT_LABELS[id].label.toLowerCase()}`
       })
     }
   }

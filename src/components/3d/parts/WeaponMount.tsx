@@ -10,7 +10,7 @@ import { Joint, Prism } from './Armor'
 import { MountInterface, type MountSize } from './MountInterface'
 
 /** Velocità di brandeggio e d'alzo dei servocomandi, rad/s. */
-const TRAVERSE_RATE = 1.8
+const TRAVERSE_RATE = 4.5
 /**
  * Le armi aspettano il busto: oltre il secondo angolo restano dritte sulla prua mentre lo scafo
  * gira, sotto il primo puntano davvero. In mezzo si passa da una cosa all'altra.

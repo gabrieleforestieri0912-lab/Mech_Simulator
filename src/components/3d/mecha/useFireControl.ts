@@ -5,12 +5,12 @@ import * as THREE from 'three'
 import { ALL_MOUNTS } from '@/data/partsCatalog'
 import { enemyGap, playerEffects, strikeEnemy } from '@/field/damage'
 import { damageAt } from '@/field/destruction'
-import { ENERGY_SHOT_COST, MELT_DAMAGE, ammoMassOf, field, heatPerShot, pushMessage, useFieldStore, type WeaponState } from '@/field/fieldState'
+import { ENERGY_SHOT_COST, MELT_DAMAGE, ammoMassOf, chambered, currentRate, field, heatPerShot, pushMessage, spendRounds, useFieldStore, type WeaponState } from '@/field/fieldState'
 import { spawnPuffs } from '@/field/effects'
 import { sound } from '@/audio/engine'
 import { fireBus, impactBus, shakeBus, shotBus } from '@/lib/events'
 import { muzzleName } from '@/lib/names'
-import { burstCount, burstInterval, dispersion, gravityScale, shotMomentum, solveLaunchElevation } from '@/sim/ballistics'
+import { LOB_ANGLE, burstCount, burstInterval, dispersion, gravityScale, lobSpeed, shotMomentum, solveLaunchElevation } from '@/sim/ballistics'
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
 import { GRAVITY } from '@/sim/suspension'
 import type { BodyId } from '@/sim/massModel'
@@ -23,7 +23,9 @@ const MELEE_SWING_TIME = 0.24
 const SHAKE_REFERENCE_MOMENTUM = 20000
 const MAX_SHOT_SHAKE = 0.45
 
-const TRACER_SIZE: Record<WeaponPart['weaponClass'], number> = { ballistic: 0.55, missile: 1.8, energy: 0.8, melee: 0 }
+const TRACER_SIZE: Record<WeaponPart['weaponClass'], number> = { ballistic: 0.55, missile: 1.8, energy: 0.8, melee: 0, shield: 0 }
+/** Secondi di volo di un razzo d'artiglieria prima di sparire, se non tocca nulla. */
+const LOB_LIFE = 14
 /**
  * Scarto massimo fra la canna e la linea di tiro verso il mirino, radianti: entro questo
  * angolo il calcolatore di tiro corregge l'ultimo grado e il colpo va dove si mira.
@@ -54,6 +56,8 @@ interface QueuedShot {
   at: number
   mount: MountId
   weapon: WeaponPart
+  /** Colpi che partono insieme: la salva di razzi o missili. */
+  count?: number
 }
 
 export interface FireControl {
@@ -72,9 +76,18 @@ interface FireControlOptions {
   mission?: boolean
 }
 
-/** Probabilità d'inceppamento per colpo di un'arma integra, e in più per un'arma a pezzi. */
-/** Ultimo avviso di batteria scarica: uno ogni cinque secondi basta. */
+/** Ultimo avviso di batteria scarica, e di arma che chiede l'aggancio o un bersaglio più lontano: uno ogni tanto basta. */
 let batteryWarnedAt = -Infinity
+const warnedAt = new Map<string, number>()
+function warnOnce(key: string, text: string, now: number): void {
+  const last = warnedAt.get(key) ?? -Infinity
+  if (now - last > 3 || now < last) {
+    warnedAt.set(key, now)
+    pushMessage(text, 'warning')
+  }
+}
+
+/** Probabilità d'inceppamento per colpo di un'arma integra, e in più per un'arma a pezzi. */
 
 const JAM_BASE = 0.003
 const JAM_WORN = 0.06
@@ -106,13 +119,14 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
       const weapon = resolved.weapons[mount]
       if (!weapon || !rig.mounts[mount].available) continue
       const interval = burstInterval(weapon)
+      if (weapon.weaponClass === 'shield') continue
       for (let shot = 0; shot < burstCount(weapon); shot += 1) {
-        queue.current.push({ at: clock.current + shot * interval, mount, weapon })
+        queue.current.push({ at: clock.current + shot * interval, mount, weapon, count: weapon.salvo })
       }
     }
   }, [bay.fireTick, resolved, rig])
 
-  const fire = ({ mount, weapon }: QueuedShot): void => {
+  const fire = ({ mount, weapon, count = 1 }: QueuedShot): void => {
     const name = muzzleName(bay.id, mount)
     const muzzle = findShown(scene, name)
     if (!muzzle) return
@@ -121,9 +135,13 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
     muzzle.getWorldQuaternion(orientation)
     direction.set(0, 0, 1).applyQuaternion(orientation)
     const aimed = mission && field.player.aimPoint.lengthSq() > 0
-    if (aimed && weapon.weaponClass !== 'melee') {
+    const target = field.player.aimPoint
+    if (aimed && weapon.arc) {
+      // Artiglieria: il lanciatore punta in alto, verso la parabola che ricade sul mirino.
+      const bearing = Math.atan2(target.x - origin.x, target.z - origin.z)
+      direction.set(Math.sin(bearing) * Math.cos(LOB_ANGLE), Math.sin(LOB_ANGLE), Math.cos(bearing) * Math.cos(LOB_ANGLE))
+    } else if (aimed && weapon.weaponClass !== 'melee') {
       // Calcolatore di tiro: dalla volata al punto del mirino, con l'alzo per la caduta del colpo.
-      const target = field.player.aimPoint
       const flat = Math.hypot(target.x - origin.x, target.z - origin.z)
       const rise = target.y - origin.y
       const elevation = solveLaunchElevation(flat, rise, weapon.projectileSpeed, GRAVITY * gravityScale(weapon))
@@ -154,29 +172,44 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
     // In marcia le armi ballano: la stabilizzazione dell'elettronica di bordo ne annulla una parte.
     const moving = mission ? Math.min(1, field.player.speed / 8) * (1 - field.player.sensors.stabilization) : 0
     const sigma = dispersion(weapon) * (mission && hand ? playerEffects().spread : 1) * (1 + moving)
-    spread.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * sigma)
-    direction.add(spread).normalize()
-
     const momentum = shotMomentum(weapon)
-    const missile = weapon.weaponClass === 'missile'
-    fireBus.emit({
-      bayId: bay.id,
-      origin: origin.toArray() as Vec3,
-      velocity: direction.clone().multiplyScalar(weapon.projectileSpeed * (missile ? MISSILE_LAUNCH_FRACTION : 1)).toArray() as Vec3,
-      target: missile && aimed ? (field.player.aimPoint.toArray() as Vec3) : undefined,
-      gravityScale: gravityScale(weapon),
-      damage: weapon.damage,
-      momentum,
-      color: weapon.tracerColor,
-      size: TRACER_SIZE[weapon.weaponClass] * rig.scale,
-      kind: weapon.weaponClass,
-      owner: mission ? 'player' : undefined,
-      blast: weapon.blastRadius
-    })
+    const missile = weapon.weaponClass === 'missile' && !weapon.arc
+    const aimDirection = direction.clone()
+    // Velocità di lancio: fissa per le armi, calcolata sulla distanza per i razzi a parabola.
+    const speed = weapon.arc && aimed
+      ? lobSpeed(Math.hypot(target.x - origin.x, target.z - origin.z), target.y - origin.y, GRAVITY * gravityScale(weapon))
+      : weapon.projectileSpeed * (missile ? MISSILE_LAUNCH_FRACTION : 1)
+    const homingId = mission && weapon.homing ? field.player.lock?.id : undefined
+    // Una salva di razzi o missili, e per ogni colpo i pallettoni: ognuno con la sua dispersione.
+    const projectiles = count * (weapon.pellets ?? 1)
+    for (let k = 0; k < projectiles; k += 1) {
+      spread.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * sigma)
+      direction.copy(aimDirection).add(spread).normalize()
+      fireBus.emit({
+        bayId: bay.id,
+        origin: origin.toArray() as Vec3,
+        velocity: direction.clone().multiplyScalar(speed * (weapon.arc ? 1 + (Math.random() - 0.5) * 0.012 : 1)).toArray() as Vec3,
+        target: missile && aimed ? (target.toArray() as Vec3) : undefined,
+        gravityScale: gravityScale(weapon),
+        damage: weapon.damage,
+        momentum,
+        color: weapon.tracerColor,
+        size: (weapon.arc ? TRACER_SIZE.missile : TRACER_SIZE[weapon.weaponClass]) * rig.scale * (weapon.pellets ? 0.6 : 1),
+        kind: weapon.arc ? 'ballistic' : weapon.weaponClass,
+        owner: mission ? 'player' : undefined,
+        blast: weapon.blastRadius,
+        homingId,
+        falloff: weapon.falloff,
+        longRange: weapon.longRange,
+        shieldBonus: weapon.shieldBonus,
+        life: weapon.arc ? LOB_LIFE : undefined
+      })
+    }
 
     if (momentum > 0 && carrier) {
+      const kick = momentum * Math.min(count, 2)
       carrier.applyImpulseAtPoint(
-        { x: -direction.x * momentum, y: -direction.y * momentum, z: -direction.z * momentum },
+        { x: -aimDirection.x * kick, y: -aimDirection.y * kick, z: -aimDirection.z * kick },
         { x: origin.x, y: origin.y, z: origin.z },
         true
       )
@@ -188,17 +221,33 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
   const pull = (state: WeaponState): void => {
     // Tempi d'arma sull'orologio della missione: lo stesso che legge la plancia.
     const now = field.time
+    const weapon = state.weapon
+    // Lo scudo non spara: sta davanti e assorbe.
+    if (weapon.weaponClass === 'shield') return
     if (state.health <= 0 || state.melted || state.ejected || now < state.nextShot) return
     if (now < state.jammedUntil) return
     if (state.ammo <= 0) {
       if (state.nextShot > 0 && state.ammo === 0) {
-        pushMessage(`${state.weapon.name}: munizioni finite`, 'warning')
+        pushMessage(`${weapon.name}: munizioni finite`, 'warning')
         state.nextShot = Infinity
       }
       return
     }
+    // Caricatore vuoto: si ricarica, e intanto quest'arma tace.
+    if (!chambered(state, now)) return
+    if (weapon.needsLock && !field.player.lock) {
+      warnOnce(`lock-${state.mount}`, `${weapon.name}: serve un ostile agganciato (${keyName(useSettingsStore.getState().bindings.lock)} o tasto destro)`, now)
+      return
+    }
+    if (weapon.minRange && field.player.range > 0) {
+      const flat = Math.hypot(field.player.aimPoint.x - field.player.position.x, field.player.aimPoint.z - field.player.position.z)
+      if (flat < weapon.minRange) {
+        warnOnce(`near-${state.mount}`, `${weapon.name}: bersaglio troppo vicino per il tiro a parabola`, now)
+        return
+      }
+    }
     // Le armi a energia sparano dalla batteria di bordo.
-    if (state.weapon.weaponClass === 'energy') {
+    if (weapon.weaponClass === 'energy') {
       if (field.player.battery < ENERGY_SHOT_COST) {
         // L'orologio riparte da zero a ogni missione: un avviso «nel futuro» è di quella prima.
         if (now - batteryWarnedAt > 5 || now < batteryWarnedAt) {
@@ -211,14 +260,15 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
       field.player.battery -= ENERGY_SHOT_COST
     }
     const effects = playerEffects()
-    const interval = burstInterval(state.weapon) / (state.weapon.weaponClass === 'energy' ? effects.power : 1)
-    state.nextShot = now + interval
-    if (Number.isFinite(state.ammo)) state.ammo -= 1
-    fire({ at: now, mount: state.mount, weapon: state.weapon })
-    if (state.weapon.weaponClass !== 'melee') field.stats.shots += 1
+    const rate = currentRate(state, now) * (weapon.weaponClass === 'energy' ? effects.power : 1)
+    const count = spendRounds(state, weapon.salvo ?? 1, now)
+    // Una salva occupa il tempo dei colpi che contiene.
+    state.nextShot = now + count / Math.max(0.1, rate)
+    fire({ at: now, mount: state.mount, weapon, count })
+    if (weapon.weaponClass !== 'melee') field.stats.shots += count
     const origin = scratch.origin.toArray() as Vec3
     // Calore: oltre il surriscaldamento ogni colpo deforma la canna, e a salute zero l'arma è fusa.
-    state.heat = Math.min(1.4, state.heat + heatPerShot(state.weapon))
+    state.heat = Math.min(1.4, state.heat + heatPerShot(state.weapon) * count)
     // La canna calda fuma.
     if (state.heat > 0.45) spawnPuffs('smoke', scratch.origin, 1, { radius: 0.08, size: 0.35, rise: 0.9, life: 1.1, alpha: 0.12 + state.heat * 0.12, shade: 0.6 })
     if (state.heat >= 0.75 && state.heatWarned < 1) {
@@ -238,7 +288,9 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
         return
       }
     } else if (state.heat < 0.5) state.heatWarned = 0
-    if (Math.random() < JAM_BASE + (1 - state.health) * JAM_WORN + Math.max(0, state.heat - 0.8) * 0.05) {
+    // Probabilità tarata su un colpo al secondo: un'arma a cadenza alta non s'inceppa più spesso nel tempo.
+    const perSecond = JAM_BASE + (1 - state.health) * JAM_WORN + Math.max(0, state.heat - 0.8) * 0.05
+    if (Math.random() < (perSecond * count) / Math.max(1, rate)) {
       state.jammedUntil = now + 2.5 + Math.random() * 2
       pushMessage(`${state.weapon.name} inceppata`, 'warning')
     }

@@ -10,8 +10,11 @@ export type PartCategory = 'chassis' | 'legs' | 'arms' | 'weapon' | 'reactor' | 
 export type PartTier = 'I' | 'II' | 'III' | 'IV'
 
 export type LegType = 'biped' | 'quad' | 'tracks'
-export type WeaponClass = 'ballistic' | 'missile' | 'melee' | 'energy'
-export type WeaponVisual = 'rail' | 'gatling' | 'missile' | 'plasma' | 'blade' | 'cannon' | 'laser' | 'mortar'
+export type WeaponClass = 'ballistic' | 'missile' | 'melee' | 'energy' | 'shield'
+export type WeaponVisual = 'rail' | 'gatling' | 'missile' | 'plasma' | 'blade' | 'cannon' | 'laser' | 'mortar' | 'shield'
+/** Taglia di un'arma e di un attacco: un attacco regge armi della sua taglia o più piccole. */
+export type WeaponSize = 'light' | 'medium' | 'heavy'
+export type DamageType = 'kinetic' | 'explosive' | 'energy'
 export type ArmStyle = 'heavy' | 'medium' | 'light' | 'brawler'
 export type ChassisStyle = 'bastion' | 'stiletto' | 'colossus' | 'warden' | 'citadel'
 
@@ -126,6 +129,31 @@ export interface WeaponPart extends BasePart {
   barrelLength: number
   tracerColor: string
   blastRadius: number
+  /** Taglia; assente = ricavata dal peso (vedi `weaponSize`). */
+  size?: WeaponSize
+  damageType?: DamageType
+  /** Colpi per caricatore e secondi di ricarica; assenti = ricavati dalla cadenza. */
+  magazine?: number
+  reload?: number
+  /** Dopo `after` secondi di fuoco continuo la cadenza si moltiplica per `factor`. */
+  spinUp?: { after: number; factor: number }
+  /** Pallettoni per colpo, e distanze (unità) fino a cui fanno pieno danno e oltre cui non ne fanno più. */
+  pellets?: number
+  falloff?: [number, number]
+  /** Proiettili lanciati insieme a ogni pressione del grilletto. */
+  salvo?: number
+  /** I missili inseguono l'ostile agganciato; `needsLock`: senza aggancio non partono. */
+  homing?: boolean
+  needsLock?: boolean
+  /** Tiro a parabola: sale e ricade sul punto mirato, non sotto `minRange`. */
+  arc?: boolean
+  minRange?: number
+  /** Moltiplicatore del danno contro gli scudi. */
+  shieldBonus?: number
+  /** Oltre `from` unità il danno si moltiplica per `factor`. */
+  longRange?: { from: number; factor: number }
+  /** Punti dello scudo: assorbe i colpi cinetici ed esplosivi che arrivano dal davanti. */
+  shield?: number
 }
 
 export interface ReactorPart extends BasePart {
@@ -311,6 +339,17 @@ export interface ProjectileEvent {
   target?: Vec3
   /** Raggio dell'esplosione all'impatto, m; zero o assente per i colpi pieni. */
   blast?: number
+  /** Missile che insegue l'ostile con questo id, o il pilota. */
+  homingId?: number
+  homingPlayer?: boolean
+  /** Danno pieno fino alla prima distanza percorsa, nullo oltre la seconda (pallettoni). */
+  falloff?: [number, number]
+  /** Oltre `from` di volo il danno si moltiplica per `factor`. */
+  longRange?: { from: number; factor: number }
+  /** Moltiplicatore del danno contro gli scudi. */
+  shieldBonus?: number
+  /** Secondi di volo massimi; assente = quelli della sua classe. */
+  life?: number
 }
 
 export interface ImpactEvent {

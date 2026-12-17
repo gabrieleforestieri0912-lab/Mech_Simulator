@@ -22,6 +22,8 @@ export interface AegisHostInfo {
     list: () => Promise<Array<{ id: string; text: string }>>
     write: (id: string, text: string) => Promise<void>
     remove: (id: string) => Promise<void>
+    /** L'app sta per chiudersi o installare un aggiornamento: scrivere la partita e rispondere. */
+    onFlush: (flush: () => Promise<void>) => () => void
   }
   update: {
     get: () => Promise<AppUpdate | null>

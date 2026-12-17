@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getChassis } from '@/data/partsCatalog'
 import { playerIntegrity } from '@/field/damage'
@@ -10,7 +10,7 @@ import { sound } from '@/audio/engine'
 import { useHangarStore } from '@/store/useHangarStore'
 import { COCKPIT_SHELL } from '../parts/ChassisModel'
 import { useWhip } from '../parts/motion'
-import { CAUTION_FRAME, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getCabin, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame } from './cabinGeometry'
+import { CAUTION_FRAME, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getCabin, getCabinGlow, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame } from './cabinGeometry'
 
 /* ============================================================================
  * Cabina in prima persona
@@ -18,6 +18,11 @@ import { CAUTION_FRAME, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getCabin, 
  * fianchi, il tetto, le mani sulle cloche. Gli schermi sono veri strumenti,
  * ridisegnati a turno uno per fotogramma utile. Si accende quando la camera
  * si siede al posto di guida e sparisce nella vista esterna.
+ *
+ * La cabina sta in una scena sua, disegnata dopo il mondo con la profondità
+ * azzerata, come le armi in mano nei giochi in prima persona: è grande quanto
+ * una cabina vera, quindi più del muso di un mech in questa scala, e senza
+ * questo passaggio corazze, spalle e armi del mech la attraverserebbero.
  * ========================================================================== */
 
 /** Secondi fra un ridisegno e il successivo: ogni schermo si aggiorna otto volte al secondo. */
@@ -75,6 +80,7 @@ export function CockpitInterior() {
 
 function Cabin() {
   const scene = useThree((state) => state.scene)
+  const cabinScene = useMemo(() => new THREE.Scene(), [])
   const bayId = useHangarStore((state) => state.activeBay)
   const style = useHangarStore((state) => getChassis(state.bays[state.activeBay - 1]?.loadout.chassisId)?.style ?? 'bastion')
   const root = useRef<THREE.Group>(null)
@@ -98,12 +104,14 @@ function Cabin() {
     []
   )
   const shell = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), [])
+  const glow = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }), [])
   useEffect(
     () => () => {
       for (const { texture } of instruments) texture.dispose()
       shell.dispose()
+      glow.dispose()
     },
-    [instruments, shell]
+    [instruments, shell, glow]
   )
 
   const clock = useRef({ redraw: 0, turn: 0, survey: 0 })
@@ -179,6 +187,9 @@ function Cabin() {
     const alarm = integrity < 0.25 && field.time % 1 < 0.5 ? 0.35 : 0
     const struck = Math.max(0, 1 - (field.time - field.player.lastHit.at) * 5) * 0.5
     shell.color.setRGB(1 + struck + alarm, 1 + struck - alarm * 0.4, 1 + struck - alarm * 0.4)
+    // Le pareti di strumenti tremolano appena, e calano con la batteria.
+    const power = 0.55 + 0.45 * Math.min(1, field.player.battery * 3)
+    glow.color.setScalar(power * (0.94 + Math.sin(field.time * 23) * 0.03 + Math.sin(field.time * 7.3) * 0.03))
 
     clock.current.redraw -= delta
     if (clock.current.redraw <= 0) {
@@ -188,9 +199,21 @@ function Cabin() {
     }
   })
 
-  return (
+  // Priorità 1: da qui in poi il disegno lo fa questo componente. Prima il mondo, poi sopra la cabina.
+  useFrame(({ gl, camera }) => {
+    gl.render(scene, camera)
+    if (!field.cabin.active) return
+    const autoClear = gl.autoClear
+    gl.autoClear = false
+    gl.clearDepth()
+    gl.render(cabinScene, camera)
+    gl.autoClear = autoClear
+  }, 1)
+
+  return createPortal(
     <group ref={root} visible={false} name="cabin">
       <mesh geometry={getCabin(style)} material={shell} frustumCulled={false} />
+      <mesh geometry={getCabinGlow()} material={glow} frustumCulled={false} />
       <mesh ref={left} geometry={getStick(1)} material={shell} position={STICK_BASE} frustumCulled={false} />
       <mesh ref={right} geometry={getStick(-1)} material={shell} position={[-STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]]} frustumCulled={false} />
 
@@ -248,6 +271,7 @@ function Cabin() {
           <meshBasicMaterial map={getCrack()} transparent depthWrite={false} fog={false} />
         </mesh>
       ))}
-    </group>
+    </group>,
+    cabinScene
   )
 }

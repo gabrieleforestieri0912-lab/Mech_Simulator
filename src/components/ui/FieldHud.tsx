@@ -70,6 +70,7 @@ export function FieldHud() {
 
       {phase === 'combat' || phase === 'ejecting' ? <Reticle heading={heading} /> : null}
       {phase === 'combat' ? <MarkedEnemy /> : null}
+      {phase === 'combat' ? <LockBracket /> : null}
       {inside && phase !== 'drop' ? <VisorReadouts integrity={integrity} /> : null}
 
       {/* Obiettivi e messaggi */}
@@ -289,11 +290,50 @@ function Reticle({ heading }: { heading: number }) {
       <svg width={320} height={320} viewBox="-160 -160 320 320" className="pointer-events-none absolute left-1/2 top-[50px] -translate-x-1/2 -translate-y-1/2" aria-hidden>
         {incoming
           .filter((hit) => field.time - hit.at < INCOMING_SECONDS)
-          .map((hit) => (
-            <path key={`${hit.at}-${hit.x}`} d="M -46 -126 A 134 134 0 0 1 46 -126 L 38 -116 A 122 122 0 0 0 -38 -116 Z" className="hud-incoming" opacity={1 - (field.time - hit.at) / INCOMING_SECONDS} transform={`rotate(${bearing(hit.x - position.x, hit.z - position.z) - heading})`} />
+          .map((hit, index) => (
+            <path key={`${hit.at}-${hit.x}-${index}`} d="M -46 -126 A 134 134 0 0 1 46 -126 L 38 -116 A 122 122 0 0 0 -38 -116 Z" className="hud-incoming" opacity={1 - (field.time - hit.at) / INCOMING_SECONDS} transform={`rotate(${bearing(hit.x - position.x, hit.z - position.z) - heading})`} />
           ))}
       </svg>
       <p className="num absolute left-[96px] top-[42px] whitespace-nowrap text-label text-fg">{range > 0 ? formatLength(range) : '—'}</p>
+    </div>
+  )
+}
+
+/**
+ * Riquadro d'aggancio attorno all'ostile agganciato. Si muove a ogni fotogramma,
+ * non al ritmo della visiera: lo sposta il componente stesso leggendo il campo.
+ */
+function LockBracket() {
+  const node = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let frame = 0
+    const update = () => {
+      const element = node.current
+      const lock = field.player.lock
+      if (element) {
+        const shown = Boolean(lock?.screen.visible)
+        element.style.display = shown ? 'block' : 'none'
+        if (lock && shown) {
+          element.style.left = `${((lock.screen.x + 1) / 2) * 100}%`
+          element.style.top = `${((1 - lock.screen.y) / 2) * 100}%`
+          // Appena agganciato il riquadro si stringe sul bersaglio.
+          const closing = Math.max(0, 1 - (field.time - lock.since) / 0.35)
+          element.style.setProperty('--lock-scale', String(1 + closing * 1.4))
+        }
+      }
+      frame = requestAnimationFrame(update)
+    }
+    frame = requestAnimationFrame(update)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  const enemy = field.enemies.find((entry) => entry.id === field.player.lock?.id)
+  return (
+    <div ref={node} className="hud-lock absolute" style={{ display: 'none' }} aria-hidden>
+      <svg width={96} height={96} viewBox="-48 -48 96 96">
+        <path d="M -40 -22 L -40 -40 L -22 -40 M 22 -40 L 40 -40 L 40 -22 M 40 22 L 40 40 L 22 40 M -22 40 L -40 40 L -40 22" />
+        <path d="M 0 -10 L 8 0 L 0 10 L -8 0 Z" />
+      </svg>
+      {enemy ? <p className="num hud-lock-label">AGGANCIATO · {enemy.loadout.callsign}</p> : null}
     </div>
   )
 }
@@ -307,6 +347,7 @@ function MarkedEnemy() {
   const enemy = field.enemies.find((entry) => entry.id === marked.id)
   if (!enemy || field.time - marked.at > 3) return null
   const integrity = enemy.hp / enemy.maxHp
+  const shield = enemy.shield
   return (
     <div className="hud-panel absolute left-1/2 top-[196px] w-[240px] -translate-x-1/2">
       <div className="flex items-baseline justify-between gap-3">
@@ -316,12 +357,13 @@ function MarkedEnemy() {
       <span className="meter-track mt-1.5 block">
         <span className="meter-fill block" data-status={integrity < 0.35 ? 'crit' : integrity < 0.6 ? 'warn' : 'neutral'} style={{ transform: `scaleX(${enemy.alive ? integrity : 0})` }} />
       </span>
+      {shield > 0 && enemy.alive ? <p className="num mt-1 text-meta text-fg-2">Scudo {formatNumber(shield)}: colpiscilo di fianco o da dietro</p> : null}
     </div>
   )
 }
 
 function Weapons({ weapons }: { weapons: WeaponState[] }) {
-  const { fireAll, eject, repair, smoke } = useSettingsStore((state) => state.bindings)
+  const { fireAll, eject, repair, smoke, lock, jump } = useSettingsStore((state) => state.bindings)
   return (
     <div className="hud-panel absolute bottom-4 right-4 w-[340px]">
       <div className="flex items-baseline justify-between">
@@ -350,13 +392,13 @@ function Weapons({ weapons }: { weapons: WeaponState[] }) {
                 <span className="meter-track" title="Calore">
                   <span className="meter-fill block" data-status={state.heat >= 1 ? 'crit' : state.heat >= 0.75 ? 'warn' : 'heat'} style={{ transform: `scaleX(${Math.min(1, state.heat)})` }} />
                 </span>
-                <span className="num text-meta text-fg-2">{gone ? '—' : Number.isFinite(state.ammo) ? `${state.ammo} / ${state.capacity}` : 'lama'}</span>
+                <span className="num text-meta text-fg-2">{gone ? '—' : state.weapon.weaponClass === 'shield' ? `${Math.round(state.shield)}` : Number.isFinite(state.ammo) ? `${state.clip} · ${state.ammo - state.clip}` : 'lama'}</span>
               </div>
             </li>
           )
         })}
       </ul>
-      <p className="mt-2 text-meta text-fg-3">Salute · calore · colpi. Clic fuoco · {keyName(fireAll)} tutte · {keyName(eject)} sgancia l'arma selezionata · {keyName(repair)} ripara · {keyName(smoke)} fumogeni ({field.player.smokeCharges})</p>
+      <p className="mt-2 text-meta text-fg-3">Salute · calore · caricatore · riserva. Clic fuoco · tasto destro o {keyName(lock)} aggancia · {keyName(jump)} salta · {keyName(fireAll)} tutte · {keyName(eject)} sgancia l'arma selezionata · {keyName(repair)} ripara · {keyName(smoke)} fumogeni ({field.player.smokeCharges})</p>
     </div>
   )
 }
@@ -426,7 +468,7 @@ function VisorReadouts({ integrity }: { integrity: number }) {
       <div className="visor-readout absolute left-[calc(50%+170px)] top-1/2 max-w-[260px] -translate-y-1/2">
         <p className="truncate">{chosen ? chosen.weapon.name : 'Tutte le armi'}</p>
         <p className={`num ${status?.level === 'crit' ? 'text-crit' : status?.level === 'warn' ? 'text-warn' : ''}`}>
-          {chosen && status ? (Number.isFinite(chosen.ammo) ? `${chosen.ammo} · ${status.text}` : status.text) : `${player.weapons.filter((state) => weaponStatus(state).level !== 'crit').length} pronte`}
+          {chosen && status ? (Number.isFinite(chosen.ammo) ? `${chosen.clip} · ${status.text}` : status.text) : `${player.weapons.filter((state) => state.weapon.weaponClass !== 'shield' && weaponStatus(state).level === 'ok').length} pronte`}
         </p>
         <p>
           <span>Fumogeni {player.smokeCharges}</span>

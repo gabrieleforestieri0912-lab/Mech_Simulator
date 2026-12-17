@@ -6,13 +6,15 @@ import { persist } from 'zustand/middleware'
  * parte della partita: restano le stesse cambiando salvataggio.
  * ========================================================================== */
 
-export type PilotAction = 'forward' | 'back' | 'left' | 'right' | 'fireAll' | 'repair' | 'view' | 'eject' | 'smoke'
+export type PilotAction = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'lock' | 'fireAll' | 'repair' | 'view' | 'eject' | 'smoke'
 
 export const ACTION_LABEL: Record<PilotAction, string> = {
   forward: 'Avanti',
   back: 'Indietro',
   left: 'Vira a sinistra',
   right: 'Vira a destra',
+  jump: 'Salta',
+  lock: "Aggancia l'ostile nel mirino",
   fireAll: 'Fuoco con tutte le armi',
   repair: 'Riparazione in campo',
   view: 'Prima o terza persona',
@@ -25,6 +27,8 @@ export const DEFAULT_BINDINGS: Record<PilotAction, string> = {
   back: 'KeyS',
   left: 'KeyA',
   right: 'KeyD',
+  jump: 'Space',
+  lock: 'KeyE',
   fireAll: 'KeyF',
   repair: 'KeyR',
   view: 'KeyV',

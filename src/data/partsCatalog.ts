@@ -10,6 +10,7 @@ import type {
   Part,
   PartCategory,
   ReactorPart,
+  WeaponSize,
   ResolvedLoadout,
   WeaponPart
 } from '@/types/mecha'
@@ -278,196 +279,296 @@ export const ARMS_PARTS: ArmsPart[] = [
 
 export const WEAPON_PARTS: WeaponPart[] = [
   {
-    id: 'wpn-railgun-mk9',
-    name: 'MK-9 RAILGUN',
+    id: 'wpn-raffica-l12',
+    name: 'RAFFICA L-12',
+    manufacturer: 'KESTREL SYSTEMS',
+    category: 'weapon',
+    tier: 'I',
+    description:
+      'Mitragliatrice a raffica. Dopo tre secondi di fuoco continuo le canne vanno a regime e la cadenza sale di metà. Morde gli scudi.',
+    weight: 1100,
+    power: -1.0,
+    armor: 200,
+    cost: 48000,
+    weaponClass: 'ballistic',
+    visual: 'gatling',
+    damage: 42,
+    rateOfFire: 10,
+    projectileSpeed: 300,
+    range: 250,
+    projectileMass: 0.32,
+    muzzleVelocity: 1050,
+    barrelLength: 1.4,
+    tracerColor: '#fbbf24',
+    blastRadius: 0.4,
+    size: 'light',
+    damageType: 'kinetic',
+    magazine: 90,
+    reload: 10,
+    spinUp: { after: 3, factor: 1.5 },
+    shieldBonus: 1.6,
+  },
+  {
+    id: 'wpn-falco-l20',
+    name: 'FALCO L-20',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'weapon',
+    tier: 'II',
+    description:
+      'Mitragliatrice a lunga gittata. Spara più piano della Raffica, ma raccoglie i colpi anche lontano.',
+    weight: 1250,
+    power: -1.1,
+    armor: 220,
+    cost: 62000,
+    weaponClass: 'ballistic',
+    visual: 'cannon',
+    damage: 58,
+    rateOfFire: 6.5,
+    projectileSpeed: 380,
+    range: 400,
+    projectileMass: 0.5,
+    muzzleVelocity: 1250,
+    barrelLength: 1.9,
+    tracerColor: '#fde68a',
+    blastRadius: 0.5,
+    size: 'light',
+    damageType: 'kinetic',
+    magazine: 60,
+    reload: 10,
+  },
+  {
+    id: 'wpn-vortice-s3',
+    name: 'VORTICE S-3',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'weapon',
+    tier: 'III',
+    description:
+      'Micro-missili a ricerca. Parte solo con un ostile agganciato: tre missili per volta che lo inseguono e aggirano in parte gli ostacoli.',
+    weight: 1300,
+    power: -0.9,
+    armor: 180,
+    cost: 96000,
+    weaponClass: 'missile',
+    visual: 'missile',
+    damage: 150,
+    rateOfFire: 6,
+    projectileSpeed: 170,
+    range: 300,
+    projectileMass: 40,
+    muzzleVelocity: 260,
+    barrelLength: 1.1,
+    tracerColor: '#fb923c',
+    blastRadius: 3,
+    size: 'light',
+    damageType: 'explosive',
+    magazine: 12,
+    reload: 12,
+    salvo: 3,
+    homing: true,
+    needsLock: true,
+  },
+  {
+    id: 'wpn-rovo-r4',
+    name: 'ROVO R-4',
+    manufacturer: 'KESTREL SYSTEMS',
+    category: 'weapon',
+    tier: 'II',
+    description:
+      'Lanciarazzi a salve. Quattro razzi per volta, con un\'esplosione larga: prende anche chi sta dietro un riparo.',
+    weight: 1200,
+    power: -0.6,
+    armor: 180,
+    cost: 74000,
+    weaponClass: 'missile',
+    visual: 'missile',
+    damage: 135,
+    rateOfFire: 8,
+    projectileSpeed: 200,
+    range: 250,
+    projectileMass: 36,
+    muzzleVelocity: 240,
+    barrelLength: 1.0,
+    tracerColor: '#f97316',
+    blastRadius: 6,
+    size: 'light',
+    damageType: 'explosive',
+    magazine: 16,
+    reload: 12,
+    salvo: 4,
+  },
+  {
+    id: 'wpn-grandine-a9',
+    name: 'GRANDINE A-9',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'weapon',
+    tier: 'III',
+    description:
+      'Artiglieria a razzi. Spara verso l\'alto una pioggia di razzi che ricade sul punto mirato. Non colpisce sotto i 7,5 km.',
+    weight: 1500,
+    power: -0.8,
+    armor: 240,
+    cost: 128000,
+    weaponClass: 'missile',
+    visual: 'mortar',
+    damage: 120,
+    rateOfFire: 6,
+    projectileSpeed: 150,
+    range: 550,
+    projectileMass: 30,
+    muzzleVelocity: 180,
+    barrelLength: 1.1,
+    tracerColor: '#fca5a5',
+    blastRadius: 5,
+    size: 'light',
+    damageType: 'explosive',
+    magazine: 24,
+    reload: 15,
+    salvo: 4,
+    arc: true,
+    minRange: 150,
+  },
+  {
+    id: 'wpn-egida',
+    name: 'EGIDA',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'weapon',
+    tier: 'II',
+    description:
+      'Scudo corazzato. Non spara: assorbe i colpi cinetici ed esplosivi che arrivano dal davanti finché non viene distrutto. Si monta su attacchi leggeri e medi.',
+    weight: 1700,
+    power: -0.4,
+    armor: 900,
+    cost: 88000,
+    weaponClass: 'shield',
+    visual: 'shield',
+    damage: 0,
+    rateOfFire: 0,
+    projectileSpeed: 0,
+    range: 0,
+    projectileMass: 0,
+    muzzleVelocity: 0,
+    barrelLength: 0.6,
+    tracerColor: '#7dd3fc',
+    blastRadius: 0,
+    size: 'light',
+    shield: 3000,
+  },
+  {
+    id: 'wpn-raffica-m24',
+    name: 'RAFFICA M-24',
+    manufacturer: 'KESTREL SYSTEMS',
+    category: 'weapon',
+    tier: 'III',
+    description:
+      'La Raffica a doppia canna per attacchi medi: stessa accelerazione dopo tre secondi, il doppio dei colpi.',
+    weight: 1900,
+    power: -1.6,
+    armor: 320,
+    cost: 112000,
+    weaponClass: 'ballistic',
+    visual: 'gatling',
+    damage: 42,
+    rateOfFire: 16,
+    projectileSpeed: 300,
+    range: 250,
+    projectileMass: 0.32,
+    muzzleVelocity: 1050,
+    barrelLength: 1.6,
+    tracerColor: '#fbbf24',
+    blastRadius: 0.4,
+    size: 'medium',
+    damageType: 'kinetic',
+    magazine: 150,
+    reload: 10,
+    spinUp: { after: 3, factor: 1.5 },
+    shieldBonus: 1.6,
+  },
+  {
+    id: 'wpn-falco-m40',
+    name: 'FALCO M-40',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'weapon',
+    tier: 'III',
+    description:
+      'La Falco per attacchi medi: proiettili più pesanti che oltre i 10 km fanno un quarto di danno in più.',
+    weight: 2100,
+    power: -1.7,
+    armor: 340,
+    cost: 138000,
+    weaponClass: 'ballistic',
+    visual: 'cannon',
+    damage: 72,
+    rateOfFire: 8,
+    projectileSpeed: 400,
+    range: 400,
+    projectileMass: 0.8,
+    muzzleVelocity: 1300,
+    barrelLength: 2.1,
+    tracerColor: '#fde68a',
+    blastRadius: 0.6,
+    size: 'medium',
+    damageType: 'kinetic',
+    magazine: 80,
+    reload: 10,
+    longRange: { from: 200, factor: 1.25 },
+  },
+  {
+    id: 'wpn-maglio-p8',
+    name: 'MAGLIO P-8',
+    manufacturer: 'BASTION ARMS',
+    category: 'weapon',
+    tier: 'III',
+    description:
+      'Fucile a pompa automatico. Rose di pallettoni devastanti sotto i 5 km, che si disperdono più lontano.',
+    weight: 2600,
+    power: -1.8,
+    armor: 420,
+    cost: 152000,
+    weaponClass: 'ballistic',
+    visual: 'cannon',
+    damage: 34,
+    rateOfFire: 2.6,
+    projectileSpeed: 320,
+    range: 250,
+    projectileMass: 0.4,
+    muzzleVelocity: 900,
+    barrelLength: 1.5,
+    tracerColor: '#fde047',
+    blastRadius: 0.5,
+    size: 'heavy',
+    damageType: 'kinetic',
+    magazine: 10,
+    reload: 10,
+    pellets: 10,
+    falloff: [100, 250],
+  },
+  {
+    id: 'wpn-dardo-c11',
+    name: 'DARDO C-11',
     manufacturer: 'AEGIS DYNAMICS',
     category: 'weapon',
     tier: 'IV',
     description:
-      'Cannone a rotaia magnetica. Penetrazione devastante e rinculo estremo: richiede gambe pesanti e un telaio ben bilanciato.',
-    weight: 1800,
+      'Cannone di precisione. Un solo proiettile velocissimo e pesante a ogni colpo: per colpire da lontano.',
+    weight: 2800,
     power: -2.2,
-    armor: 300,
-    cost: 185000,
+    armor: 360,
+    cost: 196000,
     weaponClass: 'ballistic',
     visual: 'rail',
-    damage: 480,
-    rateOfFire: 0.55,
-    projectileSpeed: 420,
-    range: 400,
-    projectileMass: 3.2,
+    damage: 620,
+    rateOfFire: 1.4,
+    projectileSpeed: 700,
+    range: 550,
+    projectileMass: 3.4,
     muzzleVelocity: 2400,
     barrelLength: 2.4,
     tracerColor: '#7dd3fc',
-    blastRadius: 1
-  },
-  {
-    id: 'wpn-vulcan-v30',
-    name: 'VULCAN V-30',
-    manufacturer: 'KESTREL SYSTEMS',
-    category: 'weapon',
-    tier: 'II',
-    description:
-      'Rotativa a sei canne per saturazione ravvicinata. Peso contenuto e rateo altissimo, ideale per abbattere droni e fanteria corazzata.',
-    weight: 1200,
-    power: -1.4,
-    armor: 200,
-    cost: 54000,
-    weaponClass: 'ballistic',
-    visual: 'gatling',
-    damage: 55,
-    rateOfFire: 14,
-    projectileSpeed: 260,
-    range: 220,
-    projectileMass: 0.36,
-    muzzleVelocity: 1050,
-    barrelLength: 1.5,
-    tracerColor: '#fbbf24',
-    blastRadius: 0.4
-  },
-  {
-    id: 'wpn-hydra-6',
-    name: 'HYDRA-6 MISSILE POD',
-    manufacturer: 'ORBITAL FOUNDRIES',
-    category: 'weapon',
-    tier: 'III',
-    description:
-      'Lanciatore a sei celle con missili a guida termica. Danno ad area elevato e rinculo contenuto, ma lento a ricaricare.',
-    weight: 1600,
-    power: -0.6,
-    armor: 350,
-    cost: 92000,
-    weaponClass: 'missile',
-    visual: 'missile',
-    damage: 720,
-    rateOfFire: 0.35,
-    projectileSpeed: 140,
-    range: 450,
-    projectileMass: 85,
-    muzzleVelocity: 4,
-    barrelLength: 1.1,
-    tracerColor: '#fb923c',
-    blastRadius: 3.5
-  },
-  {
-    id: 'wpn-plasma-lance',
-    name: 'LANCE P-7 PLASMA',
-    manufacturer: 'KESTREL SYSTEMS',
-    category: 'weapon',
-    tier: 'III',
-    description:
-      'Lancia al plasma a confinamento magnetico. Colpi ad alta energia con grande consumo: ogni raffica prosciuga il reattore.',
-    weight: 1400,
-    power: -3.2,
-    armor: 250,
-    cost: 148000,
-    weaponClass: 'energy',
-    visual: 'plasma',
-    damage: 340,
-    rateOfFire: 1.1,
-    projectileSpeed: 160,
-    range: 250,
-    projectileMass: 0.6,
-    muzzleVelocity: 3000,
-    barrelLength: 1.8,
-    tracerColor: '#c084fc',
-    blastRadius: 2
-  },
-  {
-    id: 'wpn-reaper-blade',
-    name: 'REAPER THERMAL BLADE',
-    manufacturer: 'AEGIS DYNAMICS',
-    category: 'weapon',
-    tier: 'III',
-    description:
-      'Lama termica a filo monomolecolare. Nessun proiettile, nessun rinculo significativo: solo acciaio incandescente e un motore che urla.',
-    weight: 900,
-    power: -1.0,
-    armor: 150,
-    cost: 71000,
-    weaponClass: 'melee',
-    visual: 'blade',
-    damage: 650,
-    rateOfFire: 0.8,
-    projectileSpeed: 0,
-    range: 4,
-    projectileMass: 0,
-    muzzleVelocity: 0,
-    barrelLength: 2.2,
-    tracerColor: '#fb7185',
-    blastRadius: 0
-  },
-  {
-    id: 'wpn-marauder-40',
-    name: 'MARAUDER 40 AUTOCANNON',
-    manufacturer: 'ORBITAL FOUNDRIES',
-    category: 'weapon',
-    tier: 'II',
-    description:
-      'Cannone automatico da 40 mm. Cadenza controllata, munizioni perforanti e rinculo importante. Il martello universale dell\'hangar.',
-    weight: 2200,
-    power: -1.0,
-    armor: 450,
-    cost: 86000,
-    weaponClass: 'ballistic',
-    visual: 'cannon',
-    damage: 240,
-    rateOfFire: 2.2,
-    projectileSpeed: 240,
-    range: 300,
-    projectileMass: 1.4,
-    muzzleVelocity: 1150,
-    barrelLength: 2.0,
-    tracerColor: '#fde68a',
-    blastRadius: 0.8
-  },
-  {
-    id: 'wpn-helios-l2',
-    name: 'HELIOS L-2 LASER BATTERY',
-    manufacturer: 'KESTREL SYSTEMS',
-    category: 'weapon',
-    tier: 'III',
-    description:
-      'Batteria laser a stato solido. Colpi istantanei, precisione chirurgica e firma termica ridotta. Consuma energia in modo severo.',
-    weight: 1100,
-    power: -2.8,
-    armor: 180,
-    cost: 126000,
-    weaponClass: 'energy',
-    visual: 'laser',
-    damage: 130,
-    rateOfFire: 6,
-    projectileSpeed: 400,
-    range: 320,
-    projectileMass: 0,
-    muzzleVelocity: 0,
-    barrelLength: 1.9,
-    tracerColor: '#f0abfc',
-    blastRadius: 0.3
-  },
-  {
-    id: 'wpn-quake-mortar',
-    name: 'QUAKE SIEGE MORTAR',
-    manufacturer: 'AEGIS DYNAMICS',
-    category: 'weapon',
-    tier: 'IV',
-    description:
-      'Mortaio d\'assedio a carica termobarica. Danno enorme ad area, rateo lentissimo e rinculo capace di rovesciare un telaio leggero.',
-    weight: 2600,
-    power: -1.2,
-    armor: 500,
-    cost: 204000,
-    weaponClass: 'ballistic',
-    visual: 'mortar',
-    damage: 980,
-    rateOfFire: 0.18,
-    projectileSpeed: 62,
-    range: 350,
-    projectileMass: 46,
-    muzzleVelocity: 190,
-    barrelLength: 1.3,
-    tracerColor: '#fca5a5',
-    blastRadius: 4.5
+    blastRadius: 1,
+    size: 'heavy',
+    damageType: 'kinetic',
+    magazine: 6,
+    reload: 9,
   }
 ]
 
@@ -1090,10 +1191,68 @@ export const RETIRED_LEGS: Record<string, string> = {
   'legs-titan-quad': 'legs-titan-strider'
 }
 
-/** Porta un loadout salvato con una versione precedente a quella attuale: gambe ritirate, elettronica mancante. */
+/** Armi standard tolte quando è arrivato il catalogo a caricatori, e quella che le sostituisce. */
+export const RETIRED_WEAPONS: Record<string, string> = {
+  'wpn-railgun-mk9': 'wpn-dardo-c11',
+  'wpn-vulcan-v30': 'wpn-raffica-l12',
+  'wpn-hydra-6': 'wpn-vortice-s3',
+  'wpn-plasma-lance': 'wpn-falco-m40',
+  'wpn-reaper-blade': 'wpn-maglio-p8',
+  'wpn-marauder-40': 'wpn-raffica-m24',
+  'wpn-helios-l2': 'wpn-falco-l20',
+  'wpn-quake-mortar': 'wpn-grandine-a9'
+}
+
+/** Ogni pezzo ritirato, gambe e armi, con il suo sostituto. */
+export const RETIRED_PARTS: Record<string, string> = { ...RETIRED_LEGS, ...RETIRED_WEAPONS }
+
+const SIZE_RANK: Record<WeaponSize, number> = { light: 0, medium: 1, heavy: 2 }
+/** La stessa famiglia d'arma una taglia più piccola: un attacco troppo piccolo riceve questa. */
+const SMALLER: Record<string, string> = {
+  'wpn-dardo-c11': 'wpn-falco-m40',
+  'wpn-maglio-p8': 'wpn-raffica-m24',
+  'wpn-falco-m40': 'wpn-falco-l20',
+  'wpn-raffica-m24': 'wpn-raffica-l12'
+}
+
+/** Taglia di un'arma: dichiarata, o dal peso per le armi che non la dichiarano. I Titan sono tutti pesanti. */
+export function weaponSize(weapon: WeaponPart): WeaponSize {
+  if (weapon.size) return weapon.size
+  if (weapon.mechClass === 'titan') return 'heavy'
+  return weapon.weight > 2400 ? 'heavy' : weapon.weight > 1600 ? 'medium' : 'light'
+}
+
+/** Taglia di un attacco: le spalle dal telaio, le mani dalle braccia (le pesanti reggono armi pesanti). */
+export function mountSize(loadout: Pick<Loadout, 'chassisId' | 'armsId'>, mount: MountId): WeaponSize {
+  const chassis = getChassis(loadout.chassisId)
+  if (chassis?.mechClass === 'titan') return 'heavy'
+  if (mount === 'leftShoulder' || mount === 'rightShoulder') return chassis?.hardpoints.find((entry) => entry.id === mount)?.size ?? 'medium'
+  const style = getArms(loadout.armsId)?.style
+  return style === 'heavy' ? 'heavy' : style === 'light' ? 'light' : 'medium'
+}
+
+/** L'arma ci sta nell'attacco. */
+export function fitsMount(loadout: Pick<Loadout, 'chassisId' | 'armsId'>, mount: MountId, weapon: WeaponPart): boolean {
+  return SIZE_RANK[weaponSize(weapon)] <= SIZE_RANK[mountSize(loadout, mount)]
+}
+
+/** Porta un loadout salvato con una versione precedente a quella attuale: pezzi ritirati, armi troppo grandi, elettronica mancante. */
 export function normalizeLoadout(loadout: Loadout): Loadout {
   const legsId = RETIRED_LEGS[loadout.legsId] ?? loadout.legsId
-  return withElectronics(legsId === loadout.legsId ? loadout : { ...loadout, legsId })
+  let changed = legsId !== loadout.legsId
+  const weapons: Loadout['weapons'] = { ...loadout.weapons }
+  for (const mount of Object.keys(weapons) as MountId[]) {
+    let id = weapons[mount]
+    if (!id) continue
+    id = RETIRED_WEAPONS[id] ?? id
+    // Un'arma nuova più grande dell'attacco scende di taglia nella sua famiglia.
+    for (let weapon = getWeapon(id); weapon && !fitsMount(loadout, mount, weapon) && SMALLER[id]; weapon = getWeapon(id)) id = SMALLER[id]
+    if (id !== weapons[mount]) {
+      weapons[mount] = id
+      changed = true
+    }
+  }
+  return withElectronics(changed ? { ...loadout, legsId, weapons } : loadout)
 }
 
 /** Un loadout salvato prima dell'elettronica di bordo riceve quella di fabbrica della sua classe. */

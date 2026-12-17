@@ -59,6 +59,16 @@ export interface WeaponState {
   ejected: boolean
   /** Avvisi di calore già dati, per non ripeterli a ogni colpo. */
   heatWarned: number
+  /** Colpi nel caricatore inserito: `ammo` li comprende. */
+  clip: number
+  /** Fine della ricarica in corso, orologio della missione; zero se non ricarica. */
+  reloadUntil: number
+  /** Inizio del fuoco continuo e ultima pressione del grilletto: servono all'accelerazione. */
+  spinSince: number
+  lastPull: number
+  /** Punti che restano allo scudo, e quelli di partenza; zero per le armi. */
+  shield: number
+  shieldMax: number
 }
 
 export interface EnemyState {
@@ -78,6 +88,8 @@ export interface EnemyState {
   state: 'patrol' | 'engage' | 'retreat'
   /** Contraccolpo dei colpi presi e non ancora mostrati, radianti: lo consuma il modello. */
   jolt: number
+  /** Punti dello scudo che regge, zero se non ne ha. */
+  shield: number
 }
 
 export interface TargetState {
@@ -93,7 +105,8 @@ export interface FieldRuntime {
   /** Centro della mappa nel mondo: la piazzola di sgancio sulla baia in collaudo. */
   centre: THREE.Vector3
   layout: FieldLayout
-  input: { forward: number; turn: number; trigger: boolean; fireAll: boolean; repair: boolean }
+  /** `jump` è una richiesta: la consuma il mech al passo fisico successivo. */
+  input: { forward: number; turn: number; trigger: boolean; fireAll: boolean; repair: boolean; jump: boolean }
   /** Gruppo d'armi selezionato: 0 = tutte, altrimenti il mount. */
   selection: MountId | 'all'
   /**
@@ -153,6 +166,11 @@ export interface FieldRuntime {
     strike: { at: number; kill: boolean }
     /** Ostile inquadrato o appena colpito, e quando. */
     marked: { id: number; at: number }
+    /**
+     * Ostile agganciato: le armi puntano lui, con l'anticipo, ovunque guardi il pilota.
+     * `screen` è dove sta sullo schermo (coordinate normalizzate, −1…1) per la visiera.
+     */
+    lock: { id: number; since: number; screen: { x: number; y: number; visible: boolean } } | null
     /** Salve di fumogeni rimaste. */
     smokeCharges: number
   }
@@ -227,7 +245,7 @@ export const field: FieldRuntime = {
   get layout() {
     return fieldLayout()
   },
-  input: { forward: 0, turn: 0, trigger: false, fireAll: false, repair: false },
+  input: { forward: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false },
   selection: 'all',
   look: { yaw: 0, pitch: 0, holdUntil: 0 },
   get view() {
@@ -264,6 +282,7 @@ export const field: FieldRuntime = {
     incoming: [],
     strike: { at: -100, kill: false },
     marked: { id: -1, at: -100 },
+    lock: null,
     smokeCharges: SMOKE_CHARGES
   },
   wind: { direction: 0, speed: 4, drift: 0 },
@@ -286,9 +305,24 @@ export const field: FieldRuntime = {
 /* Munizioni                                                                  */
 /* -------------------------------------------------------------------------- */
 
-/** Colpi a pieno carico: circa un minuto di fuoco continuo per le armi lente, venti secondi per quelle rapide. */
+/** Colpi in un caricatore: dichiarati, o un paio di secondi di fuoco per le armi che non lo dichiarano. */
+export function magazineOf(weapon: WeaponPart): number {
+  if (weapon.magazine) return weapon.magazine
+  return Math.max(2, Math.round(weapon.rateOfFire * 6))
+}
+
+/** Secondi per cambiare caricatore. */
+export function reloadOf(weapon: WeaponPart): number {
+  return weapon.reload ?? 6
+}
+
+/** Caricatori a bordo a pieno carico, oltre a quello inserito. */
+const SPARE_MAGAZINES: Record<WeaponPart['weaponClass'], number> = { ballistic: 6, missile: 5, energy: 6, melee: 0, shield: 0 }
+
+/** Colpi a pieno carico. Le armi del catalogo a caricatori ne portano un numero intero. */
 export function ammoCapacity(weapon: WeaponPart): number {
-  if (weapon.weaponClass === 'melee') return Infinity
+  if (weapon.weaponClass === 'melee' || weapon.weaponClass === 'shield') return Infinity
+  if (weapon.magazine) return weapon.magazine * (1 + SPARE_MAGAZINES[weapon.weaponClass])
   if (weapon.weaponClass === 'energy') return Math.round(Math.max(12, weapon.rateOfFire * 45))
   if (weapon.weaponClass === 'missile') return Math.round(Math.max(8, weapon.rateOfFire * 50))
   return Math.round(Math.max(16, weapon.rateOfFire * (weapon.rateOfFire >= 4 ? 25 : 60)))
@@ -310,11 +344,18 @@ export function loadoutWeapons(loadout: Loadout, load: number): WeaponState[] {
     .map((mount) => {
       const weapon = resolved.weapons[mount] as WeaponPart
       const capacity = ammoCapacity(weapon)
+      const ammo = Number.isFinite(capacity) ? Math.round(capacity * load) : Infinity
       return {
         mount,
         weapon,
         capacity,
-        ammo: Number.isFinite(capacity) ? Math.round(capacity * load) : Infinity,
+        ammo,
+        clip: Math.min(magazineOf(weapon), ammo),
+        reloadUntil: 0,
+        spinSince: 0,
+        lastPull: -1,
+        shield: weapon.shield ?? 0,
+        shieldMax: weapon.shield ?? 0,
         health: 1,
         jammedUntil: 0,
         nextShot: 0,
@@ -326,6 +367,40 @@ export function loadoutWeapons(loadout: Loadout, load: number): WeaponState[] {
     })
 }
 
+/**
+ * Il caricatore è pronto a sparare: se è vuoto parte la ricarica, se la ricarica è
+ * finita entra quello nuovo. Vale per il pilota e per gli ostili.
+ */
+export function chambered(state: WeaponState, now: number): boolean {
+  if (state.reloadUntil > now) return false
+  if (state.reloadUntil > 0) {
+    state.reloadUntil = 0
+    state.clip = Math.min(magazineOf(state.weapon), state.ammo)
+  }
+  if (state.clip > 0) return true
+  if (state.ammo > 0) state.reloadUntil = now + reloadOf(state.weapon)
+  return false
+}
+
+/** Toglie `count` colpi dal caricatore; vuoto, comincia subito a ricaricare. Restituisce i colpi davvero partiti. */
+export function spendRounds(state: WeaponState, count: number, now: number): number {
+  if (!Number.isFinite(state.ammo)) return count
+  const fired = Math.min(count, state.clip)
+  state.clip -= fired
+  state.ammo -= fired
+  if (state.clip <= 0 && state.ammo > 0) state.reloadUntil = now + reloadOf(state.weapon)
+  return fired
+}
+
+/** Cadenza in questo istante: dopo qualche secondo di fuoco continuo le canne vanno a regime. */
+export function currentRate(state: WeaponState, now: number): number {
+  const { spinUp, rateOfFire } = state.weapon
+  // Un grilletto lasciato per più di un quarto di secondo riparte da capo.
+  if (now - state.lastPull > 0.25) state.spinSince = now
+  state.lastPull = now
+  return spinUp && now - state.spinSince >= spinUp.after ? rateOfFire * spinUp.factor : rateOfFire
+}
+
 export function ammoMassOf(weapons: WeaponState[]): number {
   return weapons.reduce((sum, state) => sum + (Number.isFinite(state.ammo) ? state.ammo * roundMass(state.weapon) : 0), 0)
 }
@@ -335,7 +410,9 @@ export function ammoMassOf(weapons: WeaponState[]): number {
 /* -------------------------------------------------------------------------- */
 
 /** Secondi di fuoco continuo dopo cui un'arma arriva al surriscaldamento. */
-const SECONDS_TO_OVERHEAT: Record<WeaponPart['weaponClass'], number> = { ballistic: 9, missile: 12, energy: 6, melee: 30 }
+const SECONDS_TO_OVERHEAT: Record<WeaponPart['weaponClass'], number> = { ballistic: 9, missile: 12, energy: 6, melee: 30, shield: 30 }
+/** Calore di un caricatore intero sparato di fila: la ricarica lascia raffreddare, senza arrivare al surriscaldamento. */
+const MAGAZINE_HEAT = 0.6
 /** Raffreddamento, quota di calore persa al secondo. */
 export const HEAT_COOLING = 0.08
 /** Salute persa da un colpo sparato con l'arma oltre il surriscaldamento. */
@@ -346,6 +423,7 @@ export const ENERGY_SHOT_COST = 0.012
 /** Calore aggiunto da un colpo: tarato perché il fuoco continuo arrivi a 1 nei secondi previsti per la classe. */
 export function heatPerShot(weapon: WeaponPart): number {
   const rate = Math.max(0.1, weapon.rateOfFire)
+  if (weapon.magazine) return MAGAZINE_HEAT / weapon.magazine + HEAT_COOLING / rate
   return 1 / (SECONDS_TO_OVERHEAT[weapon.weaponClass] * rate) + HEAT_COOLING / rate
 }
 
@@ -454,7 +532,7 @@ export const missionBus = {
 
 export function resetRuntime(): void {
   field.time = 0
-  field.input = { forward: 0, turn: 0, trigger: false, fireAll: false, repair: false }
+  field.input = { forward: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false }
   field.selection = 'all'
   field.look = { yaw: 0, pitch: 0, holdUntil: 0 }
   field.player.zones = fullZones()
@@ -468,6 +546,7 @@ export function resetRuntime(): void {
   field.player.incoming = []
   field.player.strike = { at: -100, kill: false }
   field.player.marked = { id: -1, at: -100 }
+  field.player.lock = null
   field.player.smokeCharges = SMOKE_CHARGES
   field.smoke = []
   field.player.leak = 0

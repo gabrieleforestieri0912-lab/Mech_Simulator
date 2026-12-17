@@ -19,9 +19,11 @@ const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
 
 /** Comandi del pilota in missione. */
 const pilotKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; label: string }> => [
-  { keys: [key.forward, key.back], label: 'Avanti e indietro' },
+  { keys: [key.forward, key.back], label: 'Avanti e indietro a velocità costante: al rilascio si ferma' },
   { keys: [key.left, key.right], label: 'Virata' },
-  { keys: ['Mouse'], label: 'Sguardo e mira: il mech si gira verso dove guardi' },
+  { keys: ['Mouse'], label: 'Sguardo e mira: il busto si gira subito verso dove guardi' },
+  { keys: [key.jump], label: 'Salto' },
+  { keys: [key.lock, 'Destro'], label: "Aggancia l'ostile nel mirino, o lo rilascia: le armi lo seguono da sole" },
   { keys: ['Clic'], label: "Fuoco con l'arma selezionata" },
   { keys: ['1', '4'], label: "Seleziona un'arma, 0 tutte" },
   { keys: [key.fireAll], label: 'Fuoco con tutte le armi' },
@@ -133,8 +135,8 @@ export function HelpOverlay() {
 
           <h3 className="label">Camera</h3>
           <p className="mt-2 text-body text-fg-2">
-            Trascina per girare attorno al mech, usa la rotella per avvicinarti. La camera resta sempre sui mech: in
-            panoramica li inquadra tutti, in una baia solo quello scelto. In missione la guida il pilota.
+            In panoramica la camera sta ferma davanti alla fila: trascina per girarti e vedere tutti e sei i mech. In una baia
+            trascina per girare attorno al mech scelto. Niente zoom. In missione la guida il pilota.
           </p>
         </div>
       </section>

@@ -1,12 +1,13 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DEFAULT_LOADOUTS, createDefaultBays } from '@/data/defaultBays'
-import { ALL_MOUNTS, ALL_PARTS, MOUNT_LABELS, getMountAvailability, getPart, partClass, resolveLoadout, normalizeLoadout } from '@/data/partsCatalog'
+import { ALL_MOUNTS, ALL_PARTS, MOUNT_LABELS, fitsMount, getMountAvailability, getPart, mountSize, partClass, resolveLoadout, normalizeLoadout, weaponSize } from '@/data/partsCatalog'
 import { BAY_LAYOUTS, DEFAULT_BAY, getBayLayout, isBayId } from '@/data/bays'
 import { computeBuildStats } from '@/lib/stats'
 import { formatTime } from '@/lib/format'
 import { PAINT_SCHEMES } from '@/lib/palette'
 import type {
+  WeaponPart,
   BayId,
   BayState,
   CameraMode,
@@ -85,13 +86,18 @@ function updateBay(bays: BayState[], bayId: BayId, updater: (bay: BayState) => B
   return bays.map((bay) => (bay.id === bayId ? updater(bay) : bay))
 }
 
-export function firstFreeMount(loadout: Loadout): MountId | null {
+/** Il primo attacco libero; con un'arma, il primo libero in cui ci sta. */
+export function firstFreeMount(loadout: Loadout, weapon?: WeaponPart): MountId | null {
   const available = getMountAvailability(loadout)
   for (const id of WEAPON_MOUNTS) {
-    if (available[id] && !loadout.weapons[id]) return id
+    if (available[id] && !loadout.weapons[id] && (!weapon || fitsMount(loadout, id, weapon))) return id
   }
   return null
 }
+
+/** Taglie al maschile per gli attacchi, al femminile per le armi. */
+const SIZE_LABEL = { light: 'leggero', medium: 'medio', heavy: 'pesante' } as const
+const WEAPON_SIZE_LABEL = { light: 'leggera', medium: 'media', heavy: 'pesante' } as const
 
 function isValidSlot(slot: EquipSlot): slot is MountId {
   return (WEAPON_MOUNTS as string[]).includes(slot)
@@ -182,12 +188,16 @@ export const useHangarStore = create<HangarStore>()(
               set({ toast: makeToast('critical', `${MOUNT_LABELS[slot].label}: hardpoint non disponibile`) })
               return
             }
+            if (!fitsMount(bay.loadout, slot, part)) {
+              set({ toast: makeToast('warning', `${part.name} è un'arma ${WEAPON_SIZE_LABEL[weaponSize(part)]}: ${MOUNT_LABELS[slot].label.toLowerCase()} è un attacco ${SIZE_LABEL[mountSize(bay.loadout, slot)]}`) })
+              return
+            }
             targetSlot = slot
           } else {
-            targetSlot = firstFreeMount(bay.loadout)
+            targetSlot = firstFreeMount(bay.loadout, part)
           }
           if (!targetSlot) {
-            set({ toast: makeToast('warning', 'Nessun hardpoint libero, smonta prima un\'arma') })
+            set({ toast: makeToast('warning', firstFreeMount(bay.loadout) ? `${part.name} non ci sta negli attacchi liberi: serve un attacco ${SIZE_LABEL[weaponSize(part)]}` : 'Nessun hardpoint libero, smonta prima un\'arma') })
             return
           }
         } else {

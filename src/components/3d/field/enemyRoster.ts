@@ -54,7 +54,8 @@ export function spawnEnemies(player: Loadout, count = 3): EnemyState[] {
       route: [],
       nextShot: {},
       state: 'patrol',
-      jolt: 0
+      jolt: 0,
+      shield: enemyWeapons({ loadout } as EnemyState).reduce((sum, state) => sum + state.shieldMax, 0)
     }
   })
 }

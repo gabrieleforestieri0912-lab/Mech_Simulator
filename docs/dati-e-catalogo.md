@@ -91,18 +91,27 @@ Tutte le gambe sono bipedi. I salvataggi precedenti con il quadrupede, i cingoli
 | `arms-titan-rampart` | RAMPART T-ARMS | Titan | IV | 11.500 kg | −3,4 MW | 4.600 | heavy | 1,95 m | 0,88 |
 | `arms-titan-reaver` | REAVER T-ARMS | Titan | III | 8.800 kg | −2,6 MW | 3.900 | brawler | 2,00 m | 0,66 |
 
-### Armi — 14 (8 standard, 6 Titan)
+### Armi — 16 (10 standard, 6 Titan)
+
+Le armi standard hanno una **taglia** (leggera, media, pesante) e si montano solo su attacchi della stessa taglia o più grandi: le spalle prendono la taglia dal telaio, le mani dalle braccia (pesanti → pesante, leggere → leggera, le altre → media). Ogni arma ha un **caricatore** e un tempo di **ricarica**: svuotato il caricatore l'arma tace per la ricarica, poi riparte. Le gittate sono in scala ai mech: 250 unità = 12,5 km.
+
+| ID | Nome | Taglia | Tipo di danno | Cadenza | Caricatore | Ricarica | Gittata | Meccanica |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| `wpn-raffica-l12` | RAFFICA L-12 | leggera | cinetico | 10/s | 90 | 10 s | 12,5 km | dopo 3 s di fuoco continuo cadenza ×1,5; ×1,6 contro gli scudi |
+| `wpn-falco-l20` | FALCO L-20 | leggera | cinetico | 6,5/s | 60 | 10 s | 20 km | più precisa a distanza |
+| `wpn-vortice-s3` | VORTICE S-3 | leggera | esplosivo | 6/s | 12 | 12 s | 15 km | salve da 3 missili a ricerca; serve l'aggancio |
+| `wpn-rovo-r4` | ROVO R-4 | leggera | esplosivo | 8/s | 16 | 12 s | 12,5 km | salve da 4 razzi, esplosione larga |
+| `wpn-grandine-a9` | GRANDINE A-9 | leggera | esplosivo | 6/s | 24 | 15 s | 27,5 km | salve da 4 razzi a parabola; non sotto 7,5 km |
+| `wpn-egida` | EGIDA | leggera | — | — | — | — | — | scudo da 3.000 punti sui colpi dal davanti (±66°) |
+| `wpn-raffica-m24` | RAFFICA M-24 | media | cinetico | 16/s | 150 | 10 s | 12,5 km | doppia canna, come la Raffica L-12 |
+| `wpn-falco-m40` | FALCO M-40 | media | cinetico | 8/s | 80 | 10 s | 20 km | oltre 10 km danno ×1,25 |
+| `wpn-maglio-p8` | MAGLIO P-8 | pesante | cinetico | 2,6/s | 10 | 10 s | 12,5 km | 10 pallettoni; danno pieno fino a 5 km, nullo oltre 12,5 |
+| `wpn-dardo-c11` | DARDO C-11 | pesante | cinetico | 1,4/s | 6 | 9 s | 27,5 km | proiettile unico, velocissimo e pesante |
+
+I Titan tengono le loro armi, tutte di taglia pesante, con caricatore e ricarica ricavati dalla cadenza:
 
 | ID | Nome | Classe | Tier | Massa | Potenza | Tipo | Danno | Cadenza | Proiettile | Velocità alla volata | Rinculo per colpo |
 | --- | --- | --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `wpn-railgun-mk9` | MK-9 RAILGUN | standard | IV | 1.800 kg | −2,2 MW | ballistic | 480 | 0,55/s | 3,2 kg | 2.400 m/s | 7.680 N·s |
-| `wpn-vulcan-v30` | VULCAN V-30 | standard | II | 1.200 kg | −1,4 MW | ballistic | 55 | 14/s | 0,36 kg | 1.050 m/s | 378 N·s |
-| `wpn-hydra-6` | HYDRA-6 MISSILE POD | standard | III | 1.600 kg | −0,6 MW | missile | 720 | 0,35/s | 85 kg | 4 m/s | 340 N·s |
-| `wpn-plasma-lance` | LANCE P-7 PLASMA | standard | III | 1.400 kg | −3,2 MW | energy | 340 | 1,1/s | 0,6 kg | 3.000 m/s | 1.800 N·s |
-| `wpn-reaper-blade` | REAPER THERMAL BLADE | standard | III | 900 kg | −1,0 MW | melee | 650 | 0,8/s | — | — | 0 N·s |
-| `wpn-marauder-40` | MARAUDER 40 AUTOCANNON | standard | II | 2.200 kg | −1,0 MW | ballistic | 240 | 2,2/s | 1,4 kg | 1.150 m/s | 1.610 N·s |
-| `wpn-helios-l2` | HELIOS L-2 LASER BATTERY | standard | III | 1.100 kg | −2,8 MW | energy | 130 | 6/s | — | — | 0 N·s |
-| `wpn-quake-mortar` | QUAKE SIEGE MORTAR | standard | IV | 2.600 kg | −1,2 MW | ballistic | 980 | 0,18/s | 46 kg | 190 m/s | 8.740 N·s |
 | `wpn-titan-longbow` | LONGBOW SIEGE RAIL | Titan | IV | 7.800 kg | −9,5 MW | ballistic | 2.600 | 0,4/s | 24 kg | 2.500 m/s | 60.000 N·s |
 | `wpn-titan-tremor` | TREMOR HOWITZER | Titan | IV | 9.400 kg | −3,8 MW | ballistic | 4.200 | 0,14/s | 260 kg | 240 m/s | 62.400 N·s |
 | `wpn-titan-thresher` | THRESHER ROTARY | Titan | III | 5.200 kg | −4,2 MW | ballistic | 310 | 11/s | 2,6 kg | 1.080 m/s | 2.808 N·s |
@@ -110,22 +119,9 @@ Tutte le gambe sono bipedi. I salvataggi precedenti con il quadrupede, i cingoli
 | `wpn-titan-sunspear` | SUNSPEAR BEAM | Titan | IV | 4.600 kg | −14,0 MW | energy | 1.900 | 0,9/s | — | — | 0 N·s |
 | `wpn-titan-cleaver` | CLEAVER T-BLADE | Titan | III | 3.900 kg | −2,4 MW | melee | 3.400 | 0,8/s | — | — | 0 N·s |
 
-Velocità del colpo in volo (`projectileSpeed`) e gittata (`range`), quelle che contano in missione:
+Le armi standard di prima (railgun, Vulcan, Hydra, plasma, lama, autocannone, laser, mortaio) diventano quella nuova più simile nei salvataggi e nel magazzino (`RETIRED_WEAPONS` in `data/partsCatalog.ts`); se non ci sta nel suo attacco scende di taglia nella stessa famiglia (Dardo → Falco M-40 → Falco L-20, Maglio → Raffica M-24 → Raffica L-12).
 
-| Arma | Colpo in volo | Gittata |
-| --- | ---: | ---: |
-| MK-9 RAILGUN | 420 m/s | 400 m |
-| VULCAN V-30 | 260 m/s | 220 m |
-| HYDRA-6 (missile, velocità di crociera) | 140 m/s | 450 m |
-| LANCE P-7 PLASMA | 160 m/s | 250 m |
-| MARAUDER 40 | 240 m/s | 300 m |
-| HELIOS L-2 | 400 m/s | 320 m |
-| QUAKE SIEGE MORTAR | 62 m/s | 350 m |
-| LONGBOW SIEGE RAIL | 420 m/s | 450 m |
-| TREMOR HOWITZER | 70 m/s | 480 m |
-| THRESHER ROTARY | 260 m/s | 260 m |
-| BULWARK AUTOCANNON | 240 m/s | 300 m |
-| SUNSPEAR BEAM | 450 m/s | 420 m |
+I razzi d'artiglieria partono a 54° con la velocità che li fa ricadere sul punto mirato, con una gravità tripla perché la parabola duri secondi; il vento non li sposta. I missili a ricerca inseguono l'ostile agganciato, salendo un poco sopra la linea di mira per scavalcare i ripari bassi.
 
 Un missile esce dal tubo al 30% della crociera e accelera a 110 m/s². Gli ostili aprono il fuoco solo entro 260 m, qualunque sia la gittata. La gittata entra anche nella portata delle qualità di combattimento della scheda (`lib/combat.ts`), che quindi è cresciuta.
 
@@ -215,11 +211,11 @@ Comportamento in collaudo (simulazione senza interfaccia, 12 stress test per bai
 
 | Baia | leftShoulder | rightShoulder | leftHand | rightHand |
 | --- | --- | --- | --- | --- |
-| 1 | HYDRA-6 MISSILE POD | MK-9 RAILGUN | REAPER THERMAL BLADE | LANCE P-7 PLASMA |
-| 2 | — | HELIOS L-2 LASER BATTERY | REAPER THERMAL BLADE | VULCAN V-30 |
-| 3 | HYDRA-6 MISSILE POD | QUAKE SIEGE MORTAR | — | MARAUDER 40 AUTOCANNON |
-| 4 | MARAUDER 40 AUTOCANNON | VULCAN V-30 | — | — |
-| 5 | LANCE P-7 PLASMA | HELIOS L-2 LASER BATTERY | REAPER THERMAL BLADE | MK-9 RAILGUN |
+| 1 | VORTICE S-3 | DARDO C-11 | MAGLIO P-8 | FALCO M-40 |
+| 2 | — | FALCO L-20 | EGIDA | RAFFICA L-12 |
+| 3 | VORTICE S-3 | GRANDINE A-9 | — | RAFFICA M-24 |
+| 4 | RAFFICA M-24 | RAFFICA L-12 | — | — |
+| 5 | FALCO M-40 | FALCO L-20 | MAGLIO P-8 | DARDO C-11 |
 | 6 | LONGBOW SIEGE RAIL | TREMOR HOWITZER | CLEAVER T-BLADE | BULWARK AUTOCANNON |
 
 ## 5. Mount e disponibilità

@@ -876,6 +876,29 @@ polyline.elev-shape {
   stroke-width: 3.5;
 }
 
+/* Aggancio: quattro angoli e un rombo sull'ostile agganciato. */
+.hud-lock {
+  transform: translate(-50%, -50%) scale(var(--lock-scale, 1));
+  will-change: left, top, transform;
+}
+
+.hud-lock svg {
+  fill: none;
+  stroke: var(--crit);
+  stroke-width: 2.5;
+}
+
+.hud-lock-label {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  margin-top: 4px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--crit);
+}
+
 .hud-incoming {
   fill: var(--crit);
 }

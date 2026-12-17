@@ -1,4 +1,5 @@
 import { BAY_IDS } from './bays'
+import { RETIRED_WEAPONS } from './partsCatalog'
 import type { BayId, BayState, Loadout } from '@/types/mecha'
 
 export const DEFAULT_LOADOUTS: Record<BayId, Loadout> = {
@@ -9,10 +10,10 @@ export const DEFAULT_LOADOUTS: Record<BayId, Loadout> = {
     reactorId: 'reactor-atlas-fusion',
     electronicsId: 'elx-aegis-fc3',
     weapons: {
-      rightShoulder: 'wpn-railgun-mk9',
-      leftShoulder: 'wpn-hydra-6',
-      leftHand: 'wpn-reaper-blade',
-      rightHand: 'wpn-plasma-lance'
+      rightShoulder: 'wpn-dardo-c11',
+      leftShoulder: 'wpn-vortice-s3',
+      leftHand: 'wpn-maglio-p8',
+      rightHand: 'wpn-falco-m40'
     },
     paint: 'gunmetal',
     callsign: 'VALKYRIE',
@@ -25,9 +26,9 @@ export const DEFAULT_LOADOUTS: Record<BayId, Loadout> = {
     reactorId: 'reactor-viper-cold',
     electronicsId: 'elx-kestrel-r2',
     weapons: {
-      rightShoulder: 'wpn-helios-l2',
-      rightHand: 'wpn-vulcan-v30',
-      leftHand: 'wpn-reaper-blade'
+      rightShoulder: 'wpn-falco-l20',
+      rightHand: 'wpn-raffica-l12',
+      leftHand: 'wpn-egida'
     },
     paint: 'arctic',
     callsign: 'WRAITH',
@@ -40,9 +41,9 @@ export const DEFAULT_LOADOUTS: Record<BayId, Loadout> = {
     reactorId: 'reactor-helios-antimatter',
     electronicsId: 'elx-aegis-fc3',
     weapons: {
-      leftShoulder: 'wpn-hydra-6',
-      rightShoulder: 'wpn-quake-mortar',
-      rightHand: 'wpn-marauder-40'
+      leftShoulder: 'wpn-vortice-s3',
+      rightShoulder: 'wpn-grandine-a9',
+      rightHand: 'wpn-raffica-m24'
     },
     paint: 'olive',
     callsign: 'GOLIATH',
@@ -55,8 +56,8 @@ export const DEFAULT_LOADOUTS: Record<BayId, Loadout> = {
     reactorId: 'reactor-nomad-cell',
     electronicsId: 'elx-sentry-s1',
     weapons: {
-      leftShoulder: 'wpn-marauder-40',
-      rightShoulder: 'wpn-vulcan-v30'
+      leftShoulder: 'wpn-raffica-m24',
+      rightShoulder: 'wpn-raffica-l12'
     },
     paint: 'desert',
     callsign: 'SENTINEL',
@@ -69,9 +70,9 @@ export const DEFAULT_LOADOUTS: Record<BayId, Loadout> = {
     reactorId: 'reactor-atlas-fusion',
     electronicsId: 'elx-orbital-ew4',
     weapons: {
-      leftShoulder: 'wpn-plasma-lance',
-      rightShoulder: 'wpn-helios-l2',
-      leftHand: 'wpn-reaper-blade'
+      leftShoulder: 'wpn-falco-m40',
+      rightShoulder: 'wpn-falco-l20',
+      leftHand: 'wpn-maglio-p8'
     },
     paint: 'void',
     callsign: 'REVENANT',
@@ -100,16 +101,17 @@ export const DEFAULT_LOADOUTS: Record<BayId, Loadout> = {
  * deficit e gambe ferme. Chi lo ha ancora così nel salvataggio riceve quello nuovo.
  */
 export function isStalledRevenant(loadout: Loadout): boolean {
-  const { weapons } = loadout
+  // Le armi possono essere ancora quelle vecchie o già sostituite dal catalogo a caricatori.
+  const weapons = Object.fromEntries(Object.entries(loadout.weapons).map(([mount, id]) => [mount, id ? (RETIRED_WEAPONS[id] ?? id) : id])) as Loadout['weapons']
   return (
     loadout.chassisId === 'chassis-viper-9' &&
     loadout.legsId === 'legs-ghost-biped' &&
     loadout.armsId === 'arms-bulwark' &&
     loadout.reactorId === 'reactor-viper-cold' &&
-    weapons.leftShoulder === 'wpn-plasma-lance' &&
-    weapons.rightShoulder === 'wpn-helios-l2' &&
-    weapons.rightHand === 'wpn-railgun-mk9' &&
-    weapons.leftHand === 'wpn-reaper-blade'
+    weapons.leftShoulder === 'wpn-falco-m40' &&
+    weapons.rightShoulder === 'wpn-falco-l20' &&
+    weapons.rightHand === 'wpn-dardo-c11' &&
+    weapons.leftHand === 'wpn-maglio-p8'
   )
 }
 

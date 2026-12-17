@@ -93,7 +93,7 @@ export const MechaModel = memo(function MechaModel({ loadout, bayId, rig, pose, 
  */
 function UpperBody({ pose, pivot, children }: { pose: LegPose; pivot: number; children: ReactNode }) {
   const ref = useRef<THREE.Group>(null)
-  const inertia = useTorsoInertia(ref, 0.1)
+  const inertia = useTorsoInertia(ref, 0.03)
   useFrame(() => {
     ref.current?.position.set(pose.sway[0], pivot + pose.sway[1], 0)
     ref.current?.rotation.set(inertia.lean, pose.planted ? 0 : inertia.yaw, pose.sway[2])

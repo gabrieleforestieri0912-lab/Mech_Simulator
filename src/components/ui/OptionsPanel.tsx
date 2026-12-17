@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { backup, exportSave, listSaves, loadSave, newGame, parseSave, writeSave, type SaveEntry } from '@/lib/saves'
+import { backup, exportSave, listSaves, loadSave, newGame, parseSave, restoreIfMissing, saveLive, writeSave, type SaveEntry } from '@/lib/saves'
 import { useAudioStore } from '@/store/useAudioStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { ACTION_LABEL, isReserved, keyName, useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
@@ -219,7 +219,27 @@ function Slider({ label, value, min, max, display, onChange }: { label: string; 
   )
 }
 
-/** Una copia all'avvio: protegge dalla sessione che sta per cominciare. */
+/** Ogni quanto la partita in corso si riscrive nel suo file. */
+const LIVE_EVERY_MS = 2 * 60 * 1000
+
+/**
+ * All'avvio: ripristino se la memoria interna è vuota, poi una copia che protegge
+ * dalla sessione che sta per cominciare. Durante il gioco la partita si riscrive
+ * nel suo file a intervalli e quando l'app sta per chiudersi o aggiornarsi.
+ */
 export function useStartupBackup(): void {
-  useEffect(() => void backup().catch(() => undefined), [])
+  useEffect(() => {
+    void (async () => {
+      const restored = await restoreIfMissing()
+      if (restored) useHangarStore.getState().notify('success', `Partita ripristinata dal file del ${new Date(restored.savedAt).toLocaleString('it-IT')}`)
+      await backup()
+      await saveLive()
+    })().catch(() => undefined)
+    const timer = setInterval(() => void saveLive().catch(() => undefined), LIVE_EVERY_MS)
+    const stopFlush = window.aegis?.saves.onFlush(() => saveLive().catch(() => undefined))
+    return () => {
+      clearInterval(timer)
+      stopFlush?.()
+    }
+  }, [])
 }

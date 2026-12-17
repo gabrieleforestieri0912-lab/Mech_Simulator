@@ -14,7 +14,14 @@ contextBridge.exposeInMainWorld('aegis', {
   saves: {
     list: () => ipcRenderer.invoke('saves:list'),
     write: (id: string, text: string) => ipcRenderer.invoke('saves:write', id, text),
-    remove: (id: string) => ipcRenderer.invoke('saves:remove', id)
+    remove: (id: string) => ipcRenderer.invoke('saves:remove', id),
+    onFlush: (flush: () => Promise<void>) => {
+      const handler = (_event: IpcRendererEvent, ticket: number): void => {
+        void flush().finally(() => ipcRenderer.send('saves:flushed', ticket))
+      }
+      ipcRenderer.on('saves:flush', handler)
+      return () => void ipcRenderer.off('saves:flush', handler)
+    }
   },
   update: {
     get: () => ipcRenderer.invoke('update:get'),

@@ -11,7 +11,7 @@ import type { Part, PartCategory } from '@/types/mecha'
 import { Thumb } from '../thumbs/Thumb'
 import { writePartDrag } from './drag'
 import { SearchIcon } from './icons'
-import { ARM_STYLE_LABEL, LEG_TYPE_LABEL, WEAPON_CLASS_LABEL, makerName } from './labels'
+import { ARM_STYLE_LABEL, LEG_TYPE_LABEL, WEAPON_CLASS_LABEL, makerName, weaponSummary } from './labels'
 import { Dot, EmptyState, Meta, Panel, Tier } from './primitives'
 
 const CATEGORY_ORDER: PartCategory[] = ['weapon', 'legs', 'chassis', 'arms', 'reactor', 'electronics']
@@ -236,7 +236,7 @@ function detailLine(part: Part): string {
   const cost = `${formatNumber(part.cost)} cr`
   switch (part.category) {
     case 'weapon':
-      return `${WEAPON_CLASS_LABEL[part.weaponClass]} · ${formatDecimal(part.rateOfFire)}/s · ${formatLength(part.range)} · ${cost}`
+      return `${weaponSummary(part)} · ${cost}`
     case 'legs':
       return `${LEG_TYPE_LABEL[part.legType]} · anca ${formatLength(part.hipHeight)} · ${cost}`
     case 'chassis':

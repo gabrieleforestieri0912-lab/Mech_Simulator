@@ -12,6 +12,8 @@ import { weaponSlotName } from '../MechaModel'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
 import { cockpitFrame } from '@/sim/rig'
+import { LOB_ANGLE, gravityScale, lobSpeed } from '@/sim/ballistics'
+import { GRAVITY } from '@/sim/suspension'
 import { CAMERA_QUERY, PROJECTILE_QUERY } from '../mecha/collision'
 
 /* ============================================================================
@@ -28,15 +30,20 @@ const LOOK_SENSITIVITY = 0.0022
 const LOOK_YAW_LIMIT = 1.9
 /** Secondi dopo il rilascio di A/D in cui la vista resta solidale allo scafo. */
 const KEY_TURN_SETTLE = 1
-/** Verso l'alto si arriva al vetro sul tetto: da lì si vede l'elicottero. */
-const LOOK_PITCH: [number, number] = [-0.55, 0.95]
+/** La cabina è chiusa sopra la testa: in alto si guarda solo fin dove arriva il parabrezza. */
+const LOOK_PITCH: [number, number] = [-0.55, 0.5]
+/** Aggancio: l'ostile più vicino al centro del mirino entro questo angolo, radianti, e questa distanza. */
+const LOCK_CONE = 0.22
+const LOCK_RANGE = 700
+/** Oltre questa distanza l'aggancio si perde. */
+const LOCK_LOST = LOCK_RANGE * 1.3
 const MISSION_FAR = 900
 
 /** Le frecce valgono sempre, oltre ai tasti scelti nelle opzioni. */
 const ARROWS: Partial<Record<PilotAction, string>> = { forward: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
 
 /* Gamepad con la disposizione standard del browser (Xbox, PlayStation). */
-const PAD = { repair: 0, eject: 1, smoke: 2, view: 3, previous: 4, next: 5, fireAll: 6, fire: 7, options: 9 } as const
+const PAD = { repair: 0, eject: 1, smoke: 2, view: 3, previous: 4, next: 5, fireAll: 6, fire: 7, options: 9, jump: 10, lock: 11 } as const
 const STICK_DEADZONE = 0.16
 /** Velocità dello sguardo con la levetta a fondo corsa, rad/s. */
 const STICK_LOOK = 2.2
@@ -71,6 +78,60 @@ const VIEW_SECONDS = 0.45
 const SHOULDER = 2.6
 /** Aria fra la camera e il muro che ha dietro, metri. */
 const WALL_GAP = 0.8
+
+/** Centro dello scafo di un ostile: lì puntano le armi agganciate. */
+function lockCentre(id: number, out: THREE.Vector3): THREE.Vector3 | null {
+  const enemy = field.enemies.find((entry) => entry.id === id)
+  if (!enemy?.alive) return null
+  const rig = field.enemyRigs.get(id)
+  return out.copy(enemy.position).setY(enemy.position.y + (rig ? rig.hull.centerY : 3))
+}
+
+/**
+ * Aggancia l'ostile più vicino al centro dello sguardo, o rilascia quello agganciato.
+ * Da agganciato le armi lo seguono da sole, con l'anticipo: il pilota pensa a sparare.
+ */
+function toggleLock(camera: THREE.Camera): void {
+  const player = field.player
+  if (player.lock) {
+    player.lock = null
+    pushMessage('Aggancio rilasciato', 'info')
+    return
+  }
+  if (useFieldStore.getState().phase !== 'combat') return
+  const eye = camera.getWorldPosition(new THREE.Vector3())
+  const view = camera.getWorldDirection(new THREE.Vector3())
+  const centre = new THREE.Vector3()
+  let best: { id: number; angle: number; callsign: string } | null = null
+  for (const enemy of field.enemies) {
+    if (!lockCentre(enemy.id, centre)) continue
+    const to = centre.sub(eye)
+    if (to.length() > LOCK_RANGE) continue
+    const angle = to.angleTo(view)
+    if (angle < (best?.angle ?? LOCK_CONE)) best = { id: enemy.id, angle, callsign: enemy.loadout.callsign }
+  }
+  if (!best) {
+    pushMessage('Nessun ostile nel mirino da agganciare', 'warning')
+    return
+  }
+  player.lock = { id: best.id, since: field.time, screen: { x: 0, y: 0, visible: false } }
+  player.marked = { id: best.id, at: field.time }
+  pushMessage(`Agganciato ${best.callsign}`, 'info')
+}
+
+/**
+ * Secondi di volo dei colpi delle armi scelte fino a `distance`, per l'anticipo: quelli
+ * dell'arma più lenta, che è quella che sbaglia di più. I razzi a parabola volano a lungo.
+ */
+function leadTime(distance: number): number {
+  const times = field.player.weapons
+    .filter((state) => !state.ejected && !state.melted && state.weapon.weaponClass !== 'melee' && state.weapon.weaponClass !== 'shield' && (field.selection === 'all' || state.mount === field.selection))
+    .map(({ weapon }) => {
+      if (weapon.arc) return distance / (lobSpeed(distance, 0, GRAVITY * gravityScale(weapon)) * Math.cos(LOB_ANGLE))
+      return weapon.projectileSpeed > 0 ? distance / weapon.projectileSpeed : 0
+    })
+  return times.length ? Math.max(...times) : 0
+}
 
 /** Arma successiva o precedente: tutte, poi una per volta. */
 function cycleWeapon(step: number): void {
@@ -154,6 +215,8 @@ export function FieldCamera() {
       if (event.code === bindings.view && !event.repeat) useFieldStore.getState().toggleView()
       if (event.code === bindings.smoke && !event.repeat) popSmoke()
       if (event.code === bindings.eject && !event.repeat) ejectSelected(scene, activeBay)
+      if (event.code === bindings.jump && !event.repeat) field.input.jump = true
+      if (event.code === bindings.lock && !event.repeat) toggleLock(camera)
       // Solo i tasti numerici: la barra spaziatrice varrebbe 0 con Number(' ').
       const digit = event.code.startsWith('Digit') ? Number(event.code.slice(5)) : -1
       if (digit >= 0 && digit <= 4) {
@@ -177,7 +240,10 @@ export function FieldCamera() {
         return
       }
       if (event.button === 0) field.input.trigger = true
+      if (event.button === 2) toggleLock(camera)
     }
+    // Il tasto destro aggancia: niente menu del browser.
+    const menu = (event: MouseEvent) => event.preventDefault()
     const release = (event: MouseEvent) => {
       if (event.button === 0) field.input.trigger = false
     }
@@ -190,6 +256,7 @@ export function FieldCamera() {
     window.addEventListener('keyup', up)
     window.addEventListener('mousemove', move)
     canvas.addEventListener('mousedown', press)
+    canvas.addEventListener('contextmenu', menu)
     window.addEventListener('mouseup', release)
     window.addEventListener('blur', blur)
     // In pausa il rilascio dei tasti può andare perso: si riparte da fermi.
@@ -199,12 +266,13 @@ export function FieldCamera() {
       window.removeEventListener('keyup', up)
       window.removeEventListener('mousemove', move)
       canvas.removeEventListener('mousedown', press)
+      canvas.removeEventListener('contextmenu', menu)
       window.removeEventListener('mouseup', release)
       window.removeEventListener('blur', blur)
       offPause()
       blur()
     }
-  }, [testing, gl, scene, activeBay])
+  }, [testing, gl, scene, activeBay, camera])
 
   /** Legge il gamepad. Scrive i comandi solo mentre lo si usa: altrimenti comanda la tastiera. */
   const readPad = (delta: number): void => {
@@ -218,6 +286,8 @@ export function FieldCamera() {
     if (tapped(PAD.previous)) cycleWeapon(-1)
     if (tapped(PAD.next)) cycleWeapon(1)
     if (tapped(PAD.options)) useSettingsStore.getState().setOpen(true)
+    if (tapped(PAD.jump)) field.input.jump = true
+    if (tapped(PAD.lock)) toggleLock(camera)
     pad.current.held = new Set(device.buttons.flatMap((button, index) => (button.pressed ? [index] : [])))
 
     const look = STICK_LOOK * useSettingsStore.getState().sensitivity * delta
@@ -226,7 +296,7 @@ export function FieldCamera() {
     const turn = -stick(device.axes[0])
     const driving = forward !== 0 || turn !== 0 || held(PAD.fire) || held(PAD.fireAll) || held(PAD.repair)
     // Un fotogramma in più dopo il rilascio riporta tutto a zero.
-    if (driving || pad.current.driving) field.input = { forward, turn, trigger: held(PAD.fire), fireAll: held(PAD.fireAll), repair: held(PAD.repair) }
+    if (driving || pad.current.driving) field.input = { forward, turn, trigger: held(PAD.fire), fireAll: held(PAD.fireAll), repair: held(PAD.repair), jump: field.input.jump }
     pad.current.driving = driving
   }
 
@@ -341,11 +411,49 @@ export function FieldCamera() {
     field.player.range = hit ? distance : 0
     const seen = hit?.collider?.parent()?.userData as { kind?: string; id?: number } | undefined
     if (seen?.kind === 'enemy' && seen.id !== undefined) field.player.marked = { id: seen.id, at: field.time }
+    if (trackLock(camera, eye, delta)) return
     if (field.time - rangeError.current.at > 0.4) {
       rangeError.current = { value: (Math.random() * 2 - 1) * field.player.sensors.rangingError, at: field.time }
     }
     field.player.rangeReading = hit ? distance * (1 + rangeError.current.value) : 0
   })
+
+  /**
+   * Ostile agganciato: il punto mirato diventa dove sarà quando arrivano i colpi,
+   * dalla sua velocità e da quella dei colpi. Il telemetro legge la distanza vera.
+   * @returns true se l'aggancio ha preso il posto del mirino.
+   */
+  const lockTrack = useRef({ id: -1, x: 0, z: 0, vx: 0, vz: 0 })
+  const lockScratch = useMemo(() => ({ centre: new THREE.Vector3(), screen: new THREE.Vector3() }), [])
+  const trackLock = (view: THREE.Camera, eye: THREE.Vector3, delta: number): boolean => {
+    const lock = field.player.lock
+    if (!lock) return false
+    const centre = lockCentre(lock.id, lockScratch.centre)
+    const distance = centre ? centre.distanceTo(eye) : Infinity
+    if (!centre || distance > LOCK_LOST || useFieldStore.getState().phase !== 'combat') {
+      field.player.lock = null
+      if (useFieldStore.getState().phase === 'combat') pushMessage(centre ? 'Aggancio perso: ostile fuori portata' : 'Ostile agganciato fuori combattimento', centre ? 'warning' : 'info')
+      return false
+    }
+    const track = lockTrack.current
+    if (track.id !== lock.id) Object.assign(track, { id: lock.id, x: centre.x, z: centre.z, vx: 0, vz: 0 })
+    const step = Math.max(delta, 1e-3)
+    const ease = Math.min(1, step * 6)
+    track.vx += ((centre.x - track.x) / step - track.vx) * ease
+    track.vz += ((centre.z - track.z) / step - track.vz) * ease
+    track.x = centre.x
+    track.z = centre.z
+    const flight = Math.min(12, leadTime(distance))
+    field.player.aimPoint.set(centre.x + track.vx * flight, centre.y, centre.z + track.vz * flight)
+    field.player.range = distance
+    field.player.rangeReading = distance
+    field.player.marked = { id: lock.id, at: field.time }
+    const screen = lockScratch.screen.copy(centre).project(view)
+    lock.screen.x = screen.x
+    lock.screen.y = screen.y
+    lock.screen.visible = screen.z < 1 && Math.abs(screen.x) < 1.1 && Math.abs(screen.y) < 1.1
+    return true
+  }
 
   return null
 }

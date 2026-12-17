@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, Notification, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { flushSaves } from './flush'
 
 const DOWNLOAD_PAGE = 'https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest'
 const CHECK_EVERY_MS = 4 * 3600 * 1000
@@ -9,11 +10,13 @@ const portable = Boolean(process.env['PORTABLE_EXECUTABLE_FILE'])
 
 let update: { version: string; ready: boolean } | null = null
 
-function apply(): void {
+async function apply(): Promise<void> {
   if (!update) return
+  if (!update.ready) return void shell.openExternal(DOWNLOAD_PAGE)
+  // Prima la partita su file, poi l'installazione: l'installer chiude il gioco senza aspettare.
+  await flushSaves()
   // Installa in silenzio nella stessa cartella e riapre il gioco.
-  if (update.ready) autoUpdater.quitAndInstall(true, true)
-  else void shell.openExternal(DOWNLOAD_PAGE)
+  autoUpdater.quitAndInstall(true, true)
 }
 
 function announce(version: string, ready: boolean): void {
@@ -28,7 +31,7 @@ function announce(version: string, ready: boolean): void {
   })
   // Il clic non riavvia mai: potrebbe esserci una missione in corso.
   notification.on('click', () => {
-    if (!ready) return apply()
+    if (!ready) return void apply()
     const [win] = BrowserWindow.getAllWindows()
     if (win?.isMinimized()) win.restore()
     win?.focus()

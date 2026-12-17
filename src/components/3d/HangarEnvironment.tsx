@@ -12,8 +12,8 @@ import { bakeLighting, bakedIrradiance, box, cone, cylinder, floorPatch, mergeSo
 /* ============================================================================
  * Hangar di manutenzione
  * Un capannone di 64 × 80 m, alto 17: pareti in lamiera grecata, capriate,
- * un carroponte, edifici, piazzali di container e torri di servizio accanto
- * alle baie. Un'unità vale 50 metri: il capannone è lungo quattro chilometri. Tutto ciò che non si muove è descritto come elenco di solidi e
+ * un carroponte, piazzali di container e torri di servizio accanto alle baie.
+ * Dentro non ci sono edifici: è un capannone, non un quartiere. Un'unità vale 50 metri: il capannone è lungo quattro chilometri. Tutto ciò che non si muove è descritto come elenco di solidi e
  * fuso in poche geometrie con il colore per vertice; una texture di sporco
  * per faccia (`getWeatheringTexture`) scurisce bordi e basi di ogni oggetto.
  * ========================================================================== */
@@ -170,9 +170,9 @@ function buildRoof(): Solid[] {
   return solids
 }
 
-/** Ciò che fa luce: una griglia di proiettori sotto le capriate e le finestre degli edifici. */
+/** Ciò che fa luce: una griglia di proiettori sotto le capriate. */
 function buildLamps(): Solid[] {
-  const solids = indoorBlocks().windows
+  const solids: Solid[] = []
   for (let x = -30; x <= 30; x += 2) {
     for (let z = BACK + 2; z < FRONT - 6; z += 2) solids.push(box([0.34, 0.03, 0.1], [x, LAMP_Y, z], LAMP))
   }
@@ -330,40 +330,11 @@ function containerYard(side: number, zFrom: number, zTo: number, seed: number): 
   return solids
 }
 
-/** Gli edifici dentro l'hangar: officine, uffici, alloggi. [x, z, larghezza, profondità, altezza]. */
-const BLOCKS: Array<[number, number, number, number, number]> = [
-  [-29.4, -19, 3.2, 4.4, 6.4], [-29.8, -13.6, 2.4, 3.4, 4.2], [-30, 6.5, 2.2, 5, 3.4], [-29.6, 13.5, 2.8, 3.6, 5.2], [-30, 21, 2.2, 5.6, 2.6],
-  [29.4, -18.5, 3.2, 5, 5.4], [29.8, -12, 2.4, 3.6, 3.2], [29.9, -1, 2.2, 5.2, 4.6], [29.5, 8.5, 3, 4, 6], [30, 17.5, 2.2, 6, 3],
-  [-12.5, -22.4, 3.4, 2, 3.4], [12.5, -22.4, 3.4, 2, 4.4]
-]
-
-/** Corpi degli edifici e le loro file di finestre accese, una ogni tre piani. */
-function indoorBlocks(): { bodies: Solid[]; windows: Solid[] } {
-  const random = seeded(77)
-  const bodies: Solid[] = []
-  const windows: Solid[] = []
-  for (const [x, z, w, d, h] of BLOCKS) {
-    bodies.push(box([w, h, d], [x, h / 2, z], '#4e555a'), box([w * 0.5, 0.35, d * 0.4], [x, h + 0.17, z], '#33393d'))
-    for (let y = 0.22; y < h - 0.1; y += 0.2) {
-      for (const [length, alongX] of [[w, true], [d, false]] as const) {
-        for (let t = -length / 2 + 0.16; t < length / 2 - 0.1; t += 0.26) {
-          if (random() < 0.42) continue
-          const tone = random() < 0.75 ? '#e8c88c' : '#a9c4cf'
-          const facing = alongX ? 1 : -Math.sign(x)
-          windows.push(box(alongX ? [0.17, 0.05, 0.01] : [0.01, 0.05, 0.17], alongX ? [x + t, y, z + (d / 2) * facing] : [x + (w / 2) * facing, y, z + t], tone))
-        }
-      }
-    }
-  }
-  return { bodies, windows }
-}
-
 function buildFurniture(): Solid[] {
   return [
     ...serviceTower(-16.5, -19),
     ...serviceTower(16.5, -19),
     ...bridgeCrane(),
-    ...indoorBlocks().bodies,
     ...containerYard(-1, -8, 3, 3),
     ...containerYard(-1, 16, 18, 8),
     ...containerYard(1, -9.5, -4, 9),

@@ -6,7 +6,10 @@ import { useHangarStore } from '@/store/useHangarStore'
  * Una partita è il contenuto delle chiavi qui sotto, in un solo file JSON.
  * I file stanno nella cartella dell'app, scritti dal processo principale:
  * sopravvivono a un localStorage perso e si possono copiare altrove. A ogni
- * avvio, e prima di caricarne una, si tiene una copia automatica.
+ * avvio, e prima di caricarne una, si tiene una copia automatica. In più la
+ * partita in corso si riscrive di continuo in un file a parte (`LIVE_ID`):
+ * ogni due minuti, alla chiusura e prima di installare un aggiornamento. Se
+ * all'avvio la memoria interna è vuota, si riparte dal file più recente.
  * ========================================================================== */
 
 const HANGAR_KEY = 'aegis-hangar-state-v1'
@@ -15,6 +18,11 @@ const BUILDS_KEY = 'aegis.mechbay.builds.v1'
 const APP = 'mech-simulator'
 /** Copie automatiche che si conservano: oltre, la più vecchia si elimina. */
 const AUTO_KEEP = 5
+/** Il file della partita in corso: si sovrascrive, non entra nella rotazione delle copie. */
+export const LIVE_ID = 'ultima-sessione'
+
+/** Letto prima che la partita parta: se manca, all'avvio si ripristina dai file. */
+const missingAtLaunch = typeof localStorage !== 'undefined' && (!localStorage.getItem(HANGAR_KEY) || !localStorage.getItem(COMPANY_KEY))
 
 export interface SaveFile {
   app: typeof APP
@@ -82,7 +90,7 @@ export async function listSaves(): Promise<SaveEntry[]> {
   return files
     .flatMap(({ id, text }) => {
       try {
-        return [{ id, file: parseSave(text), auto: id.startsWith('auto-') }]
+        return [{ id, file: parseSave(text), auto: id.startsWith('auto-') || id === LIVE_ID }]
       } catch {
         return []
       }
@@ -100,10 +108,38 @@ export async function writeSave(name: string, id = newId(false)): Promise<void> 
 export async function backup(): Promise<void> {
   const file = snapshot('Copia automatica')
   if (!file || !window.aegis) return
-  const autos = (await listSaves()).filter((entry) => entry.auto)
+  const autos = (await listSaves()).filter((entry) => entry.auto && entry.id !== LIVE_ID)
   if (autos[0]?.file.company === file.company && autos[0].file.hangar === file.hangar) return
   await window.aegis.saves.write(newId(true), JSON.stringify(file))
   for (const old of autos.slice(AUTO_KEEP - 1)) await window.aegis.saves.remove(old.id)
+}
+
+let lastLive = ''
+
+/** Riscrive il file della partita in corso, se è cambiata dall'ultima volta. */
+export async function saveLive(): Promise<void> {
+  const file = snapshot('Ultima sessione')
+  if (!file || !window.aegis) return
+  const signature = file.hangar + file.company + (file.builds ?? '')
+  if (signature === lastLive) return
+  await window.aegis.saves.write(LIVE_ID, JSON.stringify(file))
+  lastLive = signature
+}
+
+/**
+ * Se all'avvio la memoria interna non aveva la partita (profilo nuovo, cartella
+ * spostata, aggiornamento finito male) si carica il file più recente.
+ * @returns la partita ripristinata, o null se non serviva o non c'era.
+ */
+export async function restoreIfMissing(): Promise<SaveFile | null> {
+  if (!missingAtLaunch) return null
+  const [latest] = await listSaves()
+  if (!latest) return null
+  // Si ripristina sotto la schermata d'avvio, senza saltarla.
+  const { booted } = useHangarStore.getState()
+  applySave(latest.file)
+  useHangarStore.setState({ booted })
+  return latest.file
 }
 
 export async function loadSave(file: SaveFile): Promise<void> {

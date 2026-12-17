@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
-import { resolveLoadout } from '@/data/partsCatalog'
+import { getWeapon, partsFor, resolveLoadout } from '@/data/partsCatalog'
 import { FUEL_CAPACITY, SPARE_KIT, ammoMassOf, loadoutWeapons } from '@/field/fieldState'
 import { createGait, stepGait } from '@/sim/gait'
 import { createLegPose } from '@/sim/legKinematics'
 import { buildMassModel, summarizeMass, withCargo } from '@/sim/massModel'
 import { computeMechRig } from '@/sim/rig'
 import { createSuspensionSolver, stepSuspension } from '@/sim/suspensionSolver'
-import type { BayId, MountId } from '@/types/mecha'
+import type { BayId, Loadout, MountId } from '@/types/mecha'
 
 /* Marcia dei mech di fabbrica a pieno carico, con le sospensioni vere: `npm test`. */
 
@@ -19,11 +19,10 @@ const MECH = 0x00020001
  * Fa marciare il mech di una baia: avanti, curva, sosta. Le braccia sono saldate allo scafo,
  * semplificazione sufficiente a vedere se il telaio regge. `drop` sgancia quell'arma a metà marcia.
  */
-function march(bayId: BayId, drop?: MountId): { speed: number; fallen: boolean; mass: number } {
-  const loadout = DEFAULT_LOADOUTS[bayId]
+function march(bayId: BayId, drop?: MountId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { speed: number; fallen: boolean; mass: number } {
   const resolved = resolveLoadout(loadout)
   const rig = computeMechRig(loadout, resolved)
-  const cargo = ammoMassOf(loadoutWeapons(loadout, 1)) + FUEL_CAPACITY[bayId === 6 ? 'titan' : 'standard'] + 2 * SPARE_KIT.mass
+  const cargo = ammoMassOf(loadoutWeapons(loadout, 1)) + FUEL_CAPACITY[rig.scale > 1 ? 'titan' : 'standard'] + 2 * SPARE_KIT.mass
   const elements = withCargo(buildMassModel(resolved, rig), rig, cargo)
 
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
@@ -53,6 +52,64 @@ function march(bayId: BayId, drop?: MountId): { speed: number; fallen: boolean; 
   return { speed, fallen: solver.fallen, mass: body.mass() }
 }
 
+/**
+ * Guida diretta di un mech di fabbrica: marcia a 5 m/s per quattro secondi, rilascio,
+ * virata da fermo, poi un salto. Misura quanto ci mette ad andare e a fermarsi.
+ */
+function drive(bayId: BayId): { fallen: boolean; reach: number; cruise: number; stop: number; yaw: number; jump: number } {
+  const loadout = DEFAULT_LOADOUTS[bayId]
+  const resolved = resolveLoadout(loadout)
+  const rig = computeMechRig(loadout, resolved)
+  const elements = buildMassModel(resolved, rig)
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+  world.timestep = 1 / 60
+  world.createCollider(RAPIER.ColliderDesc.cuboid(300, 0.5, 300).setTranslation(0, -0.5, 0).setCollisionGroups(WORLD))
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, -(rig.suspension?.staticSag ?? 0), 0).setLinearDamping(0.05).setAngularDamping(0.25).setCanSleep(false))
+  for (const { shape, center, mass, friction } of elements) {
+    const desc = shape.kind === 'box' ? RAPIER.ColliderDesc.cuboid(...shape.half) : RAPIER.ColliderDesc.capsule(shape.halfHeight, shape.radius)
+    world.createCollider(desc.setTranslation(...center).setMass(mass).setFriction(friction).setCollisionGroups(MECH), body)
+  }
+  const solver = createSuspensionSolver(rig, new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), summarizeMass(elements).com[1])
+  solver.direct = true
+  const pose = createLegPose(rig.legs.length, 0)
+  const target = 5
+  const speeds: number[] = []
+  let stop = Infinity
+  let low = Infinity
+  let high = 0
+  let headingAt = 0
+  let yaw = 0
+  let rest = 0
+  let jump = 0
+  for (let step = 0; step < 60 * 12; step += 1) {
+    const t = step / 60
+    solver.drive.speed = t >= 1 && t < 5 ? target : 0
+    solver.drive.turn = t >= 6 && t < 7 ? 3 : 0
+    if (step === 60 * 8) solver.jump = true
+    stepSuspension(world, body, rig, pose, solver, true, WORLD)
+    world.step()
+    const v = body.linvel()
+    const speed = Math.hypot(v.x, v.z)
+    speeds.push(speed)
+    if (t >= 3 && t < 5) {
+      low = Math.min(low, speed)
+      high = Math.max(high, speed)
+    }
+    if (t >= 5 && stop === Infinity && speed < 0.3) stop = t - 5
+    const r = body.rotation()
+    const heading = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.x * r.x))
+    if (step === 60 * 6) headingAt = heading
+    if (step === 60 * 7) yaw = Math.abs(Math.atan2(Math.sin(heading - headingAt), Math.cos(heading - headingAt)))
+    if (step === 60 * 8 - 1) rest = body.translation().y
+    if (t > 8) jump = Math.max(jump, body.translation().y - rest)
+  }
+  // La velocità di crociera dipende dal mech (sovraccarico, reattore): conta quanto presto ci arriva.
+  const cruise = (high + low) / 2
+  const reached = speeds.findIndex((speed, step) => step >= 60 && speed > cruise * 0.9)
+  const reach = reached < 0 ? Infinity : reached / 60 - 1
+  return { fallen: solver.fallen, reach, cruise: (high - low) / Math.max(0.1, cruise), stop, yaw, jump: jump / rig.scale }
+}
+
 async function main(): Promise<void> {
   await RAPIER.init()
   for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
@@ -61,6 +118,39 @@ async function main(): Promise<void> {
     assert.ok(!run.fallen && run.speed > 1, report)
     console.log(`ok  marcia ${report}`)
   }
+  // Ogni scafo su ogni paio di gambe, con le armi più pesanti: sovraccarico o con il reattore
+  // in deficit va più piano, ma cammina e non cade.
+  for (const [mechClass, bay] of [['standard', 1], ['titan', 6]] as const) {
+    const base = DEFAULT_LOADOUTS[bay]
+    for (const chassis of partsFor('chassis', mechClass)) {
+      for (const legs of partsFor('legs', mechClass)) {
+        const loadout = { ...base, chassisId: chassis.id, legsId: legs.id, weapons: { ...base.weapons } }
+        const run = march(bay, undefined, loadout)
+        const report = `${chassis.name} su ${legs.name}: ${run.speed.toFixed(1)} m/s${run.fallen ? ', caduto' : ''}`
+        assert.ok(!run.fallen && run.speed > 1.5, report)
+      }
+    }
+  }
+  // Uno scafo leggero sulle gambe pesanti con il reattore piccolo: cadeva nei cali di potenza.
+  const underpowered = { ...DEFAULT_LOADOUTS[5], legsId: 'legs-atlas-biped', reactorId: 'reactor-viper-cold', weapons: { ...DEFAULT_LOADOUTS[5].weapons } }
+  const weak = march(5, undefined, underpowered)
+  assert.ok(!weak.fallen && weak.speed > 1.5, `reattore in deficit: ${weak.speed.toFixed(1)} m/s${weak.fallen ? ', caduto' : ''}`)
+  console.log('ok  ogni scafo su ogni paio di gambe cammina, anche sovraccarico o con il reattore in deficit')
+
+  // Guida diretta, come in missione: velocità costante subito, ferma al rilascio, e un salto.
+  for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
+    const run = drive(id)
+    const where = DEFAULT_LOADOUTS[id].callsign
+    assert.ok(!run.fallen, `${where}: caduto in guida diretta`)
+    assert.ok(run.reach < 0.35, `${where}: ci mette ${run.reach.toFixed(2)} s ad arrivare alla velocità`)
+    assert.ok(run.cruise < 0.1, `${where}: in marcia la velocità oscilla del ${(run.cruise * 100).toFixed(0)}%`)
+    assert.ok(run.stop < 0.35, `${where}: ci mette ${run.stop.toFixed(2)} s a fermarsi`)
+    assert.ok(run.yaw > 1.2, `${where}: in un secondo gira solo di ${run.yaw.toFixed(2)} rad`)
+    assert.ok(run.jump > 0.6, `${where}: salta solo ${run.jump.toFixed(2)}`)
+    console.log(`ok  guida ${where}: a regime in ${run.reach.toFixed(2)} s, fermo in ${run.stop.toFixed(2)} s, virata ${run.yaw.toFixed(2)} rad/s, salto ${run.jump.toFixed(2)}`)
+  }
+  console.log('ok  guida diretta: velocità costante subito, ferma al rilascio, virata rapida, salto senza cadere')
+
   // Il piede in appoggio sta fermo nel mondo, e la gamba ci arriva, comunque si muova lo scafo.
   for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
     const rig = computeMechRig(DEFAULT_LOADOUTS[id])
@@ -128,7 +218,8 @@ async function main(): Promise<void> {
   const whole = march(1)
   const light = march(1, 'rightShoulder')
   assert.ok(!light.fallen)
-  assert.ok(Math.abs(whole.mass - light.mass - 1800) < 1, `massa ${whole.mass} -> ${light.mass}`)
+  const dropped = getWeapon(DEFAULT_LOADOUTS[1].weapons.rightShoulder)?.weight ?? 0
+  assert.ok(Math.abs(whole.mass - light.mass - dropped) < 1, `massa ${whole.mass} -> ${light.mass}`)
   console.log("ok  sganciare un'arma alleggerisce il corpo simulato senza farlo cadere")
 }
 

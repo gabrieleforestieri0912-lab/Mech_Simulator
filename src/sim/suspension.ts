@@ -23,6 +23,10 @@ const PEAK_FORCE_FACTOR = 1.6
 export const SUSPENSION_DROOP = 0.2
 /** Con il reattore in deficit gli attuatori non scendono sotto questa quota. */
 const MIN_AUTHORITY = 0.4
+/** Oltre la targa le gambe si irrigidiscono quanto basta a tenere lo schiacciamento entro questa quota della corsa. */
+const OVERLOAD_SAG = 0.7
+/** Oltre la targa il picco degli attuatori resta questo multiplo del peso: abbastanza margine per camminare. */
+const OVERLOAD_PEAK = 2.2
 
 /**
  * Controllo attivo dell'assetto. Un telaio alto su molle passive è un pendolo
@@ -100,6 +104,8 @@ export interface SuspensionSpec {
   staticSag: number
   /** Vero se la massa attuale porta la sospensione a fine corsa. */
   bottomedOut: boolean
+  /** Massa sul carico di targa delle gambe: oltre 1 il mech è sovraccarico e marcia più piano. */
+  load: number
 }
 
 /** Rapporto di smorzamento: gambe più "stabili" hanno ammortizzatori migliori. */
@@ -124,21 +130,31 @@ export function computeSuspension(legs: LegsPart, totalMass: number, authority =
   const ratedForce = (legs.maxLoad * GRAVITY) / padCount
   const stiffness = ratedForce / ratedDeflection
   const padMass = Math.max(1, totalMass) / padCount
-  const damping = 2 * dampingRatio(legs.stability) * Math.sqrt(stiffness * padMass)
   const travel = ratedDeflection * TRAVEL_FACTOR
 
-  const sag = (padMass * GRAVITY) / (stiffness * authority)
-  const saturated = padMass * GRAVITY > ratedForce * PEAK_FORCE_FACTOR * authority
+  const padWeight = padMass * GRAVITY
+  const sag = padWeight / (stiffness * authority)
+  const saturated = padWeight > ratedForce * PEAK_FORCE_FACTOR * authority
+
+  /*
+   * Gambe sovraccariche o sottoalimentate: gli attuatori lavorano oltre la
+   * targa invece di cedere. Il mech resta in piedi e cammina, più lento (vedi
+   * `load` nel risolutore); la scheda continua a segnalare il sovraccarico.
+   */
+  const effectiveStiffness = Math.max(stiffness, padWeight / (OVERLOAD_SAG * travel * authority))
+  const effectivePeak = Math.max(ratedForce * PEAK_FORCE_FACTOR, (padWeight * OVERLOAD_PEAK) / authority)
+  const damping = 2 * dampingRatio(legs.stability) * Math.sqrt(effectiveStiffness * padMass)
 
   return {
     padCount,
-    stiffness,
+    stiffness: effectiveStiffness,
     damping,
-    peakForce: ratedForce * PEAK_FORCE_FACTOR,
+    peakForce: effectivePeak,
     travel,
     authority,
-    staticSag: Math.min(travel, sag),
-    bottomedOut: saturated || sag >= travel
+    staticSag: Math.min(travel, padWeight / (effectiveStiffness * authority)),
+    bottomedOut: saturated || sag >= travel,
+    load: legs.maxLoad > 0 ? totalMass / legs.maxLoad : 1
   }
 }
 

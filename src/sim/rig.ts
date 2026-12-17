@@ -60,6 +60,8 @@ export interface HullRig {
   deckY: number
   /** Sporgenza della prua oltre la faccia anteriore dello scafo. */
   prowLength: number
+  /** Sagoma dello scafo: decide dove la cabina si incassa nel muso. */
+  style: ChassisPart['style']
 }
 
 export interface ArmRig {
@@ -340,7 +342,8 @@ function designGeometry(resolved: ResolvedLoadout): Geometry {
     bottomY,
     centerY: bottomY + height / 2,
     deckY: bottomY + height,
-    prowLength: depth * PROW_LENGTH[chassis?.style ?? 'bastion']
+    prowLength: depth * PROW_LENGTH[chassis?.style ?? 'bastion'],
+    style: chassis?.style ?? 'bastion'
   }
 
   const armRigs = arms ? ([-1, 1] as Side[]).map((side) => buildArm(side, arms, hull)) : []
@@ -381,7 +384,8 @@ function scaleGeometry(g: Geometry, s: number): Geometry {
       bottomY: hull.bottomY * s,
       centerY: hull.centerY * s,
       deckY: hull.deckY * s,
-      prowLength: hull.prowLength * s
+      prowLength: hull.prowLength * s,
+      style: hull.style
     },
     reactor: scaleVec(g.reactor, s),
     legs: g.legs.map((leg) => ({
@@ -506,13 +510,28 @@ export interface CockpitFrame {
 }
 
 /**
- * La cabina sta sul davanti dello scafo, a metà altezza, sotto le armi dorsali:
- * è la faccia del mech. Il modello la disegna qui e la camera in prima persona
- * ci si siede dentro.
+ * Dove si incassa la cabina, per sagoma di scafo: `forward` è la quota della prua
+ * (0 la faccia anteriore dello scafo, 1 la punta), `up` la quota dell'altezza dello
+ * scafo a cui sta la base. La base resta dentro la superficie dello scafo, così la
+ * cabina ne esce come una parte sola: sopra il naso nei caccia, sul muso tozzo nella
+ * cupola, dentro il tamburo nella torretta, sulla plancia rialzata nella cittadella.
+ */
+const COCKPIT_SEAT: Record<ChassisPart['style'], { forward: number; up: number }> = {
+  bastion: { forward: 0.5, up: 0.46 },
+  stiletto: { forward: 0.3, up: 0.5 },
+  colossus: { forward: 0.38, up: 0.5 },
+  warden: { forward: 0.12, up: 0.42 },
+  citadel: { forward: 0.32, up: 0.5 }
+}
+
+/**
+ * La cabina sta sul davanti dello scafo, sotto le armi dorsali: è la faccia del
+ * mech. Il modello la disegna qui e la camera in prima persona ci si siede dentro.
  */
 export function cockpitFrame(hull: MechRig['hull']): CockpitFrame {
   const span = hull.width * 0.46
   const length = hull.depth * 0.4 + hull.prowLength * 0.5
   const rise = hull.height * 0.4
-  return { position: [0, hull.bottomY + hull.height * 0.44, hull.depth / 2 + hull.prowLength + length * 0.02], span, length, rise }
+  const seat = COCKPIT_SEAT[hull.style]
+  return { position: [0, hull.bottomY + hull.height * seat.up, hull.depth / 2 + hull.prowLength * seat.forward], span, length, rise }
 }

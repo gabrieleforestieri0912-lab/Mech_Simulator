@@ -194,11 +194,11 @@ Si iscrive ai bus `fireBus` e `impactBus`, integra il volo dei proiettili (gravi
 
 ### `CameraRig.tsx`
 Preset per classe, ruotati con lo yaw della baia:
-- **panoramica**: dal corridoio, `(0, 7.6, 41.5)` verso `(0, 5.5, −4)`: tutte e sei le baie. Su una finestra più stretta di 1,9:1 la camera arretra (fino a 1,4 volte) per non tagliare le baie esterne.
+- **panoramica**: un punto fisso nel corridoio, `(0, 6, 28)`, che guarda verso `(0, 4.4, −4)`. Il perno di `camera-controls` sta a 1 cm dall'occhio e la rotazione è invertita: trascinando la camera gira su se stessa, di ±0,5 rad, quanto basta a mettere al centro le baie 01 e 05.
 - **baia** (standard): di tre quarti, offset `(±6.3, 4.9, 11.8)`, sul lato libero dai pannelli. Titan: di tre quarti, `(−8.5, 8.6, 22)`.
 - In missione `CameraRig` si fa da parte: la camera è di `FieldCamera`.
 
-Le transizioni usano `camera-controls` con `smoothTime 0.55`; l'utente può orbitare, zoomare e traslare in ogni momento (distanza 4–64 m).
+Le transizioni usano `camera-controls` con `smoothTime 0.55`. In hangar si può solo ruotare: rotella, tasto destro e centrale sono disattivati e la distanza minima e massima coincidono.
 
 ## 3. Stato
 

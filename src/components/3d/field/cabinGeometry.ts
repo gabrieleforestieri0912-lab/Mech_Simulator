@@ -308,9 +308,139 @@ function windscreen(style: ChassisStyle): Solid[] {
   return solids
 }
 
+/* -------------------------------------------------------------------------- */
+/* Pareti di strumenti                                                        */
+/* -------------------------------------------------------------------------- */
+
+/** Colori che si accendono: schermi, spie e tastiere retroilluminate. Non prendono la luce cotta. */
+const GLOW = { screen: '#2f8fd8', scope: '#38c8e6', text: '#5fe3d0', led: '#46f0c8', amber: '#f0a640', red: '#ff4a38' }
+
+/** Generatore pseudo-casuale deterministico: le pareti sono sempre le stesse. */
+function seeded(seed: number): () => number {
+  let a = seed
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+interface Wiring {
+  solids: Solid[]
+  glow: Solid[]
+}
+
+/**
+ * Un modulo di strumenti, nel sistema di uno schermo (+Z verso il pilota):
+ * scatola, frontalino e un contenuto scelto a caso fra schermo, quadranti,
+ * levette, tastierino e spie.
+ */
+function instrument(width: number, height: number, random: () => number, out: Wiring): void {
+  const depth = 0.04 + random() * 0.04
+  out.solids.push(box([width, height, depth], [0, 0, -depth / 2], DARK), box([width - 0.008, height - 0.008, 0.006], [0, 0, 0.002], PANEL))
+  // Viti agli angoli del frontalino.
+  for (const x of [-1, 1]) for (const y of [-1, 1]) out.solids.push(box([0.006, 0.006, 0.004], [(x * (width - 0.02)) / 2, (y * (height - 0.02)) / 2, 0.006], METAL))
+  const kind = random()
+  if (kind < 0.34) {
+    // Schermo con la cornice, e una fila di tasti sotto.
+    const screenW = width * 0.72
+    const screenH = height * 0.58
+    out.solids.push(box([screenW + 0.014, screenH + 0.014, 0.008], [0, height * 0.08, 0.006], RUBBER))
+    out.glow.push(box([screenW, screenH, 0.004], [0, height * 0.08, 0.011], random() < 0.5 ? GLOW.screen : GLOW.scope))
+    for (let k = 0; k < 4; k += 1) out.solids.push(box([width * 0.12, 0.012, 0.008], [(k - 1.5) * width * 0.19, -height * 0.36, 0.008], METAL))
+  } else if (kind < 0.55) {
+    // Due o tre manopole con l'indice.
+    const count = width > 0.14 ? 3 : 2
+    const r = Math.min(height * 0.22, width / (count * 2.6))
+    for (let k = 0; k < count; k += 1) {
+      const x = (k - (count - 1) / 2) * r * 2.5
+      out.solids.push(cylinder(r, 0.016, [x, height * 0.06, 0.012], METAL, 14, [Math.PI / 2, 0, 0]), box([r * 1.6, r * 0.32, 0.006], [x, height * 0.06, 0.022], DARK, [0, 0, random() * Math.PI]))
+    }
+    out.glow.push(box([width * 0.3, 0.012, 0.004], [-width * 0.2, -height * 0.34, 0.008], GLOW.text))
+  } else if (kind < 0.72) {
+    // Levette con le loro spie.
+    const count = Math.max(2, Math.floor(width / 0.035))
+    for (let k = 0; k < count; k += 1) {
+      const x = (k - (count - 1) / 2) * 0.034
+      out.solids.push(cylinder(0.008, 0.008, [x, -height * 0.05, 0.01], METAL, 8, [Math.PI / 2, 0, 0]), rod([x, -height * 0.05, 0.012], [x, -height * 0.05 + (k % 2 ? 0.024 : -0.024), 0.03], 0.003, METAL, 5))
+      out.glow.push(box([0.008, 0.008, 0.004], [x, height * 0.3, 0.008], k % 3 === 0 ? GLOW.amber : GLOW.led))
+    }
+  } else if (kind < 0.86) {
+    // Tastierino retroilluminato accanto a un piccolo schermo.
+    for (let row = 0; row < 3; row += 1) for (let col = 0; col < 3; col += 1) out.solids.push(box([0.016, 0.014, 0.008], [-width * 0.22 + col * 0.022, height * 0.22 - row * 0.022, 0.008], METAL))
+    out.glow.push(box([width * 0.34, height * 0.5, 0.004], [width * 0.22, height * 0.05, 0.008], GLOW.text))
+  } else {
+    // Griglia di spie e due prese.
+    for (let k = 0; k < 6; k += 1) out.glow.push(box([0.01, 0.01, 0.004], [(k - 2.5) * width * 0.14, height * 0.25, 0.008], [GLOW.led, GLOW.led, GLOW.amber, GLOW.red][Math.floor(random() * 4)]))
+    out.solids.push(cylinder(0.014, 0.012, [-width * 0.2, -height * 0.15, 0.01], RUBBER, 12, [Math.PI / 2, 0, 0]), cylinder(0.014, 0.012, [width * 0.2, -height * 0.15, 0.01], RUBBER, 12, [Math.PI / 2, 0, 0]))
+  }
+}
+
+/**
+ * Riempie un pannello piano di moduli, fila per fila. `origin` è l'angolo in basso
+ * a sinistra visto dal pilota, `along` e `up` i due lati del pannello; i moduli
+ * guardano verso `facing`.
+ */
+function rack(origin: Vec3, along: Vec3, up: Vec3, frame: Pick<ScreenFrame, 'yaw' | 'tilt'>, random: () => number, out: Wiring): void {
+  const a = new THREE.Vector3(...along)
+  const u = new THREE.Vector3(...up)
+  const width = a.length()
+  const height = u.length()
+  a.normalize()
+  u.normalize()
+  let v = 0.01
+  while (v < height - 0.07) {
+    const rowH = Math.min(height - v - 0.01, 0.075 + random() * 0.09)
+    let x = 0.01
+    while (x < width - 0.06) {
+      const w = Math.min(width - x - 0.01, 0.08 + random() * 0.13)
+      const centre = new THREE.Vector3(...origin).addScaledVector(a, x + w / 2).addScaledVector(u, v + rowH / 2)
+      const module: Wiring = { solids: [], glow: [] }
+      instrument(w - 0.008, rowH - 0.008, random, module)
+      const placed: ScreenFrame = { position: centre.toArray() as Vec3, yaw: frame.yaw, tilt: frame.tilt, size: [0, 0] }
+      out.solids.push(...mounted(placed, module.solids))
+      out.glow.push(...mounted(placed, module.glow))
+      x += w
+    }
+    v += rowH
+  }
+}
+
+/**
+ * La cabina è chiusa: si guarda fuori solo dal parabrezza. Ai fianchi, sul tetto e
+ * dietro, pareti fitte di strumenti, con un fascio di cavi rosso e bianco che
+ * corre ad arco sopra la testa del pilota.
+ */
+function instrumentWalls(): Wiring {
+  const out: Wiring = { solids: [], glow: [] }
+  const random = seeded(41)
+  for (const s of [-1, 1]) {
+    // Parete inclinata fra il davanzale e il tetto, dal montante posteriore a quello del parabrezza.
+    out.solids.push(prism({ bottom: [0.04, 1.1], top: [0.04, 0.78], height: 0.82, topShift: [-s * 0.25, -0.16] }, [s * 0.9, 0.15, 0.43], PANEL))
+    rack([s * 0.855, -0.22, -0.1], [0, 0, 0.74], [-s * 0.24, 0.76, 0], { yaw: s * (Math.PI / 2), tilt: -0.3 }, random, out)
+    // Moduli bassi davanti, dove la parete si allarga verso il parabrezza.
+    rack([s * 0.86, -0.22, 0.66], [0, 0, 0.24], [-s * 0.06, 0.22, 0], { yaw: s * (Math.PI / 2), tilt: -0.3 }, random, out)
+    // Dietro la spalla: il pannello cieco diventa una rastrelliera.
+    rack([s * 0.84, -0.2, -0.84], [0, 0, 0.66], [-s * 0.17, 0.74, 0], { yaw: s * (Math.PI / 2), tilt: -0.21 }, random, out)
+  }
+  // Tetto chiuso fra la traversa del parabrezza e il pannello a soffitto, con moduli rivolti in basso.
+  out.solids.push(box([1.3, 0.04, 0.62], [0, 0.6, 0.38], PANEL))
+  rack([0.56, 0.575, 0.12], [-1.12, 0, 0], [0, 0, 0.5], { yaw: 0, tilt: -Math.PI / 2 + 0.25 }, random, out)
+  // Paratia dietro la testa: due file di moduli ai lati del poggiatesta.
+  for (const s of [-1, 1]) rack([s * 0.22, -0.3, -0.84], [s * 0.56, 0, 0], [0, 0.7, 0], { yaw: Math.PI, tilt: 0 }, random, out)
+  // Fascio di cavi ad arco sul tetto, con le fascette.
+  for (const [dx, color] of [[-0.012, RED], [0.012, '#d9d6c8']] as const) {
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.64, 0.2, 0.62 + dx), new THREE.Vector3(-0.4, 0.5, 0.6 + dx), new THREE.Vector3(0, 0.56, 0.6 + dx), new THREE.Vector3(0.4, 0.5, 0.6 + dx), new THREE.Vector3(0.64, 0.2, 0.62 + dx)])
+    out.solids.push({ geometry: new THREE.TubeGeometry(curve, 30, 0.009, 6), position: [0, 0, 0], color })
+  }
+  for (const x of [-0.5, -0.2, 0.2, 0.5]) out.solids.push(box([0.03, 0.03, 0.05], [x, x * x * -0.9 + 0.55, 0.6], DARK))
+  return out
+}
+
 /** Tutto ciò che nella cabina non si muove. */
 function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
-  const solids: Solid[] = [...windscreen(style), ...Object.values(SCREENS).flatMap(bezel)]
+  const solids: Solid[] = [...windscreen(style), ...Object.values(SCREENS).flatMap(bezel), ...instrumentWalls().solids]
   const add = (...items: Solid[]) => solids.push(...items)
 
   // Plancia: corpo inclinato, ali laterali, palpebra antiriflesso di gomma.
@@ -341,7 +471,10 @@ function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
       // Cavi lungo il montante e maniglia d'uscita
       rod([s * 0.8, -0.3, 0.86], [s * 0.6, 0.48, 0.58], 0.009, RUBBER, 6),
       rod([s * 0.83, -0.3, 0.84], [s * 0.63, 0.48, 0.56], 0.005, '#5c2a24', 6),
-      beam([s * 0.76, 0.12, -0.05], [s * 0.71, 0.32, -0.05], 0.022, 0.022, YELLOW),
+      // La maniglia corre lungo il montante, dal lato del pilota, su due staffe.
+      beam([s * 0.735, 0.13, -0.12], [s * 0.695, 0.32, -0.12], 0.022, 0.022, YELLOW),
+      box([0.07, 0.02, 0.026], [s * 0.765, 0.15, -0.12], METAL, [0, 0, s * 0.21]),
+      box([0.07, 0.02, 0.026], [s * 0.725, 0.3, -0.12], METAL, [0, 0, s * 0.21]),
       // Gambe del pilota in tuta e pedali
       rod([s * 0.12, -0.74, 0.02], [s * 0.18, -0.7, 0.52], 0.088, SUIT, 20),
       { geometry: new THREE.SphereGeometry(0.095, 20, 14), position: [s * 0.18, -0.7, 0.53], color: SUIT },
@@ -372,6 +505,13 @@ function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
   for (let k = 0; k < 6; k += 1) add(box([0.5, 0.012, 0.02], [0, -0.2 - k * 0.1, -0.845], DARK))
   add(...furnishings())
   return light(merge(solids))
+}
+
+let glow: THREE.BufferGeometry | null = null
+/** Schermi, spie e tasti accesi delle pareti di strumenti: brillano da soli, senza luce cotta. */
+export function getCabinGlow(): THREE.BufferGeometry {
+  glow ??= merge(instrumentWalls().glow)
+  return glow
 }
 
 const cabins = new Map<ChassisStyle, THREE.BufferGeometry>()

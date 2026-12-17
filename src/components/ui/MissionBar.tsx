@@ -14,7 +14,8 @@ const AMMO_KIND: Record<WeaponPart['weaponClass'], string | null> = {
   ballistic: 'Proiettili',
   missile: 'Missili',
   energy: 'Cariche a energia',
-  melee: null
+  melee: null,
+  shield: null
 }
 
 export function MissionBar() {

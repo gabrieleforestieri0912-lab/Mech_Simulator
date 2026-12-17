@@ -21,7 +21,9 @@ export function weaponStatus(state: WeaponState): { text: string; level: Level }
   if (state.health <= 0) return { text: 'distrutta', level: 'crit' }
   if (state.heat >= 1) return { text: 'surriscaldata', level: 'crit' }
   if (state.jammedUntil > field.time) return { text: 'inceppata', level: 'warn' }
+  if (state.weapon.weaponClass === 'shield') return state.shield > 0 ? { text: `scudo ${Math.round((state.shield / Math.max(1, state.shieldMax)) * 100)}%`, level: state.shield < state.shieldMax * 0.3 ? 'warn' : 'ok' } : { text: 'scudo distrutto', level: 'crit' }
   if (state.ammo <= 0) return { text: 'scarica', level: 'warn' }
+  if (state.reloadUntil > field.time) return { text: `ricarica ${Math.ceil(state.reloadUntil - field.time)} s`, level: 'warn' }
   if (state.heat >= 0.75) return { text: 'calda', level: 'warn' }
   return { text: state.health < 0.35 ? 'danneggiata' : 'pronta', level: state.health < 0.35 ? 'warn' : 'ok' }
 }
@@ -240,7 +242,7 @@ export function drawArmament(ctx: CanvasRenderingContext2D, width: number, heigh
     }
     const name = state.weapon.name.length > 20 ? `${state.weapon.name.slice(0, 19)}…` : state.weapon.name
     text(ctx, `${index + 1}  ${name}`, 26, y + 26, 21, INK.text)
-    text(ctx, Number.isFinite(state.capacity) ? (state.ejected ? '—' : `${state.ammo}`) : 'lama', width - 22, y + 28, 26, INK.text, 'right', true)
+    text(ctx, state.ejected ? '—' : state.weapon.weaponClass === 'shield' ? `${Math.round(state.shield)}` : Number.isFinite(state.capacity) ? `${state.clip}·${state.ammo - state.clip}` : 'lama', width - 22, y + 28, 26, INK.text, 'right', true)
     text(ctx, status.text, 26, y + 52, 18, LEVEL_INK[status.level])
     bar(ctx, 190, y + 42, width - 212, 10, state.heat, state.heat >= 1 ? INK.crit : state.heat >= 0.75 ? INK.warn : INK.soft)
     ctx.globalAlpha = 1

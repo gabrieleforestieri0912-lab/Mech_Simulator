@@ -34,7 +34,7 @@ export const MECH_CATALOG: MechOffer[] = [
       armsId: 'arms-raptor',
       reactorId: 'reactor-nomad-cell',
       electronicsId: 'elx-sentry-s1',
-      weapons: { leftShoulder: 'wpn-marauder-40', rightShoulder: 'wpn-vulcan-v30' },
+      weapons: { leftShoulder: 'wpn-raffica-m24', rightShoulder: 'wpn-raffica-l12' },
       paint: 'desert',
       callsign: 'MD-7',
       role: 'Presidio'
@@ -53,7 +53,7 @@ export const MECH_CATALOG: MechOffer[] = [
       armsId: 'arms-seraph',
       reactorId: 'reactor-viper-cold',
       electronicsId: 'elx-kestrel-r2',
-      weapons: { rightShoulder: 'wpn-helios-l2', rightHand: 'wpn-vulcan-v30' },
+      weapons: { rightShoulder: 'wpn-falco-l20', rightHand: 'wpn-raffica-l12' },
       paint: 'arctic',
       callsign: 'SPETTRO',
       role: 'Ricognizione'
@@ -72,7 +72,7 @@ export const MECH_CATALOG: MechOffer[] = [
       armsId: 'arms-bulwark',
       reactorId: 'reactor-atlas-fusion',
       electronicsId: 'elx-aegis-fc3',
-      weapons: { rightShoulder: 'wpn-railgun-mk9', leftShoulder: 'wpn-hydra-6', rightHand: 'wpn-marauder-40', leftHand: 'wpn-reaper-blade' },
+      weapons: { rightShoulder: 'wpn-dardo-c11', leftShoulder: 'wpn-vortice-s3', rightHand: 'wpn-raffica-m24', leftHand: 'wpn-maglio-p8' },
       paint: 'gunmetal',
       callsign: 'LANCIA',
       role: 'Assalto'
@@ -91,7 +91,7 @@ export const MECH_CATALOG: MechOffer[] = [
       armsId: 'arms-hydra',
       reactorId: 'reactor-helios-antimatter',
       electronicsId: 'elx-aegis-fc3',
-      weapons: { leftShoulder: 'wpn-hydra-6', rightShoulder: 'wpn-quake-mortar', rightHand: 'wpn-marauder-40' },
+      weapons: { leftShoulder: 'wpn-vortice-s3', rightShoulder: 'wpn-grandine-a9', rightHand: 'wpn-raffica-m24' },
       paint: 'olive',
       callsign: 'BASTIONE',
       role: 'Assedio'

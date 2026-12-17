@@ -19,9 +19,15 @@ import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/
  * Quanto il vento sposta un colpo, per tipo: i missili lenti e leggeri ne
  * risentono più dei proiettili, i fasci di energia per niente.
  */
-const WIND_RESPONSE: Record<ProjectileEvent['kind'], number> = { ballistic: 0.16, missile: 0.42, energy: 0, melee: 0 }
+const WIND_RESPONSE: Record<ProjectileEvent['kind'], number> = { ballistic: 0.16, missile: 0.42, energy: 0, melee: 0, shield: 0 }
 
-const MAX_PROJECTILES = 90
+const MAX_PROJECTILES = 160
+/** Virata dell'autodirettore di un missile a ricerca, rad/s: stringe più di uno che va su un punto. */
+const HOMING_TURN_RATE = 2.8
+/** Un missile a ricerca sale di poco sopra la linea di mira, per scavalcare i ripari bassi. */
+const HOMING_LOFT = 0.12
+/** Sotto questa quota del danno un pallettone lontano non conta più. */
+const FALLOFF_FLOOR = 0.12
 const MAX_IMPACTS = 24
 /** Un colpo che non incontra nulla viene rimosso dopo questo tempo di volo. */
 const MAX_FLIGHT_TIME = 6
@@ -54,6 +60,34 @@ interface Projectile extends ProjectileEvent {
   spent: boolean
   /** È già passato vicino alla cabina: il sibilo si sente una volta. */
   passed: boolean
+  /** Strada percorsa, unità: decide la caduta del danno dei pallettoni e il bonus a lunga distanza. */
+  travel: number
+}
+
+/** Danno all'arrivo, dalla strada percorsa. */
+function arrivingDamage(projectile: Projectile): number {
+  let damage = projectile.damage
+  if (projectile.falloff) {
+    const [full, zero] = projectile.falloff
+    const t = THREE.MathUtils.clamp((projectile.travel - full) / Math.max(1, zero - full), 0, 1)
+    damage *= Math.max(FALLOFF_FLOOR, 1 - t)
+  }
+  if (projectile.longRange && projectile.travel > projectile.longRange.from) damage *= projectile.longRange.factor
+  return damage
+}
+
+const homing = new THREE.Vector3()
+/** Dove deve andare ora un missile a ricerca: il centro dell'ostile o del pilota, se c'è ancora. */
+function homingPoint(projectile: Projectile): THREE.Vector3 | null {
+  if (projectile.homingPlayer) {
+    const rig = field.playerRig
+    return homing.copy(field.player.position).setY(field.player.position.y + (rig ? rig.hull.centerY : 3))
+  }
+  if (projectile.homingId === undefined) return null
+  const enemy = field.enemies.find((entry) => entry.id === projectile.homingId)
+  if (!enemy?.alive) return null
+  const rig = field.enemyRigs.get(enemy.id)
+  return homing.copy(enemy.position).setY(enemy.position.y + (rig ? rig.hull.centerY : 3))
 }
 
 /** Distanza entro cui un colpo mancato si sente passare, metri. */
@@ -103,12 +137,12 @@ function fieldHit(body: HitBody | null | undefined, projectile: Projectile): 'ta
   if (data.kind === 'enemy') {
     const enemy = field.enemies.find((entry) => entry.id === data.id)
     const rig = field.enemyRigs.get(data.id ?? -1)
-    if (enemy && rig) strikeEnemy(enemy, locateHullHit(toBody(body, projectile.position), rig), projectile.damage)
+    if (enemy && rig) strikeEnemy(enemy, locateHullHit(toBody(body, projectile.position), rig), arrivingDamage(projectile), projectile.origin, projectile.shieldBonus)
     return 'mech'
   }
   if (data.kind === 'player' && field.playerRig) {
     const location = data.part === 'arm' ? { zone: 'arms' as const, mount: null } : locateHullHit(toBody(body, projectile.position), field.playerRig)
-    damagePlayer(location, projectile.damage, projectile.origin)
+    damagePlayer(location, arrivingDamage(projectile), projectile.origin, projectile.shieldBonus)
     return 'mech'
   }
   return 'floor'
@@ -129,10 +163,17 @@ function steerMissile(projectile: Projectile, dt: number): void {
   if (speed < 1e-3) return
   heading.copy(projectile.motion).divideScalar(speed)
   const lit = projectile.age >= MISSILE_ARM_TIME
+  // A ricerca: il punto si aggiorna a ogni passo, finché il bersaglio c'è.
+  const tracked = homingPoint(projectile)
+  if (tracked) projectile.aim = (projectile.aim ?? new THREE.Vector3()).copy(tracked)
   if (lit && projectile.aim && projectile.position.distanceToSquared(projectile.aim) > 16) {
-    wanted.subVectors(projectile.aim, projectile.position).normalize()
+    wanted.subVectors(projectile.aim, projectile.position)
+    // Lontano dal bersaglio sale un poco: così scavalca muretti e macerie.
+    if (tracked) wanted.y += wanted.length() * HOMING_LOFT
+    wanted.normalize()
     const angle = heading.angleTo(wanted)
-    if (angle > 1e-4) heading.lerp(wanted, Math.min(1, (MISSILE_TURN_RATE * dt) / angle)).normalize()
+    const rate = tracked ? HOMING_TURN_RATE : MISSILE_TURN_RATE
+    if (angle > 1e-4) heading.lerp(wanted, Math.min(1, (rate * dt) / angle)).normalize()
   }
   const next = lit ? Math.min(projectile.cruise, speed + MISSILE_ACCEL * dt) : speed
   projectile.motion.copy(heading).multiplyScalar(next)
@@ -217,7 +258,8 @@ export function ProjectileSystem() {
         aim: event.target ? new THREE.Vector3(...event.target) : null,
         trailAt: 0,
         spent: false,
-        passed: false
+        passed: false,
+        travel: 0
       }
       setProjectiles((current) => [...current.slice(1 - MAX_PROJECTILES), projectile])
     })
@@ -253,7 +295,8 @@ export function ProjectileSystem() {
     if (projectile.kind === 'missile') steerMissile(projectile, dt)
     projectile.motion.y -= GRAVITY * projectile.gravityScale * dt
     // Il vento spinge il colpo verso la sua velocità: deriva che cresce con il tempo di volo.
-    if (projectile.owner) {
+    // I razzi d'artiglieria hanno le alette stabilizzatrici: il vento non li sposta.
+    if (projectile.owner && projectile.gravityScale <= 1) {
       const k = WIND_RESPONSE[projectile.kind] * dt
       projectile.motion.x += Math.sin(field.wind.direction) * field.wind.speed * k
       projectile.motion.z += Math.cos(field.wind.direction) * field.wind.speed * k
@@ -271,6 +314,7 @@ export function ProjectileSystem() {
     ray.dir.z = direction.z
     const hit = world.castRay(ray, distance, true, undefined, projectile.owner === 'enemy' ? ENEMY_PROJECTILE_QUERY : PROJECTILE_QUERY)
 
+    projectile.travel += distance
     if (!hit) {
       projectile.position.add(step)
       if (projectile.owner === 'enemy' && !projectile.passed && projectile.position.distanceToSquared(field.player.position) < NEAR_MISS * NEAR_MISS) {
@@ -278,7 +322,7 @@ export function ProjectileSystem() {
         sound.whiz(projectile.position.toArray() as Vec3)
       }
       projectile.age += dt
-      return projectile.age > (projectile.kind === 'missile' ? MISSILE_FLIGHT_TIME : MAX_FLIGHT_TIME)
+      return projectile.age > (projectile.life ?? (projectile.kind === 'missile' ? MISSILE_FLIGHT_TIME : MAX_FLIGHT_TIME))
     }
 
     projectile.position.addScaledVector(direction, hit.timeOfImpact)

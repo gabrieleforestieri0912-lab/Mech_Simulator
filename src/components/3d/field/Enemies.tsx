@@ -4,13 +4,13 @@ import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from '@rea
 import * as THREE from 'three'
 import { fireBus, shotBus } from '@/lib/events'
 import { muzzleName } from '@/lib/names'
-import { field, fieldLayout, useFieldStore, type EnemyState, type WeaponState } from '@/field/fieldState'
+import { chambered, currentRate, field, fieldLayout, spendRounds, useFieldStore, type EnemyState, type WeaponState } from '@/field/fieldState'
 import { sound } from '@/audio/engine'
 import { launchSmoke, smokeBlocks } from '@/field/smoke'
 import { spawnDamageSmoke, spawnExhaust } from '@/field/effects'
 import { MAP_HALF } from '@/field/fieldMap'
 import { DIFFICULTIES } from '@/field/missions'
-import { dispersion, gravityScale, shotMomentum, solveLaunchElevation } from '@/sim/ballistics'
+import { LOB_ANGLE, dispersion, gravityScale, lobSpeed, shotMomentum, solveLaunchElevation } from '@/sim/ballistics'
 import { createGait, stepGait } from '@/sim/gait'
 import { createLegPose } from '@/sim/legKinematics'
 import { GRAVITY } from '@/sim/suspension'
@@ -298,44 +298,63 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     let lineChecked = false
     for (const state of weapons) {
       const weapon = state.weapon
-      if (weapon.weaponClass === 'melee' || state.ammo <= 0 || field.time < state.nextShot) continue
+      if (weapon.weaponClass === 'melee' || weapon.weaponClass === 'shield' || state.ammo <= 0 || field.time < state.nextShot) continue
       // I nemici aprono il fuoco solo a distanza di combattimento, anche con armi a lunga gittata.
       if (Math.min(weapon.range, ENEMY_REACH) < distance * 0.8) continue
-      state.nextShot = field.time + 1 / Math.max(0.1, weapon.rateOfFire)
+      if (weapon.minRange && distance < weapon.minRange) continue
+      // Caricatori e ricariche valgono anche per loro.
+      if (!chambered(state, field.time)) continue
       const mount = rig.mounts[state.mount]
       const origin = new THREE.Vector3(...mount.position).applyAxisAngle(UP, enemy.heading).add(enemy.position)
       // Dalla bocca dell'arma, non dagli occhi: un muretto davanti al braccio blocca il tiro.
-      if (!lineChecked) {
+      // L'artiglieria e i missili a ricerca passano sopra i ripari.
+      if (!lineChecked && !weapon.arc && !weapon.homing) {
         lineChecked = true
         if (!clear(origin, target)) return
       }
-      state.ammo -= 1
-      const direction = new THREE.Vector3().subVectors(enemy.aimPoint, origin)
-      const flat = Math.hypot(direction.x, direction.z)
-      // Alzo per la caduta: i nemici conoscono le loro armi, ma non il vento.
-      const elevation = solveLaunchElevation(flat, direction.y, weapon.projectileSpeed, GRAVITY * gravityScale(weapon))
-      direction.set(direction.x / flat, Math.tan(elevation), direction.z / flat).normalize()
-      const sigma = dispersion(weapon) * 1.5
-      direction.x += (Math.random() - 0.5) * 2 * sigma
-      direction.y += (Math.random() - 0.5) * 2 * sigma
-      direction.z += (Math.random() - 0.5) * 2 * sigma
-      direction.normalize()
-      origin.addScaledVector(direction, weapon.barrelLength * rig.scale + 0.6)
+      const count = spendRounds(state, weapon.salvo ?? 1, field.time)
+      state.nextShot = field.time + count / Math.max(0.1, currentRate(state, field.time))
+      const aim = new THREE.Vector3().subVectors(enemy.aimPoint, origin)
+      const flat = Math.hypot(aim.x, aim.z)
+      const missile = weapon.weaponClass === 'missile' && !weapon.arc
+      let speed = weapon.projectileSpeed * (missile ? MISSILE_LAUNCH_FRACTION : 1)
+      if (weapon.arc) {
+        aim.set(aim.x / flat, Math.tan(LOB_ANGLE), aim.z / flat).normalize()
+        speed = lobSpeed(flat, enemy.aimPoint.y - origin.y, GRAVITY * gravityScale(weapon))
+      } else {
+        // Alzo per la caduta: i nemici conoscono le loro armi, ma non il vento.
+        const elevation = solveLaunchElevation(flat, aim.y, weapon.projectileSpeed, GRAVITY * gravityScale(weapon))
+        aim.set(aim.x / flat, Math.tan(elevation), aim.z / flat).normalize()
+      }
+      const muzzle = origin.clone().addScaledVector(aim, weapon.barrelLength * rig.scale + 0.6)
       shotBus.emit(muzzleName(enemyBay(enemy.id), state.mount))
-      fireBus.emit({
-        bayId: 1,
-        origin: origin.toArray() as [number, number, number],
-        velocity: direction.multiplyScalar(weapon.projectileSpeed * (weapon.weaponClass === 'missile' ? MISSILE_LAUNCH_FRACTION : 1)).toArray() as [number, number, number],
-        target: weapon.weaponClass === 'missile' ? (enemy.aimPoint.toArray() as [number, number, number]) : undefined,
-        gravityScale: gravityScale(weapon),
-        damage: weapon.damage * DIFFICULTIES[useFieldStore.getState().difficulty].damage,
-        momentum: shotMomentum(weapon),
-        color: weapon.tracerColor,
-        size: weapon.weaponClass === 'missile' ? 1.8 : 0.55,
-        kind: weapon.weaponClass,
-        owner: 'enemy',
-        blast: weapon.blastRadius
-      })
+      const sigma = dispersion(weapon) * 1.5
+      for (let k = 0; k < count * (weapon.pellets ?? 1); k += 1) {
+        const direction = aim.clone()
+        direction.x += (Math.random() - 0.5) * 2 * sigma
+        direction.y += (Math.random() - 0.5) * 2 * sigma
+        direction.z += (Math.random() - 0.5) * 2 * sigma
+        direction.normalize()
+        fireBus.emit({
+          bayId: 1,
+          origin: muzzle.toArray() as [number, number, number],
+          velocity: direction.multiplyScalar(speed).toArray() as [number, number, number],
+          target: missile ? (enemy.aimPoint.toArray() as [number, number, number]) : undefined,
+          gravityScale: gravityScale(weapon),
+          damage: weapon.damage * DIFFICULTIES[useFieldStore.getState().difficulty].damage,
+          momentum: shotMomentum(weapon),
+          color: weapon.tracerColor,
+          size: missile || weapon.arc ? 1.8 : weapon.pellets ? 0.35 : 0.55,
+          kind: weapon.arc ? 'ballistic' : weapon.weaponClass,
+          owner: 'enemy',
+          blast: weapon.blastRadius,
+          homingPlayer: weapon.homing,
+          falloff: weapon.falloff,
+          longRange: weapon.longRange,
+          shieldBonus: weapon.shieldBonus,
+          life: weapon.arc ? 14 : undefined
+        })
+      }
     }
   })
 

@@ -220,22 +220,7 @@ function Cockpit({ rig, style, materials }: { rig: MechRig; style: ChassisStyle;
       {style === 'colossus' && <CageDome {...size} materials={materials} />}
       {style === 'warden' && <VisorTurret {...size} materials={materials} />}
       {style === 'citadel' && <CommandBridge {...size} materials={materials} />}
-      {/* Fari di lavoro sotto la cabina e il quadro del portello, che a volte scarica. */}
-      {[-1, 1].map((side) => (
-        <group key={`faro${side}`} position={[side * (span / 2 + 0.08), -rise * 0.12, length * 0.22]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.dark} castShadow={false}>
-            <cylinderGeometry args={[0.085, 0.06, 0.12, 14]} />
-          </mesh>
-          <Beacon lamp position={[0, 0, 0.062]} color="#fff2d8" size={0.066} material={materials.beacon} />
-        </group>
-      ))}
       <SparkAnchor position={[span * 0.4, rise * 0.1, -length * 0.2]} />
-      {/* Anelli d'ormeggio per le gru, ai lati. */}
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * (span / 2 + 0.1), 0.12, 0]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel}>
-          <torusGeometry args={[0.16, 0.018, 6, 12, Math.PI]} />
-        </mesh>
-      ))}
     </group>
   )
 }
@@ -308,12 +293,6 @@ function FighterCanopy({ span, length, rise, materials }: CockpitShape) {
       </mesh>
       <mesh position={[0, 0.06, -length * 0.05]} rotation={[0, Math.PI / 2, 0]} scale={[length * 0.72, rise * 0.92, 1]} material={materials.dark}>
         <torusGeometry args={[1, 0.028 / Math.max(0.3, length * 0.72), 6, 24, Math.PI]} />
-      </mesh>
-      {/* Muso a cuneo davanti al tettuccio: due piastre piegate, non un becco. */}
-      <Prism axis="z" bottom={[span * 0.8, rise * 0.5]} top={[span * 0.34, rise * 0.14]} topShift={[0, rise * 0.1]} height={length * 0.62} position={[0, -0.02, length * 0.9]} material={materials.primary} />
-      <Prism axis="z" bottom={[span * 0.5, 0.08]} top={[span * 0.24, 0.05]} topShift={[0, rise * 0.06]} height={length * 0.46} position={[0, rise * 0.24, length * 0.82]} material={materials.secondary} />
-      <mesh position={[0, 0.04, length * 1.32]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel}>
-        <cylinderGeometry args={[0.012, 0.012, length * 0.24, 6]} />
       </mesh>
     </group>
   )

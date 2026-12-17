@@ -156,8 +156,10 @@ Consuma decine di kW, non MW: sul bilancio energetico pesa poco, sulla distinta 
 | --- | --- |
 | Clic sulla scena | Prende il mouse (`Esc` lo rilascia) |
 | Mouse | Sguardo e mira: le armi ruotano verso il punto mirato, entro i limiti delle torrette e delle braccia, e scafo e gambe si girano verso dove guardi |
-| `W` / `S` | Avanti e indietro (indietro più piano) |
+| `W` / `S` | Avanti e indietro a velocità costante (indietro più piano): al rilascio il mech si ferma |
 | `A` / `D` | Virata |
+| `Spazio` | Salto, circa un terzo dell'altezza del mech; un poco di carburante, uno ogni 1,6 secondi |
+| `E` o clic destro | Aggancia l'ostile più vicino al centro del mirino (entro 12° e 35 km), o rilascia l'aggancio: le armi lo seguono con l'anticipo anche se guardi altrove, il telemetro legge la distanza vera |
 | Clic sinistro | Fuoco con l'arma selezionata |
 | `1`–`4`, `0` | Seleziona un'arma, `0` tutte |
 | `F` (tenuto) | Fuoco con tutte le armi |
@@ -205,10 +207,10 @@ In missione va il 25% più veloce degli altri mech e vira il 30% più piano.
 
 ## 6. Camera
 
-- **Panoramica**: dal corridoio, tutte e sei le baie.
+- **Panoramica**: da un punto fisso nel corridoio. Trascinando ti giri e vedi tutti e sei i mech; la camera non si sposta e non zooma.
 - **Vista baia**: di tre quarti e ravvicinata, dal lato libero dai pannelli. Per il Titan è più distante.
 - **Regia di collaudo**: entra da sola quando parte un test.
-- **Comandi manuali**: trascina per girare attorno al mech, rotella per avvicinarti. La camera non esce dai mech: da 6,5 a 14 m per una baia, da 12 a 24 per il Titan, che si guarda solo dal davanti. Con una baia aperta i mech che le starebbero davanti non si vedono.
+- **Comandi manuali**: in una baia trascina per girare attorno al mech, a distanza fissa; il Titan si guarda solo dal davanti. Niente zoom. Con una baia aperta i mech che le starebbero davanti non si vedono.
 
 ## 7. Qualità grafica
 
@@ -274,7 +276,7 @@ Cambiare livrea nella scheda *Build* è un lavoro d'officina: il costo e le ore 
 
 **Opzioni** (tasto `P` o pulsante nella striscia in basso) ha due schede. In missione mette in pausa e mostra solo la seconda.
 
-- **Partite**: salva la partita in corso con un nome, la ricarica, la esporta in un file o ne importa uno. Sono file nella cartella dati dell'app (`partite`). A ogni avvio, e prima di caricare, importare o ricominciare, l'app tiene una copia automatica; restano le ultime cinque.
+- **Partite**: salva la partita in corso con un nome, la ricarica, la esporta in un file o ne importa uno. Sono file nella cartella dati dell'app (`partite`). A ogni avvio, e prima di caricare, importare o ricominciare, l'app tiene una copia automatica; restano le ultime cinque. In più la partita in corso si riscrive nel file *Ultima sessione* ogni due minuti, quando chiudi il gioco e prima di installare un aggiornamento. Se all'avvio la memoria interna dell'app è vuota, la partita riparte da sola dal file più recente.
 - **Audio e comandi**: volume, sensibilità dello sguardo, tasti di missione. Un tasto già usato da un'altra azione si scambia con il suo.
 - **Gamepad**: levetta sinistra marcia e virata, destra sguardo, grilletto destro fuoco, sinistro tutte le armi, dorsali cambio arma, A ripara, B sgancia, Y vista, Start opzioni.
 

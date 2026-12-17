@@ -28,7 +28,7 @@ const MOUNT_LABEL: Record<MountId, string> = {
   rightHand: 'Braccio destro'
 }
 const MOUNTS: MountId[] = ['leftShoulder', 'rightShoulder', 'leftHand', 'rightHand']
-const WEAPON_CLASS: Record<string, string> = { ballistic: 'balistica', missile: 'missili', energy: 'energia', melee: 'mischia' }
+const WEAPON_CLASS: Record<string, string> = { ballistic: 'balistica', missile: 'missili', energy: 'energia', melee: 'mischia', shield: 'scudo' }
 const LEG_TYPE: Record<string, string> = { biped: 'bipede', quad: 'quadrupede', tracks: 'cingoli' }
 const HEAD: Record<string, string> = { visor: 'visore a fessura', sensor: 'sensore ottico singolo', command: 'plancia di comando' }
 /** Una squadra di officina: otto tecnici su due turni da otto ore. */

@@ -35,10 +35,12 @@ interface PhysicsMechaProps {
 
 /** Velocità massima di marcia per tipo di gambe, m/s. */
 const MAX_SPEED = { biped: 8, quad: 5, tracks: 6 } as const
-/** Velocità massima di rotazione dello scafo, rad/s. */
-const MAX_TURN = { biped: 1.05, quad: 0.7, tracks: 0.8 } as const
-/** Quanto la virata insegue lo sguardo: a 0,6 rad di scarto il mech gira alla massima velocità. */
-const LOOK_FOLLOW = 1.7
+/** Velocità massima di rotazione dello scafo, rad/s: il busto va dove guarda il pilota quasi subito. */
+const MAX_TURN = { biped: 3, quad: 2.2, tracks: 2.4 } as const
+/** Quanto la virata insegue lo sguardo: a 0,2 rad di scarto il mech gira alla massima velocità. */
+const LOOK_FOLLOW = 5
+/** Quota del serbatoio bruciata da un salto. */
+const JUMP_FUEL = 0.004
 const PLAYER_HULL = { kind: 'player', part: 'hull' } as const
 
 /**
@@ -116,6 +118,8 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
 
   useBeforePhysicsStep(() => {
     if (!mission) return
+    // In missione la marcia è diretta: velocità costante finché si tiene premuto, ferma al rilascio.
+    suspension.direct = true
     // Il peso vero: colpi sparati, carburante bruciato, armi sganciate. A passi di 20 kg, che il telaio non avverte.
     const cargo = field.player.ammoMass + field.player.cargoMass
     if (Math.abs(cargo - weighed.current.cargo) > 20) {
@@ -140,6 +144,15 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
     const following = field.input.turn === 0 && field.time >= field.look.holdUntil
     const steer = field.input.turn !== 0 ? field.input.turn : following ? THREE.MathUtils.clamp(field.look.yaw * LOOK_FOLLOW, -1, 1) : 0
     suspension.drive.turn = (live && powered ? steer : 0) * MAX_TURN[legType] * (rig.scale > 1 ? 0.7 : 1) * (0.5 + 0.5 * effects.speed)
+    // Salto: una richiesta per pressione, che il risolutore esegue solo con i piedi a terra.
+    if (field.input.jump) {
+      field.input.jump = false
+      if (live && powered && !suspension.airborne && field.time >= suspension.jumpReady) {
+        suspension.jump = true
+        field.player.fuel = Math.max(0, field.player.fuel - JUMP_FUEL)
+        shakeBus.emit(0.35)
+      }
+    }
   })
   useAfterPhysicsStep(() => {
     const body = hull.current
@@ -153,6 +166,12 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
       field.player.speed = Math.hypot(v.x, v.z)
       field.player.fallen = suspension.fallen
       field.player.stalled = suspension.stalled
+      // Atterraggio: il colpo sui piedi si sente in cabina e fa tremare il terreno.
+      if (suspension.landed > 0) {
+        shakeBus.emit(Math.min(1, 0.3 + suspension.landed * 0.08))
+        fallBus.emit({ position: [t.x, t.y, t.z], tons: (massSummary.mass / 1000) * Math.min(1, suspension.landed / 8) })
+        suspension.landed = 0
+      }
     }
     if (!body || body.translation().y > OUT_OF_WORLD_Y) return
     body.setTranslation({ x: hullPosition[0], y: hullPosition[1] + 1, z: hullPosition[2] }, true)

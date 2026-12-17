@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { getBayLayout } from '@/data/bays'
 import { DEFAULT_LOADOUTS, isStalledRevenant } from '@/data/defaultBays'
 import { MECH_CATALOG, offerPrice } from '@/data/mechCatalog'
-import { RETIRED_LEGS, getMountAvailability, getPart, normalizeLoadout } from '@/data/partsCatalog'
+import { RETIRED_PARTS, getMountAvailability, getPart, normalizeLoadout } from '@/data/partsCatalog'
 import {
   BLACKLIST_DAYS,
   DAY,
@@ -712,14 +712,14 @@ export const useCompanyStore = create<CompanyState>()(
         const saved = (persisted ?? {}) as Partial<CompanyState>
         const stock: Record<string, number> = {}
         for (const [id, count] of Object.entries(saved.stock ?? {})) {
-          const next = RETIRED_LEGS[id] ?? id
+          const next = RETIRED_PARTS[id] ?? id
           stock[next] = (stock[next] ?? 0) + count
         }
         const wear: CompanyState['wear'] = {}
         for (const [id, entry] of Object.entries(saved.wear ?? {})) {
           if (entry) wear[Number(id) as BayId] = { ...entry, loadout: normalizeLoadout(entry.loadout) }
         }
-        const jobs = (saved.jobs ?? []).map((job) => (job.partId && RETIRED_LEGS[job.partId] ? { ...job, partId: RETIRED_LEGS[job.partId] } : job))
+        const jobs = (saved.jobs ?? []).map((job) => (job.partId && RETIRED_PARTS[job.partId] ? { ...job, partId: RETIRED_PARTS[job.partId] } : job))
         return { ...current, ...saved, stock, wear, jobs }
       },
       partialize: (state) => {

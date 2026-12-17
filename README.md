@@ -58,7 +58,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Mech e armi separati**: il mecha è la macchina, le armi un catalogo a parte che si monta su interfacce d'attacco standard (flangia bullonata, innesto rapido, connettore, tubi idraulici), sempre visibili anche vuote. Un mecha senza nessuna arma mostra davanti allo scafo un segnale olografico rosso di divieto.
 - **Dettaglio meccanico**: portelli d'ispezione, file di rivetti, fasci idraulici, tubi lungo le gambe; sulle armi freni di bocca, alette di raffreddamento, tamburi e nastri di munizioni, telemetri, culatte e adattatori d'attacco.
 - **Stazione Mech Simulator** attorno al capannone: il portone del Titan è aperto sul piazzale, con le piattaforme d'atterraggio e le navette da sbarco, la torre di controllo con il radar, due hangar gemelli con i pannelli solari, i portali di montaggio, l'arena di prova, la centrale a fusione con le torri di raffreddamento, la monorotaia sopraelevata, il muro di cinta e le montagne.
-- **Capannone di 3,2 × 4 km, alto 850 m**: capriate, condotte, carroponte sopra il Titan, torri ombelicali accanto alle baie, edifici con le finestre accese e container impilati lungo le pareti.
+- **Capannone di 3,2 × 4 km, alto 850 m**: capriate, condotte, carroponte sopra il Titan, torri ombelicali accanto alle baie e container impilati lungo le pareti.
 - **Sei sagome diverse**: scafi a scatola smussata, a goccia, a cupola, a tamburo e a cittadella, gambe carenate in modo diverso per modulo, lamiere curve dove serve.
 - **Materiali consumati**: sui mecha vernice con sporco che cola, graffi, giunti fra le lamiere e rivetti; acciaio nudo per perni e steli dei pistoni. Pavimento in cemento con macchie d'olio, segni di pneumatici e crepe; oggetti dell'officina sporchi sui bordi e alla base.
 - Luce delle lampade a campana, una pozza per baia, ombre morbide e riflessi sul metallo. Tone mapping AgX, colori spenti come in fotografia. Niente bagliori, niente post-processing.
@@ -205,8 +205,10 @@ npm start
 
 | Comando | Azione |
 | --- | --- |
-| `W` / `S` | Avanti e indietro |
+| `W` / `S` | Avanti e indietro a velocità costante |
 | `A` / `D` | Virata |
+| `Spazio` | Salto |
+| `E` o clic destro | Aggancia l'ostile nel mirino |
 | Mouse | Sguardo e mira, dopo un clic sulla scena (`Esc` rilascia il puntatore); il mech si gira verso dove guardi |
 | Clic sinistro | Fuoco con l'arma selezionata |
 | `1`–`4`, `0` | Seleziona un'arma, `0` tutte |
@@ -216,7 +218,7 @@ npm start
 | `X` | Sgancia l'arma selezionata |
 | `R` (tenuto) | Riparazione in campo, da fermi |
 
-**Camera in hangar:** trascina per girare attorno al mech, rotella per avvicinarti. Inquadra solo i mech: tutti in panoramica, quello scelto in una baia.
+**Camera in hangar:** in panoramica sta ferma davanti alla fila e trascinando ti giri per vedere tutti e sei i mech; in una baia giri attorno al mech scelto. Niente zoom.
 
 ---
 

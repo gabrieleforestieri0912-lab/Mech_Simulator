@@ -29,7 +29,63 @@ const SPIN_SPEED = 26
  * rinculo animato e vampa di volata. L'asse +Z è la linea di tiro: il nodo
  * `muzzle-*` in fondo alla canna definisce origine e direzione reali del colpo.
  */
-export function WeaponModel({ weapon, palette, muzzleName }: WeaponModelProps) {
+export function WeaponModel(props: WeaponModelProps) {
+  return props.weapon.visual === 'shield' ? <ShieldModel {...props} /> : <GunModel {...props} />
+}
+
+/**
+ * Scudo: una lastra corazzata a tre pannelli inclinati, tenuta da un telaio con due
+ * bracci, davanti all'attacco. Rinforzi, bulloni e una fascia di pericolo sul bordo.
+ */
+function ShieldModel({ weapon, palette }: WeaponModelProps) {
+  const materials = useMechaMaterials(palette)
+  const marking = getStencilTexture(weapon.name.slice(0, 8), palette.accent)
+  return (
+    <group name={`weapon-${weapon.id}`}>
+      <Segment>
+        {/* Telaio d'attacco e due bracci che portano la lastra avanti */}
+        <RoundedBox args={[0.3, 0.3, 0.5]} radius={0.04} smoothness={2} position={[0, 0, 0.05]} material={materials.dark} castShadow />
+        {[-1, 1].map((side) => (
+          <mesh key={side} position={[side * 0.22, 0, 0.42]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel} castShadow>
+            <cylinderGeometry args={[0.05, 0.05, 0.7, 8]} />
+          </mesh>
+        ))}
+        {/* Lastra: centrale dritta, laterali piegate all'indietro */}
+        <mesh position={[0, 0.1, 0.82]} material={materials.primary} castShadow receiveShadow>
+          <boxGeometry args={[0.8, 1.7, 0.1]} />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <mesh key={side} position={[side * 0.6, 0.1, 0.74]} rotation={[0, side * 0.42, 0]} material={materials.primary} castShadow receiveShadow>
+            <boxGeometry args={[0.44, 1.6, 0.09]} />
+          </mesh>
+        ))}
+        {/* Rinforzi orizzontali e bordo scuro */}
+        {[-0.55, 0.1, 0.75].map((y) => (
+          <mesh key={y} position={[0, y, 0.885]} material={materials.secondary} castShadow={false}>
+            <boxGeometry args={[0.84, 0.09, 0.04]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.98, 0.82]} material={materials.dark} castShadow={false}>
+          <boxGeometry args={[0.86, 0.06, 0.13]} />
+        </mesh>
+        <mesh position={[0, -0.78, 0.82]} material={materials.accent} castShadow={false}>
+          <boxGeometry args={[0.86, 0.1, 0.12]} />
+        </mesh>
+        {[-1, 1].flatMap((x) => [-0.55, 0.75].map((y) => <Bolt key={`${x}${y}`} position={[x * 0.32, y, 0.91]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel} scale={0.035} />))}
+        {/* Feritoia di osservazione e sigla */}
+        <mesh position={[0, 0.45, 0.875]} material={materials.dark} castShadow={false}>
+          <boxGeometry args={[0.34, 0.05, 0.03]} />
+        </mesh>
+        <mesh position={[0, -0.2, 0.876]} castShadow={false}>
+          <planeGeometry args={[0.5, 0.13]} />
+          <meshLambertMaterial map={marking} transparent depthWrite={false} />
+        </mesh>
+      </Segment>
+    </group>
+  )
+}
+
+function GunModel({ weapon, palette, muzzleName }: WeaponModelProps) {
   const materials = useMechaMaterials(palette)
   const flashRef = useRef<THREE.Sprite>(null)
   const recoilRef = useRef<THREE.Group>(null)

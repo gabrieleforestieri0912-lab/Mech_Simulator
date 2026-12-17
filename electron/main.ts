@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { flushSaves } from './flush'
 import { startUpdates } from './updates'
 
 const isDev = !app.isPackaged
@@ -67,6 +68,15 @@ function createWindow(): void {
 
   win.once('ready-to-show', () => {
     win.show()
+  })
+
+  // Prima di chiudere, la partita va su file: una volta sola, poi la finestra si chiude davvero.
+  let flushed = false
+  win.on('close', (event) => {
+    if (flushed || win.webContents.isCrashed()) return
+    event.preventDefault()
+    flushed = true
+    void flushSaves().finally(() => win.close())
   })
 
   // Keep external links outside of the app shell.

@@ -37,7 +37,7 @@ import { PhysicsStage } from './TestRange'
 const BACKGROUND = '#1b1e21'
 /** Cielo coperto sopra la città: si vede solo dove il cielo a cupola non arriva. */
 const SKY = '#aeb1ad'
-const SCENE_CAMERA = { position: [0, 7.6, 41.5] as [number, number, number], fov: 32, near: 0.5, far: 260 }
+const SCENE_CAMERA = { position: [0, 6, 28] as [number, number, number], fov: 32, near: 0.5, far: 260 }
 const GL_OPTIONS = { antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' as const }
 
 export function HangarScene() {

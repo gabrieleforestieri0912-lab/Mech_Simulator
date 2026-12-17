@@ -216,6 +216,8 @@ export function FieldDirector() {
           // Un'arma sganciata o fusa non si ricarica.
           if (state.ejected || state.melted) continue
           if (Number.isFinite(state.capacity)) state.ammo = Math.max(state.ammo, Math.round(state.capacity * load))
+          // Il deposito rimette in sesto anche lo scudo.
+          if (state.shieldMax > 0 && !state.ejected) state.shield = state.shieldMax
           state.nextShot = 0
         }
         player.ammoMass = ammoMassOf(player.weapons)

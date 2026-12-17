@@ -37,19 +37,40 @@ export function cycleMomentum(weapon: WeaponPart): number {
   return shotMomentum(weapon) * burstCount(weapon)
 }
 
-/** I proiettili inerti cadono; fasci di energia e missili a spinta no. */
+/** Gravità dei razzi d'artiglieria, in multipli di quella del mondo: una parabola che dura secondi, non minuti. */
+export const LOB_GRAVITY = 3
+/** Alzo fisso dei razzi d'artiglieria, radianti: salgono ripidi e ricadono dall'alto. */
+export const LOB_ANGLE = 0.95
+
+/** I proiettili inerti cadono, i razzi d'artiglieria più in fretta; fasci di energia e missili a spinta no. */
 export function gravityScale(weapon: WeaponPart): number {
+  if (weapon.arc) return LOB_GRAVITY
   return weapon.weaponClass === 'ballistic' ? 1 : 0
+}
+
+/**
+ * Velocità di lancio con l'alzo `angle` per ricadere a `distance` in orizzontale e
+ * `deltaY` in verticale. Se il punto è irraggiungibile a quell'alzo, la gittata massima.
+ */
+export function lobSpeed(distance: number, deltaY: number, gravity: number, angle = LOB_ANGLE): number {
+  const cos = Math.cos(angle)
+  const rise = distance * Math.tan(angle) - deltaY
+  if (rise <= 0.1) return Math.sqrt(gravity * Math.max(1, distance))
+  return Math.sqrt((gravity * distance * distance) / (2 * cos * cos * rise))
 }
 
 /** Dispersione angolare (1σ), radianti. */
 export function dispersion(weapon: WeaponPart): number {
+  if (weapon.pellets) return 0.045
+  if (weapon.arc) return 0.008
   switch (weapon.weaponClass) {
     case 'missile':
-      return 0.02
+      return weapon.salvo ? 0.035 : 0.02
     case 'energy':
       return 0.003
     default:
+      // Le mitragliatrici a lunga gittata raccolgono i colpi meglio di quelle a corta.
+      if (weapon.range >= 400) return weapon.rateOfFire >= 4 ? 0.006 : 0.0015
       return weapon.rateOfFire >= 4 ? 0.012 : 0.005
   }
 }

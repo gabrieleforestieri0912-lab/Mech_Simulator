@@ -52,6 +52,22 @@ const YAW_ACCEL_LIMIT = 1.6
 const BROWNOUT_SLOT = 0.3
 /** Profondità del calo, in multipli della quota di potenza mancante. */
 const BROWNOUT_DEPTH = 1.5
+/**
+ * Guida diretta (in missione): la velocità comandata si raggiunge in pochi passi e si
+ * perde appena si rilascia il comando. Quota dello scarto recuperata a ogni passo.
+ */
+const DIRECT_GRIP = 0.5
+/** Velocità verticale del salto per un mech standard, m/s: circa un terzo della sua altezza. */
+const JUMP_SPEED = 5.6
+/** Secondi fra un salto e il successivo. */
+const JUMP_COOLDOWN = 1.6
+/** All'atterraggio gli attuatori assorbono la caduta fino a questa velocità, m/s. */
+const LANDING_SPEED = 1.2
+/** In aria lo scafo resta dritto: quota del rollio e del beccheggio smorzata a ogni passo. */
+const AIR_LEVELLING = 0.12
+/** Velocità persa per ogni unità di sovraccarico oltre la targa delle gambe, e il minimo che resta. */
+const OVERLOAD_SPEED_LOSS = 0.9
+const OVERLOAD_SPEED_FLOOR = 0.35
 
 /**
  * Comando di marcia: velocità e rotazione che i piedi cercano di imprimere al
@@ -82,6 +98,16 @@ export interface SuspensionSolver {
   gait: Gait
   /** Il mecha è a terra: gambe e braccia non spingono più. */
   fallen: boolean
+  /** Guida diretta: velocità e virata comandate si impongono allo scafo, senza rampe. */
+  direct: boolean
+  /** Richiesta di salto: la si consuma al passo dopo, se i piedi toccano terra. */
+  jump: boolean
+  /** Nessun piede tocca terra. */
+  airborne: boolean
+  /** Prossimo istante in cui si può saltare. */
+  jumpReady: number
+  /** Velocità di discesa all'ultimo atterraggio, m/s; chi la legge la azzera. */
+  landed: number
   /** Trim d'assetto di ogni pad, metri. */
   trim: Float32Array
   compression: Float32Array
@@ -141,6 +167,11 @@ export function createSuspensionSolver(rig: MechRig, ray: Ray, comHeight: number
     time: 0,
     gait: createGait(rig.legs.length),
     fallen: false,
+    direct: false,
+    jump: false,
+    airborne: false,
+    jumpReady: 0,
+    landed: 0,
     trim: new Float32Array(padCount),
     compression: new Float32Array(padCount),
     normal: new Float32Array(padCount),
@@ -165,7 +196,7 @@ export function createSuspensionSolver(rig: MechRig, ray: Ray, comHeight: number
 function brownout(authority: number, time: number): number {
   if (authority >= 1) return 1
   const noise = Math.abs(Math.sin(Math.floor(time / BROWNOUT_SLOT) * 127.1) * 43758.5453) % 1
-  return noise > 0.6 ? Math.max(0, 1 - BROWNOUT_DEPTH * (1 - authority)) : 1
+  return noise > 0.6 ? Math.max(0.2, 1 - BROWNOUT_DEPTH * (1 - authority)) : 1
 }
 
 /**
@@ -238,14 +269,17 @@ export function stepSuspension(
   const angular = hull.angvel()
   s.angular.set(angular.x, angular.y, angular.z)
 
-  const authority = s.fallen ? 0 : spec.authority * brownout(spec.authority, s.time)
+  // I cali di potenza tolgono spinta ai passi, non sostegno: un mech sottoalimentato arranca ma non crolla.
+  const authority = s.fallen ? 0 : spec.authority
+  const thrust = s.fallen ? 0 : brownout(spec.authority, s.time)
   const { gain, damping, trimRate, trimLimit } = s.levelling
 
   /* ---- Passo: la gamba in volo non regge peso, il carico passa alle altre ---- */
   // Con gli attuatori vicini al limite il controllo di marcia ammorbidisce tutto: la spinta
   // che manca per raddrizzare lo scafo non la può dare nessuno.
   // Senza margine il controllo non muove il mech: meglio fermo che a terra.
-  const margin = Math.max(0, Math.min(1, (s.headroom - 0.08) / 0.2))
+  // In guida diretta gli attuatori lavorano oltre la targa (vedi `computeSuspension`): niente stallo.
+  const margin = s.direct ? 1 : Math.max(0, Math.min(1, (s.headroom - 0.08) / 0.2))
   s.stalled = margin < 0.05 && (Math.abs(s.drive.speed) > 0.05 || Math.abs(s.drive.turn) > 0.02)
   const legType = rig.legType ?? 'biped'
   const launch = s.drive.speed > 0 ? LAUNCH_FACTOR : 1
@@ -254,16 +288,24 @@ export function stepSuspension(
   const brake = Math.min(DRIVE_ACCEL[legType] * BRAKE_FACTOR, s.tipLimit.longitudinal) * Math.max(0.3, margin) * dt
   const turnAccel = TURN_ACCEL * margin * dt
   // Con le gambe sottoalimentate i cali di potenza arrivano a ogni passo: si marcia piano.
-  const wantSpeed = s.fallen ? 0 : s.drive.speed * (spec.authority < 0.999 ? UNDERPOWERED_SPEED : 1)
+  // Sovraccarico: le gambe reggono, ma il passo si accorcia con il peso in più.
+  const burden = Math.max(OVERLOAD_SPEED_FLOOR, 1 - Math.max(0, spec.load - 1) * OVERLOAD_SPEED_LOSS)
+  const wantSpeed = s.fallen ? 0 : s.drive.speed * burden * (spec.authority < 0.999 ? UNDERPOWERED_SPEED : 1)
   const lateral = Math.min(LATERAL_ACCEL[legType], s.tipLimit.lateral) * margin
   // La curva si misura sulla velocità vera dello scafo: in frenata resta più alta del comando.
   const groundSpeed = Math.max(Math.abs(s.command.speed), Math.hypot(s.linear.x, s.linear.z))
   const turnCap = lateral / Math.max(0.5, groundSpeed)
-  const wantTurn = s.fallen ? 0 : Math.max(-turnCap, Math.min(turnCap, s.drive.turn))
-  const slowing = Math.abs(wantSpeed) < Math.abs(s.command.speed) || Math.sign(wantSpeed) !== Math.sign(s.command.speed)
-  const step = slowing ? brake : accel
-  s.command.speed += Math.max(-step, Math.min(step, wantSpeed - s.command.speed))
-  s.command.turn += Math.max(-turnAccel, Math.min(turnAccel, wantTurn - s.command.turn))
+  const wantTurn = s.fallen ? 0 : s.direct ? s.drive.turn : Math.max(-turnCap, Math.min(turnCap, s.drive.turn))
+  if (s.direct) {
+    // Niente rampe: la velocità è quella comandata, o zero.
+    s.command.speed = wantSpeed
+    s.command.turn = wantTurn
+  } else {
+    const slowing = Math.abs(wantSpeed) < Math.abs(s.command.speed) || Math.sign(wantSpeed) !== Math.sign(s.command.speed)
+    const step = slowing ? brake : accel
+    s.command.speed += Math.max(-step, Math.min(step, wantSpeed - s.command.speed))
+    s.command.turn += Math.max(-turnAccel, Math.min(turnAccel, wantTurn - s.command.turn))
+  }
   const driving = !s.fallen && (Math.abs(s.command.speed) > 0.05 || Math.abs(s.command.turn) > 0.02)
   const walking = (engineOn || driving) && !s.fallen && rig.legType !== 'tracks'
   s.forward.set(0, 0, 1).applyQuaternion(s.rotation)
@@ -312,6 +354,43 @@ export function stepSuspension(
     if (s.normal[i] > 0) grounded += 1
   }
 
+  /* --------------------------- Salto e atterraggio --------------------------- */
+  const wasAirborne = s.airborne
+  s.airborne = grounded === 0 && !s.fallen
+  if (wasAirborne && !s.airborne && s.linear.y < -LANDING_SPEED) {
+    // Gli attuatori incassano la caduta: il resto della velocità diventa un colpo sui piedi.
+    s.landed = -s.linear.y
+    s.linear.y = -LANDING_SPEED
+    hull.setLinvel({ x: s.linear.x, y: s.linear.y, z: s.linear.z }, true)
+  }
+  if (s.jump) {
+    s.jump = false
+    if (grounded > 0 && !s.fallen && s.time >= s.jumpReady) {
+      s.jumpReady = s.time + JUMP_COOLDOWN
+      s.linear.y = Math.max(0, s.linear.y) + JUMP_SPEED * Math.sqrt(rig.scale)
+      hull.setLinvel({ x: s.linear.x, y: s.linear.y, z: s.linear.z }, true)
+      s.airborne = true
+      for (let i = 0; i < rig.pads.length; i += 1) s.normal[i] = 0
+      grounded = 0
+    }
+  }
+  if (s.airborne) {
+    // In volo nessuno spinge: lo scafo si tiene dritto con i giroscopi.
+    s.angular.x *= 1 - AIR_LEVELLING
+    s.angular.z *= 1 - AIR_LEVELLING
+    hull.setAngvel({ x: s.angular.x, y: s.angular.y, z: s.angular.z }, true)
+  }
+
+  /* ------------------ Guida diretta: velocità imposta allo scafo ------------------ */
+  const imposed = s.direct && grounded > 0 && !s.fallen
+  if (imposed) {
+    s.linear.x += (s.forward.x * s.command.speed - s.linear.x) * DIRECT_GRIP
+    s.linear.z += (s.forward.z * s.command.speed - s.linear.z) * DIRECT_GRIP
+    s.angular.y += (s.command.turn - s.angular.y) * DIRECT_GRIP
+    hull.setLinvel({ x: s.linear.x, y: s.linear.y, z: s.linear.z }, true)
+    hull.setAngvel({ x: s.angular.x, y: s.angular.y, z: s.angular.z }, true)
+  }
+
   let peak = 0
   for (let i = 0; i < rig.pads.length; i += 1) peak = Math.max(peak, s.normal[i])
   const ceiling = spec.peakForce * Math.max(0.05, authority)
@@ -324,13 +403,15 @@ export function stepSuspension(
     const contact = s.contacts[i]
     const velocity = s.velocities[i]
     hull.addForceAtPoint({ x: 0, y: normal, z: 0 }, contact, true)
+    // Con la velocità imposta l'attrito dei piedi non ha niente da correggere.
+    if (imposed) continue
 
     // Attrito di Coulomb regolarizzato: frena lo strisciamento senza superare μ·N.
     // In marcia i piedi spingono: lo strisciamento si misura rispetto alla
     // velocità che il comando vuole per quel punto (avanzamento più rotazione).
     s.arm.subVectors(contact, s.com)
     if (driving && authority > 0) {
-      const k = authority
+      const k = authority * thrust
       s.target.copy(s.forward).multiplyScalar(s.command.speed * k)
       // La virata non passa dai piedi: un bipede su un piede solo, spinto di lato per girare,
       // si ribalta. La gira una coppia pura sullo scafo (sotto), e l'attrito lascia libera la
@@ -350,7 +431,7 @@ export function stepSuspension(
   /* ------------------------------- Virata ---------------------------------- */
   // Coppia attorno alla verticale che porta la velocità d'imbardata al comando. In marcia
   // tiene anche la rotta dritta; da fermo resta l'attrito dei piedi a fermare la rotazione.
-  if (driving && authority > 0 && grounded > 0) {
+  if (driving && authority > 0 && grounded > 0 && !imposed) {
     const inv = hull.effectiveWorldInvInertiaSqrt()
     const inertia = 1 / Math.max(1e-9, inv.m12 * inv.m12 + inv.m22 * inv.m22 + inv.m23 * inv.m23)
     const accelYaw = Math.max(-YAW_ACCEL_LIMIT, Math.min(YAW_ACCEL_LIMIT, (YAW_GAIN * (s.command.turn * authority - s.angular.y)) / dt))
