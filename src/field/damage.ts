@@ -1,0 +1,161 @@
+import { blastBus } from '@/lib/events'
+import { addFire } from './effects'
+import * as THREE from 'three'
+import type { MechRig } from '@/sim/rig'
+import type { MountId } from '@/types/mecha'
+import { EJECT_THRESHOLD, ZONE_LABEL, field, pushMessage, type EnemyState, type WeaponState, type Zone } from './fieldState'
+
+/* ============================================================================
+ * Danni per zona
+ * Un colpo che arriva su un mecha viene localizzato nel sistema del suo
+ * scafo: sotto il ventre sono le gambe, attorno al reattore il nucleo, la
+ * parte bassa posteriore è il serbatoio, vicino a un pilone è l'arma che ci
+ * sta sopra, il resto è struttura. Ogni zona ha la sua quota d'integrità e il
+ * suo effetto sul combattimento.
+ * ========================================================================== */
+
+/** Moltiplicatore del danno strutturale per zona colpita. */
+const ZONE_DAMAGE: Record<Zone, number> = { core: 1.35, tank: 1.1, legs: 0.8, arms: 0.7, structure: 1 }
+/** Aggettivi concordati con il nome della zona: danneggiata/o, distrutta/o. */
+const ZONE_STATE: Record<Zone, [string, string]> = {
+  core: ['danneggiato', 'distrutto'],
+  tank: ['danneggiato', 'squarciato'],
+  legs: ['danneggiate', 'distrutte'],
+  arms: ['danneggiate', 'distrutte'],
+  structure: ['danneggiata', 'distrutta']
+}
+
+/** Quota dell'integrità totale che ogni zona può assorbire prima di essere distrutta. */
+export const ZONE_SHARE: Record<Zone, number> = { core: 0.14, tank: 0.12, legs: 0.28, arms: 0.16, structure: 0.6 }
+/** Perdita del serbatoio perforato a zona distrutta, frazione d'integrità al secondo. */
+export const MAX_LEAK = 0.0045
+
+export interface HitLocation {
+  zone: Zone
+  mount: MountId | null
+}
+
+const DORSAL: MountId[] = ['leftShoulder', 'rightShoulder']
+
+/** Zona di un punto espresso nel sistema dello scafo, in metri. */
+export function locateHullHit(local: THREE.Vector3, rig: MechRig): HitLocation {
+  const { hull } = rig
+  if (local.y < hull.bottomY - 0.15) return { zone: 'legs', mount: null }
+  for (const mount of DORSAL) {
+    const at = rig.mounts[mount]
+    if (!at.available) continue
+    const [x, y, z] = at.position
+    if (Math.hypot(local.x - x, local.y - y, local.z - z) < 1.1 * rig.scale) return { zone: 'structure', mount }
+  }
+  const [rx, ry, rz] = rig.reactor
+  if (Math.hypot(local.x - rx, local.y - ry, local.z - rz) < 0.95 * rig.scale) return { zone: 'core', mount: null }
+  if (local.z < -hull.depth * 0.15 && local.y < hull.centerY) return { zone: 'tank', mount: null }
+  return { zone: 'structure', mount: null }
+}
+
+/** Effetti dei danni sul mecha del pilota, letti da marcia e fuoco. */
+export function playerEffects(): { speed: number; power: number; spread: number } {
+  const z = field.player.zones
+  return {
+    speed: (0.35 + 0.65 * z.legs) * (0.5 + 0.5 * z.core),
+    power: 0.4 + 0.6 * z.core,
+    spread: 2 - z.arms
+  }
+}
+
+function zoneDrop(zones: Record<Zone, number>, zone: Zone, damage: number, maxHp: number): number {
+  const before = zones[zone]
+  zones[zone] = Math.max(0, before - damage / (maxHp * ZONE_SHARE[zone]))
+  return before
+}
+
+/** Un colpo preso dall'arma stessa: perde salute e, a zero, si avvisa il pilota. */
+function damageWeapon(state: WeaponState, damage: number): void {
+  if (state.health <= 0) return
+  field.player.hitAt[state.mount] = field.time
+  field.player.lastHit = { at: field.time, label: state.weapon.name }
+  state.health = Math.max(0, state.health - damage / Math.max(200, state.weapon.armor * 2))
+  if (state.health <= 0) pushMessage(`${state.weapon.name} distrutta`, 'critical')
+}
+
+/** Danneggia il mecha del pilota. */
+export function damagePlayer(location: HitLocation, damage: number): void {
+  const player = field.player
+  if (player.hp <= 0) return
+  const effective = damage * ZONE_DAMAGE[location.zone]
+  player.hp = Math.max(0, player.hp - effective)
+  const before = zoneDrop(player.zones, location.zone, effective, player.maxHp)
+  const after = player.zones[location.zone]
+  player.hitAt[location.zone] = field.time
+  player.lastHit = { at: field.time, label: ZONE_LABEL[location.zone] }
+  if (location.zone === 'tank') player.leak = (1 - after) * MAX_LEAK
+  if (before > 0.5 && after <= 0.5) pushMessage(`${ZONE_LABEL[location.zone]} ${ZONE_STATE[location.zone][0]}`, 'warning')
+  if (before > 0 && after <= 0) pushMessage(`${ZONE_LABEL[location.zone]} ${ZONE_STATE[location.zone][1]}`, 'critical')
+  if (location.zone === 'tank' && before === 1) pushMessage('Serbatoio perforato: perdita in corso', 'critical')
+
+  if (location.mount) {
+    const state = player.weapons.find((entry) => entry.mount === location.mount)
+    if (state) damageWeapon(state, damage)
+  }
+  if (location.zone === 'arms') {
+    // Un colpo al braccio può prendere l'arma che regge.
+    for (const state of player.weapons) {
+      if ((state.mount === 'leftHand' || state.mount === 'rightHand') && Math.random() < 0.5) {
+        damageWeapon(state, damage)
+      }
+    }
+  }
+}
+
+/** Integrità del pilota, 0-1. */
+export function playerIntegrity(): number {
+  return field.player.maxHp > 0 ? field.player.hp / field.player.maxHp : 0
+}
+
+/** Danneggia un nemico. Restituisce true se è appena uscito di combattimento. */
+function damageEnemy(enemy: EnemyState, location: HitLocation, damage: number): boolean {
+  if (!enemy.alive) return false
+  const effective = damage * ZONE_DAMAGE[location.zone]
+  enemy.hp = Math.max(0, enemy.hp - effective)
+  zoneDrop(enemy.zones, location.zone, effective, enemy.maxHp)
+  enemy.spottedAt = field.time
+  if (enemy.hp / enemy.maxHp <= EJECT_THRESHOLD) {
+    enemy.alive = false
+    // Il relitto esplode e brucia a lungo.
+    const wreck = enemy.position.clone()
+    wreck.y = 1.5
+    blastBus.emit({ position: wreck.toArray() as [number, number, number], power: 1.1, rubble: false, sound: 'explosion' })
+    addFire(wreck, 60, 1.1)
+    return true
+  }
+  return false
+}
+
+/** Colpo del pilota su un ostile, con l'avviso quando lo mette fuori combattimento. */
+export function strikeEnemy(enemy: EnemyState, location: HitLocation, damage: number): void {
+  if (!damageEnemy(enemy, location, damage)) return
+  const left = field.enemies.filter((entry) => entry.alive).length
+  pushMessage(left > 0 ? `Nemico fuori combattimento, ne restano ${left}` : 'Tutti i nemici fuori combattimento')
+}
+
+/** Metri fra un punto del mondo e lo scafo o le gambe di un ostile; zero se lo tocca. */
+export function enemyGap(enemy: EnemyState, point: THREE.Vector3): number {
+  const rig = field.enemyRigs.get(enemy.id)
+  if (!rig) return Infinity
+  const flat = Math.max(0, Math.hypot(point.x - enemy.position.x, point.z - enemy.position.z) - rig.hull.width / 2)
+  const above = Math.max(0, point.y - (rig.hull.bottomY + rig.hull.height))
+  return Math.hypot(flat, above)
+}
+
+/**
+ * Onda d'urto di un colpo del pilota sugli ostili vicini, `direct` escluso: decresce come
+ * sugli edifici. Quelle degli ostili non toccano il pilota: il loro fuoco è tarato così.
+ */
+export function splashEnemies(point: THREE.Vector3, damage: number, radius: number, direct?: number): void {
+  for (const enemy of field.enemies) {
+    if (!enemy.alive || enemy.id === direct) continue
+    const gap = enemyGap(enemy, point)
+    const bottom = field.enemyRigs.get(enemy.id)?.hull.bottomY ?? 0
+    if (gap < radius) strikeEnemy(enemy, { zone: point.y < bottom ? 'legs' : 'structure', mount: null }, damage * (1 - (gap / radius) * 0.7))
+  }
+}

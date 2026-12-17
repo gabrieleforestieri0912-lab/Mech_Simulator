@@ -1,47 +1,56 @@
-import type { BayId, BayLayout, Vec3 } from '@/types/mecha'
+import type { BayId, BayLayout, MechClass, Vec3 } from '@/types/mecha'
 
 /**
- * Geometria dell'hangar: 5 baie disposte ad arco, tutte rivolte verso il
- * corridoio centrale. Le telecamere e i target usano questa stessa sorgente
- * di verità, quindi niente riferimenti hard-coded sparsi nel renderer.
+ * Geometria dell'hangar: cinque baie standard a ferro di cavallo, con le due
+ * esterne arretrate ai fianchi del Titan, che sta al centro dietro la fila.
+ * Camere, bersagli e collider leggono tutti da qui.
  */
 export const BAY_LAYOUTS: BayLayout[] = [
-  { id: 1, name: 'BAY 01', sector: 'A-01', position: [-20, 0, -2], yaw: 0.38 },
-  { id: 2, name: 'BAY 02', sector: 'A-02', position: [-10, 0, 1], yaw: 0.2 },
-  { id: 3, name: 'BAY 03', sector: 'A-03', position: [0, 0, 2.5], yaw: 0 },
-  { id: 4, name: 'BAY 04', sector: 'A-04', position: [10, 0, 1], yaw: -0.2 },
-  { id: 5, name: 'BAY 05', sector: 'A-05', position: [20, 0, -2], yaw: -0.38 }
+  { id: 1, name: 'Baia 01', position: [-17.5, 0, -4.5], yaw: 0.22, mechClass: 'standard', platformRadius: 4.6, targetDistance: 12.5 },
+  { id: 2, name: 'Baia 02', position: [-9.5, 0, 1.2], yaw: 0.12, mechClass: 'standard', platformRadius: 4.6, targetDistance: 12.5 },
+  { id: 3, name: 'Baia 03', position: [0, 0, 3.5], yaw: 0, mechClass: 'standard', platformRadius: 4.6, targetDistance: 12.5 },
+  { id: 4, name: 'Baia 04', position: [9.5, 0, 1.2], yaw: -0.12, mechClass: 'standard', platformRadius: 4.6, targetDistance: 12.5 },
+  { id: 5, name: 'Baia 05', position: [17.5, 0, -4.5], yaw: -0.22, mechClass: 'standard', platformRadius: 4.6, targetDistance: 12.5 },
+  { id: 6, name: 'Baia Titan', position: [0, 0, -11.5], yaw: 0, mechClass: 'titan', platformRadius: 7.2, targetDistance: 28 }
 ]
 
+export const BAY_IDS: BayId[] = BAY_LAYOUTS.map((bay) => bay.id)
+export const DEFAULT_BAY: BayId = 3
+
+/** Fattore di scala lineare di ogni classe rispetto alla scala di progetto dei pezzi. */
+export const MECH_CLASS_SCALE: Record<MechClass, number> = { standard: 1, titan: 1.6 }
+
 export const PLATFORM_TOP = 0.36
-export const TARGET_LOCAL_OFFSET: Vec3 = [0, 0, 12.5]
+export const DEFAULT_TARGET_DISTANCE = 12.5
 export const TARGET_CENTER_Y = 2.7
 
-export function getBayLayout(id: BayId): BayLayout {
-  return BAY_LAYOUTS.find((bay) => bay.id === id) ?? BAY_LAYOUTS[2]
+export function isBayId(value: unknown): value is BayId {
+  return BAY_IDS.includes(value as BayId)
 }
 
-const cos = Math.cos
-const sin = Math.sin
+export function getBayLayout(id: BayId): BayLayout {
+  return BAY_LAYOUTS.find((bay) => bay.id === id) ?? BAY_LAYOUTS[DEFAULT_BAY - 1]
+}
+
+/**
+ * Sigla della baia così come è verniciata a terra e scritta nelle schede:
+ * due cifre per le baie normali, `T` per quella del Titan.
+ */
+export function bayLabel(id: BayId): string {
+  return getBayLayout(id).mechClass === 'titan' ? 'T' : String(id).padStart(2, '0')
+}
+
+/** Posizione del bersaglio di collaudo nel sistema della baia. */
+export function targetLocalOffset(id: BayId): Vec3 {
+  return [0, 0, getBayLayout(id).targetDistance]
+}
 
 /** Ruota un punto locale (X,Y,Z) attorno all'asse Y e lo somma alla baia. */
 export function bayLocalToWorld(id: BayId, local: Vec3): Vec3 {
   const bay = getBayLayout(id)
   const [x, y, z] = local
-  const c = cos(bay.yaw)
-  const s = sin(bay.yaw)
+  const c = Math.cos(bay.yaw)
+  const s = Math.sin(bay.yaw)
   return [bay.position[0] + x * c + z * s, bay.position[1] + y, bay.position[2] - x * s + z * c]
 }
 
-/** Direzione locale (X,Y,Z) ruotata dalla baia, senza traslazione. */
-export function bayLocalDirection(id: BayId, local: Vec3): Vec3 {
-  const bay = getBayLayout(id)
-  const [x, y, z] = local
-  const c = cos(bay.yaw)
-  const s = sin(bay.yaw)
-  return [x * c + z * s, y, -x * s + z * c]
-}
-
-export function targetWorldPosition(id: BayId): Vec3 {
-  return bayLocalToWorld(id, [TARGET_LOCAL_OFFSET[0], TARGET_CENTER_Y, TARGET_LOCAL_OFFSET[2]])
-}

@@ -1,0 +1,132 @@
+import { useCompanyStore } from '@/store/useCompanyStore'
+import { useHangarStore } from '@/store/useHangarStore'
+
+/* ============================================================================
+ * Partite salvate
+ * Una partita è il contenuto delle chiavi qui sotto, in un solo file JSON.
+ * I file stanno nella cartella dell'app, scritti dal processo principale:
+ * sopravvivono a un localStorage perso e si possono copiare altrove. A ogni
+ * avvio, e prima di caricarne una, si tiene una copia automatica.
+ * ========================================================================== */
+
+const HANGAR_KEY = 'aegis-hangar-state-v1'
+const COMPANY_KEY = 'aegis.mechbay.company.v1'
+const BUILDS_KEY = 'aegis.mechbay.builds.v1'
+const APP = 'mech-simulator'
+/** Copie automatiche che si conservano: oltre, la più vecchia si elimina. */
+const AUTO_KEEP = 5
+
+export interface SaveFile {
+  app: typeof APP
+  version: 1
+  name: string
+  savedAt: string
+  hangar: string
+  company: string
+  builds: string | null
+}
+
+export interface SaveEntry {
+  id: string
+  file: SaveFile
+  auto: boolean
+}
+
+export function snapshot(name: string): SaveFile | null {
+  const hangar = localStorage.getItem(HANGAR_KEY)
+  const company = localStorage.getItem(COMPANY_KEY)
+  if (!hangar || !company) return null
+  return { app: APP, version: 1, name, savedAt: new Date().toISOString(), hangar, company, builds: localStorage.getItem(BUILDS_KEY) }
+}
+
+/** Legge un file di partita; lancia un errore leggibile se non lo è. */
+export function parseSave(text: string): SaveFile {
+  try {
+    const file = JSON.parse(text) as SaveFile
+    const bays = JSON.parse(file.hangar).state.bays
+    const company = JSON.parse(file.company).state
+    const valid =
+      file.app === APP &&
+      file.version === 1 &&
+      typeof file.name === 'string' &&
+      !Number.isNaN(Date.parse(file.savedAt)) &&
+      Array.isArray(bays) &&
+      bays.every((bay) => bay.id && bay.loadout.weapons) &&
+      Number.isFinite(company.credits) &&
+      Number.isFinite(company.clock) &&
+      Array.isArray(company.jobs)
+    if (!valid) throw new Error()
+    if (file.builds) JSON.parse(file.builds)
+    return file
+  } catch {
+    throw new Error('Il file non è una partita di Mech Simulator, o è danneggiato')
+  }
+}
+
+/** Sostituisce la partita in corso. Gli store rileggono le chiavi e le convalidano come all'avvio. */
+export function applySave(file: SaveFile): void {
+  localStorage.setItem(HANGAR_KEY, file.hangar)
+  void useHangarStore.persist.rehydrate()
+  // L'azienda per ultima: il suo magazzino è quello del file, non quello ricavato dal cambio dei mech.
+  localStorage.setItem(COMPANY_KEY, file.company)
+  void useCompanyStore.persist.rehydrate()
+  if (file.builds) localStorage.setItem(BUILDS_KEY, file.builds)
+  else localStorage.removeItem(BUILDS_KEY)
+  useHangarStore.setState({ booted: true, cameraMode: 'overview' })
+}
+
+const newId = (auto: boolean) => `${auto ? 'auto' : 'partita'}-${Date.now()}`
+
+export async function listSaves(): Promise<SaveEntry[]> {
+  const files = (await window.aegis?.saves.list()) ?? []
+  return files
+    .flatMap(({ id, text }) => {
+      try {
+        return [{ id, file: parseSave(text), auto: id.startsWith('auto-') }]
+      } catch {
+        return []
+      }
+    })
+    .sort((a, b) => b.file.savedAt.localeCompare(a.file.savedAt))
+}
+
+export async function writeSave(name: string, id = newId(false)): Promise<void> {
+  const file = snapshot(name)
+  if (!file || !window.aegis) throw new Error('Salvataggio non disponibile')
+  await window.aegis.saves.write(id, JSON.stringify(file))
+}
+
+/** Copia automatica della partita in corso, se è cambiata dall'ultima. */
+export async function backup(): Promise<void> {
+  const file = snapshot('Copia automatica')
+  if (!file || !window.aegis) return
+  const autos = (await listSaves()).filter((entry) => entry.auto)
+  if (autos[0]?.file.company === file.company && autos[0].file.hangar === file.hangar) return
+  await window.aegis.saves.write(newId(true), JSON.stringify(file))
+  for (const old of autos.slice(AUTO_KEEP - 1)) await window.aegis.saves.remove(old.id)
+}
+
+export async function loadSave(file: SaveFile): Promise<void> {
+  await backup()
+  applySave(file)
+}
+
+export async function newGame(): Promise<void> {
+  await backup()
+  const { bays, activeBay } = useHangarStore.getInitialState()
+  useHangarStore.setState({ bays, activeBay, cameraMode: 'overview' })
+  useCompanyStore.setState({ ...useCompanyStore.getInitialState(), stock: {} })
+  localStorage.removeItem(BUILDS_KEY)
+}
+
+/** Scarica la partita in corso come file: Electron chiede dove metterlo. */
+export function exportSave(name: string): void {
+  const file = snapshot(name)
+  if (!file) throw new Error('Nessuna partita da esportare')
+  const url = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'partita'}.mechsim.json`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}

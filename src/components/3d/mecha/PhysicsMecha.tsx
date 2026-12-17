@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { RigidBody, useAfterPhysicsStep, useBeforePhysicsStep, type RapierCollider, type RapierRigidBody } from '@react-three/rapier'
+import { playerEffects } from '@/field/damage'
+import { field, useFieldStore } from '@/field/fieldState'
+import { PLATFORM_TOP, bayLocalToWorld, getBayLayout } from '@/data/bays'
+import { getArms } from '@/data/partsCatalog'
+import { fallBus, shakeBus } from '@/lib/events'
+import type { LegPose } from '@/sim/legKinematics'
+import { CARGO_ID, buildMassModel, summarizeMass, withCargo, type BodyId } from '@/sim/massModel'
+import type { MechRig } from '@/sim/rig'
+import { useHangarStore } from '@/store/useHangarStore'
+import type { BayState, ResolvedLoadout, Vec3 } from '@/types/mecha'
+import { SegmentBatching } from '../StaticBatch'
+import { MechaModel } from '../MechaModel'
+import { MassCollider } from './MassCollider'
+import { PhysicsArm } from './PhysicsArm'
+import { useFireControl, type MechBodies } from './useFireControl'
+import { useLegSuspension } from './useLegSuspension'
+import { useStressTest } from './useStressTest'
+
+/** Sotto questa quota il telaio è uscito dal mondo: lo si riporta sulla piattaforma. */
+const OUT_OF_WORLD_Y = -4
+
+interface PhysicsMechaProps {
+  bay: BayState
+  rig: MechRig
+  resolved: ResolvedLoadout
+  pose: LegPose
+  /** Il modello è fuso e a schermo: fino a quel momento non si vede nulla. */
+  onReady?: () => void
+  /** In missione il pilota lo guida: marcia, mira e fuoco vengono dai comandi. */
+  mission?: boolean
+}
+
+/** Velocità massima di marcia per tipo di gambe, m/s. */
+const MAX_SPEED = { biped: 8, quad: 5, tracks: 6 } as const
+/** Velocità massima di rotazione dello scafo, rad/s. */
+const MAX_TURN = { biped: 1.05, quad: 0.7, tracks: 0.8 } as const
+/** Quanto la virata insegue lo sguardo: a 0,6 rad di scarto il mech gira alla massima velocità. */
+const LOOK_FOLLOW = 1.7
+const PLAYER_HULL = { kind: 'player', part: 'hull' } as const
+
+/**
+ * Mecha in collaudo.
+ * - Scafo, reattore, gambe e armi dorsali formano un corpo rigido la cui massa
+ *   e il cui baricentro derivano dal modello delle masse.
+ * - Le gambe lo reggono con sospensioni attive (vedi `useLegSuspension`).
+ * - Le braccia sono corpi separati, incernierati con servo alla spalla.
+ * - Rinculo e impatti sono impulsi applicati nel punto in cui avvengono.
+ * - Il modello è disegnato a segmenti rigidi (vedi `StaticBatch`), così anche
+ *   in movimento costa poche decine di draw call.
+ */
+export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = false }: PhysicsMechaProps) {
+  const layout = getBayLayout(bay.id)
+  const arms = getArms(bay.loadout.armsId)
+  const pushLog = useHangarStore((state) => state.pushLog)
+
+  const hull = useRef<RapierRigidBody>(null)
+  const leftArm = useRef<RapierRigidBody>(null)
+  const rightArm = useRef<RapierRigidBody>(null)
+  const bodies = useMemo<MechBodies>(() => ({ hull, leftArm, rightArm }), [])
+
+  // In missione le munizioni a bordo sono un elemento di massa in più, nel vano posteriore dello scafo.
+  const elements = useMemo(() => {
+    const base = buildMassModel(resolved, rig)
+    // Munizioni, carburante e ricambi: tutto ciò che il pilota ha imbarcato.
+    return mission ? withCargo(base, rig, field.player.ammoMass + field.player.cargoMass) : base
+  }, [resolved, rig, mission])
+  /** Collider per elemento: in missione il carico cala e le armi sganciate non pesano più. */
+  const colliders = useRef(new Map<string, RapierCollider>())
+  const trackCollider = useCallback((id: string, collider: RapierCollider | null) => {
+    if (collider) colliders.current.set(id, collider)
+    else colliders.current.delete(id)
+  }, [])
+  const weighed = useRef({ cargo: -1, dropped: 0 })
+  const elementsOf = useCallback((body: BodyId) => elements.filter((element) => element.body === body), [elements])
+  const massSummary = useMemo(() => summarizeMass(elements), [elements])
+  const comHeight = massSummary.com[1]
+
+  // Il telaio nasce già assestato sulle sospensioni: niente caduta iniziale.
+  const rideHeight = PLATFORM_TOP - (rig.suspension?.staticSag ?? 0)
+  const toWorld = useCallback(
+    (local: Vec3): Vec3 => bayLocalToWorld(bay.id, [local[0], local[1] + rideHeight, local[2]]),
+    [bay.id, rideHeight]
+  )
+  const hullPosition = useMemo(() => toWorld([0, 0, 0]), [toWorld])
+  const hullRotation = useMemo<Vec3>(() => [0, layout.yaw, 0], [layout.yaw])
+
+  // I pezzi rigidi del modello si rifondono solo se cambia l'equipaggiamento.
+  const signature = useMemo(() => JSON.stringify(bay.loadout), [bay.loadout])
+
+  const onFallen = useCallback(() => {
+    pushLog('critical', 'Telaio a terra, attuatori in protezione')
+    shakeBus.emit(0.9)
+    const position = hull.current?.translation()
+    if (position) fallBus.emit({ position: [position.x, position.y, position.z], tons: massSummary.mass / 1000 })
+  }, [pushLog, massSummary.mass])
+
+  const suspension = useLegSuspension({ body: hull, rig, comHeight, pose, engineOn: bay.engineOn, mass: massSummary.mass, onFallen })
+  const control = useFireControl({ bay, rig, resolved, bodies, mission })
+  useStressTest(bay.stressTick, rig, hull)
+
+  /* --------------------------- Guida in missione --------------------------- */
+  const maxLoad = Math.max(1, resolved.legs?.maxLoad ?? 0)
+  const legType = rig.legType ?? 'biped'
+  const titanFactor = rig.scale > 1 ? 1.25 : 1
+
+  useEffect(() => {
+    if (!mission) return
+    field.playerRig = rig
+    return () => {
+      field.playerRig = null
+    }
+  }, [mission, rig])
+
+  useBeforePhysicsStep(() => {
+    if (!mission) return
+    // Il peso vero: colpi sparati, carburante bruciato, armi sganciate. A passi di 20 kg, che il telaio non avverte.
+    const cargo = field.player.ammoMass + field.player.cargoMass
+    if (Math.abs(cargo - weighed.current.cargo) > 20) {
+      weighed.current.cargo = cargo
+      colliders.current.get(CARGO_ID)?.setMass(cargo)
+    }
+    const dropped = field.player.weapons.filter((state) => state.ejected)
+    if (dropped.length !== weighed.current.dropped) {
+      weighed.current.dropped = dropped.length
+      for (const { mount } of dropped) colliders.current.get(`weapon-${mount}`)?.setMass(0)
+    }
+    const live = useFieldStore.getState().phase === 'combat'
+    const effects = playerEffects()
+    // Lo stesso peso che mostra la plancia: scende sparando, bruciando carburante e sganciando armi.
+    const loadRatio = (field.player.massKg + field.player.ammoMass + field.player.cargoMass) / maxLoad
+    const cap = MAX_SPEED[legType] * titanFactor * Math.max(0.35, 1.2 - 0.45 * loadRatio) * effects.speed
+    // Senza carburante né batteria le gambe non hanno energia.
+    const powered = field.player.fuel > 0 || field.player.battery > 0
+    const forward = live && powered ? field.input.forward : 0
+    suspension.drive.speed = forward * (forward < 0 ? cap * 0.45 : cap)
+    // Con A/D il pilota gira il mech a mano; altrimenti scafo e gambe ruotano verso dove guarda.
+    const following = field.input.turn === 0 && field.time >= field.look.holdUntil
+    const steer = field.input.turn !== 0 ? field.input.turn : following ? THREE.MathUtils.clamp(field.look.yaw * LOOK_FOLLOW, -1, 1) : 0
+    suspension.drive.turn = (live && powered ? steer : 0) * MAX_TURN[legType] * (rig.scale > 1 ? 0.7 : 1) * (0.5 + 0.5 * effects.speed)
+  })
+  useAfterPhysicsStep(() => {
+    const body = hull.current
+    if (body && mission) {
+      const t = body.translation()
+      const r = body.rotation()
+      const v = body.linvel()
+      field.player.position.set(t.x, t.y, t.z)
+      // Direzione dello scafo: l'asse +Z locale proiettato sul piano.
+      field.player.heading = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.x * r.x))
+      field.player.speed = Math.hypot(v.x, v.z)
+      field.player.fallen = suspension.fallen
+      field.player.stalled = suspension.stalled
+    }
+    if (!body || body.translation().y > OUT_OF_WORLD_Y) return
+    body.setTranslation({ x: hullPosition[0], y: hullPosition[1] + 1, z: hullPosition[2] }, true)
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    body.setAngvel({ x: 0, y: 0, z: 0 }, true)
+  })
+
+  return (
+    <SegmentBatching signature={signature} onReady={onReady}>
+      <RigidBody
+        ref={hull}
+        position={hullPosition}
+        rotation={hullRotation}
+        colliders={false}
+        linearDamping={0.05}
+        angularDamping={0.25}
+        canSleep={false}
+        ccd
+        userData={mission ? PLAYER_HULL : undefined}
+      >
+        {elementsOf('hull').map((element) => (
+          <MassCollider key={element.id} element={element} onCollider={trackCollider} />
+        ))}
+        <MechaModel loadout={bay.loadout} bayId={bay.id} rig={rig} pose={pose} showArms={false} aimAt={mission ? field.player.aimPoint : undefined} />
+      </RigidBody>
+
+      {arms &&
+        rig.arms.map((arm) => {
+          const id: BodyId = arm.side === -1 ? 'leftArm' : 'rightArm'
+          return (
+            <PhysicsArm
+              key={id}
+              bay={bay}
+              rig={rig}
+              arm={arm}
+              arms={arms}
+              hull={hull}
+              body={bodies[id]}
+              elements={elementsOf(id)}
+              position={toWorld(arm.pivot)}
+              yaw={layout.yaw}
+              control={control}
+              suspension={suspension}
+              mission={mission}
+              onCollider={trackCollider}
+            />
+          )
+        })}
+    </SegmentBatching>
+  )
+}

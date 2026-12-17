@@ -4,42 +4,45 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['Rajdhani', 'system-ui', 'sans-serif'],
-        tech: ['"Share Tech Mono"', 'ui-monospace', 'monospace']
+        sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        stencil: ['"Saira Stencil One"', '"IBM Plex Sans"', 'sans-serif']
+      },
+      fontSize: {
+        meta: ['11px', '16px'],
+        label: ['12px', '16px'],
+        body: ['13px', '20px'],
+        ui: ['14px', '20px'],
+        figure: ['16px', '20px']
       },
       colors: {
-        void: '#05080a',
-        panel: '#081015',
-        holo: '#5eead4',
-        ice: '#7dd3fc',
-        warning: '#fbbf24',
-        danger: '#f87171'
-      },
-      boxShadow: {
-        holo: '0 0 24px rgba(34, 211, 238, 0.12), inset 0 0 40px rgba(34, 211, 238, 0.04)',
-        amber: '0 0 24px rgba(251, 191, 36, 0.12)'
-      },
-      animation: {
-        scan: 'scan 8s linear infinite',
-        flicker: 'flicker 4s linear infinite',
-        'pulse-slow': 'pulse 3.2s ease-in-out infinite',
-        boot: 'boot 2.2s ease-out forwards'
-      },
-      keyframes: {
-        scan: {
-          '0%': { transform: 'translateY(-100%)' },
-          '100%': { transform: 'translateY(100vh)' }
+        surface: {
+          deep: '#0f0f10',
+          page: '#141415',
+          card: '#19191b',
+          raised: '#232325'
         },
-        flicker: {
-          '0%, 100%': { opacity: '0.9' },
-          '48%': { opacity: '0.82' },
-          '50%': { opacity: '1' },
-          '52%': { opacity: '0.78' }
+        fg: {
+          DEFAULT: '#ededed',
+          2: '#a1a1a6',
+          3: '#85858b'
         },
-        boot: {
-          '0%': { width: '0%' },
-          '100%': { width: '100%' }
-        }
+        line: {
+          DEFAULT: 'rgba(237, 237, 237, 0.08)',
+          strong: 'rgba(237, 237, 237, 0.16)'
+        },
+        accent: '#e3a81c',
+        ok: '#4cc38a',
+        warn: '#d9822b',
+        crit: '#e5484d'
+      },
+      borderRadius: {
+        small: '6px',
+        control: '8px',
+        panel: '12px'
+      },
+      transitionTimingFunction: {
+        out: 'cubic-bezier(0.22, 1, 0.36, 1)'
       }
     }
   },

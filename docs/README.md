@@ -1,4 +1,4 @@
-# Documentazione — AEGIS FOUNDRY / Mechbay Control
+# Documentazione — Mech Simulator
 
 Questa cartella raccoglie la documentazione tecnica e operativa del progetto.
 Il [README principale](../README.md) è il punto di partenza; qui i dettagli.
@@ -12,8 +12,8 @@ Il [README principale](../README.md) è il punto di partenza; qui i dettagli.
 | [architettura.md](architettura.md) | sviluppatori | Come è organizzata l'app? Chi parla con chi? Dove vive lo stato? |
 | [manuale-operativo.md](manuale-operativo.md) | utenti / demo | Come si usa l'hangar? Cosa fa ogni pannello e ogni tasto? |
 | [fisica.md](fisica.md) | sviluppatori / tecnici | Come funzionano stabilità, collider, rinculo e proiettili? |
-| [dati-e-catalogo.md](dati-e-catalogo.md) | sviluppatori / designer | Quali moduli esistono? Come si aggiunge una parte o una baia? |
-| [rendering-e-prestazioni.md](rendering-e-prestazioni.md) | sviluppatori / grafici | Qualità, DPR, post-processing, draw call, profiling |
+| [dati-e-catalogo.md](dati-e-catalogo.md) | sviluppatori / designer | Quali moduli esistono, standard e Titan? Come si aggiunge una parte o una baia? |
+| [rendering-e-prestazioni.md](rendering-e-prestazioni.md) | sviluppatori / grafici | Come si tengono i 60 fps? Luci, batch, ombre, risoluzione adattiva, misure |
 | [sviluppo.md](sviluppo.md) | contributori | Setup, convenzioni, debug, packaging, roadmap |
 | [troubleshooting.md](troubleshooting.md) | tutti | L'app non parte? FPS bassi? Test instabile? |
 

@@ -1,182 +1,242 @@
 # Rendering e prestazioni
 
-L'hangar deve girare su GPU discrete e integrate. La strategia è **adattiva**: si parte dal livello prudente, si misura la GPU reale e il frame rate, poi si riducono risoluzione, ombre, luci e post-processing finché il collaudo resta fluido.
+L'obiettivo è **60 fotogrammi al secondo su una GPU integrata**, a risoluzione piena. Questo documento spiega come è costruita la scena per arrivarci, come si misura e cosa non va reintrodotto.
 
-## 1. Livelli di qualità
+## 1. Il conto di un fotogramma
 
-`src/store/useQualityStore.ts` definisce:
+Misure sulla macchina di riferimento (Intel UHD integrata, finestra Electron 1520×777), nell'app di sviluppo a finestra visibile, qualità automatica (= bassa):
+
+| Situazione | fps | Risoluzione |
+| --- | --- | --- |
+| Panoramica, sei mecha | 60 | piena |
+| Vista baia | 59–60 | scende per qualche secondo al 95% entrando |
+| Collaudo: fermo, fuoco, marcia | 59–60 | piena |
+| Collaudo del Titan con fuoco | 59,5 | scende all'80% durante la raffica |
+
+**Misure del 13 dicembre 2026, dopo campo di prova, interfacce d'attacco e dettagli.** Lo schermo della macchina di riferimento era passato a 165 Hz, quindi i numeri non si confrontano con la tabella sopra: i fotogrammi si allineano a multipli di 6 ms e la risoluzione adattiva, che punta ai 60, scende prima. Risoluzione scelta dalla regolazione: panoramica 85%, vista baia 85%, collaudo in città 80%, collaudo del Titan con fuoco 75%. Confronto nella stessa sessione, a risoluzione piena: i sei mecha pesano circa 6 ms per fotogramma, come prima dei dettagli; la panoramica ha 111 draw call e 262.000 triangoli.
+
+**Avvio e fine di un collaudo** costano da uno a tre fotogrammi di durata doppia (33 ms, a volte uno da 50–70), sparsi nel primo mezzo secondo: vedi §3.
+
+Costo di un fotogramma misurato con la sonda (vedi §7). Il timer della scheda video varia di ±1 ms fra una misura e l'altra:
+
+| Scena | Risoluzione | GPU |
+| --- | --- | --- |
+| Panoramica | 1520×777 (la finestra) | 11,9 ms |
+| Collaudo del Titan | 1520×777 | 12,8 ms |
+| Panoramica | 1536×864 | 12,1–13,6 ms |
+| Panoramica | 1920×1080 | 15,2–16,7 ms |
+
+Il budget a 60 fps è 16,7 ms. La panoramica costa 123 draw call e 202.000 triangoli; i sei mecha ne pesano 6,3 ms a 1920×1080, quanto prima delle lamiere curve. Il timer della scheda condivisa cambia molto con il carico del resto del sistema (un browser aperto con un video sposta il totale di 2–3 ms). La sonda non ridisegna le mappe delle ombre: in collaudo, dove si ridisegnano a turni, si aggiungono un paio di millisecondi.
+
+## 2. Cosa c'è nella scena e cosa no
+
+**C'è** (luci in `src/components/3d/Lighting.tsx`, superfici in `src/lib/surfaces.ts`):
+
+- un **emisfero** per la luce diffusa del capannone;
+- un **faro direzionale** dal corridoio, che dà la direzione alla luce e fa ombra;
+- **le lampade del soffitto**, rese con un solo faro a cono dallo zenit. Una texture disegnata su canvas (`spot.map`) ritaglia nel cono una pozza di luce per baia; anche questo faro fa ombra;
+- una **mappa d'ambiente** generata all'avvio da una stanza con nove pannelli luminosi (`PMREMGenerator`), che dà i riflessi al metallo;
+- sui mecha **vernice consumata**: una texture di colore (sporco, colature, graffi), una di rugosità e una normal map (giunti fra le lamiere, rivetti, ammaccature), condivise da tutti i materiali verniciati. Perni e steli dei pistoni sono acciaio nudo, metallico;
+- nell'hangar **sporco per faccia** (`getWeatheringTexture`): scurisce bordi e base di ogni scatola e cilindro, sfruttando le UV 0-1 delle primitive;
+- antialiasing MSAA e tone mapping **AgX** (esposizione 1,15): alte luci che sfumano senza virare al giallo e colori spenti.
+
+Le misure che hanno deciso questa forma, a 1920×1080 sulla Intel UHD:
+
+| Variante | GPU |
+| --- | --- |
+| Ombre PCF invece di VSM | +5 ms |
+| Seconda luce con ombra | +2,4 ms |
+| Nebbia | +2,1 ms |
+| Sei fari, uno per baia, invece del cono con la texture | +11 ms |
+| Pavimento `MeshStandardMaterial` con riflessi invece di Lambert | +5–8 ms |
+| Hangar senza ordine di disegno (§3) | +5,5 ms |
+| Normal map dei mecha | +0,8 ms |
+| Tutte le texture dei mecha | +1,3 ms |
+
+**Non c'è, e non va rimesso senza misurare:**
+
+- post-processing: bloom, SSAO, vignetta;
+- un faro per baia;
+- ombre PCF;
+- shadow map ridisegnate a ogni fotogramma con la scena ferma;
+- materiali PBR sulle grandi superfici dell'hangar (pavimento, pareti): il pavimento da solo costava quanto tutti i mecha;
+- nebbia;
+- bagliori e materiali emissivi decorativi.
+
+## 3. Draw call: batch statico
+
+Un mecha è fatto di 250–470 piccole mesh. Disegnarle una per una costa una draw call ciascuna, due con le ombre. `src/components/3d/StaticBatch.tsx` le fonde:
+
+- **`StaticBatch`** fonde tutto ciò che contiene in una geometria per materiale. È il mecha fermo in baia: una dozzina di mesh invece di alcune centinaia.
+- **`Segment`** marca un pezzo rigido (scafo, coscia, stinco, arma). Dentro uno `StaticBatch` è un gruppo qualunque.
+- **`SegmentBatching`** fa di ogni `Segment` un batch a sé. È il mecha in collaudo: i pezzi restano mobili ma ognuno costa poche draw call.
+
+Le mesh originali restano montate, nascoste e con la matrice congelata: React continua a gestirle e la fusione si rifà solo quando cambia la `signature` (il loadout serializzato).
+
+**Le originali non vengono mai disegnate**, nemmeno nei due fotogrammi che precedono la fusione: `StaticBatch` le nasconde appena montate. Ognuna sarebbe una geometria caricata sulla scheda video per essere buttata subito dopo. Con sei mecha la scheda tiene 108 geometrie invece di 1.920. Mentre una nuova fusione è in corso resta a schermo quella precedente, quindi un cambio di modulo non lascia fotogrammi vuoti.
+
+**Passaggio al collaudo.** Il mecha in collaudo è un secondo modello, a segmenti. Montarlo, fonderlo e caricarlo in un colpo solo fermava il rendering per quasi mezzo secondo. Ora:
+
+- `MechaAssembly` lo monta dentro `startTransition`: React prepara le sue centinaia di elementi a pezzi, tra un fotogramma e l'altro;
+- le fusioni hanno un tetto di 4 ms per fotogramma (`BAKE_BUDGET_MS`): la ventina di segmenti si fonde in più fotogrammi;
+- `SegmentBatching` tiene nascosto il modello finché tutti i segmenti sono pronti, poi lo mostra intero e chiama `onReady`;
+- fino a quel momento resta a schermo il modello fermo, che poi viene solo nascosto. Resta montato per tutto il collaudo: alla fine torna visibile senza rimontare né rifondere nulla.
+
+Lo stesso vale per hangar, piattaforme e gli altri mecha durante un collaudo: vengono nascosti, non smontati, e il campo di prova in città resta montato e nascosto fuori dal collaudo. Le sue geometrie vengono caricate sulla scheda video nei primi tre fotogrammi dopo l'avvio, dietro la schermata iniziale, così il primo collaudo non si ferma a caricarle.
+
+Durante il collaudo esistono quindi due modelli dello stesso mecha, con nodi dallo stesso nome. Chi cerca un nodo per nome deve ignorare i rami nascosti: lo fa `findShown` in `useFireControl.ts` per le volate.
+
+Perché la fusione funzioni i materiali devono essere **condivisi**: `useMechaMaterials(palette)` in `materials.ts` restituisce sempre gli stessi sette materiali per livrea. Il reattore cambia solo il colore della lente, il resto resta quello comune.
+
+L'hangar segue la stessa idea: pareti, colonne, capriate, arredi e segnaletica a terra sono poche geometrie fuse con colore per vertice (`staticGeometry.ts`, `HangarEnvironment.tsx`), materiale Lambert.
+
+**UV proiettate.** Prima di fondere un pezzo, `StaticBatch` gli riassegna le UV proiettandolo sulle tre facce di un cubo, in metri (`projectUvs`). Così la vernice consumata ha la stessa scala su un prisma di due metri e su un perno di dieci centimetri: con le UV native della primitiva un cilindro piccolo avrebbe avuto l'intera texture schiacciata sopra.
+
+**Ordine di disegno.** Le geometrie fuse hanno l'origine nello stesso punto, quindi three.js non sa quale sta davanti e le disegnava in un ordine qualsiasi: la scheda video illuminava pavimento e pareti per poi coprirli con mecha e arredi. Ora `renderOrder` fa disegnare prima mecha e arredi, poi il guscio, per ultimi pavimento e pareti: i pixel già coperti vengono scartati dal test di profondità prima di essere illuminati. Valeva 5,5 ms a 1920×1080.
+
+**Luce cotta.** Soffitto, capriate, condotte e pareti laterali non ricevono ombre (§4). Per loro la luce di emisfero e faro è calcolata una volta, sul colore per vertice (`bakeLighting` in `staticGeometry.ts`), e il materiale è `MeshBasicMaterial`, che non illumina nulla. Il risultato è identico; se cambi le luci in `Lighting.tsx` aggiorna `BAKED_LIGHT`.
+
+> **Geometrie fuse e `dispose()`.** Non liberare una geometria che è ancora a schermo. three.js ricarica i buffer una sola volta per fotogramma e, nel fotogramma che segue una passata di ombre, considera il lavoro già fatto: il pezzo resta con un VAO vuoto e sparisce. `StaticBatch` libera le geometrie un giro dopo, e solo se nessuno le ha riprese (succede con la ricarica a caldo, che smonta e rimonta gli effetti senza cambiare il batch).
+
+### Facciate della missione
+
+Una sola texture da 1024 × 1024 (`getFacadeTextures` in `field/fieldMap.ts`), disegnata su canvas all'avvio, copre 16 × 12,8 m di facciata: quattro moduli per quattro piani, ognuno con la sua finestra. Accanto c'è una mappa di rilievo da 512 px per vani, giunti e davanzali. Il colore dell'intonaco è nel vertice, uno per palazzo; tetti e solai prendono un punto di solo cemento. Misurato in missione con un'altra applicazione 3D che occupava la stessa GPU: togliere entrambe le texture vale circa 1 fps, togliere il rilievo circa 3.
+
+### Anteprime
+
+Lo studio delle anteprime apre un secondo contesto WebGL solo mentre fotografa e lo chiude quattro secondi dopo l'ultima foto: in missione non c'è. Ogni foto si scatta una volta per sessione e resta in memoria come immagine.
+
+### Matrici degli oggetti nascosti
+
+`visible = false` toglie un oggetto dal disegno, non dall'aggiornamento delle matrici: three.js ricalcola ogni fotogramma la matrice mondo di tutto il grafo. `matrixAutoUpdate = false` non basta, perché un genitore che si muove forza comunque il ricalcolo dell'intero sottoalbero. Un mech fuso ha circa 900 oggetti, di cui il 70% sono le mesh originali nascoste dentro il batch.
+
+- I pezzi già fusi che sono foglie saltano del tutto `updateMatrixWorld` (`skipMatrixWorld` in `StaticBatch.tsx`). `bake` aggiorna da sé le matrici prima di una nuova fusione, e la sostituzione si toglie quando la fusione non vale più.
+- In missione i mech fermi dell'hangar e il modello statico del mech in campo vengono **smontati**, non nascosti (`MechaAssembly`): tornano montati, e rifusi, al rientro, dietro la dissolvenza.
+
+In uno scontro con tre ostili gli oggetti della scena scendono da circa 9.000 a circa 4.200, e `updateMatrixWorld` più `multiplyMatrices` passano da circa il 32% a meno del 12% del tempo di CPU del thread principale.
+
+### In missione
+
+Misure nella finestra di sviluppo sulla Intel UHD, schermo a 60 Hz, qualità automatica, durante la marcia e il fuoco:
+
+| Missione | fps | Draw call | Triangoli |
+| --- | ---: | ---: | ---: |
+| Poligono, VALKYRIE | 60 | 70 | 87.000 |
+| Scontro, GOLIATH contro tre ostili | 59–60 | 201 | 132.000 |
+| Scontro, LEVIATHAN contro tre ostili | 60 | 208 | 130.000 |
+
+Il thread principale resta libero il 7–10% del tempo: il margine è stretto. La parte più cara è la CPU (attraversamento della scena e matrici), non la scheda video.
+
+### Stazione e materiali lucidi
+
+- La **stazione esterna** è luce cotta nel colore per vertice: quattro draw call più cielo, radar e tre luci d'ostacolo. Dall'interno si vede solo dal portone; è disegnata dopo il capannone (`renderOrder` 4, il cielo 5) così il test di profondità scarta i pixel coperti. Con il cielo e il terreno disegnati per primi la panoramica perdeva 5 ms di scheda video (25,4 → 20,5 ms).
+- La **mano di trasparente** (`clearcoat`) sta solo sulla corazza principale e sui vetri delle cabine: in panoramica costa circa 1 ms, con un mech a pieno schermo circa 3 ms (29,2 → 32,4 ms misurati a 1551 × 879).
+- Misure di questa versione, finestra 1551 × 879, GPU integrata di riferimento: hangar in panoramica 58–61 fps, vista baia 62, vista Stazione 101; missione di scontro 73 fermi, 67 in marcia, 62 sparando; poligono 84, 77, 71.
+
+## 4. Ombre
+
+Tutto in `HangarLighting`, dentro `Lighting.tsx`. Le ombre sono **VSM** (`shadows="variance"` sul `<Canvas>`): la sfumatura si paga solo quando una mappa viene ridisegnata, non a ogni fotogramma, quindi a scena ferma un'ombra morbida costa come una netta.
+
+| | Scena ferma | Collaudo |
+| --- | --- | --- |
+| Faro | mappa 2048 **congelata** | mappa 1024, ridisegnata un fotogramma su due |
+| Lampade | mappa 1024 **congelata** | mappa 1024, ridisegnata un fotogramma su otto |
+
+- Le mappe congelate (`shadow.autoUpdate = false`) si rinfrescano tre volte nei 12 fotogrammi che seguono una modifica: cambio di loadout, avvio o fine di un collaudo. `HangarLighting` lo sa iscrivendosi allo store, senza passare da React. Un colpo a segno non le tocca.
+- In collaudo le due mappe non si ridisegnano mai nello stesso fotogramma. L'ombra delle lampade cade sotto il mecha e si muove poco: per questo le basta un fotogramma su otto.
+- Con le VSM three.js fa proiettare ombra a tutto ciò che la riceve. Soffitto, pareti laterali e capriate sono per questo in mesh a parte, senza ombre (`buildRoof` e `Cladding` in `HangarEnvironment.tsx`): altrimenti il tetto metterebbe in ombra tutto l'hangar.
+- Il tipo di ombra si dichiara sulla prop `shadows` del `<Canvas>`: R3F lo reimposta a ogni render, quindi impostarlo a mano su `gl.shadowMap.type` non regge.
+
+## 5. Livelli di qualità
+
+`src/store/useQualityStore.ts`:
 
 ```ts
 type QualityTier = 'high' | 'low'
 type QualityPreference = 'auto' | QualityTier
 ```
 
-| Preferenza | Comportamento |
+Il tasto `Q` (o il pulsante nella barra in basso) cicla `auto → alta → bassa`; la scelta è salvata in `aegis.mechbay.quality.v1`.
+
+I due livelli cambiano una cosa sola: la **risoluzione massima** (1× in bassa, fino a 2× o al rapporto del display in alta). Luci, ombre e riflessi sono gli stessi.
+
+In `auto` il livello si decide sul renderer WebGL realmente in uso (`classifyGpu`): schede dedicate e integrate recenti (GeForce, Radeon RX, Apple M, Intel Arc) vanno in alta; Intel integrate storiche e renderer software in bassa.
+
+## 6. Risoluzione adattiva
+
+`AdaptiveResolution` in `HangarScene.tsx` tiene i 60 fps regolando la risoluzione di rendering del solo canvas 3D; l'interfaccia è DOM e resta nitida.
+
+- Finestre di misura da 1 secondo. Soglia: 55,2 fps (il 92% di 60).
+- Si parte dalla risoluzione piena. Servono **tre finestre lente consecutive** per scendere di 0,1, fino a un minimo di 0,65. Con due, la raffica di un Titan abbassava la risoluzione senza motivo: lì il carico è della CPU e passa da solo.
+- Quando regge si risale di 0,05 alla volta, dopo 5 finestre di attesa. Se il rialzo non regge, quel livello resta escluso per 45 finestre.
+- I fotogrammi più lunghi di 100 ms non contano: sono inciampi isolati (compilazione di uno shader, fusione di un modello), non il ritmo della scena. Senza questa regola ogni cambio di baia abbassava la risoluzione.
+- Una scheda in secondo piano (`document.hidden`) non viene misurata.
+
+## 7. Come si misura
+
+**fps reali.** Il contatore nella barra in basso. Vale solo con la finestra visibile: una finestra ridotta a icona o un pannello del browser nascosto girano a 1 fps e non dicono nulla.
+
+**Costo del fotogramma.** In `npm run dev` la console del renderer espone una sonda (`src/dev/frameProbe.ts`):
+
+```js
+await __hangar.measure()            // 1920×1080
+await __hangar.measure(2560, 1440)  // un'altra risoluzione
+// → { gpuMs, cpuMs, drawCalls, triangles }
+```
+
+`gpuMs` viene dal driver (`EXT_disjoint_timer_query_webgl2`), quindi è affidabile anche a finestra nascosta. Se il driver non risponde in tempo vale `null`: riavvia l'app e riprova. Serve a capire quanto margine c'è e a pesare una modifica prima e dopo. `__hangar.state` è lo stato di R3F (`gl`, `scene`, `camera`).
+
+**Dove va il tempo di CPU.** Il profiler delle DevTools. Se in cima compaiono `prepareUpdate`, `diffProps` o `completeWork`, React sta ridisegnando la scena: vedi §8.
+
+## 8. React non deve ridisegnare la scena
+
+Il rischio più grosso per i 60 fps non è la GPU. Un mecha sono centinaia di elementi React: se un aggiornamento dello store li fa riconciliare, il fotogramma dura 60–180 ms.
+
+Regole in vigore:
+
+- `SceneContent` legge dallo store solo la baia attiva e se è in collaudo, non l'array `bays`.
+- `MechaAssembly` si iscrive alla propria baia con una funzione di confronto (`sameMech`) che **ignora lo stato del bersaglio**: `targetHp` cambia a ogni colpo e non riguarda il modello. Prima di questa regola il fuoco scendeva a 16 fps.
+- `MechaModel` e `MechaArm` sono `memo`: fuoco, stress e motori cambiano contatori della baia, non il loadout.
+- Ciò che cambia a ogni fotogramma (posa delle gambe, rinculo, proiettili) passa per `ref` e `useFrame`, mai per lo stato.
+
+Quando aggiungi uno stato che cambia spesso, chiediti chi si iscrive e cosa ridisegna.
+
+## 9. Compilazione degli shader
+
+La prima volta che un materiale viene disegnato la scheda video compila il suo shader e il fotogramma si ferma. Due accorgimenti:
+
+- `FxShaderKeeper` (in `FX.tsx`) disegna all'avvio, fuori campo, un esemplare di tracciante, vampa e scintille, poi resta montato e nascosto. three.js cancella un programma quando l'ultimo materiale che lo usa viene liberato: senza un materiale sempre vivo gli shader degli effetti venivano ricompilati a ogni collaudo.
+- `gl.debug.checkShaderErrors` è attivo solo in sviluppo: in produzione il controllo sincrono non blocca il fotogramma.
+
+Dopo l'avvio nessun programma viene più compilato: né all'inizio di un collaudo né al primo colpo.
+
+## 10. Texture procedurali
+
+Nessun asset esterno. `src/lib/surfaces.ts` e `src/lib/textures.ts` disegnano su canvas, al primo uso:
+
+- la vernice consumata dei mecha: colore, rugosità e normal map, ripetibili senza giunte;
+- lo sporco per faccia degli oggetti dell'hangar;
+- la lamiera grecata delle pareti;
+- il cemento del pavimento (1024 px, una piastrella ogni 12 m);
+- le strisce di pericolo consumate dei bordi delle piattaforme;
+
+- le scritte a stencil (numeri sul muro, marcature dei mecha), ridisegnate quando il font `Saira Stencil One` ha finito di caricarsi;
+- il segnale di arma mancante (`getProhibitedTexture`): cerchio barrato con trama di scansione;
+- la maschera delle lampade del soffitto, una pozza di luce per baia (in `Lighting.tsx`);
+- l'alone radiale di scintille e vampa di volata.
+
+## 11. Se gli fps scendono
+
+| Sintomo | Dove guardare |
 | --- | --- |
-| `auto` | usa il livello rilevato dalla GPU |
-| `high` | forza ALTA |
-| `low` | forza BASSA |
-
-Il pulsante `QUALITÀ` (o `Q`) cicla `AUTO → ALTA → BASSA → AUTO` e salva la scelta in `aegis.mechbay.quality.v1`.
-
-### Rilevamento GPU
-
-All'avvio il livello è `low`. In `Canvas.onCreated` viene letto il renderer WebGL reale (`WEBGL_debug_renderer_info`) e classificato:
-
-```ts
-// sempre low
-swiftshader | llvmpipe | lavapipe | basic render | software | mesa offscreen
-
-// high
-geforce | rtx | gtx | quadro | radeon (rx|pro|vii) | rx 3-4 cifre |
-apple m1/m2/... | arc | intel arc | adreno | mali-g7/8/9
-
-// high (fallback)
-nvidia | radeon | apple
-
-// low (integrata storica)
-intel
-```
-
-Una stringa vuota, `none` o `unknown` produce `low`. La stringa è visibile nel tooltip del pulsante qualità.
-
-## 2. Risoluzione
-
-| Livello | DPR |
-| --- | --- |
-| ALTA | `[1, 1.8]` |
-| BASSA | `[0.6, 0.85]` |
-
-In qualità bassa `AdaptiveResolution` misura gli FPS ogni **1800 ms**:
-
-```text
-fps < 20  → dpr = max(0.60, dpr − 0.05)
-fps > 34  → dpr = min(0.90, dpr + 0.03)
-```
-
-Il DPR parte da **0.85**. La UI è DOM e resta nitida: solo il canvas 3D viene renderizzato a risoluzione ridotta.
-
-> Il DPR è una risoluzione di *rendering*: Three.js la moltiplica per le dimensioni CSS del canvas. A 1305×674 CSS con DPR 0.85 il buffer è circa 1109×573.
-
-## 3. Post-processing
-
-`src/components/3d/Effects.tsx` monta un solo `EffectComposer`, ricreato al cambio di livello (`key={tier}`).
-
-| Pass | ALTA | BASSA |
-| --- | --- | --- |
-| SSAO | 16 campioni, 4 ring, radius 0.075, intensity 16, resolutionScale 0.6 | assente |
-| Bloom | mipmap blur, intensity 0.85, threshold 0.72, radius 0.72 | intensity 0.72, threshold 0.76, radius 0.62, no mipmap |
-| Tone mapping | ACES Filmic | ACES Filmic |
-| Vignette | offset 0.22, darkness 0.72 | idem |
-
-L'SSAO è il pass più costoso ed è il primo a sparire. Bloom, ACES e vignetta restano perché danno l'identità visiva dell'hangar. Il canvas usa `toneMapping = NoToneMapping` e lascia il tone mapping al composer.
-
-## 4. Luci e ombre
-
-### Luci globali
-- `ambientLight` 0.62;
-- `hemisphereLight` 0.85;
-- `directionalLight` con ombre, mappa 2048 (ALTA) / 1024 (BASSA);
-- tre `pointLight` d'ambiente;
-- `Environment` con sei `Lightformer` (nessun HDRI esterno), risoluzione 256 (ALTA) / 128 (BASSA), `frames={1}`.
-
-### Luci per baia
-`BayLighting` crea un proiettore con target dedicato e un point light del colore della livrea.
-
-```ts
-const withLights = highQuality || active
-```
-
-In qualità bassa **solo la baia attiva** riceve luce dinamica: le altre restano leggibili grazie a emissive e ambiente. Il proiettore proietta ombre solo se la baia è attiva **e** la qualità è alta.
-
-### Ombre di contatto
-`ContactShadows` è montato solo sulla baia attiva:
-- ALTA: `frames={Infinity}`, risoluzione 256, blur 2.6;
-- BASSA: `frames={1}` (cotizzata una volta), risoluzione 128, blur 1.8.
-
-## 5. Geometria e draw call
-
-### Instancing
-Le piattaforme hanno 32 strisce di pericolo e 8 raggi ciascuna. Invece di 40 mesh per baia (200 totali), vengono usati due batch `Instances` per baia:
-
-```tsx
-<Instances limit={32}>…32 Instance…</Instances>
-<Instances limit={8}>…8 Instance…</Instances>
-```
-
-Risultato: **2 draw call per baia** invece di 40.
-
-### Modelli procedurali
-I mecha non usano GLTF: ogni parte è composta da primitive (`boxGeometry`, `cylinderGeometry`, `capsuleGeometry`, `torusGeometry`) e greebles. Vantaggi: nessun asset da caricare, loadout ricombinabile, repository leggero. Svantaggio: più draw call rispetto a un mesh unico ottimizzato.
-
-### Texture procedurali
-`src/lib/textures.ts` genera su canvas, una sola volta e con cache:
-- normal map delle piastre (rumore multi-scala, giunzioni, rivetti);
-- hazard strip giallo/nere;
-- griglia metallica delle piattaforme;
-- glow radiale per le particelle;
-- decal baia, etichette olografiche, insegna hangar, marking.
-
-Nessuna texture viene caricata dalla rete.
-
-## 6. Costo della scena
-
-Misure indicative raccolte durante lo sviluppo su una GPU integrata Intel UHD 620, finestra in primo piano, canvas ~1305×674:
-
-| Configurazione | FPS |
-| --- | ---: |
-| Qualità bassa, DPR 0.85 | 12–15 |
-| Qualità bassa, DPR 0.6 | ~19 |
-| Canvas 760×430 | ~31 |
-| Scena vuota (solo ambiente) | ~32 |
-| 4 mecha inattivi nascosti | 12.6 → 18.7 |
-
-Conclusioni:
-- il costo dominante è il **fill rate** e il numero di mecha visibili;
-- nascondere i quattro mecha inattivi recupera circa il **48%** del frame time;
-- disattivare le ombre non cambiava gli FPS in modo misurabile;
-- rimuovere il Bloom cambiava gli FPS di ~0.6: non vale la perdita visiva;
-- la finestra occlusa scende a ~1 FPS nonostante gli switch: il rendering non è prioritario quando non è visibile.
-
-Questi numeri dipendono da driver, risoluzione e CPU: usali come ordine di grandezza, non come benchmark.
-
-## 7. Misurare
-
-1. **PerfMeter** in basso mostra gli FPS reali (finestra di 1 s) e il livello attivo.
-2. `Q` forza ALTA/BASSA per confrontare.
-3. Per misure affidabili porta la finestra in primo piano: un'app occlusa non rende.
-4. Per profiling più profondo, avvia Electron con `--remote-debugging-port=9222` e usa il Performance panel di DevTools (`Ctrl+Shift+I` in sviluppo, o `--inspect` sul renderer).
-
-### Collo di bottiglia tipici
-
-| Sintomo | Prima leva |
-| --- | --- |
-| FPS bassi ovunque | `Q` → BASSA; riduci la finestra |
-| FPS bassi solo in test | meno luci/ombre, DPR più basso, meno proiettili |
-| Cali durante il fuoco | riduci `count` degli `SparkBurst`, limita i proiettili attivi |
-| Cali con 5 baie visibili | nascondi i mecha inattivi o usa LOD |
-| Primo frame lento | texture procedurali: sono generate una volta, ma la prima volta costano |
-
-## 8. Ottimizzazioni già applicate
-
-- `frameloop="always"` ma fisica in pausa fuori dal test.
-- Mecha inattivi statici (nessun `RigidBody`).
-- Un solo `RigidBody` composto per il telaio + due per le braccia, non un corpo per segmento.
-- Instancing per gli elementi ripetuti delle piattaforme.
-- `Environment` con `frames={1}`: l'IBL non viene ricalcolato ogni frame.
-- `ContactShadows` con `frames={1}` in bassa.
-- Luci dinamiche solo sulla baia attiva in bassa.
-- SSAO solo in alta.
-- Texture e decal in cache.
-- Proiettili come mesh leggere senza fisica.
-- `AdaptiveResolution` con isteresi (soglie 20/34 FPS) per evitare oscillazioni.
-
-## 9. Idee per il futuro
-
-- **LOD** per i mecha lontani (versione a bassa poligoneria).
-- **Frustum culling** esplicito o `visible` per le baie fuori campo.
-- **Instancing** dei greebles ripetuti tra baie.
-- **Bake** delle ombre statiche dell'hangar.
-- **WebGL2 queries** per misurare il tempo GPU, non solo gli FPS.
-- **Opzione "solo baia attiva"** che nasconde le altre quattro piattaforme in panoramica.
-- **Texture compression** se in futuro si passasse a GLTF.
+| Lento sempre, anche in panoramica | renderer software? (tooltip del pulsante qualità). Poi `__hangar.measure()` |
+| Lento solo durante il fuoco | React che ridisegna (§8): profiler CPU |
+| Scatto a ogni comando | un componente pesante non memoizzato riceve una prop che cambia |
+| Immagine sgranata | la risoluzione adattiva è scesa: qualcosa tiene gli fps sotto 55 per più di tre secondi |
+| Hangar al buio, pavimento in ombra | una mesh grande ha `receiveShadow`: con le VSM proietta anche (§4) |
+| GPU lenta dopo aver aggiunto arredi | la nuova mesh non ha `renderOrder`, o una superficie grande usa un materiale PBR (§2, §3) |
+| Soffitto o pareti laterali di un colore diverso dal resto | le luci in `Lighting.tsx` sono cambiate e `BAKED_LIGHT` no (§3) |
+| Blocco all'avvio di un collaudo | qualcosa disegna le mesh originali prima della fusione, o il modello simulato non entra più come transizione (§3) |
+| Il colpo parte da un punto sbagliato | la volata è stata cercata con `getObjectByName`, che trova anche il modello fermo nascosto (§3) |
+| Un mecha sparisce dopo una modifica al codice | una geometria ancora in uso è stata liberata (§3) |
+| Draw call raddoppiate | un materiale non è più condiviso: ogni materiale distinto è un batch in più |

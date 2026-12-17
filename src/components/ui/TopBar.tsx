@@ -1,73 +1,125 @@
-import { useEffect, useState } from 'react'
-import { formatTime } from '@/lib/format'
-import { useHangarStore } from '@/store/useHangarStore'
-import { ActiveBayBadge, BaySelector } from './BaySelector'
-import { KeyHint, TierBadge } from './primitives'
+import { useFieldStore } from "@/field/fieldState";
+import { MAPS, missionOf } from "@/field/missions";
+import { useActiveBay, useHangarStore } from "@/store/useHangarStore";
+import { BaySelector } from "./BaySelector";
+import { KeyHint } from "./primitives";
 
-/** Barra superiore: identità hangar, selettore baie, vista e orologio di sistema. */
+/** Barra superiore: nome del prodotto, baie, vista e guida. */
 export function TopBar() {
-  const cameraMode = useHangarStore((state) => state.cameraMode)
-  const setCameraMode = useHangarStore((state) => state.setCameraMode)
-  const toggleHelp = useHangarStore((state) => state.toggleHelp)
-  const activeBay = useHangarStore((state) => state.activeBay)
-  const testMode = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
-  const [clock, setClock] = useState(() => formatTime())
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setClock(formatTime()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
+  const cameraMode = useHangarStore((state) => state.cameraMode);
+  const setCameraMode = useHangarStore((state) => state.setCameraMode);
+  const toggleHelp = useHangarStore((state) => state.toggleHelp);
+  const toggleDossier = useHangarStore((state) => state.toggleDossier);
+  const dossierOpen = useHangarStore((state) => state.dossierOpen);
+  const testing = useHangarStore(
+    (state) => state.bays[state.activeBay - 1]?.testMode ?? false,
+  );
 
   return (
     <header className="topbar">
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="logo-mark">A</div>
-        <div className="min-w-0">
-          <h1 className="font-display text-[19px] font-bold leading-none tracking-[0.22em] text-slate-100">
-            AEGIS <span className="text-holo">FOUNDRY</span>
-          </h1>
-          <p className="mt-1 font-tech text-[8.5px] uppercase tracking-[0.2em] text-slate-500/80">
-            MECHBAY CONTROL // SECTOR 07 // CLASSIFIED
-          </p>
-        </div>
-        <div className="ml-1 hidden items-center gap-1.5 xl:flex">
-          <TierBadge tier="IV" />
-          <span className="font-tech text-[8px] uppercase tracking-[0.13em] text-slate-500/70">CLEARANCE GRANTED</span>
-        </div>
-      </div>
+      <h1 className="wordmark shrink-0">
+        <MechMark />
+        <span>Mech Simulator</span>
+      </h1>
 
-      <div className="flex flex-1 items-center justify-center px-2">
-        <BaySelector />
-      </div>
+      {/* In missione si guida un mech solo: la scelta delle baie torna in hangar. */}
+      {testing ? <MissionTitle /> : <BaySelector />}
 
-      <div className="flex shrink-0 items-center gap-2">
-        <div className="hidden 2xl:block">
-          <ActiveBayBadge />
-        </div>
-        <div className="flex flex-col items-end border border-slate-500/15 bg-black/25 px-2 py-1">
-          <span className="font-tech text-[8px] uppercase tracking-[0.16em] text-slate-500/70">STATO BAIA {activeBay}</span>
-          <span className={`font-display text-[12px] font-semibold uppercase leading-none tracking-[0.1em] ${testMode ? 'text-danger' : 'text-holo'}`}>
-            {testMode ? 'COLLAUDO FISICO' : 'COSTRUZIONE'}
-          </span>
-        </div>
+      <div className="flex shrink-0 items-center gap-1">
+        {!testing && (
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() =>
+              setCameraMode(cameraMode === "bay" ? "overview" : "bay")
+            }
+            title="Passa dalla vista della baia alla panoramica dell'hangar"
+          >
+            {cameraMode === "bay" ? "Panoramica" : "Vista baia"}
+            <KeyHint>O</KeyHint>
+          </button>
+        )}
+        {!testing && (
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() =>
+              setCameraMode(cameraMode === "station" ? "overview" : "station")
+            }
+            aria-pressed={cameraMode === "station"}
+            title="Esci dal capannone e guarda la stazione dall'alto"
+          >
+            {cameraMode === "station" ? "Hangar" : "Stazione"}
+            <KeyHint>E</KeyHint>
+          </button>
+        )}
+        {!testing && (
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={toggleDossier}
+            aria-pressed={dossierOpen}
+            title="Profilo, qualità di combattimento e distinta di costruzione del mecha selezionato"
+          >
+            Scheda
+            <KeyHint>D</KeyHint>
+          </button>
+        )}
         <button
           type="button"
-          className="btn btn-ghost"
-          onClick={() => setCameraMode(cameraMode === 'bay' ? 'overview' : 'bay')}
-          title="Alterna vista baia / panoramica (O)"
+          className="btn btn-quiet"
+          onClick={toggleHelp}
+          title="Comandi e scorciatoie"
         >
-          {cameraMode === 'bay' ? 'VISTA PANORAMICA' : 'VISTA BAIA'}
-          <KeyHint>O</KeyHint>
-        </button>
-        <div className="flex flex-col items-end px-1">
-          <span className="font-tech text-[14px] leading-none tracking-[0.1em] text-slate-200">{clock}</span>
-          <span className="mt-0.5 font-tech text-[7.5px] uppercase tracking-[0.16em] text-slate-500/70">LOCAL TIME</span>
-        </div>
-        <button type="button" className="btn btn-ghost px-2.5" onClick={toggleHelp} title="Guida comandi (H)">
-          ?
+          Guida
           <KeyHint>H</KeyHint>
         </button>
       </div>
     </header>
-  )
+  );
+}
+
+/** Il segno del programma: la sagoma frontale di un mech bipede, in un colore solo. */
+function MechMark() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 22 22"
+      aria-hidden
+      className="text-accent"
+    >
+      <path d="M7 3h8l1.5 3v4l-2 1.5h-7L5.5 10V6z" fill="currentColor" />
+      <rect x="9" y="5" width="4" height="1.6" rx="0.6" fill="#0f0f10" />
+      <path
+        d="M7.5 12h2.2l-1 5 1.5 2H6.6l.6-2zM12.3 12h2.2l.3 5 .6 2h-3.6l1.5-2z"
+        fill="currentColor"
+      />
+      <path
+        d="M3.5 6.5h1.6v5H3.5zM16.9 6.5h1.6v5h-1.6z"
+        fill="currentColor"
+        opacity="0.7"
+      />
+    </svg>
+  );
+}
+
+/** Al posto delle baie, in missione: chi si sta guidando e dove. */
+function MissionTitle() {
+  const bay = useActiveBay();
+  const mode = useFieldStore((state) => state.mode);
+  const phase = useFieldStore((state) => state.phase);
+  const map = useFieldStore((state) => state.map);
+  const label =
+    phase === "drop"
+      ? "Sgancio in corso"
+      : phase === "ejecting" || phase === "over"
+        ? "Fine missione"
+        : missionOf(mode).label;
+  return (
+    <div className="flex min-w-0 items-baseline gap-3 text-label">
+      <span className="font-medium text-fg">{bay.loadout.callsign}</span>
+      <span className="text-fg-3">{label} · {MAPS[map].place}, 480 × 480 m</span>
+    </div>
+  );
 }

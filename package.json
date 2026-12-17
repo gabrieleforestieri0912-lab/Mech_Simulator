@@ -1,9 +1,9 @@
 {
   "name": "aegis-mechbay",
   "version": "1.0.0",
-  "description": "AEGIS FOUNDRY — Hangar militare futuristico per mecha modulari (Electron + React Three Fiber + Rapier)",
+  "description": "Mech Simulator: officina e missioni di mech bipedi (Electron + React Three Fiber + Rapier)",
   "main": "./out/main/index.js",
-  "author": "AEGIS FOUNDRY",
+  "author": "Mech Simulator",
   "license": "MIT",
   "private": true,
   "repository": {
@@ -30,34 +30,71 @@
     "dev": "electron-vite dev",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "esbuild tests/azienda.test.ts tests/marcia.test.ts --bundle --platform=node --alias:@=./src --outdir=out/tests --out-extension:.js=.cjs --log-level=warning --log-override:empty-import-meta=silent && node out/tests/azienda.test.cjs && node out/tests/marcia.test.cjs",
     "build": "npm run typecheck && electron-vite build",
+    "dist": "npm run build && electron-builder --win",
     "preview": "electron-vite preview"
   },
   "dependencies": {
-    "@fontsource/rajdhani": "5.1.0",
-    "@fontsource/share-tech-mono": "5.1.0",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@fontsource/saira-stencil-one": "5.3.1",
     "@react-three/drei": "9.122.0",
     "@react-three/fiber": "8.17.10",
-    "@react-three/postprocessing": "2.16.3",
     "@react-three/rapier": "1.5.0",
-    "postprocessing": "6.36.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "three": "0.170.0",
     "zustand": "4.5.5"
   },
   "devDependencies": {
-    "@types/node": "22.9.0",
+    "@types/node": "24.19.5",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "@types/three": "0.170.0",
-    "@vitejs/plugin-react": "4.3.4",
+    "@vitejs/plugin-react": "5.2.0",
     "autoprefixer": "10.4.20",
-    "electron": "33.2.0",
-    "electron-vite": "2.3.0",
-    "postcss": "8.4.49",
+    "electron": "45.8.1",
+    "electron-builder": "26.18.0",
+    "electron-vite": "5.0.0",
+    "postcss": "8.5.35",
     "tailwindcss": "3.4.17",
     "typescript": "5.6.3",
-    "vite": "5.4.11"
+    "vite": "7.3.8"
+  },
+  "build": {
+    "appId": "com.mechsimulator.app",
+    "productName": "Mech Simulator",
+    "copyright": "Mech Simulator",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**",
+      "!out/tests",
+      "!out/test.cjs",
+      "!node_modules"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Mech-Simulator-${version}-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "installerLanguages": [
+        "it_IT",
+        "en_US"
+      ],
+      "shortcutName": "Mech Simulator",
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

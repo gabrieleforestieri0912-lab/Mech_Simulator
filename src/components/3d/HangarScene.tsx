@@ -1,175 +1,134 @@
 import { Suspense, useEffect, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Lightformer } from '@react-three/drei'
 import { Physics } from '@react-three/rapier'
 import * as THREE from 'three'
-import { BAY_LAYOUTS, getBayLayout } from '@/data/bays'
-import { getPalette } from '@/lib/palette'
+import { BAY_LAYOUTS } from '@/data/bays'
+import { installFrameProbe } from '@/dev/frameProbe'
 import { readGlRenderer, useQualityTier, useQualityStore } from '@/store/useQualityStore'
+import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
-import type { BayId, BayState } from '@/types/mecha'
+import { useSettingsStore } from '@/store/useSettingsStore'
 import { BayPlatform } from './BayPlatform'
 import { CameraRig } from './CameraRig'
-import { Effects } from './Effects'
-import { HangarEnvironment, VolumetricCone } from './HangarEnvironment'
-import { MechaAssembly } from './MechaAssembly'
-import { PhysicsStage, ProjectileSystem, TestRange } from './TestRange'
+import { Enemies } from './field/Enemies'
+import { FieldCamera } from './field/FieldCamera'
+import { FieldEffects } from './field/FieldEffects'
+import { MissionSky } from './field/MissionSky'
+import { FieldDirector } from './field/FieldDirector'
+import { FieldMap } from './field/FieldMap'
+import { Helicopter } from './field/Helicopter'
+import { HangarEnvironment } from './HangarEnvironment'
+import { CircuitSparks } from './CircuitSparks'
+import { HangarLighting } from './Lighting'
+import { MechaAssembly } from './mecha/MechaAssembly'
+import { ProjectileSystem } from './ProjectileSystem'
+import { SoundBridge } from './SoundBridge'
+import { PhysicsStage } from './TestRange'
 
 /* ============================================================================
- * Scena principale: hangar, cinque baie, fisica Rapier, range di test e
- * post-processing. Tutto viene montato una sola volta; la simulazione è in
- * pausa finché nessuna baia è in modalità test.
+ * Scena principale: hangar, sei baie, fisica Rapier e poligono di collaudo.
+ * Nessun post-processing: la luce è quella di un capannone (vedi Lighting.tsx).
+ * La simulazione è in pausa finché nessuna baia è in collaudo.
  * ========================================================================== */
 
-const HIGH_DPR: [number, number] = [1, 1.8]
-const LOW_DPR_RANGE: [number, number] = [0.6, 0.85]
-const SCENE_CAMERA = { position: [0, 4.7, 14.2] as [number, number, number], fov: 44, near: 0.1, far: 220 }
-const GL_HIGH = { antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' as const }
-const GL_LOW = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' as const }
+const BACKGROUND = '#1b1e21'
+/** Cielo coperto sopra la città: si vede solo dove il cielo a cupola non arriva. */
+const SKY = '#aeb1ad'
+const SCENE_CAMERA = { position: [0, 7.6, 41.5] as [number, number, number], fov: 32, near: 0.5, far: 260 }
+const GL_OPTIONS = { antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' as const }
 
 export function HangarScene() {
   const anyTestMode = useHangarStore((state) => state.bays.some((bay) => bay.testMode))
   const tier = useQualityTier()
-  const high = tier === 'high'
+  // Con la scheda aperta la scena è coperta: niente fotogrammi da disegnare.
+  const dossier = useHangarStore((state) => state.dossierOpen)
+  const companyView = useCompanyStore((state) => state.view)
+  // In collaudo la scena non si ferma mai: proiettili e fisica devono andare avanti.
+  // Solo guida e opzioni la mettono in pausa: lì il pilota non ha le mani sui comandi.
+  const help = useHangarStore((state) => state.helpOpen)
+  const options = useSettingsStore((state) => state.open)
+  const held = anyTestMode && (help || options)
+  const paused = held || ((dossier || companyView !== null) && !anyTestMode)
 
   return (
     <Canvas
-      shadows
-      // Le due configurazioni sono costanti: se cambiassero identità a ogni
-      // render, R3F riconfigurerebbe il canvas e azzererebbe il DPR adattivo.
-      dpr={high ? HIGH_DPR : LOW_DPR_RANGE}
-      frameloop="always"
+      // Il filtro delle ombre va dichiarato qui: R3F lo reimposta a ogni render del Canvas.
+      shadows="variance"
+      dpr={1}
+      frameloop={paused ? 'never' : 'always'}
       camera={SCENE_CAMERA}
-      gl={high ? GL_HIGH : GL_LOW}
-      onCreated={({ gl }) => {
-        gl.toneMapping = THREE.NoToneMapping
-        gl.toneMappingExposure = 1
-        gl.shadowMap.type = high ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap
-        gl.setClearColor('#04080a')
-        // Il livello AUTO si affina sul renderer realmente in uso.
+      gl={GL_OPTIONS}
+      onCreated={(state) => {
+        const { gl } = state
+        // Solo in sviluppo: sonda per misurare il costo di un fotogramma dalla console.
+        if (import.meta.env.DEV) installFrameProbe(state)
+        // Il controllo degli shader blocca il fotogramma a ogni compilazione: serve solo mentre si sviluppa.
+        gl.debug.checkShaderErrors = import.meta.env.DEV
+        // AgX: alte luci che sfumano senza virare al giallo, colori meno saturi, come in fotografia.
+        gl.toneMapping = THREE.AgXToneMapping
+        gl.toneMappingExposure = 1.15
+        gl.setClearColor(BACKGROUND)
+        // Il livello automatico si decide sul renderer realmente in uso.
         useQualityStore.getState().setDetected(readGlRenderer(gl.getContext()))
       }}
       className="absolute inset-0"
     >
       <Suspense fallback={null}>
-        <SceneContent physicsPaused={!anyTestMode} highQuality={high} />
+        <SceneContent physicsPaused={!anyTestMode || held} highQuality={tier === 'high'} />
       </Suspense>
-      <Effects />
     </Canvas>
   )
 }
 
 function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; highQuality: boolean }) {
-  const bays = useHangarStore((state) => state.bays)
+  // Solo ciò che cambia la composizione della scena: lo stato del bersaglio,
+  // che cambia a ogni colpo, qui non deve far ridisegnare nulla.
   const activeBay = useHangarStore((state) => state.activeBay)
+  const testing = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
 
   return (
     <>
-      <color attach="background" args={['#04080a']} />
-      <fogExp2 attach="fog" args={['#04161a', 0.0072]} />
+      {/* In missione il cielo fisico fa da sfondo, da mappa d'ambiente e da foschia. */}
+      {testing ? <MissionSky /> : <color attach="background" args={[BACKGROUND]} />}
 
-      {/* ---------------------------------------------------------- luci base */}
-      <ambientLight intensity={0.62} color="#5f8590" />
-      <hemisphereLight args={['#9bdfe8', '#04090b', 0.85]} />
-      <directionalLight
-        castShadow
-        position={[16, 27, 14]}
-        intensity={2.1}
-        color="#dbeafe"
-        shadow-mapSize-width={highQuality ? 2048 : 1024}
-        shadow-mapSize-height={highQuality ? 2048 : 1024}
-        shadow-camera-near={1}
-        shadow-camera-far={90}
-        shadow-camera-left={-42}
-        shadow-camera-right={42}
-        shadow-camera-top={34}
-        shadow-camera-bottom={-24}
-        shadow-bias={-0.0006}
-        shadow-normalBias={0.03}
-      />
-      <pointLight position={[0, 15, 24]} intensity={420} distance={60} decay={2} color="#8fd8e2" />
-      <pointLight position={[-26, 12, 6]} intensity={280} distance={46} decay={2} color="#2dd4bf" />
-      <pointLight position={[26, 12, 6]} intensity={260} distance={46} decay={2} color="#f59e0b" />
+      <HangarLighting live={testing} outdoor={testing} />
 
-      {/* ------------------------------------------------ ambiente IBL / HDRI */}
-      <Environment resolution={highQuality ? 256 : 128} frames={1} background={false} environmentIntensity={0.95}>
-        <Lightformer
-          form="rect"
-          intensity={3.4}
-          color="#c7ecff"
-          position={[0, 15, -14]}
-          rotation={[Math.PI / 2, 0, 0]}
-          scale={[24, 12, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={2.4}
-          color="#5eead4"
-          position={[-20, 8, 10]}
-          rotation={[0, -Math.PI / 3, 0]}
-          scale={[14, 7, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={2.1}
-          color="#f59e0b"
-          position={[20, 8, 10]}
-          rotation={[0, Math.PI / 3, 0]}
-          scale={[14, 7, 1]}
-        />
-        <Lightformer form="ring" intensity={1.8} color="#7dd3fc" position={[0, 7, 22]} scale={9} />
-        <Lightformer
-          form="rect"
-          intensity={1.1}
-          color="#16303a"
-          position={[0, -5, 0]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          scale={[30, 30, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.5}
-          color="#bae6fd"
-          position={[28, 4, -26]}
-          rotation={[0, -Math.PI / 4, 0]}
-          scale={[10, 5, 1]}
-        />
-      </Environment>
+      {/* L'hangar resta montato durante il collaudo, nascosto: al ritorno non va ricaricato nulla. */}
+      <group visible={!testing}>
+        <HangarEnvironment />
+        {BAY_LAYOUTS.map((layout) => (
+          <BayPlatform key={layout.id} bayId={layout.id} active={layout.id === activeBay} />
+        ))}
+      </group>
 
-      <HangarEnvironment />
-      <CentralGantry />
-
-      {/* -------------------------------------------- piattaforme delle baie */}
-      {BAY_LAYOUTS.map((layout) => {
-        const bay = bays.find((entry) => entry.id === layout.id)
-        if (!bay) return null
-        return <BayPlatform key={`platform-${bay.id}`} bay={bay} active={bay.id === activeBay} />
-      })}
-
-      {/* ------------------------------------------------------------- luci */}
-      {bays.map((bay) => (
-        <BayLighting key={`light-${bay.id}`} bay={bay} active={bay.id === activeBay} highQuality={highQuality} />
-      ))}
-
-      {/* ----------------------------------------------------------- fisica */}
       {/*
-       * Passo fisico fisso a 60 Hz con loop indipendente dal render.
-       * Con `timeStep="vary"` a 12-15 FPS ogni passo durava ~80 ms e i vincoli
-       * (gambe, giunti delle braccia, contatti) diventavano instabili: il mecha
-       * si ribaltava da solo dopo pochi secondi. Il loop indipendente mantiene
-       * la simulazione in tempo reale e stabile anche su GPU integrate lente.
+       * Passo fisico fisso a 60 Hz con loop indipendente dal render: sospensioni
+       * e giunti delle braccia sono molle rigide e diventano instabili se il
+       * passo si allunga con il frame rate.
        */}
       <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60} updateLoop="independent" paused={physicsPaused}>
         <PhysicsStage />
-        {bays.map((bay) => (
-          <MechaAssembly key={`mecha-${bay.id}`} bay={bay} active={bay.id === activeBay} />
+        <FieldMap bayId={activeBay} visible={testing} solid={testing} />
+        <Enemies />
+        {/*
+          * Il collaudo si svolge in città: gli altri mecha restano in hangar,
+          * nascosti ma montati, così al ritorno non vanno rimontati né rifusi.
+          */}
+        {BAY_LAYOUTS.map(({ id }) => (
+          <MechaAssembly key={`mecha-${id}`} bayId={id} active={id === activeBay} cleared={testing && id !== activeBay} />
         ))}
-        <TestRange />
+        <ProjectileSystem />
+        <CircuitSparks />
+        {/* Camera e regia della missione interrogano il mondo fisico: stanno dentro <Physics>. */}
+        <FieldCamera />
+        <FieldEffects />
+        <FieldDirector />
+        <Helicopter />
       </Physics>
 
-      <ProjectileSystem />
       <CameraRig />
-      <AdaptiveResolution enabled={!highQuality} />
+      <SoundBridge />
+      <AdaptiveResolution highQuality={highQuality} />
     </>
   )
 }
@@ -178,49 +137,104 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
 /* Risoluzione adattiva                                                       */
 /* -------------------------------------------------------------------------- */
 
-const LOW_DPR_START = 0.85
-const LOW_DPR_MIN = 0.6
-const LOW_DPR_MAX = 0.9
+const TARGET_FPS = 60
+/** Sotto questa soglia si abbassa la risoluzione. */
+const FPS_FLOOR = TARGET_FPS * 0.92
+const WINDOW_MS = 1000
+const DPR_MIN = 0.65
+const DPR_STEP_DOWN = 0.1
+const DPR_STEP_UP = 0.05
+/** Finestre di attesa prima di riprovare a salire. */
+const RAISE_COOLDOWN = 5
+/** Dopo un tentativo fallito il tetto resta abbassato per questo numero di finestre. */
+const CEILING_MEMORY = 45
+/** Un fotogramma più lungo di così è un inciampo isolato (shader, fusione di un modello), non il ritmo della scena. */
+const HITCH_MS = 100
+/**
+ * Finestre lente consecutive prima di abbassare. Un cambio di baia ne rallenta
+ * una, la raffica di un Titan due: in entrambi i casi il carico è della CPU e
+ * passa da solo, e abbassare la risoluzione non servirebbe.
+ */
+const SLOW_WINDOWS = 3
 
 /**
- * Sulle GPU integrate il costo è quasi tutto fill-rate: invece di scegliere a
- * priori un DPR bassissimo, si misura il frame rate reale e si abbassa la
- * risoluzione di rendering finché il collaudo non torna fluido. La UI è DOM,
- * quindi resta nitida anche quando il 3D viene renderizzato a risoluzione
- * ridotta.
+ * Tiene il 3D a 60 fotogrammi al secondo regolando la risoluzione di
+ * rendering. Si parte dalla risoluzione piena: se il frame rate scende la si
+ * riduce, e quando regge la si riporta su un passo alla volta, ricordando per
+ * un po' il livello che non ha retto. Gli inciampi isolati, come il cambio di
+ * baia o l'avvio di un collaudo, non contano. L'interfaccia è DOM e resta nitida.
  */
-function AdaptiveResolution({ enabled }: { enabled: boolean }) {
+function AdaptiveResolution({ highQuality }: { highQuality: boolean }) {
   const setDpr = useThree((state) => state.setDpr)
-  const perf = useRef({ frames: 0, since: 0, dpr: LOW_DPR_START })
+  const state = useRef({ frames: 0, since: 0, last: 0, stalled: 0, slow: 0, dpr: 1, cooldown: 0, ceiling: 1, ceilingAge: 0, raised: false })
+
+  const max = Math.min(window.devicePixelRatio || 1, highQuality ? 2 : 1)
 
   useEffect(() => {
-    if (!enabled) return
-    perf.current.dpr = LOW_DPR_START
-    perf.current.frames = 0
-    perf.current.since = 0
-    setDpr(LOW_DPR_START)
-  }, [enabled, setDpr])
+    const sample = state.current
+    sample.dpr = max
+    sample.ceiling = max
+    sample.frames = 0
+    sample.since = 0
+    setDpr(max)
+  }, [max, setDpr])
 
   useFrame(() => {
-    if (!enabled) return
-    const sample = perf.current
+    const sample = state.current
     const now = performance.now()
     if (!sample.since) {
       sample.since = now
+      sample.last = now
       sample.frames = 0
+      sample.stalled = 0
       return
     }
-    sample.frames += 1
+    const frame = now - sample.last
+    sample.last = now
+    if (frame > HITCH_MS) sample.stalled += frame
+    else sample.frames += 1
     const elapsed = now - sample.since
-    if (elapsed < 1800) return
+    if (elapsed < WINDOW_MS) return
 
-    const fps = (sample.frames * 1000) / elapsed
+    const measured = elapsed - sample.stalled
+    const fps = measured > WINDOW_MS / 2 ? (sample.frames * 1000) / measured : TARGET_FPS
     sample.frames = 0
+    sample.stalled = 0
     sample.since = now
+    // Una scheda in secondo piano non dice nulla sulle prestazioni.
+    if (document.hidden) return
+
+    if (sample.ceilingAge > 0) {
+      sample.ceilingAge -= 1
+      if (sample.ceilingAge === 0) sample.ceiling = max
+    }
+
+    const slow = fps < FPS_FLOOR
+    sample.slow = slow ? sample.slow + 1 : 0
+    // Subito dopo un rialzo basta una finestra lenta per tornare indietro.
+    const lower = sample.slow >= (sample.raised ? 1 : SLOW_WINDOWS)
 
     let next = sample.dpr
-    if (fps < 20) next = Math.max(LOW_DPR_MIN, next - 0.05)
-    else if (fps > 34) next = Math.min(LOW_DPR_MAX, next + 0.03)
+    if (lower) {
+      if (sample.raised) {
+        sample.ceiling = Math.max(DPR_MIN, sample.dpr - DPR_STEP_UP)
+        sample.ceilingAge = CEILING_MEMORY
+      }
+      next = Math.max(DPR_MIN, sample.dpr - DPR_STEP_DOWN)
+      sample.cooldown = RAISE_COOLDOWN
+      sample.raised = false
+    } else if (slow) {
+      // Una sola finestra lenta può essere un cambio di scena: si aspetta la conferma.
+    } else if (sample.cooldown > 0) {
+      sample.cooldown -= 1
+      sample.raised = false
+    } else if (sample.dpr < sample.ceiling) {
+      next = Math.min(sample.ceiling, sample.dpr + DPR_STEP_UP)
+      sample.raised = true
+      sample.cooldown = 1
+    } else {
+      sample.raised = false
+    }
 
     if (Math.abs(next - sample.dpr) >= 0.001) {
       sample.dpr = next
@@ -229,112 +243,4 @@ function AdaptiveResolution({ enabled }: { enabled: boolean }) {
   })
 
   return null
-}
-
-/** Fasci volumetrici e proiettore dedicato per ogni postazione. */
-function BayLighting({ bay, active, highQuality }: { bay: BayState; active: boolean; highQuality: boolean }) {
-  const layout = getBayLayout(bay.id)
-  const palette = getPalette(bay.loadout.paint)
-  const lightRef = useRef<THREE.SpotLight>(null)
-  const targetRef = useRef<THREE.Object3D>(null)
-
-  /*
-   * Ogni luce dinamica costa su tutti i materiali standard della scena. In
-   * qualità bassa si illuminano solo la baia in primo piano e i fasci
-   * volumetrici: le altre baie restano leggibili grazie alle emissive.
-   */
-  const withLights = highQuality || active
-
-  useEffect(() => {
-    const light = lightRef.current
-    const target = targetRef.current
-    if (!light || !target) return
-    light.target = target
-    light.target.updateMatrixWorld()
-    light.updateMatrixWorld()
-  }, [active, highQuality])
-
-  return (
-    <group>
-      {withLights ? (
-        <>
-          <spotLight
-            ref={lightRef}
-            position={[layout.position[0] + 1.6, 14.2, layout.position[2] + 3.2]}
-            angle={0.44}
-            penumbra={0.72}
-            decay={1.7}
-            distance={42}
-            intensity={active ? 2300 : 1050}
-            color={active ? '#d6f6ff' : '#7fa7b4'}
-            castShadow={active && highQuality}
-            shadow-mapSize-width={highQuality ? 1024 : 512}
-            shadow-mapSize-height={highQuality ? 1024 : 512}
-            shadow-camera-near={1}
-            shadow-camera-far={32}
-            shadow-bias={-0.0008}
-            shadow-normalBias={0.04}
-          />
-          <object3D ref={targetRef} position={[layout.position[0], 1.35, layout.position[2]]} />
-          <pointLight
-            position={[layout.position[0], 7.8, layout.position[2] + 1.4]}
-            intensity={active ? 140 : 70}
-            distance={16}
-            decay={2}
-            color={palette.glow}
-          />
-        </>
-      ) : null}
-      <VolumetricCone
-        position={[layout.position[0] + 1.6, 15.6, layout.position[2] + 3.2]}
-        height={14}
-        radius={4.1}
-        color={active ? palette.glow : '#5d8b95'}
-        opacity={active ? 0.052 : 0.014}
-      />
-      {active && bay.testMode && (
-        <VolumetricCone
-          position={[layout.position[0], 16.4, layout.position[2] + 8.4]}
-          height={16}
-          radius={5.6}
-          color="#7dd3fc"
-          opacity={0.024}
-        />
-      )}
-    </group>
-  )
-}
-
-/** Passerella e arco centrale che incorniciano la baia 03. */
-function CentralGantry() {
-  return (
-    <group position={[0, 0, 2.5]}>
-      {[-1, 1].map((side) => (
-        <group key={side} position={[side * 7.6, 0, 6.4]}>
-          <mesh position={[0, 5.4, 0]} castShadow>
-            <boxGeometry args={[0.5, 10.8, 0.5]} />
-            <meshStandardMaterial color="#16242a" metalness={0.86} roughness={0.42} />
-          </mesh>
-          <mesh position={[side * -0.26, 6.6, 0]}>
-            <boxGeometry args={[0.05, 6.8, 0.22]} />
-            <meshBasicMaterial color="#5eead4" transparent opacity={0.35} toneMapped={false} />
-          </mesh>
-        </group>
-      ))}
-      <mesh position={[0, 10.6, 6.4]} castShadow>
-        <boxGeometry args={[15.7, 0.5, 0.5]} />
-        <meshStandardMaterial color="#1a2a31" metalness={0.86} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 10.2, 6.15]}>
-        <boxGeometry args={[14.6, 0.08, 0.08]} />
-        <meshBasicMaterial color="#5eead4" transparent opacity={0.4} toneMapped={false} blending={THREE.AdditiveBlending} />
-      </mesh>
-    </group>
-  )
-}
-
-/** Badge usato dall'HUD per mostrare la baia in primo piano. */
-export function describeBay(bayId: BayId): string {
-  const layout = getBayLayout(bayId)
-  return `${layout.name} // SECTOR ${layout.sector}`
 }

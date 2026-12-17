@@ -1,9 +1,11 @@
 import type {
   ArmsPart,
   ChassisPart,
+  ElectronicsPart,
   HardpointDef,
   LegsPart,
   Loadout,
+  MechClass,
   MountId,
   Part,
   PartCategory,
@@ -18,24 +20,11 @@ import type {
  * prestazioni reali. I valori alimentano sia la UI sia la simulazione fisica.
  * ========================================================================== */
 
-function shoulderHardpoints(x: number, y: number, accepts: PartCategory[], size: HardpointDef['size']): HardpointDef[] {
+/** I due piloni dorsali di ogni telaio: cambia solo la classe di carico. */
+function shoulderHardpoints(size: HardpointDef['size']): HardpointDef[] {
   return [
-    {
-      id: 'leftShoulder',
-      label: 'SPALLA SINISTRA',
-      position: [-x, y, 0.02],
-      rotation: [0, 0, 0],
-      accepts,
-      size
-    },
-    {
-      id: 'rightShoulder',
-      label: 'SPALLA DESTRA',
-      position: [x, y, 0.02],
-      rotation: [0, 0, 0],
-      accepts,
-      size
-    }
+    { id: 'leftShoulder', label: 'Pilone dorsale sinistro', accepts: ['weapon'], size },
+    { id: 'rightShoulder', label: 'Pilone dorsale destro', accepts: ['weapon'], size }
   ]
 }
 
@@ -55,14 +44,10 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     weight: 8200,
     power: -1.4,
     armor: 3400,
-    recoil: 0,
     cost: 245000,
-    accent: '#f2a33c',
-    emissive: '#67e8f9',
     style: 'bastion',
-    plating: 0.34,
-    silhouette: { torso: [1.9, 1.7, 1.15], hipWidth: 0.64, shoulderY: 3.72, head: 'visor' },
-    hardpoints: shoulderHardpoints(1.5, 3.72, ['weapon'], 'heavy')
+    silhouette: { torso: [1.9, 1.7, 1.15], head: 'visor' },
+    hardpoints: shoulderHardpoints('heavy')
   },
   {
     id: 'chassis-viper-9',
@@ -75,18 +60,14 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     weight: 5400,
     power: -0.8,
     armor: 1900,
-    recoil: 0,
     cost: 168000,
-    accent: '#38bdf8',
-    emissive: '#5eead4',
     style: 'stiletto',
-    plating: 0.28,
-    silhouette: { torso: [1.5, 1.5, 0.95], hipWidth: 0.52, shoulderY: 3.52, head: 'sensor' },
-    hardpoints: shoulderHardpoints(1.16, 3.52, ['weapon'], 'medium')
+    silhouette: { torso: [1.5, 1.5, 0.95], head: 'sensor' },
+    hardpoints: shoulderHardpoints('medium')
   },
   {
     id: 'chassis-titan-3',
-    name: 'TITAN-3 COLOSSUS',
+    name: 'KODIAK-3 COLOSSUS',
     manufacturer: 'AEGIS DYNAMICS',
     category: 'chassis',
     tier: 'IV',
@@ -95,14 +76,10 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     weight: 12800,
     power: -2.2,
     armor: 5200,
-    recoil: 0,
     cost: 410000,
-    accent: '#facc15',
-    emissive: '#fbbf24',
     style: 'colossus',
-    plating: 0.42,
-    silhouette: { torso: [2.5, 2.0, 1.4], hipWidth: 0.82, shoulderY: 4.0, head: 'command' },
-    hardpoints: shoulderHardpoints(1.92, 4.0, ['weapon'], 'heavy')
+    silhouette: { torso: [2.5, 2.0, 1.4], head: 'command' },
+    hardpoints: shoulderHardpoints('heavy')
   },
   {
     id: 'chassis-nomad-4',
@@ -115,14 +92,10 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     weight: 6800,
     power: -1.0,
     armor: 2600,
-    recoil: 0,
     cost: 197000,
-    accent: '#2dd4bf',
-    emissive: '#5eead4',
     style: 'warden',
-    plating: 0.33,
-    silhouette: { torso: [1.75, 1.62, 1.05], hipWidth: 0.58, shoulderY: 3.62, head: 'visor' },
-    hardpoints: shoulderHardpoints(1.36, 3.62, ['weapon'], 'medium')
+    silhouette: { torso: [1.75, 1.62, 1.05], head: 'visor' },
+    hardpoints: shoulderHardpoints('medium')
   }
 ]
 
@@ -142,17 +115,13 @@ export const LEGS_PARTS: LegsPart[] = [
     weight: 4200,
     power: -1.8,
     armor: 1800,
-    recoil: 0,
     cost: 132000,
-    accent: '#f2a33c',
-    emissive: '#67e8f9',
     legType: 'biped',
     maxLoad: 26000,
     stability: 88,
     hipHeight: 2.32,
-    supportWidth: 1.6,
-    supportDepth: 1.5,
-    stride: 1.1
+    supportWidth: 2.1,
+    supportDepth: 1.5
   },
   {
     id: 'legs-scout-biped',
@@ -165,63 +134,51 @@ export const LEGS_PARTS: LegsPart[] = [
     weight: 2600,
     power: -1.0,
     armor: 1000,
-    recoil: 0,
     cost: 74000,
-    accent: '#38bdf8',
-    emissive: '#7dd3fc',
     legType: 'biped',
     maxLoad: 15000,
     stability: 72,
     hipHeight: 2.15,
-    supportWidth: 1.3,
-    supportDepth: 1.3,
-    stride: 1.35
+    supportWidth: 1.75,
+    supportDepth: 1.3
   },
   {
-    id: 'legs-bastion-quad',
-    name: 'BASTION QUADRUPED',
+    id: 'legs-bastion-biped',
+    name: 'BASTION SIEGE BIPED',
     manufacturer: 'ORBITAL FOUNDRIES',
     category: 'legs',
     tier: 'IV',
     description:
-      'Configurazione quadrupede da assedio. Quattro punti di appoggio, stabilità quasi assoluta e capacità di carico da piattaforma corazzata.',
-    weight: 6800,
-    power: -2.4,
-    armor: 2600,
-    recoil: 0,
+      'Bipede da assedio con piedi larghi a quattro artigli e doppi ammortizzatori. Regge 36 tonnellate su due gambe, con un appoggio da piattaforma.',
+    weight: 6400,
+    power: -2.6,
+    armor: 2500,
     cost: 226000,
-    accent: '#facc15',
-    emissive: '#fbbf24',
-    legType: 'quad',
-    maxLoad: 34000,
-    stability: 96,
-    hipHeight: 2.05,
-    supportWidth: 2.0,
-    supportDepth: 2.0,
-    stride: 0.9
+    legType: 'biped',
+    maxLoad: 36000,
+    stability: 92,
+    hipHeight: 2.2,
+    supportWidth: 2.6,
+    supportDepth: 1.9
   },
   {
-    id: 'legs-mk4-tracks',
-    name: 'MK-4 SIEGE TRACKS',
+    id: 'legs-mk4-strider',
+    name: 'MK-4 STRIDER',
     manufacturer: 'AEGIS DYNAMICS',
     category: 'legs',
     tier: 'III',
     description:
-      'Cingoli corazzati a basso profilo. Impossibile da sbilanciare, ma lento e con un\'impronta termica enorme. Ideale per linee difensive.',
-    weight: 7600,
-    power: -2.6,
-    armor: 3000,
-    recoil: 0,
+      'Bipede da presidio a passo corto e baricentro basso: anca bassa, piedi larghi, attuatori sovradimensionati. Lento, ma quasi impossibile da sbilanciare.',
+    weight: 6200,
+    power: -2.4,
+    armor: 2800,
     cost: 188000,
-    accent: '#f59e0b',
-    emissive: '#fbbf24',
-    legType: 'tracks',
-    maxLoad: 42000,
-    stability: 92,
-    hipHeight: 1.65,
-    supportWidth: 1.8,
-    supportDepth: 2.2,
-    stride: 0.6
+    legType: 'biped',
+    maxLoad: 34000,
+    stability: 94,
+    hipHeight: 1.95,
+    supportWidth: 2.5,
+    supportDepth: 1.85
   },
   {
     id: 'legs-ghost-biped',
@@ -234,17 +191,13 @@ export const LEGS_PARTS: LegsPart[] = [
     weight: 3600,
     power: -1.4,
     armor: 1400,
-    recoil: 0,
     cost: 141000,
-    accent: '#a78bfa',
-    emissive: '#c084fc',
     legType: 'biped',
     maxLoad: 20000,
     stability: 80,
     hipHeight: 2.45,
-    supportWidth: 1.4,
-    supportDepth: 1.4,
-    stride: 1.2
+    supportWidth: 1.85,
+    supportDepth: 1.4
   }
 ]
 
@@ -264,12 +217,8 @@ export const ARMS_PARTS: ArmsPart[] = [
     weight: 3200,
     power: -1.1,
     armor: 1200,
-    recoil: 0,
     cost: 98000,
-    accent: '#f2a33c',
-    emissive: '#67e8f9',
     style: 'heavy',
-    weaponSlotsPerArm: 1,
     length: 1.9,
     recoilAbsorb: 0.82
   },
@@ -284,12 +233,8 @@ export const ARMS_PARTS: ArmsPart[] = [
     weight: 2100,
     power: -0.6,
     armor: 700,
-    recoil: 0,
     cost: 62000,
-    accent: '#2dd4bf',
-    emissive: '#5eead4',
     style: 'medium',
-    weaponSlotsPerArm: 1,
     length: 1.75,
     recoilAbsorb: 0.64
   },
@@ -304,12 +249,8 @@ export const ARMS_PARTS: ArmsPart[] = [
     weight: 1400,
     power: -0.4,
     armor: 500,
-    recoil: 0,
     cost: 39000,
-    accent: '#38bdf8',
-    emissive: '#7dd3fc',
     style: 'light',
-    weaponSlotsPerArm: 1,
     length: 1.65,
     recoilAbsorb: 0.52
   },
@@ -324,12 +265,8 @@ export const ARMS_PARTS: ArmsPart[] = [
     weight: 2800,
     power: -0.9,
     armor: 1500,
-    recoil: 0,
     cost: 113000,
-    accent: '#f87171',
-    emissive: '#fb7185',
     style: 'brawler',
-    weaponSlotsPerArm: 1,
     length: 1.85,
     recoilAbsorb: 0.7
   }
@@ -351,17 +288,15 @@ export const WEAPON_PARTS: WeaponPart[] = [
     weight: 1800,
     power: -2.2,
     armor: 300,
-    recoil: 34,
     cost: 185000,
-    accent: '#7dd3fc',
-    emissive: '#7dd3fc',
     weaponClass: 'ballistic',
     visual: 'rail',
     damage: 480,
     rateOfFire: 0.55,
-    projectileSpeed: 140,
-    range: 90,
-    recoilImpulse: 34,
+    projectileSpeed: 420,
+    range: 400,
+    projectileMass: 3.2,
+    muzzleVelocity: 2400,
     barrelLength: 2.4,
     tracerColor: '#7dd3fc',
     blastRadius: 1
@@ -377,17 +312,15 @@ export const WEAPON_PARTS: WeaponPart[] = [
     weight: 1200,
     power: -1.4,
     armor: 200,
-    recoil: 7,
     cost: 54000,
-    accent: '#fbbf24',
-    emissive: '#fbbf24',
     weaponClass: 'ballistic',
     visual: 'gatling',
     damage: 55,
     rateOfFire: 14,
-    projectileSpeed: 120,
-    range: 60,
-    recoilImpulse: 5,
+    projectileSpeed: 260,
+    range: 220,
+    projectileMass: 0.36,
+    muzzleVelocity: 1050,
     barrelLength: 1.5,
     tracerColor: '#fbbf24',
     blastRadius: 0.4
@@ -403,17 +336,15 @@ export const WEAPON_PARTS: WeaponPart[] = [
     weight: 1600,
     power: -0.6,
     armor: 350,
-    recoil: 12,
     cost: 92000,
-    accent: '#fb923c',
-    emissive: '#fb923c',
     weaponClass: 'missile',
     visual: 'missile',
     damage: 720,
     rateOfFire: 0.35,
-    projectileSpeed: 55,
-    range: 120,
-    recoilImpulse: 10,
+    projectileSpeed: 140,
+    range: 450,
+    projectileMass: 85,
+    muzzleVelocity: 4,
     barrelLength: 1.1,
     tracerColor: '#fb923c',
     blastRadius: 3.5
@@ -429,17 +360,15 @@ export const WEAPON_PARTS: WeaponPart[] = [
     weight: 1400,
     power: -3.2,
     armor: 250,
-    recoil: 16,
     cost: 148000,
-    accent: '#c084fc',
-    emissive: '#c084fc',
     weaponClass: 'energy',
     visual: 'plasma',
     damage: 340,
     rateOfFire: 1.1,
-    projectileSpeed: 85,
-    range: 80,
-    recoilImpulse: 13,
+    projectileSpeed: 160,
+    range: 250,
+    projectileMass: 0.6,
+    muzzleVelocity: 3000,
     barrelLength: 1.8,
     tracerColor: '#c084fc',
     blastRadius: 2
@@ -455,17 +384,15 @@ export const WEAPON_PARTS: WeaponPart[] = [
     weight: 900,
     power: -1.0,
     armor: 150,
-    recoil: 2,
     cost: 71000,
-    accent: '#f87171',
-    emissive: '#fb7185',
     weaponClass: 'melee',
     visual: 'blade',
     damage: 650,
     rateOfFire: 0.8,
     projectileSpeed: 0,
     range: 4,
-    recoilImpulse: 3,
+    projectileMass: 0,
+    muzzleVelocity: 0,
     barrelLength: 2.2,
     tracerColor: '#fb7185',
     blastRadius: 0
@@ -481,17 +408,15 @@ export const WEAPON_PARTS: WeaponPart[] = [
     weight: 2200,
     power: -1.0,
     armor: 450,
-    recoil: 26,
     cost: 86000,
-    accent: '#fde68a',
-    emissive: '#fbbf24',
     weaponClass: 'ballistic',
     visual: 'cannon',
     damage: 240,
     rateOfFire: 2.2,
-    projectileSpeed: 110,
-    range: 85,
-    recoilImpulse: 24,
+    projectileSpeed: 240,
+    range: 300,
+    projectileMass: 1.4,
+    muzzleVelocity: 1150,
     barrelLength: 2.0,
     tracerColor: '#fde68a',
     blastRadius: 0.8
@@ -507,17 +432,15 @@ export const WEAPON_PARTS: WeaponPart[] = [
     weight: 1100,
     power: -2.8,
     armor: 180,
-    recoil: 3,
     cost: 126000,
-    accent: '#f0abfc',
-    emissive: '#f0abfc',
     weaponClass: 'energy',
     visual: 'laser',
     damage: 130,
     rateOfFire: 6,
-    projectileSpeed: 200,
-    range: 100,
-    recoilImpulse: 2,
+    projectileSpeed: 400,
+    range: 320,
+    projectileMass: 0,
+    muzzleVelocity: 0,
     barrelLength: 1.9,
     tracerColor: '#f0abfc',
     blastRadius: 0.3
@@ -533,17 +456,15 @@ export const WEAPON_PARTS: WeaponPart[] = [
     weight: 2600,
     power: -1.2,
     armor: 500,
-    recoil: 42,
     cost: 204000,
-    accent: '#fca5a5',
-    emissive: '#f87171',
     weaponClass: 'ballistic',
     visual: 'mortar',
     damage: 980,
     rateOfFire: 0.18,
-    projectileSpeed: 45,
-    range: 150,
-    recoilImpulse: 40,
+    projectileSpeed: 62,
+    range: 350,
+    projectileMass: 46,
+    muzzleVelocity: 190,
     barrelLength: 1.3,
     tracerColor: '#fca5a5',
     blastRadius: 4.5
@@ -566,10 +487,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     weight: 2100,
     power: 12,
     armor: 500,
-    recoil: 0,
     cost: 156000,
-    accent: '#67e8f9',
-    emissive: '#67e8f9',
     heat: 40,
     coreColor: '#67e8f9',
     spinUp: 1.4
@@ -585,10 +503,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     weight: 1200,
     power: 7,
     armor: 300,
-    recoil: 0,
     cost: 88000,
-    accent: '#a5f3fc',
-    emissive: '#a5f3fc',
     heat: 20,
     coreColor: '#a5f3fc',
     spinUp: 1.0
@@ -604,10 +519,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     weight: 3200,
     power: 20,
     armor: 600,
-    recoil: 0,
     cost: 312000,
-    accent: '#c084fc',
-    emissive: '#c084fc',
     heat: 95,
     coreColor: '#c084fc',
     spinUp: 2.1
@@ -623,15 +535,468 @@ export const REACTOR_PARTS: ReactorPart[] = [
     weight: 1600,
     power: 9,
     armor: 380,
-    recoil: 0,
     cost: 104000,
-    accent: '#5eead4',
-    emissive: '#5eead4',
     heat: 30,
     coreColor: '#5eead4',
     spinUp: 0.8
   }
 ]
+
+/* -------------------------------------------------------------------------- */
+/* CLASSE TITAN                                                               */
+/* Pezzi a parte: stessa scala di progetto, ingranditi dal rig (vedi          */
+/* MECH_CLASS_SCALE). Masse, potenze e rinculi sono già quelli reali.         */
+/* -------------------------------------------------------------------------- */
+
+const TITAN_CHASSIS: ChassisPart[] = [
+  {
+    id: 'chassis-titan-citadel',
+    name: 'CITADEL-1',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'chassis',
+    tier: 'IV',
+    mechClass: 'titan',
+    description:
+      'Scafo Titan da prima linea. Cittadella corazzata a doppio guscio, plancia di comando rialzata e due piloni dorsali per artiglieria pesante.',
+    weight: 34000,
+    power: -5.5,
+    armor: 14500,
+    cost: 1480000,
+    style: 'citadel',
+    silhouette: { torso: [2.35, 1.95, 1.5], head: 'command' },
+    hardpoints: shoulderHardpoints('heavy')
+  },
+  {
+    id: 'chassis-titan-warlord',
+    name: 'WARLORD-2',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'chassis',
+    tier: 'III',
+    mechClass: 'titan',
+    description:
+      'Scafo Titan più stretto e slanciato. Sei tonnellate in meno della Citadel a prezzo di un quinto della corazza: lascia margine per armi più pesanti.',
+    weight: 28000,
+    power: -4.6,
+    armor: 11500,
+    cost: 1210000,
+    style: 'bastion',
+    silhouette: { torso: [2.05, 1.85, 1.3], head: 'visor' },
+    hardpoints: shoulderHardpoints('heavy')
+  }
+]
+
+const TITAN_LEGS: LegsPart[] = [
+  {
+    id: 'legs-titan-biped',
+    name: 'COLOSSUS T-BIPED',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'legs',
+    tier: 'IV',
+    mechClass: 'titan',
+    description:
+      'Bipede Titan con doppio attuatore per coscia e piede a quattro artigli. Regge 115 tonnellate; l\'appoggio largo compensa il baricentro alto.',
+    weight: 19500,
+    power: -6.8,
+    armor: 7200,
+    cost: 690000,
+    legType: 'biped',
+    maxLoad: 115000,
+    stability: 90,
+    hipHeight: 2.4,
+    supportWidth: 2.35,
+    supportDepth: 1.65
+  },
+  {
+    id: 'legs-titan-strider',
+    name: 'MAMMOTH T-STRIDER',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'legs',
+    tier: 'IV',
+    mechClass: 'titan',
+    description:
+      'Bipede Titan a passo corto, più basso e più largo del Colossus: regge 140 tonnellate e non si sbilancia nemmeno sotto la propria raffica.',
+    weight: 26000,
+    power: -8.0,
+    armor: 9400,
+    cost: 820000,
+    legType: 'biped',
+    maxLoad: 140000,
+    stability: 95,
+    hipHeight: 2.1,
+    supportWidth: 2.9,
+    supportDepth: 2.0
+  }
+]
+
+const TITAN_ARMS: ArmsPart[] = [
+  {
+    id: 'arms-titan-rampart',
+    name: 'RAMPART T-ARMS',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'arms',
+    tier: 'IV',
+    mechClass: 'titan',
+    description:
+      'Braccia Titan con spallacci a scudo e servo di spalla sovradimensionato: assorbono il rinculo dei calibri da assedio senza perdere la mira.',
+    weight: 11500,
+    power: -3.4,
+    armor: 4600,
+    cost: 410000,
+    style: 'heavy',
+    length: 1.95,
+    recoilAbsorb: 0.88
+  },
+  {
+    id: 'arms-titan-reaver',
+    name: 'REAVER T-ARMS',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'arms',
+    tier: 'III',
+    mechClass: 'titan',
+    description:
+      'Braccia Titan da mischia, più leggere e con avambraccio lungo. Il servo è più morbido: le armi pesanti impiegano di più a tornare in linea.',
+    weight: 8800,
+    power: -2.6,
+    armor: 3900,
+    cost: 335000,
+    style: 'brawler',
+    length: 2.0,
+    recoilAbsorb: 0.66
+  }
+]
+
+const TITAN_WEAPONS: WeaponPart[] = [
+  {
+    id: 'wpn-titan-longbow',
+    name: 'LONGBOW SIEGE RAIL',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'weapon',
+    tier: 'IV',
+    mechClass: 'titan',
+    description:
+      'Cannone a rotaia da assedio. Un dardo da 24 kg a 2500 m/s: 60 kN·s di rinculo per colpo, quanto otto railgun standard.',
+    weight: 7800,
+    power: -9.5,
+    armor: 1200,
+    cost: 760000,
+    weaponClass: 'ballistic',
+    visual: 'rail',
+    damage: 2600,
+    rateOfFire: 0.4,
+    projectileSpeed: 420,
+    range: 450,
+    projectileMass: 24,
+    muzzleVelocity: 2500,
+    barrelLength: 2.5,
+    tracerColor: '#cfe6f5',
+    blastRadius: 1.6
+  },
+  {
+    id: 'wpn-titan-tremor',
+    name: 'TREMOR HOWITZER',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'weapon',
+    tier: 'IV',
+    mechClass: 'titan',
+    description:
+      'Obice a canna corta. Granata da 260 kg in tiro curvo: danno ad area enorme, un colpo ogni sette secondi.',
+    weight: 9400,
+    power: -3.8,
+    armor: 1800,
+    cost: 690000,
+    weaponClass: 'ballistic',
+    visual: 'mortar',
+    damage: 4200,
+    rateOfFire: 0.14,
+    projectileSpeed: 70,
+    range: 480,
+    projectileMass: 260,
+    muzzleVelocity: 240,
+    barrelLength: 1.4,
+    tracerColor: '#f2c9a0',
+    blastRadius: 7
+  },
+  {
+    id: 'wpn-titan-thresher',
+    name: 'THRESHER ROTARY',
+    manufacturer: 'KESTREL SYSTEMS',
+    category: 'weapon',
+    tier: 'III',
+    mechClass: 'titan',
+    description:
+      'Cannone rotante a sei canne da 57 mm. Rinculo modesto per colpo, ma continuo: sulle braccia leggere fa perdere la linea di tiro.',
+    weight: 5200,
+    power: -4.2,
+    armor: 900,
+    cost: 480000,
+    weaponClass: 'ballistic',
+    visual: 'gatling',
+    damage: 310,
+    rateOfFire: 11,
+    projectileSpeed: 260,
+    range: 260,
+    projectileMass: 2.6,
+    muzzleVelocity: 1080,
+    barrelLength: 2.0,
+    tracerColor: '#f5d48a',
+    blastRadius: 0.5
+  },
+  {
+    id: 'wpn-titan-bulwark',
+    name: 'BULWARK AUTOCANNON',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'weapon',
+    tier: 'III',
+    mechClass: 'titan',
+    description:
+      'Cannone automatico da 120 mm. Il compromesso della classe Titan: buona cadenza, buona penetrazione, rinculo gestibile da qualunque braccio.',
+    weight: 6100,
+    power: -3.0,
+    armor: 1100,
+    cost: 520000,
+    weaponClass: 'ballistic',
+    visual: 'cannon',
+    damage: 1150,
+    rateOfFire: 1.3,
+    projectileSpeed: 240,
+    range: 300,
+    projectileMass: 9.5,
+    muzzleVelocity: 1250,
+    barrelLength: 2.2,
+    tracerColor: '#f2b866',
+    blastRadius: 1.2
+  },
+  {
+    id: 'wpn-titan-sunspear',
+    name: 'SUNSPEAR BEAM',
+    manufacturer: 'KESTREL SYSTEMS',
+    category: 'weapon',
+    tier: 'IV',
+    mechClass: 'titan',
+    description:
+      'Fascio a stato solido da 14 MW. Nessun rinculo e precisione assoluta: il limite è solo quanta potenza avanza al reattore.',
+    weight: 4600,
+    power: -14,
+    armor: 700,
+    cost: 840000,
+    weaponClass: 'energy',
+    visual: 'laser',
+    damage: 1900,
+    rateOfFire: 0.9,
+    projectileSpeed: 450,
+    range: 420,
+    projectileMass: 0,
+    muzzleVelocity: 0,
+    barrelLength: 2.1,
+    tracerColor: '#ffd9a8',
+    blastRadius: 0.4
+  },
+  {
+    id: 'wpn-titan-cleaver',
+    name: 'CLEAVER T-BLADE',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'weapon',
+    tier: 'III',
+    mechClass: 'titan',
+    description:
+      'Lama termica lunga sei metri. Non spara: il servo di spalla esegue il fendente e lo scafo ne subisce tutta la reazione.',
+    weight: 3900,
+    power: -2.4,
+    armor: 1600,
+    cost: 390000,
+    weaponClass: 'melee',
+    visual: 'blade',
+    damage: 3400,
+    rateOfFire: 0.8,
+    projectileSpeed: 0,
+    range: 9,
+    projectileMass: 0,
+    muzzleVelocity: 0,
+    barrelLength: 2.3,
+    tracerColor: '#f29a66',
+    blastRadius: 1.5
+  }
+]
+
+const TITAN_REACTORS: ReactorPart[] = [
+  {
+    id: 'reactor-titan-sunforge',
+    name: 'SUNFORGE TWIN CORE',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'reactor',
+    tier: 'IV',
+    mechClass: 'titan',
+    description:
+      'Doppio nucleo a fusione da 62 MW. Alimenta qualunque configurazione Titan, comprese le armi a fascio, al prezzo di dodici tonnellate sulla schiena.',
+    weight: 12000,
+    power: 62,
+    armor: 2200,
+    cost: 980000,
+    heat: 90,
+    coreColor: '#f2b866',
+    spinUp: 2.6
+  },
+  {
+    id: 'reactor-titan-keel',
+    name: 'KEEL FISSION STACK',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'reactor',
+    tier: 'III',
+    mechClass: 'titan',
+    description:
+      'Pila a fissione da 44 MW. Quattro tonnellate più leggera della Sunforge: basta per le armi balistiche, non per un fascio più un railgun.',
+    weight: 8000,
+    power: 44,
+    armor: 1900,
+    cost: 610000,
+    heat: 60,
+    coreColor: '#d9e3ea',
+    spinUp: 1.8
+  }
+]
+
+/* -------------------------------------------------------------------------- */
+/* ELETTRONICA DI BORDO                                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Radar, telemetro laser, calcolatore di tiro, stabilizzazione e guerra
+ * elettronica. Consumano decine di kW, non MW: pesano sul bilancio energetico
+ * poco, sulla distinta (schede, cablaggio) molto.
+ */
+export const ELECTRONICS_PARTS: ElectronicsPart[] = [
+  {
+    id: 'elx-sentry-s1',
+    name: 'SENTRY S1',
+    manufacturer: 'KESTREL SYSTEMS',
+    category: 'electronics',
+    tier: 'I',
+    style: 'mast',
+    description:
+      'Suite di base: radar di sorveglianza su albero, telemetro laser a impulso singolo, stabilizzazione elementare. Vede poco lontano ma non si rompe mai.',
+    weight: 180,
+    power: -0.04,
+    armor: 80,
+    cost: 38000,
+    sensorRange: 160,
+    rangingError: 0.08,
+    stabilization: 0.2,
+    ecm: 0,
+    datalink: 1,
+    wiring: 2.4
+  },
+  {
+    id: 'elx-kestrel-r2',
+    name: 'LONGSIGHT R2',
+    manufacturer: 'KESTREL SYSTEMS',
+    category: 'electronics',
+    tier: 'II',
+    style: 'dome',
+    description:
+      'Radar a scansione in una cupola dorsale: scopre un mech a quasi trecento metri, anche dietro i palazzi. Telemetro e stabilizzatore di classe media.',
+    weight: 260,
+    power: -0.07,
+    armor: 100,
+    cost: 72000,
+    sensorRange: 280,
+    rangingError: 0.04,
+    stabilization: 0.35,
+    ecm: 0.1,
+    datalink: 2,
+    wiring: 3.6
+  },
+  {
+    id: 'elx-aegis-fc3',
+    name: 'TALON FC-3',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'electronics',
+    tier: 'III',
+    style: 'array',
+    description:
+      "Calcolatore di tiro con telemetro laser continuo all'1% e piattaforme giroscopiche sulle armi: si spara camminando quasi come da fermi.",
+    weight: 340,
+    power: -0.1,
+    armor: 120,
+    cost: 118000,
+    sensorRange: 220,
+    rangingError: 0.01,
+    stabilization: 0.75,
+    ecm: 0.15,
+    datalink: 2,
+    wiring: 5.1
+  },
+  {
+    id: 'elx-orbital-ew4',
+    name: 'NIGHTVEIL EW-4',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'electronics',
+    tier: 'IV',
+    style: 'dome',
+    description:
+      'Guerra elettronica: disturba i sensori di mira degli ostili e ne allarga gli errori di oltre la metà. Radar a lunga portata, collegamento dati a tre canali.',
+    weight: 420,
+    power: -0.15,
+    armor: 130,
+    cost: 164000,
+    sensorRange: 300,
+    rangingError: 0.02,
+    stabilization: 0.55,
+    ecm: 0.6,
+    datalink: 3,
+    wiring: 6.8
+  }
+]
+
+const TITAN_ELECTRONICS: ElectronicsPart[] = [
+  {
+    id: 'elx-titan-bastion',
+    name: 'BASTION C2 SUITE',
+    manufacturer: 'AEGIS DYNAMICS',
+    category: 'electronics',
+    tier: 'III',
+    mechClass: 'titan',
+    style: 'array',
+    description:
+      'Posto di comando di un Titan: radar a schiera, calcolatore di tiro per sei armi, quattro canali verso la base. Quattordici chilometri di cavi.',
+    weight: 1400,
+    power: -0.25,
+    armor: 400,
+    cost: 320000,
+    sensorRange: 380,
+    rangingError: 0.015,
+    stabilization: 0.8,
+    ecm: 0.3,
+    datalink: 4,
+    wiring: 14
+  },
+  {
+    id: 'elx-titan-oracle',
+    name: 'ORACLE SIGINT CORE',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'electronics',
+    tier: 'IV',
+    mechClass: 'titan',
+    style: 'dome',
+    description:
+      'Intercettazione e disturbo a largo spettro sotto una cupola rinforzata: vede a quasi mezzo chilometro e acceca i sistemi di mira vicini.',
+    weight: 1900,
+    power: -0.35,
+    armor: 480,
+    cost: 470000,
+    sensorRange: 460,
+    rangingError: 0.008,
+    stabilization: 0.9,
+    ecm: 0.55,
+    datalink: 6,
+    wiring: 19
+  }
+]
+
+/** Elettronica di fabbrica per classe: quella che ricevono i salvataggi che non l'hanno. */
+export const DEFAULT_ELECTRONICS: Record<MechClass, string> = {
+  standard: 'elx-sentry-s1',
+  titan: 'elx-titan-bastion'
+}
 
 /* -------------------------------------------------------------------------- */
 /* Indexes & helpers                                                          */
@@ -642,34 +1007,50 @@ export const ALL_PARTS: Part[] = [
   ...LEGS_PARTS,
   ...ARMS_PARTS,
   ...WEAPON_PARTS,
-  ...REACTOR_PARTS
+  ...REACTOR_PARTS,
+  ...ELECTRONICS_PARTS,
+  ...TITAN_CHASSIS,
+  ...TITAN_LEGS,
+  ...TITAN_ARMS,
+  ...TITAN_WEAPONS,
+  ...TITAN_REACTORS,
+  ...TITAN_ELECTRONICS
 ]
 
 export const PART_INDEX: Record<string, Part> = Object.fromEntries(
   ALL_PARTS.map((part) => [part.id, part])
 ) as Record<string, Part>
 
-export const PARTS_BY_CATEGORY: Record<PartCategory, Part[]> = {
-  chassis: CHASSIS_PARTS,
-  legs: LEGS_PARTS,
-  arms: ARMS_PARTS,
-  weapon: WEAPON_PARTS,
-  reactor: REACTOR_PARTS
+export const PART_CATEGORIES: PartCategory[] = ['weapon', 'legs', 'chassis', 'arms', 'reactor', 'electronics']
+
+export function partClass(part: Part | undefined): MechClass {
+  return part?.mechClass ?? 'standard'
+}
+
+/** I pezzi di una categoria montabili su un telaio di quella classe. */
+export function partsFor(category: PartCategory, mechClass: MechClass): Part[] {
+  return ALL_PARTS.filter((part) => part.category === category && partClass(part) === mechClass)
+}
+
+/** Classe di un loadout: la decide il telaio, in mancanza le gambe. */
+export function loadoutClass(resolved: ResolvedLoadout): MechClass {
+  return partClass(resolved.chassis ?? resolved.legs)
 }
 
 export const CATEGORY_META: Record<PartCategory, { label: string; short: string; description: string }> = {
-  chassis: { label: 'CHASSIS / TORSO', short: 'TELAIO', description: 'Nucleo e hardpoint' },
-  legs: { label: 'LEGS / LOCOMOTION', short: 'GAMBE', description: 'Carico e stabilità' },
-  arms: { label: 'ARMS / MANIPULATORS', short: 'BRACCIA', description: 'Attacchi per armi' },
-  weapon: { label: 'WEAPONS / PAYLOAD', short: 'ARMI', description: 'Potenza di fuoco' },
-  reactor: { label: 'REACTOR / POWER', short: 'REATTORE', description: 'Bilancio energetico' }
+  chassis: { label: 'Telai', short: 'Telaio', description: 'Nucleo e hardpoint' },
+  legs: { label: 'Gambe', short: 'Gambe', description: 'Carico e stabilità' },
+  arms: { label: 'Braccia', short: 'Braccia', description: 'Attacchi per armi' },
+  weapon: { label: 'Armi', short: 'Armi', description: 'Potenza di fuoco' },
+  reactor: { label: 'Reattori', short: 'Reattore', description: 'Bilancio energetico' },
+  electronics: { label: 'Elettronica', short: 'Elettronica', description: 'Sensori, tiro, disturbo' }
 }
 
 export const MOUNT_LABELS: Record<MountId, { label: string; short: string }> = {
-  leftShoulder: { label: 'SPALLA SINISTRA', short: 'L-SHLD' },
-  rightShoulder: { label: 'SPALLA DESTRA', short: 'R-SHLD' },
-  leftHand: { label: 'MANO SINISTRA', short: 'L-HAND' },
-  rightHand: { label: 'MANO DESTRA', short: 'R-HAND' }
+  leftShoulder: { label: 'Pilone dorsale sinistro', short: 'Dorso sx' },
+  rightShoulder: { label: 'Pilone dorsale destro', short: 'Dorso dx' },
+  leftHand: { label: 'Braccio sinistro', short: 'Braccio sx' },
+  rightHand: { label: 'Braccio destro', short: 'Braccio dx' }
 }
 
 export function getPart(id: string | null | undefined): Part | undefined {
@@ -697,6 +1078,31 @@ export function getReactor(id: string | null | undefined): ReactorPart | undefin
   return part?.category === 'reactor' ? part : undefined
 }
 
+export function getElectronics(id: string | null | undefined): ElectronicsPart | undefined {
+  const part = getPart(id)
+  return part?.category === 'electronics' ? part : undefined
+}
+
+/** Gambe tolte dal catalogo quando i mech sono diventati tutti bipedi, e il bipede che le sostituisce. */
+export const RETIRED_LEGS: Record<string, string> = {
+  'legs-bastion-quad': 'legs-bastion-biped',
+  'legs-mk4-tracks': 'legs-mk4-strider',
+  'legs-titan-quad': 'legs-titan-strider'
+}
+
+/** Porta un loadout salvato con una versione precedente a quella attuale: gambe ritirate, elettronica mancante. */
+export function normalizeLoadout(loadout: Loadout): Loadout {
+  const legsId = RETIRED_LEGS[loadout.legsId] ?? loadout.legsId
+  return withElectronics(legsId === loadout.legsId ? loadout : { ...loadout, legsId })
+}
+
+/** Un loadout salvato prima dell'elettronica di bordo riceve quella di fabbrica della sua classe. */
+export function withElectronics(loadout: Loadout): Loadout {
+  if (loadout.electronicsId && getElectronics(loadout.electronicsId)) return loadout
+  const mechClass = partClass(getChassis(loadout.chassisId) ?? getLegs(loadout.legsId))
+  return { ...loadout, electronicsId: DEFAULT_ELECTRONICS[mechClass] }
+}
+
 export function getWeapon(id: string | null | undefined): WeaponPart | undefined {
   const part = getPart(id)
   return part?.category === 'weapon' ? part : undefined
@@ -713,31 +1119,30 @@ export function resolveLoadout(loadout: Loadout): ResolvedLoadout {
     legs: getLegs(loadout.legsId),
     arms: getArms(loadout.armsId),
     reactor: getReactor(loadout.reactorId),
+    electronics: getElectronics(loadout.electronicsId),
     weapons
   }
 }
 
+export const ALL_MOUNTS: MountId[] = ['leftShoulder', 'rightShoulder', 'leftHand', 'rightHand']
+
 /**
- * Restituisce le posizioni locali dei quattro mount rispetto alla radice del
- * mecha (piedi a Y=0). Viene usata per statistiche, flash olografici e mira.
+ * Quali attacchi esistono su questo telaio: i piloni dorsali dipendono dagli
+ * hardpoint dello chassis, quelli delle mani dalla presenza delle braccia.
  */
-export function getMountPositions(loadout: Loadout): Record<MountId, { position: [number, number, number]; available: boolean }> {
-  const chassis = getChassis(loadout.chassisId)
-  const arms = getArms(loadout.armsId)
-  const shoulderY = chassis?.silhouette.shoulderY ?? 3.6
-  const halfWidth = (chassis?.silhouette.torso[0] ?? 1.8) / 2
-  const armLength = arms?.length ?? 1.8
-
-  const shoulderX = halfWidth + 0.44
-  const handY = shoulderY - armLength
-  const handX = halfWidth + 0.55
-
+export function getMountAvailability(loadout: Loadout): Record<MountId, boolean> {
+  const hardpoints = getChassis(loadout.chassisId)?.hardpoints ?? []
+  const hasArms = Boolean(getArms(loadout.armsId))
   return {
-    leftShoulder: { position: [-shoulderX, shoulderY, 0.05], available: true },
-    rightShoulder: { position: [shoulderX, shoulderY, 0.05], available: true },
-    leftHand: { position: [-handX, handY, 0.42], available: Boolean(arms) },
-    rightHand: { position: [handX, handY, 0.42], available: Boolean(arms) }
+    leftShoulder: hardpoints.some((hardpoint) => hardpoint.id === 'leftShoulder'),
+    rightShoulder: hardpoints.some((hardpoint) => hardpoint.id === 'rightShoulder'),
+    leftHand: hasArms,
+    rightHand: hasArms
   }
 }
 
-export const ALL_MOUNTS: MountId[] = ['leftShoulder', 'rightShoulder', 'leftHand', 'rightHand']
+/** Nessun attacco disponibile porta un'arma: il mecha è disarmato. */
+export function isDisarmed(loadout: Loadout): boolean {
+  const available = getMountAvailability(loadout)
+  return (Object.keys(available) as MountId[]).every((mount) => !available[mount] || !getWeapon(loadout.weapons[mount]))
+}

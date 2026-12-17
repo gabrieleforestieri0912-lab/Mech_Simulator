@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "renderer-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--config", ".claude/vite.web.config.mjs"],
+      "port": 5199
+    }
+  ]
+}

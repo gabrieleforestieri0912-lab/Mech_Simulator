@@ -1,15 +1,14 @@
 import { create } from 'zustand'
 
 /* ============================================================================
- * Qualità grafica adattiva.
+ * Qualità grafica.
  *
- * L'hangar è pensato per girare su qualunque macchina: le GPU integrate non
- * reggono SSAO + shadow map 2K + DPR 1.8, quindi il renderer parte in modalità
- * "low" (nessun SSAO, shadow map più piccole, DPR ridotto) e sale in "high"
- * solo quando la scheda video è in grado di sostenere il costo.
+ * I due livelli cambiano una cosa sola, quella che su una GPU integrata pesa
+ * davvero: la risoluzione massima di rendering. Luci e ombre sono le stesse.
+ * Si parte da "low" e si sale quando il renderer in uso è una scheda dedicata
+ * o un'integrata recente.
  *
- * L'operatore può sempre forzare il livello dal pulsante QUALITÀ nella barra
- * superiore; la scelta viene ricordata in locale.
+ * Il livello si può forzare con il tasto Q; la scelta viene ricordata.
  * ========================================================================== */
 
 export type QualityTier = 'high' | 'low'
@@ -102,12 +101,6 @@ export const useQualityStore = create<QualityStore>((set, get) => ({
 
 export function useQualityTier(): QualityTier {
   return useQualityStore((state) => state.tier)
-}
-
-export const QUALITY_LABEL: Record<QualityPreference, string> = {
-  auto: 'AUTO',
-  high: 'ALTA',
-  low: 'BASSA'
 }
 
 /** Ciclo auto → alta → bassa usato dal pulsante in barra. */

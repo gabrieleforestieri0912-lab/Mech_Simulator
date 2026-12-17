@@ -1,0 +1,347 @@
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useRapier } from '@react-three/rapier'
+import * as THREE from 'three'
+import { blastBus, impactBus, fireBus, sparkBus } from '@/lib/events'
+import { spawnFlames, spawnPuffs } from '@/field/effects'
+import { MISSILE_LAUNCH_FRACTION } from './mecha/useFireControl'
+import { damageAt } from '@/field/destruction'
+import { GRAVITY } from '@/sim/suspension'
+import { useHangarStore } from '@/store/useHangarStore'
+import type { ImpactEvent, ProjectileEvent, Vec3 } from '@/types/mecha'
+import { FxShaderKeeper, SparkBurst } from './FX'
+import { damagePlayer, locateHullHit, splashEnemies, strikeEnemy } from '@/field/damage'
+import { field, pushMessage } from '@/field/fieldState'
+import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/collision'
+
+/**
+ * Quanto il vento sposta un colpo, per tipo: i missili lenti e leggeri ne
+ * risentono più dei proiettili, i fasci di energia per niente.
+ */
+const WIND_RESPONSE: Record<ProjectileEvent['kind'], number> = { ballistic: 0.16, missile: 0.42, energy: 0, melee: 0 }
+
+const MAX_PROJECTILES = 90
+const MAX_IMPACTS = 24
+/** Un colpo che non incontra nulla viene rimosso dopo questo tempo di volo. */
+const MAX_FLIGHT_TIME = 6
+/** Il motore del missile brucia più a lungo: la gittata viene da lì. */
+const MISSILE_FLIGHT_TIME = 9
+/** Spinta del motore, m/s², fino alla velocità di crociera. */
+const MISSILE_ACCEL = 110
+/** Virata massima dell'autodirettore, rad/s. */
+const MISSILE_TURN_RATE = 1.4
+/** Un missile si accende dopo questo tempo: prima esce dal tubo in linea retta. */
+const MISSILE_ARM_TIME = 0.12
+/** Intervallo fra due sbuffi della scia di fumo, secondi. */
+const TRAIL_EVERY = 0.025
+/** I frame molto lunghi vengono spezzati: l'integrazione resta stabile anche a 10 FPS. */
+const MAX_STEP = 1 / 30
+const MAX_FRAME_TIME = 0.12
+const FORWARD = new THREE.Vector3(0, 0, 1)
+
+interface Projectile extends ProjectileEvent {
+  id: number
+  position: THREE.Vector3
+  motion: THREE.Vector3
+  age: number
+  node: THREE.Group | null
+  /** Velocità di crociera di un missile, m/s. */
+  cruise: number
+  aim: THREE.Vector3 | null
+  trailAt: number
+  /** Ha già colpito: resta in lista finché React non lo toglie, ma non deve colpire due volte. */
+  spent: boolean
+}
+
+interface ImpactFx {
+  id: number
+  position: Vec3
+  color: string
+  scale: number
+  /** Scintille di un circuito: poche, piccole, brevi. */
+  spark?: boolean
+}
+
+let sequence = 0
+
+const local = new THREE.Vector3()
+const turn = new THREE.Quaternion()
+
+interface HitBody {
+  userData?: unknown
+  translation: () => { x: number; y: number; z: number }
+  rotation: () => { x: number; y: number; z: number; w: number }
+}
+
+/** Punto d'impatto nel sistema del corpo colpito. */
+function toBody(body: HitBody, point: THREE.Vector3): THREE.Vector3 {
+  const t = body.translation()
+  const r = body.rotation()
+  turn.set(r.x, r.y, r.z, r.w).invert()
+  return local.set(point.x - t.x, point.y - t.y, point.z - t.z).applyQuaternion(turn)
+}
+
+/** Effetto di un colpo in missione: bersaglio, nemico, pilota o mondo. */
+function fieldHit(body: HitBody | null | undefined, projectile: Projectile): 'target' | 'mech' | 'floor' {
+  const data = (body?.userData ?? {}) as { kind?: string; id?: number; part?: string }
+  if (!body || !data.kind) return 'floor'
+  if (data.kind === 'target') {
+    const target = field.targets.find((entry) => entry.id === data.id)
+    if (target?.alive) {
+      target.alive = false
+      const left = field.targets.filter((entry) => entry.alive).length
+      pushMessage(left > 0 ? `Bersaglio abbattuto, ne restano ${left}` : 'Tutti i bersagli abbattuti')
+    }
+    return 'target'
+  }
+  if (data.kind === 'enemy') {
+    const enemy = field.enemies.find((entry) => entry.id === data.id)
+    const rig = field.enemyRigs.get(data.id ?? -1)
+    if (enemy && rig) strikeEnemy(enemy, locateHullHit(toBody(body, projectile.position), rig), projectile.damage)
+    return 'mech'
+  }
+  if (data.kind === 'player' && field.playerRig) {
+    const location = data.part === 'arm' ? { zone: 'arms' as const, mount: null } : locateHullHit(toBody(body, projectile.position), field.playerRig)
+    damagePlayer(location, projectile.damage)
+    return 'mech'
+  }
+  return 'floor'
+}
+
+/** Dimensione dell'esplosione in funzione di ciò che arriva sul bersaglio. */
+function impactScale(projectile: ProjectileEvent): number {
+  if (projectile.kind === 'missile') return 1.1
+  return Math.min(2.2, 0.8 + Math.sqrt(projectile.momentum) / 65)
+}
+
+const heading = new THREE.Vector3()
+const wanted = new THREE.Vector3()
+
+/** Motore e autodirettore: il missile accelera fino alla crociera e vira verso il punto mirato. */
+function steerMissile(projectile: Projectile, dt: number): void {
+  const speed = projectile.motion.length()
+  if (speed < 1e-3) return
+  heading.copy(projectile.motion).divideScalar(speed)
+  const lit = projectile.age >= MISSILE_ARM_TIME
+  if (lit && projectile.aim && projectile.position.distanceToSquared(projectile.aim) > 16) {
+    wanted.subVectors(projectile.aim, projectile.position).normalize()
+    const angle = heading.angleTo(wanted)
+    if (angle > 1e-4) heading.lerp(wanted, Math.min(1, (MISSILE_TURN_RATE * dt) / angle)).normalize()
+  }
+  const next = lit ? Math.min(projectile.cruise, speed + MISSILE_ACCEL * dt) : speed
+  projectile.motion.copy(heading).multiplyScalar(next)
+  // Scia: fumo chiaro che resta nell'aria e la fiammata del motore.
+  if (lit && projectile.age >= projectile.trailAt) {
+    projectile.trailAt = projectile.age + TRAIL_EVERY
+    spawnPuffs('smoke', projectile.position, 1, { radius: 0.15, size: 1.5, rise: 0.2, life: 3.6, alpha: 0.5, shade: 0.6 })
+    spawnFlames(projectile.position, 1, { radius: 0.04, size: 0.6, rise: 0, life: 0.1 })
+  }
+}
+
+const Tracer = memo(function Tracer({ projectile }: { projectile: Projectile }) {
+  const energy = projectile.kind === 'energy'
+  const length = energy ? 2.8 : projectile.kind === 'missile' ? 0.5 : 1.1
+  const radius = energy ? 0.022 : 0.04 * projectile.size
+  const attach = useCallback(
+    (node: THREE.Group | null) => {
+      projectile.node = node
+    },
+    [projectile]
+  )
+
+  return (
+    <group ref={attach} position={projectile.position}>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[radius, radius * 0.6, length, 6]} />
+        <meshBasicMaterial color={projectile.color} />
+      </mesh>
+      {!energy && (
+        <mesh position={[0, 0, -length * 0.6]}>
+          <sphereGeometry args={[radius * 1.8, 6, 6]} />
+          <meshBasicMaterial color={projectile.color} />
+        </mesh>
+      )}
+    </group>
+  )
+})
+
+const ImpactBurst = memo(function ImpactBurst({ impact, onDone }: { impact: ImpactFx; onDone: (id: number) => void }) {
+  const done = useCallback(() => onDone(impact.id), [impact.id, onDone])
+  if (impact.spark) return <SparkBurst position={impact.position} color={impact.color} scale={impact.scale} count={14} duration={0.45} onDone={done} />
+  return <SparkBurst position={impact.position} scale={impact.scale} count={impact.scale > 1.5 ? 40 : 20} onDone={done} />
+})
+
+/**
+ * Proiettili e impatti.
+ * Ogni colpo è un punto materiale: parte dalla volata con la velocità ricevuta,
+ * i proiettili balistici cadono per gravità, e il percorso di ogni passo viene
+ * verificato con un raggio contro i collider reali. Colpisce ciò che incontra
+ * (bersaglio, pavimento, piattaforme) e non ciò verso cui "era diretto".
+ */
+export function ProjectileSystem() {
+  const { world, rapier } = useRapier()
+  const [projectiles, setProjectiles] = useState<Projectile[]>([])
+  const [impacts, setImpacts] = useState<ImpactFx[]>([])
+  const testing = useHangarStore((state) => state.bays.some((bay) => bay.testMode))
+
+  const live = useRef<Projectile[]>([])
+  live.current = projectiles
+
+  const scratch = useMemo(
+    () => ({
+      ray: new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }),
+      step: new THREE.Vector3(),
+      direction: new THREE.Vector3(),
+      spent: new Set<number>()
+    }),
+    [rapier]
+  )
+
+  useEffect(() => {
+    const stopFire = fireBus.on((event: ProjectileEvent) => {
+      sequence += 1
+      const projectile: Projectile = {
+        ...event,
+        id: sequence,
+        position: new THREE.Vector3(...event.origin),
+        motion: new THREE.Vector3(...event.velocity),
+        age: 0,
+        node: null,
+        cruise: event.kind === 'missile' ? Math.hypot(...event.velocity) / MISSILE_LAUNCH_FRACTION : 0,
+        aim: event.target ? new THREE.Vector3(...event.target) : null,
+        trailAt: 0,
+        spent: false
+      }
+      setProjectiles((current) => [...current.slice(1 - MAX_PROJECTILES), projectile])
+    })
+    const stopImpact = impactBus.on((event: ImpactEvent) => {
+      sequence += 1
+      const impact: ImpactFx = { id: sequence, position: event.position, color: event.color, scale: event.scale ?? 1 }
+      setImpacts((current) => [...current.slice(1 - MAX_IMPACTS), impact])
+    })
+    const stopSpark = sparkBus.on((event) => {
+      sequence += 1
+      const impact: ImpactFx = { id: sequence, position: event.position, color: event.color, scale: event.size, spark: true }
+      setImpacts((current) => [...current.slice(1 - MAX_IMPACTS), impact])
+    })
+    return () => {
+      stopFire()
+      stopImpact()
+      stopSpark()
+    }
+  }, [])
+
+  // A collaudo chiuso il mondo fisico è fermo: i colpi ancora in volo vengono ritirati.
+  useEffect(() => {
+    if (!testing) setProjectiles([])
+  }, [testing])
+
+  const removeImpact = useCallback((id: number) => {
+    setImpacts((current) => current.filter((entry) => entry.id !== id))
+  }, [])
+
+  /** Avanza il colpo di `dt` secondi; restituisce true se ha finito la corsa. */
+  const advance = (projectile: Projectile, dt: number): boolean => {
+    const { ray, step, direction } = scratch
+    if (projectile.kind === 'missile') steerMissile(projectile, dt)
+    projectile.motion.y -= GRAVITY * projectile.gravityScale * dt
+    // Il vento spinge il colpo verso la sua velocità: deriva che cresce con il tempo di volo.
+    if (projectile.owner) {
+      const k = WIND_RESPONSE[projectile.kind] * dt
+      projectile.motion.x += Math.sin(field.wind.direction) * field.wind.speed * k
+      projectile.motion.z += Math.cos(field.wind.direction) * field.wind.speed * k
+    }
+    step.copy(projectile.motion).multiplyScalar(dt)
+    const distance = step.length()
+    if (distance < 1e-6) return false
+    direction.copy(step).divideScalar(distance)
+
+    ray.origin.x = projectile.position.x
+    ray.origin.y = projectile.position.y
+    ray.origin.z = projectile.position.z
+    ray.dir.x = direction.x
+    ray.dir.y = direction.y
+    ray.dir.z = direction.z
+    const hit = world.castRay(ray, distance, true, undefined, projectile.owner === 'enemy' ? ENEMY_PROJECTILE_QUERY : PROJECTILE_QUERY)
+
+    if (!hit) {
+      projectile.position.add(step)
+      projectile.age += dt
+      return projectile.age > (projectile.kind === 'missile' ? MISSILE_FLIGHT_TIME : MAX_FLIGHT_TIME)
+    }
+
+    projectile.position.addScaledVector(direction, hit.timeOfImpact)
+    if (projectile.owner) {
+      const body = hit.collider?.parent()
+      const surface = fieldHit(body, projectile)
+      // Muri, auto e container si danneggiano; un'esplosione colpisce tutto nel suo raggio.
+      const blast = projectile.blast ?? 0
+      if (surface === 'floor' || blast > 0) damageAt(projectile.position, projectile.damage, blast)
+      if (blast > 0 && projectile.owner === 'player') splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id)
+      if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
+      impactBus.emit({
+        position: projectile.position.toArray() as Vec3,
+        color: projectile.color,
+        scale: surface === 'floor' ? 0.9 : impactScale(projectile),
+        surface
+      })
+      return true
+    }
+    const onTarget = isTargetBody(hit.collider?.parent()?.userData)
+    // Il danno va alla baia da cui è partito il colpo, anche se nel frattempo
+    // l'operatore ha cambiato postazione.
+    if (onTarget) useHangarStore.getState().damageTarget(projectile.bayId, projectile.damage)
+    impactBus.emit({
+      position: projectile.position.toArray() as Vec3,
+      color: projectile.color,
+      scale: onTarget ? impactScale(projectile) : 0.8,
+      surface: onTarget ? 'target' : 'floor'
+    })
+    return true
+  }
+
+  useFrame((_, delta) => {
+    const flying = live.current
+    if (flying.length === 0) return
+    const { spent } = scratch
+    spent.clear()
+    let remaining = Math.min(delta, MAX_FRAME_TIME)
+
+    while (remaining > 1e-5) {
+      const dt = Math.min(MAX_STEP, remaining)
+      remaining -= dt
+      for (const projectile of flying) {
+        if (!projectile.spent && advance(projectile, dt)) {
+          projectile.spent = true
+          spent.add(projectile.id)
+        }
+      }
+    }
+
+    for (const projectile of flying) {
+      const node = projectile.node
+      if (!node) continue
+      node.position.copy(projectile.position)
+      if (projectile.motion.lengthSq() > 1e-6) {
+        node.quaternion.setFromUnitVectors(FORWARD, scratch.direction.copy(projectile.motion).normalize())
+      }
+    }
+
+    if (spent.size > 0) {
+      const done = new Set(spent)
+      setProjectiles((current) => current.filter((entry) => !done.has(entry.id)))
+    }
+  })
+
+  return (
+    <>
+      <FxShaderKeeper />
+      {projectiles.map((projectile) => (
+        <Tracer key={projectile.id} projectile={projectile} />
+      ))}
+      {impacts.map((impact) => (
+        <ImpactBurst key={impact.id} impact={impact} onDone={removeImpact} />
+      ))}
+    </>
+  )
+}

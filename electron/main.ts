@@ -1,4 +1,5 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const isDev = !app.isPackaged
@@ -16,6 +17,28 @@ app.commandLine.appendSwitch('disable-background-timer-throttling')
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
 
+/* Partite salvate: un file JSON per partita nella cartella dati dell'app. */
+const savesDir = (): string => join(app.getPath('userData'), 'partite')
+
+function savePath(id: unknown): string {
+  // L'id arriva dalla pagina: niente percorsi, solo un nome.
+  if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id)) throw new Error('Nome di partita non valido')
+  return join(savesDir(), `${id}.json`)
+}
+
+ipcMain.handle('saves:list', async () => {
+  const names = await readdir(savesDir()).catch(() => [] as string[])
+  return Promise.all(names.filter((name) => name.endsWith('.json')).map(async (name) => ({ id: name.slice(0, -5), text: await readFile(join(savesDir(), name), 'utf8') })))
+})
+ipcMain.handle('saves:write', async (_event, id: unknown, text: unknown) => {
+  const path = savePath(id)
+  await mkdir(savesDir(), { recursive: true })
+  // Prima accanto, poi al suo posto: un'interruzione a metà non rovina il file che c'era.
+  await writeFile(`${path}.tmp`, String(text), 'utf8')
+  await rename(`${path}.tmp`, path)
+})
+ipcMain.handle('saves:remove', (_event, id: unknown) => rm(savePath(id), { force: true }))
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1680,
@@ -23,15 +46,21 @@ function createWindow(): void {
     minWidth: 1280,
     minHeight: 760,
     show: false,
-    backgroundColor: '#05080a',
-    title: 'AEGIS FOUNDRY // MECHBAY CONTROL',
+    backgroundColor: '#0f0f10',
+    title: 'Mech Simulator',
     autoHideMenuBar: true,
+    // Niente barra del titolo bianca di Windows: la barra superiore dell'app ne fa le veci
+    // e i pulsanti della finestra vengono disegnati sopra, nei colori dell'interfaccia.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#0f0f10', symbolColor: '#a1a1a6', height: 56 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
-      backgroundThrottling: false
+      backgroundThrottling: false,
+      // I suoni partono anche prima del primo clic: è un'app locale, non una pagina web.
+      autoplayPolicy: 'no-user-gesture-required'
     }
   })
 
@@ -41,8 +70,12 @@ function createWindow(): void {
 
   // Keep external links outside of the app shell.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    if (url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
+  })
+  // Un file lasciato cadere sulla finestra la porterebbe via dall'app: si accetta solo la ricarica.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url !== win.webContents.getURL()) event.preventDefault()
   })
 
   if (isDev && process.env['ELECTRON_RENDERER_URL']) {
@@ -52,7 +85,17 @@ function createWindow(): void {
   }
 }
 
+// Due copie aperte si sovrascriverebbero i salvataggi: la seconda riporta in primo piano la prima.
+if (!app.requestSingleInstanceLock()) app.quit()
+app.on('second-instance', () => {
+  const [win] = BrowserWindow.getAllWindows()
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.focus()
+})
+
 app.whenReady().then(() => {
+  if (!app.hasSingleInstanceLock()) return
   createWindow()
 
   app.on('activate', () => {

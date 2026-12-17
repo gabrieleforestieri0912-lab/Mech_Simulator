@@ -1,0 +1,136 @@
+import { getPart } from '@/data/partsCatalog'
+import { LABOR_RATE } from '@/lib/economy'
+import { billOf, billValue, laborHours } from '@/lib/production'
+import type { Loadout, MechClass } from '@/types/mecha'
+
+/* ============================================================================
+ * Catalogo dei mech
+ * Modelli completi venduti da altre aziende: si pagano all'ordine e arrivano
+ * dopo i giorni di consegna, già montati e collaudati in fabbrica. Costano più
+ * che costruirli in casa, ma non chiedono materiali né livelli d'accesso.
+ * ========================================================================== */
+
+export interface MechOffer {
+  id: string
+  model: string
+  maker: string
+  description: string
+  mechClass: MechClass
+  leadDays: number
+  loadout: Loadout
+}
+
+export const MECH_CATALOG: MechOffer[] = [
+  {
+    id: 'meridian-md7',
+    model: 'MD-7 Presidio',
+    maker: 'Meridian Dynamics',
+    description: 'Bipede da presidio a passo corto, lento e quasi impossibile da ribaltare',
+    mechClass: 'standard',
+    leadDays: 5,
+    loadout: {
+      chassisId: 'chassis-nomad-4',
+      legsId: 'legs-mk4-strider',
+      armsId: 'arms-raptor',
+      reactorId: 'reactor-nomad-cell',
+      electronicsId: 'elx-sentry-s1',
+      weapons: { leftShoulder: 'wpn-marauder-40', rightShoulder: 'wpn-vulcan-v30' },
+      paint: 'desert',
+      callsign: 'MD-7',
+      role: 'Presidio'
+    }
+  },
+  {
+    id: 'meridian-md9',
+    model: 'MD-9 Spettro',
+    maker: 'Meridian Dynamics',
+    description: 'Bipede leggero da ricognizione, un cannone rotante e un laser',
+    mechClass: 'standard',
+    leadDays: 4,
+    loadout: {
+      chassisId: 'chassis-viper-9',
+      legsId: 'legs-scout-biped',
+      armsId: 'arms-seraph',
+      reactorId: 'reactor-viper-cold',
+      electronicsId: 'elx-kestrel-r2',
+      weapons: { rightShoulder: 'wpn-helios-l2', rightHand: 'wpn-vulcan-v30' },
+      paint: 'arctic',
+      callsign: 'SPETTRO',
+      role: 'Ricognizione'
+    }
+  },
+  {
+    id: 'ferrum-lancia',
+    model: 'Lancia FA-2',
+    maker: 'Ferrum Atlas',
+    description: "Bipede d'assalto: cannone elettromagnetico, missili e autocannone",
+    mechClass: 'standard',
+    leadDays: 6,
+    loadout: {
+      chassisId: 'chassis-aegis-7',
+      legsId: 'legs-atlas-biped',
+      armsId: 'arms-bulwark',
+      reactorId: 'reactor-atlas-fusion',
+      electronicsId: 'elx-aegis-fc3',
+      weapons: { rightShoulder: 'wpn-railgun-mk9', leftShoulder: 'wpn-hydra-6', rightHand: 'wpn-marauder-40', leftHand: 'wpn-reaper-blade' },
+      paint: 'gunmetal',
+      callsign: 'LANCIA',
+      role: 'Assalto'
+    }
+  },
+  {
+    id: 'korvax-bastione',
+    model: 'Bastione KX-4',
+    maker: 'Korvax Heavy Industries',
+    description: "Bipede d'assedio con mortaio e lanciamissili, piedi larghi da piattaforma",
+    mechClass: 'standard',
+    leadDays: 8,
+    loadout: {
+      chassisId: 'chassis-titan-3',
+      legsId: 'legs-bastion-biped',
+      armsId: 'arms-hydra',
+      reactorId: 'reactor-helios-antimatter',
+      electronicsId: 'elx-aegis-fc3',
+      weapons: { leftShoulder: 'wpn-hydra-6', rightShoulder: 'wpn-quake-mortar', rightHand: 'wpn-marauder-40' },
+      paint: 'olive',
+      callsign: 'BASTIONE',
+      role: 'Assedio'
+    }
+  },
+  {
+    id: 'korvax-cittadella',
+    model: 'Cittadella KX-T',
+    maker: 'Korvax Heavy Industries',
+    description: 'Titan da assedio. Si vende solo a chi ha la licenza Titan',
+    mechClass: 'titan',
+    leadDays: 14,
+    loadout: {
+      chassisId: 'chassis-titan-citadel',
+      legsId: 'legs-titan-biped',
+      armsId: 'arms-titan-rampart',
+      reactorId: 'reactor-titan-sunforge',
+      electronicsId: 'elx-titan-bastion',
+      weapons: { leftShoulder: 'wpn-titan-longbow', rightShoulder: 'wpn-titan-tremor', rightHand: 'wpn-titan-bulwark', leftHand: 'wpn-titan-cleaver' },
+      paint: 'desert',
+      callsign: 'CITTADELLA',
+      role: "Titan d'assedio"
+    }
+  }
+]
+
+/** Ricarico del produttore su materiali e manodopera. */
+const MAKER_MARKUP = 1.35
+
+function partIds(loadout: Loadout): string[] {
+  return [loadout.chassisId, loadout.legsId, loadout.armsId, loadout.reactorId, loadout.electronicsId, ...Object.values(loadout.weapons)].filter((id): id is string => Boolean(id))
+}
+
+export function offerPrice(offer: MechOffer): number {
+  let total = 0
+  for (const id of partIds(offer.loadout)) {
+    const part = getPart(id)
+    if (!part) continue
+    total += billValue(billOf(part)) + laborHours(part) * LABOR_RATE
+  }
+  return Math.round((total * MAKER_MARKUP) / 1000) * 1000
+}

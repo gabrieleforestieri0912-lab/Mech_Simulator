@@ -22,7 +22,7 @@ Get-Process electron -ErrorAction SilentlyContinue | Stop-Process -Force
 ### La finestra si apre ma resta nera
 1. Apri i DevTools (`Ctrl+Shift+I` in sviluppo) e controlla la console.
 2. Verifica che il canvas abbia un contesto WebGL2: aggiorna i driver GPU.
-3. Prova `Q` per passare a BASSA.
+3. Prova `Q` per passare a *bassa*.
 4. Se hai modificato `HangarScene`, controlla che `<Canvas>` e `<Physics>` non abbiano errori di suspense.
 5. In produzione verifica che `out/renderer/index.html` esista dopo `npm run build`.
 
@@ -32,11 +32,15 @@ Get-Process electron -ErrorAction SilentlyContinue | Stop-Process -Force
 ## Prestazioni
 
 ### FPS bassi
-- Premi `Q` → **BASSA**.
-- Riduci la dimensione della finestra: il costo è quasi tutto fill-rate.
-- Chiudi app che usano la GPU (browser con video, editor 3D, overlay).
-- Controlla il tooltip del pulsante qualità: se il renderer è `SwiftShader`/`llvmpipe`, stai usando il rendering software.
-- In qualità bassa il DPR scende automaticamente fino a 0.6 se gli FPS restano sotto 20.
+Il riferimento è 60 fps su una Intel UHD integrata. Se sei sotto:
+- Controlla il suggerimento sul pulsante **Qualità**: se la scheda è `SwiftShader`/`llvmpipe`, stai usando il rendering software.
+- Premi `Q` fino a *bassa*.
+- Chiudi i programmi che usano la scheda video (browser con video, editor 3D, overlay).
+- La risoluzione della scena scende da sola fino a 0,65 per tenere i 60 fps: se l'immagine 3D è sgranata, è quello.
+- Se il calo arriva solo durante il fuoco o a ogni comando, è React che ridisegna la scena: vedi [rendering-e-prestazioni.md](rendering-e-prestazioni.md#8-react-non-deve-ridisegnare-la-scena).
+
+### Un mecha sparisce dopo una modifica al codice
+Capita solo in sviluppo, con la ricarica a caldo: una geometria fusa ancora a schermo è stata liberata. `StaticBatch` lo evita rimandando la liberazione; se hai toccato quel file o hai aggiunto un componente che chiama `dispose()` nella pulizia di un effetto, controlla lì. `Ctrl+R` ricostruisce la scena.
 
 ### La simulazione rallenta quando copro la finestra
 È atteso che il rendering cali, ma la fisica non dovrebbe fermarsi: il main disattiva l'occlusione e il background throttling. Se la fisica si blocca:
@@ -49,28 +53,63 @@ Normale: il compositore non disegna una finestra non visibile. Per misurare gli 
 
 ## Collaudo e fisica
 
-### Il mecha si ribalta appena parte il test
-- È il comportamento previsto per build instabili (`stabilità < 58`, sovraccarico, baricentro < 58).
-- Controlla la scheda **Build**: carico, potenza, baricentro, stabilità.
-- Alleggerisci armi pesanti o passa a gambe con più portata/stabilità.
-- La configurazione di fabbrica di baia 1 è stabile; se si ribalta subito, verifica di non aver modificato `timeStep`, `RECOIL_SCALE` o le densità dei collider.
+### Il mech non si muove e la batteria è a zero
+Carburante finito, poi batteria scarica: torna a un deposito prima. Si vede nella barra di missione.
 
-### Il mecha “vibra” o affonda nella piattaforma
+### Un'arma non spara più
+Guarda lo stato nella visiera: *surriscaldata* (aspetta che si raffreddi), *fusa* o *sganciata* (va sostituita in officina), *scarica* (deposito), oppure batteria scarica per le armi a energia.
+
+### Non sento nulla in missione
+Controlla *Audio* nella barra in basso dell'hangar (`A`). Dalla versione con il nuovo nome l'audio riparte acceso una volta.
+
+### Il mech resta fermo anche se premo W
+La plancia dice «Attuatori delle gambe al limite»: con un deficit di potenza o troppo peso il controllo di marcia non lo muove, per non farlo cadere. Monta un reattore più potente o alleggerisci.
+
+### Le anteprime dei pezzi restano vuote
+Lo studio fotografa un pezzo alla volta: al primo avvio di una categoria servono un paio di secondi. Se restano vuote, guarda la console: un modello che lancia un errore blocca la sua foto.
+
+### Il mech cade camminando
+- Se ha avvisi critici è il comportamento previsto: con un deficit di potenza sulle gambe il controllo di marcia ammorbidisce tutto, ma a un certo punto i pad posteriori saturano.
+- Le altre cinque configurazioni di fabbrica marciano, virano, frenano e fanno retromarcia senza cadere (prova in [fisica.md](fisica.md#marcia-comandata-missione)). Se una cade, verifica di non aver toccato `DRIVE_ACCEL`, `LATERAL_ACCEL` o `TURN_ACCEL` in `src/sim/suspensionSolver.ts`.
+- Un carico pieno di munizioni pesa: con la scheda *Collaudo* si vede la massa in missione.
+
+### Il mecha “vibra” o affonda nel terreno
 - Assicurati che il passo fisico sia `timeStep={1/60}` e `updateLoop="independent"`.
 - Un frame molto lungo con `timeStep="vary"` rende instabili i vincoli.
 - Controlla di non aver aumentato troppo le densità o gli impulsi di stress.
 
-### Il bersaglio non perde HP
-- Il test deve essere attivo (`Termina collaudo` visibile, badge `LIVE`).
-- Devi avere almeno un'arma installata (le armi da mischia non fanno danno).
-- Il proiettile deve passare entro 1.5 m dal centro del bersaglio (2.2 m per i missili).
-- Se hai modificato `targetWorldPosition` o le baie, verifica che il target sia nella corsia.
+### I colpi non arrivano sul bersaglio
+- Non c'è aggancio: le armi vanno dove guardi. Mira sulla piastra, non alla base del sostegno.
+- A distanza alza il tiro seguendo le tacche del reticolo e correggi controvento (freccia del vento sulla plancia).
+- Le torrette dorsali e le braccia hanno limiti di brandeggio: oltre, gira lo scafo.
 
-### Il bersaglio resta a 0 HP
-Premi `R` (o **Target**) per sostituire la corazza. Il reset è disponibile anche durante il test.
+### I mech ostili non mi colpiscono mai, o mi colpiscono attraverso i muri
+- Se hai cambiato `collision.ts`: il filtro del mech del pilota deve includere il livello dei proiettili, altrimenti i raggi nemici lo attraversano.
+- Gli ostili controllano la linea di tiro dalla bocca dell'arma: se ne vedi uno sparare in un muro, guarda che le impronte degli edifici in `fieldMap.ts` corrispondano ai collider.
 
-### Il cambio baia non interrompe il test
-Il comportamento attuale è: `setActiveBay` termina il test precedente e logga `Collaudo interrotto`. Se non accade, controlla di aver modificato lo store o di avere una build vecchia.
+### `T` non fa partire la missione
+Il mech della baia è in recupero, in perizia, in riparazione o è stato rottamato: il pannello *Collaudo* dice perché e porta all'officina.
+
+## Azienda e progressione
+
+### Non riesco a montare un modulo
+Leggi la riga sotto la sua scheda nell'arsenale: o manca il livello d'accesso (si ottiene con collaudi certificati, pannello *Licenze*), o mancano materiali (*Mercato* o *Prestiti*), o è già in produzione (*Officina*).
+
+### Il collaudo non viene certificato
+La missione deve chiudersi con successo senza espulsione, e la build non deve avere avvisi critici: un deficit di potenza basta a negare la certificazione. Una missione interrotta con `T` non conta.
+
+### Il tempo non scorre
+Controlla che la velocità non sia su *Pausa*. Il tempo simulato avanza solo con l'app aperta.
+
+## Suoni
+
+### Non si sente niente
+- Controlla il pulsante **Audio** nella striscia in basso (tasto `A`): deve dire *acceso*.
+- In un browser il contesto audio parte solo dopo un clic o un tasto: fai clic una volta nella finestra. L'app Electron non ha questo limite.
+- Il volume di sistema e il dispositivo di uscita sono quelli di Windows: l'app non ne sceglie uno suo.
+
+### I suoni gracchiano o arrivano in ritardo
+Il thread audio non riceve abbastanza tempo. Chiudi altri programmi pesanti; in sviluppo, gli strumenti di profilazione aperti peggiorano la cosa.
 
 ## UI e input
 
@@ -80,9 +119,12 @@ Il comportamento attuale è: `setActiveBay` termina il test precedente e logga `
 - La guida (`H`) e `Esc` funzionano anche prima del boot; le altre no.
 
 ### Il drag & drop non installa
-- Trascina una **scheda dell'Arsenale** su una riga di **Hardpoint** o sull'area dell'Arsenale.
+- Trascina un'arma dall'**Arsenale** su una riga di attacco nella scheda **Montaggio**.
 - Durante il test il drag è disabilitato.
-- Se l'hardpoint delle mani è barrato, installa prima le braccia.
+- Se gli attacchi sulle braccia non sono disponibili, installa prima le braccia.
+
+### Un modulo non compare nell'arsenale o non si installa
+L'arsenale mostra solo la classe della baia aperta: moduli standard nelle baie 01–05, moduli Titan nella baia T. Le due classi non si mescolano.
 
 ### Il testo è tagliato o i pannelli si sovrappongono
 - La finestra minima è 1280×760. Sotto quella soglia il layout non è supportato.
@@ -100,8 +142,8 @@ Il comportamento attuale è: `setActiveBay` termina il test precedente e logga `
 - Controlla la console per `SecurityError`/`QuotaExceededError`.
 - La chiave dello stato è `aegis-hangar-state-v1`; le build sono in `aegis.mechbay.builds.v1`.
 
-### Dopo il reload il test è spento e il bersaglio è a 1000
-È voluto: il merge dello store azzera lo stato runtime per evitare simulazioni congelate.
+### Dopo il reload si torna in hangar
+È voluto: una missione non si salva a metà, il merge dello store azzera lo stato runtime. Mech danneggiati, lavori d'officina e acquisti in arrivo invece restano.
 
 ## Build e TypeScript
 
@@ -144,8 +186,8 @@ Get-Process electron -ErrorAction SilentlyContinue | Stop-Process -Force
 | Messaggio | Significato |
 | --- | --- |
 | `WebGL: INVALID_OPERATION` durante il resize | driver/contesto che si riavvia; di solito si risolve ridimensionando o riavviando |
-| Warning `THREE.WebGLRenderer: Context Lost` | GPU sotto stress o driver instabile: abbassa la qualità |
+| Warning `THREE.WebGLRenderer: Context Lost` | scheda video sotto stress o driver instabile: abbassa la qualità |
 | `React does not recognize the ... prop` | prop non DOM passata a un elemento; controlla il componente |
 | Warning di `@react-three/rapier` su `updateLoop` | versione della libreria diversa: verifica `1.5.0` |
 
-Se il problema non è in questa lista, apri la console, annota il primo errore (non l'ultimo) e riproduci con la qualità BASSA: molte anomalie grafiche sono specifiche della qualità ALTA.
+Se il problema non è in questa lista, apri la console, annota il primo errore (non l'ultimo) e riproduci con la qualità *bassa*: i due livelli differiscono solo per la risoluzione, quindi se il problema resta non dipende da quella.

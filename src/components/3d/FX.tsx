@@ -14,17 +14,11 @@ interface SparkBurstProps {
 }
 
 /**
- * Esplosione di scintille a particelle: usata per impatti, flash di
- * equipaggiamento e stress test. Ogni burst è autocontenuto e si rimuove.
+ * Scintille: partono dal punto d'impatto, cadono per gravità e si spengono.
+ * Usate per i colpi a segno e per l'aggancio di un modulo. Ogni scoppio è
+ * autocontenuto e si rimuove da solo.
  */
-export function SparkBurst({
-  position,
-  color = '#7dd3fc',
-  count = 26,
-  scale = 1,
-  duration = 0.85,
-  onDone
-}: SparkBurstProps) {
+export function SparkBurst({ position, color = '#ffb347', count = 26, scale = 1, duration = 0.85, onDone }: SparkBurstProps) {
   const pointsRef = useRef<THREE.Points>(null)
   const materialRef = useRef<THREE.PointsMaterial>(null)
   const elapsed = useRef(0)
@@ -33,9 +27,6 @@ export function SparkBurst({
     const pos = new Float32Array(count * 3)
     const vel = new Float32Array(count * 3)
     for (let i = 0; i < count; i += 1) {
-      pos[i * 3] = 0
-      pos[i * 3 + 1] = 0
-      pos[i * 3 + 2] = 0
       const theta = Math.random() * Math.PI * 2
       const phi = Math.acos(2 * Math.random() - 1)
       const speed = (0.8 + Math.random() * 4.2) * scale
@@ -55,118 +46,84 @@ export function SparkBurst({
     elapsed.current += delta
     const points = pointsRef.current
     if (!points) return
-    const geometry = points.geometry
-    const attribute = geometry.getAttribute('position') as THREE.BufferAttribute
+    const attribute = points.geometry.getAttribute('position') as THREE.BufferAttribute
     const array = attribute.array as Float32Array
+    const drag = 1 - delta * 1.6
     for (let i = 0; i < count; i += 1) {
       velocities[i * 3 + 1] -= 9.8 * delta
       array[i * 3] += velocities[i * 3] * delta
       array[i * 3 + 1] += velocities[i * 3 + 1] * delta
       array[i * 3 + 2] += velocities[i * 3 + 2] * delta
-      velocities[i * 3] *= 1 - delta * 1.6
-      velocities[i * 3 + 2] *= 1 - delta * 1.6
+      velocities[i * 3] *= drag
+      velocities[i * 3 + 2] *= drag
     }
     attribute.needsUpdate = true
-    if (materialRef.current) {
-      materialRef.current.opacity = Math.max(0, 1 - elapsed.current / duration)
-    }
+    if (materialRef.current) materialRef.current.opacity = Math.max(0, 1 - elapsed.current / duration)
   })
 
   return (
-    <points ref={pointsRef} position={position}>
+    <points ref={pointsRef} position={position} frustumCulled={false}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
       <pointsMaterial
         ref={materialRef}
         color={color}
-        size={0.075 * scale}
+        size={0.06 * scale}
         sizeAttenuation
         transparent
         opacity={1}
         depthWrite={false}
         blending={THREE.AdditiveBlending}
         map={getGlowTexture()}
-        toneMapped={false}
       />
     </points>
   )
 }
 
-interface HoloPulseProps {
-  position: Vec3
-  color?: string
-  onDone: () => void
-}
+/** Sotto il pavimento: si disegna, quindi lo shader si compila, ma non si vede. */
+const KEEPER_POSITION: Vec3 = [0, -40, 0]
+/** Fotogrammi in cui gli esemplari restano disegnati: il tempo di compilare. */
+const KEEPER_FRAMES = 4
+const KEEPER_POINT = new Float32Array(3)
 
-/** Anello olografico di aggancio hardpoint. */
-export function HoloPulse({ position, color = '#5eead4', onDone }: HoloPulseProps) {
-  const ringRef = useRef<THREE.Mesh>(null)
-  const beamRef = useRef<THREE.Mesh>(null)
-  const groupRef = useRef<THREE.Group>(null)
-  const elapsed = useRef(0)
+/**
+ * Tiene pronti gli shader degli effetti di tiro. Tracciante, vampa e
+ * scintille nascono e muoiono a ogni colpo, e three.js butta via uno shader
+ * quando sparisce l'ultimo materiale che lo usa: senza questo componente la
+ * scheda video li ricompila a ogni collaudo, e su una grafica integrata sono
+ * diversi decimi di secondo a immagine ferma.
+ * Qui un esemplare di ciascuno viene disegnato all'avvio, fuori vista, e poi
+ * nascosto ma mai smontato, così lo shader resta in uso.
+ */
+export function FxShaderKeeper() {
+  const group = useRef<THREE.Group>(null)
+  const frames = useRef(0)
 
-  useEffect(() => {
-    const timer = window.setTimeout(onDone, 900)
-    return () => window.clearTimeout(timer)
-  }, [onDone])
-
-  useFrame((_, delta) => {
-    elapsed.current += delta
-    const t = Math.min(1, elapsed.current / 0.9)
-    if (ringRef.current) {
-      ringRef.current.scale.setScalar(0.3 + t * 2.6)
-      const material = ringRef.current.material as THREE.MeshBasicMaterial
-      material.opacity = (1 - t) * 0.8
-    }
-    if (beamRef.current) {
-      const material = beamRef.current.material as THREE.MeshBasicMaterial
-      material.opacity = (1 - t) * 0.35
-      beamRef.current.scale.y = 0.4 + t * 1.6
-    }
-    if (groupRef.current) groupRef.current.rotation.y += delta * 2.2
+  useFrame(() => {
+    if (!group.current || frames.current > KEEPER_FRAMES) return
+    frames.current += 1
+    if (frames.current > KEEPER_FRAMES) group.current.visible = false
   })
 
   return (
-    <group position={position}>
-      <group ref={groupRef}>
-        <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.38, 0.018, 6, 32]} />
-          <meshBasicMaterial color={color} transparent opacity={0.8} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-        </mesh>
-        <mesh ref={beamRef} position={[0, 0.6, 0]}>
-          <cylinderGeometry args={[0.28, 0.12, 1.2, 12, 1, true]} />
-          <meshBasicMaterial color={color} transparent opacity={0.25} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-        </mesh>
-      </group>
-      <pointLight color={color} intensity={6} distance={3} decay={2} />
+    <group ref={group} position={KEEPER_POSITION} scale={0.01}>
+      {/* Tracciante e barra del bersaglio. */}
+      <mesh frustumCulled={false}>
+        <planeGeometry />
+        <meshBasicMaterial />
+      </mesh>
+      {/* Vampa di volata. */}
+      <sprite frustumCulled={false}>
+        <spriteMaterial map={getGlowTexture()} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      </sprite>
+      {/* Scintille: gli stessi parametri di SparkBurst. */}
+      <points frustumCulled={false}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[KEEPER_POINT, 3]} />
+        </bufferGeometry>
+        <pointsMaterial size={0.06} sizeAttenuation transparent depthWrite={false} blending={THREE.AdditiveBlending} map={getGlowTexture()} />
+      </points>
     </group>
-  )
-}
-
-/** Onda di shock per gli impatti più violenti. */
-export function ShockRing({ position, color = '#f87171', onDone }: HoloPulseProps) {
-  const ringRef = useRef<THREE.Mesh>(null)
-  const elapsed = useRef(0)
-  useEffect(() => {
-    const timer = window.setTimeout(onDone, 700)
-    return () => window.clearTimeout(timer)
-  }, [onDone])
-
-  useFrame((_, delta) => {
-    elapsed.current += delta
-    const t = Math.min(1, elapsed.current / 0.7)
-    if (ringRef.current) {
-      ringRef.current.scale.setScalar(0.2 + t * 4)
-      const material = ringRef.current.material as THREE.MeshBasicMaterial
-      material.opacity = (1 - t) * 0.5
-    }
-  })
-
-  return (
-    <mesh ref={ringRef} position={position} rotation={[Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.35, 0.42, 48]} />
-      <meshBasicMaterial color={color} transparent opacity={0.5} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-    </mesh>
   )
 }

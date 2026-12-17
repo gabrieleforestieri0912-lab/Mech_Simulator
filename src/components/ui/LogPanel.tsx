@@ -1,41 +1,27 @@
 import { useHangarStore } from '@/store/useHangarStore'
-import type { LogLevel } from '@/types/mecha'
-import { Panel } from './primitives'
+import { Dot, LEVEL_STATUS, Meta, Panel } from './primitives'
 
-const LEVEL_COLOR: Record<LogLevel, string> = {
-  info: '#7dd3fc',
-  success: '#5eead4',
-  warning: '#fbbf24',
-  critical: '#f87171'
-}
-
-/** Registro eventi: equipaggiamenti, test fisici, bersagli e diagnostica. */
+/** Registro eventi: montaggi, collaudi, bersagli e avvisi, dal più recente. */
 export function LogPanel() {
   const logs = useHangarStore((state) => state.logs)
 
   return (
     <Panel
-      title="Registro telemetria"
-      subtitle="Eventi di sistema"
-      right={
-        <span className="flex items-center gap-1.5 font-tech text-[8px] uppercase tracking-[0.12em] text-slate-400/70">
-          <span className="h-1.5 w-1.5 rounded-full bg-holo shadow-[0_0_8px_rgba(94,234,212,0.8)]" />
-          LIVE
-        </span>
-      }
+      title="Registro"
+      right={<Meta>{logs.length} eventi</Meta>}
       scroll
-      className="h-[176px] shrink-0"
-      bodyClassName="!px-2.5 !py-1.5"
+      className="h-[184px] shrink-0"
+      bodyClassName="py-2"
     >
-      <div>
-        {logs.map((entry) => (
-          <div key={entry.id} className="log-row">
-            <span className="text-slate-500/60">{entry.time}</span>
-            <span className="mt-1 h-1.5 w-1.5 rounded-full" style={{ background: LEVEL_COLOR[entry.level] }} />
-            <span style={{ color: LEVEL_COLOR[entry.level] }}>{entry.message}</span>
-          </div>
-        ))}
-      </div>
+      {logs.map((entry) => (
+        <div key={entry.id} className="log-row">
+          <span className="num text-meta text-fg-3">{entry.time}</span>
+          <span className="translate-y-[-1px]">
+            <Dot status={LEVEL_STATUS[entry.level]} />
+          </span>
+          <span className={entry.level === 'critical' ? 'text-fg' : undefined}>{entry.message}</span>
+        </div>
+      ))}
     </Panel>
   )
 }

@@ -23,24 +23,27 @@ La finestra si apre automaticamente. Il renderer supporta HMR; le modifiche a ma
 | `electron.vite.config.ts` | entry main/preload, root renderer `src/`, alias `@ → src`, plugin React |
 | `tsconfig.node.json` | typecheck di `electron/` e della config |
 | `tsconfig.web.json` | typecheck di `src/`, strict, JSX react-jsx, alias `@/*` |
-| `tailwind.config.js` | font, colori (`void`, `panel`, `holo`, `ice`, `warning`, `danger`), animazioni |
+| `tailwind.config.js` | font (IBM Plex Sans e Mono, Saira Stencil One per le sigle), scala tipografica, colori (`surface`, `fg`, `line`, un solo `accent` giallo, `ok` / `warn` / `crit`), raggi |
 | `postcss.config.js` | Tailwind + autoprefixer |
-| `src/index.css` | design system e classi componente (`panel`, `btn`, `chip`, `tab`, `kbd`, …) |
+| `src/index.css` | design system e classi componente (`panel`, `btn`, `seg`, `bay-tab`, `part-card`, `kbd`, …) |
 
 ## 2. Script e verifica
 
 | Comando | Quando usarlo |
 | --- | --- |
 | `npm run typecheck` | dopo ogni modifica TypeScript |
+| `npm test` | dopo ogni modifica a magazzino, officina, consegne, licenze o danni, e dopo modifiche a masse, sospensioni o catalogo |
+| `npm run dist` | per creare l'installer |
 | `npm run build` | prima di un commit/rilascio; include il typecheck |
 | `npm run dev` | sviluppo con HMR |
 | `npm start` | smoke test della build di produzione |
 
-Non ci sono ESLint, Prettier o test runner configurati. La qualità è garantita da:
+Non ci sono ESLint né Prettier. La qualità è garantita da:
 - TypeScript `strict`;
 - typecheck separato per main/preload e renderer;
 - build di produzione;
-- smoke test manuale (o via CDP) delle funzioni critiche.
+- smoke test manuale (o via CDP) delle funzioni critiche;
+- misura degli fps e del costo del fotogramma (vedi [rendering-e-prestazioni.md](rendering-e-prestazioni.md#7-come-si-misura)).
 
 ## 3. Convenzioni di codice
 
@@ -51,15 +54,19 @@ Non ci sono ESLint, Prettier o test runner configurati. La qualità è garantita
 - **Zustand** per lo stato condiviso; niente prop drilling oltre il necessario.
 - **Componenti R3F** piccoli e con responsabilità chiara: scena, modello, parte, FX.
 - **Nessun asset binario**: texture e decal sono procedurali.
-- **Nessuna dipendenza nuova** senza motivo: il bundle è già pesante (Three + Rapier + postprocessing).
+- **Nessuna dipendenza nuova** senza motivo: il bundle è già pesante (Three + Rapier).
+- **Interfaccia sobria**: superfici grigie, un solo accento giallo, niente bagliori né gradienti. I colori `ok` / `warn` / `crit` indicano solo uno stato.
+- **Scena a 60 fps**: prima di aggiungere una luce, un effetto o un materiale nuovo leggi [rendering-e-prestazioni.md](rendering-e-prestazioni.md) e misura prima e dopo.
 
 ### Pattern utili
 
-**Selettori mirati** per evitare render inutili:
+**Selettori mirati** per evitare render inutili. Nella scena 3D è una regola, non una finezza: un mecha sono centinaia di elementi e un selettore troppo largo li fa ridisegnare a ogni colpo.
 
 ```ts
-const bay = useActiveBay()
 const testMode = useHangarStore((s) => s.bays[s.activeBay - 1]?.testMode ?? false)
+
+// iscrizione con confronto: il modello ignora lo stato del bersaglio
+const bay = useStoreWithEqualityFn(useHangarStore, (s) => s.bays[bayId - 1], sameMech)
 ```
 
 **Calcolo derivato memoizzato**:
@@ -71,7 +78,7 @@ const stats = useMemo(() => computeBuildStats(bay.loadout), [bay.loadout])
 **Event bus** per FX e proiettili:
 
 ```ts
-fireBus.emit({ origin, direction, speed, damage, color, size, kind })
+fireBus.emit(projectile) // ProjectileEvent: origine, velocità, danno, baia di origine
 ```
 
 **Damping frame-rate independent**:
@@ -88,13 +95,41 @@ damp(current, target, lambda, delta) // lerp esponenziale
 | stile, colori, tipografia | `tailwind.config.js`, `src/index.css` |
 | catalogo moduli | `src/data/partsCatalog.ts` |
 | loadout iniziali | `src/data/defaultBays.ts` |
-| posizioni baie / target | `src/data/bays.ts` |
+| posizioni, classi e corsie delle baie | `src/data/bays.ts` |
 | formule di stabilità | `src/lib/stats.ts` |
-| fisica, collider, rinculo | `src/components/3d/MechaAssembly.tsx` |
-| proiettili, bersaglio, recinto | `src/components/3d/TestRange.tsx` |
+| geometria del mecha (anche, piedi, mount) | `src/sim/rig.ts` |
+| masse e collider | `src/sim/massModel.ts` |
+| sospensioni, attrito, andatura | `src/sim/suspension.ts`, `src/sim/suspensionSolver.ts` |
+| rinculo, raffiche, mira | `src/sim/ballistics.ts` |
+| corpi rigidi, giunti, stress test | `src/components/3d/mecha/` |
+| proiettili | `src/components/3d/ProjectileSystem.tsx` |
+| terreno e piattaforme | `src/components/3d/TestRange.tsx` |
 | camera | `src/components/3d/CameraRig.tsx` |
-| qualità / DPR / luci | `HangarScene.tsx`, `Effects.tsx`, `useQualityStore.ts` |
-| piattaforme / barriere | `BayPlatform.tsx` |
+| luci, ombre, mappa d'ambiente | `Lighting.tsx` |
+| mappa della missione, depositi, bersagli | `src/field/fieldMap.ts`, `FieldMap.tsx`, `city/cityGeometry.ts` |
+| regole della missione (sgancio, vento, espulsione, rifornimento) | `src/field/fieldState.ts`, `FieldDirector.tsx` |
+| danni per zona e guasti delle armi | `src/field/damage.ts`, `mecha/useFireControl.ts` |
+| comandi del pilota, gamepad e camera in missione | `FieldCamera.tsx`, `useSettingsStore.ts` |
+| missioni, difficoltà, mappe | `src/field/missions.ts`, `fieldMap.ts` |
+| partite salvate | `src/lib/saves.ts`, `ui/OptionsPanel.tsx`, `electron/main.ts` |
+| plancia | `ui/FieldHud.tsx` |
+| mech ostili | `field/Enemies.tsx`, `field/enemyRoster.ts` |
+| marcia comandata (accelerazione, virata) | `src/sim/suspensionSolver.ts` |
+| recupero, riparazione, rottamazione | `src/lib/repair.ts`, `useCompanyStore.ts`, `CompanyPanel.tsx` |
+| catalogo mech | `src/data/mechCatalog.ts` |
+| elettronica di bordo | `ELECTRONICS_PARTS` in `partsCatalog.ts`, `parts/ElectronicsModel.tsx`, effetti in `FieldDirector`, `FieldCamera`, `useFireControl`, `Enemies` |
+| anteprime 3D e immagini dei materiali | `src/components/thumbs/` |
+| texture delle facciate | `getFacadeTextures` in `src/field/fieldMap.ts` |
+| scheda del mecha | `MechDossier.tsx`, `src/lib/combat.ts`, `src/lib/production.ts`, `src/data/mechProfiles.ts` |
+| azienda, tempo, prestiti | `src/store/useCompanyStore.ts`, `src/lib/economy.ts`, `ResourceBar.tsx`, `CompanyPanel.tsx` |
+| attacchi delle armi e segnale di divieto | `parts/MountInterface.tsx`, `DisarmedHologram.tsx` |
+| vernice consumata, lamiera, cemento, sporco | `src/lib/surfaces.ts` |
+| suoni | `src/audio/engine.ts`, `SoundBridge.tsx`, `useAudioStore.ts` |
+| risoluzione adattiva, qualità | `HangarScene.tsx`, `useQualityStore.ts` |
+| capannone e segnaletica | `HangarEnvironment.tsx`, `staticGeometry.ts` |
+| fusione delle mesh | `StaticBatch.tsx` |
+| materiali e livree | `materials.ts`, `src/lib/palette.ts` |
+| piattaforme e numeri di baia | `BayPlatform.tsx` |
 | geometria dei pezzi | `src/components/3d/parts/` |
 | persistenza e azioni | `src/store/useHangarStore.ts` |
 | testi e scorciatoie | componenti `ui/`, `HelpOverlay.tsx` |
@@ -129,6 +164,29 @@ const ws = new WebSocket(page.webSocketDebuggerUrl)
 
 > **Nota:** un'app occlusa rende a ~1 FPS. Per misurare gli FPS porta la finestra in primo piano (in PowerShell: `SetForegroundWindow`, oppure clic manuale).
 
+In sviluppo si può fare lo stesso senza build: `npx electron-vite dev --remoteDebuggingPort 9222`.
+
+### Sonda del fotogramma
+
+In `npm run dev` la console del renderer espone `__hangar`:
+
+```js
+await __hangar.measure()   // { gpuMs, cpuMs, drawCalls, triangles } a 1920×1080
+__hangar.sound            // il motore audio: si può collegare un AnalyserNode a sound.master per misurarne l'uscita
+__hangar.state             // stato di R3F: gl, scene, camera
+__hangar.field             // stato per passo della missione: input, sguardo, mech del pilota, ostili, vento
+__hangar.fieldStore        // modo, carico di munizioni e fase della missione
+__hangar.company           // store dell'azienda (crediti, usura, lavori)
+__hangar.hangar            // store dell'hangar
+__hangar.damagePlayer      // infligge un colpo al pilota: per provare espulsione e recupero
+```
+
+Per guidare una missione da fuori basta scrivere in `__hangar.field.input` (`forward`, `turn`, `trigger`, `fireAll`) e in `__hangar.field.look` (`yaw`, `pitch`). Usa questi oggetti e non `import('/store/…')` dalla console: Vite aggiunge `?t=` agli import dei moduli modificati e un import a mano può caricare una seconda copia dello store, con un orologio suo.
+
+### Ricarica a caldo e scena 3D
+
+La ricarica a caldo smonta e rimonta gli effetti dei componenti senza ricostruire la scena. Chi possiede risorse della GPU (geometrie, texture) non deve liberarle nella pulizia di un effetto se possono essere ancora a schermo: `StaticBatch` le libera un giro dopo, e solo se nessuno le ha riprese. Se dopo una modifica un mecha sparisce, ricarica la finestra (`Ctrl+R`) e guarda lì.
+
 ### Cose utili da ispezionare
 
 ```js
@@ -152,7 +210,7 @@ document.querySelector('canvas').getContext('webgl2')
 
 1. Aggiungi il caso in `useKeyboardShortcuts` (`src/App.tsx`).
 2. Aggiungi l'azione allo store se non esiste.
-3. Aggiorna `HelpOverlay` e l'HUD.
+3. Aggiorna `HelpOverlay`.
 4. Verifica che il focus su input testuali continui a bloccare la scorciatoia.
 
 ### Esempio: nuova statistica
@@ -161,12 +219,12 @@ document.querySelector('canvas').getContext('webgl2')
 2. Calcolo in `computeBuildStats` (`src/lib/stats.ts`).
 3. Eventuale warning con severità.
 4. Visualizzazione in `BuildPanel`/`TestPanel`.
-5. Se influenza la fisica, collegalo in `MechaAssembly`.
+5. Se influenza la fisica, usalo nel modulo di `src/sim` che gli compete.
 
 ### Esempio: nuova arma
 
-1. Oggetto in `WEAPON_PARTS` con `visual` esistente (`rail`, `gatling`, `missile`, `plasma`, `blade`, `cannon`, `laser`, `mortar`).
-2. Verifica danni/cadenza/rinculo rispetto alle altre armi.
+1. Oggetto in `WEAPON_PARTS` (o `TITAN_WEAPONS`, con `mechClass: 'titan'`) con `visual` esistente (`rail`, `gatling`, `missile`, `plasma`, `blade`, `cannon`, `laser`, `mortar`).
+2. Verifica danno, cadenza, massa del proiettile e velocità alla volata rispetto alle altre armi: il rinculo ne deriva.
 3. Prova equipaggiamento su spalla e mano.
 4. Prova una volata: il bersaglio deve perdere HP in modo plausibile.
 
@@ -174,43 +232,20 @@ document.querySelector('canvas').getContext('webgl2')
 
 1. Estendi `LegType` in `types/mecha.ts`.
 2. Aggiungi il modello in `LegsModel.tsx`.
-3. Aggiungi il ramo collider in `MechaAssembly.tsx`.
+3. Aggiungi geometria e pad in `src/sim/rig.ts`, masse e collider in `src/sim/massModel.ts`, schiacciamento nominale in `src/sim/suspension.ts`.
 4. Verifica spawn, stabilità, recinto e stress test.
 
 ## 7. Packaging
-
-Il progetto non include un packager. Per distribuire un installer si può aggiungere `electron-builder`:
-
-```bash
-npm install --save-dev electron-builder
-```
-
-Configurazione minima in `package.json`:
-
-```json
-{
-  "scripts": {
-    "dist": "npm run build && electron-builder"
-  },
-  "build": {
-    "appId": "foundry.aegis.mechbay",
-    "productName": "AEGIS FOUNDRY",
-    "files": ["out/**/*", "package.json"],
-    "directories": { "output": "release" },
-    "win": { "target": "nsis" },
-    "mac": { "target": "dmg" },
-    "linux": { "target": "AppImage" }
-  }
-}
-```
-
-Poi:
 
 ```bash
 npm run dist
 ```
 
-`release/` è già in `.gitignore`. Verifica la licenza delle dipendenze e includi i font (`@fontsource`) nel bundle: sono già importati da `src/main.tsx`.
+Fa la build e crea `release/Mech-Simulator-<versione>-Setup.exe` con electron-builder; la configurazione è nel campo `build` di `package.json`. `release/win-unpacked/` contiene l'app già pronta, per provarla senza installarla. Nel pacchetto entra solo `out/`: le librerie sono già dentro il bundle del renderer.
+
+- **Icona**: `build/icon.png`, 512 × 512.
+- **Firma**: senza certificato electron-builder la salta e Windows mostra l'avviso di SmartScreen. Con un certificato di firma del codice basta impostare `CSC_LINK` (percorso del `.pfx`) e `CSC_KEY_PASSWORD` nell'ambiente prima di `npm run dist`. Non metterli nel repository.
+- **Aggiornamenti automatici**: non ci sono. Si installa la versione nuova sopra la vecchia; le partite restano.
 
 ## 8. Checklist prima di un commit
 
@@ -222,7 +257,7 @@ npm run build
 Poi, in app:
 
 - [ ] boot completato senza errori in console;
-- [ ] cambio baia `1`–`5`;
+- [ ] l'app si apre in panoramica; cambio baia `1`–`6`, Titan compresa;
 - [ ] equipaggiamento con clic e drag & drop;
 - [ ] ricerca e categorie dell'Arsenale;
 - [ ] diagnostica aggiornata (carico, potenza, baricentro);
@@ -230,25 +265,25 @@ Poi, in app:
 - [ ] avvio test, fuoco, stress, reset target, stop test;
 - [ ] cambio baia durante il test → interruzione pulita;
 - [ ] vista panoramica e ritorno;
-- [ ] qualità AUTO/ALTA/BASSA;
+- [ ] collaudo: la scena passa alla città e torna all'hangar al termine, gli altri mecha ricompaiono;
+- [ ] produzione di un modulo dall'arsenale: materiali e crediti scendono, *Avanti* lo completa e lo monta;
+- [ ] mecha senza armi: compare il segnale rosso di divieto, sparisce montando un'arma;
+- [ ] qualità auto / alta / bassa;
 - [ ] guida `H` e chiusura `Esc`;
 - [ ] nessuna eccezione in console;
-- [ ] FPS accettabili sulla macchina target.
+- [ ] 60 fps in panoramica, in baia e durante il fuoco, a finestra visibile.
 
 ## 9. Roadmap tecnica
 
 Idee coerenti con l'architettura attuale, in ordine di rapporto valore/costo:
 
-1. **Test automatici** con Vitest per `computeBuildStats`, `bayLocalToWorld`, `getMountPositions`, merge dello store e classificazione GPU.
-2. **Danno da mischia**: applicare danno quando il bersaglio è entro `range` e il mecha è in assetto.
-3. **Proiettili fisici opzionali**: corpi Rapier a massa ridotta per urti con pareti e bersaglio.
-4. **Audio procedurale**: WebAudio per motori, spari, impatti, allarmi.
-5. **LOD e culling** per le baie inattive.
-6. **Packaging** multipiattaforma con electron-builder e firma.
-7. **Localizzazione** IT/EN con un dizionario centralizzato.
-8. **Accessibilità**: focus visibile, navigazione da tastiera completa, riduzione del motion.
-9. **Salvataggi nominati** (più slot per baia, export/import JSON).
-10. **Modalità sfida**: budget di costo/massa e obiettivi di collaudo.
+1. **Altri test automatici** (oggi in `tests/`) per `computeBuildStats`, `bayLocalToWorld` e classificazione GPU.
+2. **Proiettili fisici opzionali**: corpi Rapier a massa ridotta per urti con pareti e bersaglio.
+3. **Suoni di allarme** per le build critiche.
+4. **Firma del codice** e pacchetti per macOS e Linux.
+5. **Localizzazione** IT/EN con un dizionario centralizzato.
+6. **Accessibilità**: focus visibile, navigazione da tastiera completa, riduzione del motion.
+7. **Modalità sfida**: budget di costo/massa e obiettivi di collaudo.
 
 ## 10. Licenza e contributi
 

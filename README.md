@@ -1,18 +1,18 @@
 <div align="center">
 
-# AEGIS FOUNDRY
+# Mech Simulator
 
-**Mechbay Control** — simulatore di hangar per mecha modulari
+Officina, montaggio e missioni di mech bipedi con fisica reale
 
-Electron 33 · React 18 · Three.js 0.170 · React Three Fiber 8 · Rapier 1.5 · TypeScript 5.6
+Electron 45 · React 18 · Three.js 0.170 · React Three Fiber 8 · Rapier 1.5 · TypeScript 5.6
 
 </div>
 
 ![Panoramica dell'hangar](docs/assets/overview.jpg)
 
-AEGIS FOUNDRY è un'applicazione desktop 3D in cui si assembla, si diagnostica e si collauda un mecha modulare dentro un hangar militare futuristico. Cinque baie indipendenti, 25 moduli certificati, sei livree e una simulazione fisica reale: ogni modifica a telaio, gambe, braccia, reattore e armamento cambia massa, potenza, baricentro, stabilità e comportamento in collaudo.
+Mech Simulator è un'applicazione desktop 3D in cui si monta, si controlla e si porta in missione un mech bipede costruito dentro un'officina militare. Sei baie indipendenti (cinque camminatori standard in prima fila e un **Titan** al centro, dietro di loro), 45 moduli, sei livree e una simulazione fisica reale: ogni modifica a telaio, gambe, braccia, reattore, elettronica e armamento cambia massa, potenza, baricentro, stabilità e comportamento in collaudo.
 
-Non è un videogioco a missioni: è un **banco di prova interattivo** con una UI da centro di controllo. L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica — una build sovraccarica o sbilanciata può davvero ribaltarsi.
+L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica: una build sovraccarica o sbilanciata può davvero ribaltarsi, in hangar come in missione.
 
 ---
 
@@ -33,45 +33,102 @@ Non è un videogioco a missioni: è un **banco di prova interattivo** con una UI
 ## Caratteristiche
 
 ### Hangar e presentazione
-- **5 baie** disposte ad arco (`BAY 01`–`BAY 05`), ognuna con piattaforma, decal, etichetta olografica, blocchi di sicurezza e illuminazione dedicata.
-- **Vista baia** e **vista panoramica** con transizioni interpolate da `camera-controls`.
-- **Regia di collaudo** che si specchia per le baie di destra: mecha in primo piano, bersaglio sul fondo della corsia.
-- Barriere olografiche con shader procedurale, fari volumetrici, scanline e vignettatura.
-- Sequenza di avvio con progresso reale e righe diagnostiche.
+- **6 baie**: cinque standard a ferro di cavallo (`01`–`05`) attorno alla **baia Titan** (`T`), al centro e più indietro. Ogni baia ha la sua piattaforma; le informazioni sul mecha stanno nella sua **scheda**, non nell'hangar.
+- Il **Titan** è una classe a sé: 1,6 volte la scala degli altri, moduli dedicati.
+- **Solo bipedi**: tutti i mech camminano su due gambe; i più pesanti hanno piedi larghi a quattro artigli e doppi ammortizzatori.
+- **Una faccia per ogni scafo**: la cabina sta sul muso, sotto le armi dorsali, ed è diversa per telaio. Il bastion ha una testa corazzata con la feritoia vetrata e il mento a cuneo, lo stiletto un tettuccio da caccia dietro un muso a punta, il colossus una cupola a gabbia, il warden una torretta con la fascia vetrata e due fari, la citadel un ponte di comando panoramico. È lì che sta la camera in prima persona.
+- **Metallo lucido e vetro che riflette**: la corazza ha una mano di trasparente lucido sopra la vernice consumata, l'acciaio nudo è quasi a specchio, i vetri delle cabine riflettono l'officina e il cielo.
+- **Componenti vivi**: radar che girano, anelli del reattore in rotazione, sensori che brandeggiano, spie verdi che respirano e ambra che lampeggiano, e ogni tanto un connettore dell'elettronica, del reattore o della cabina che **scarica scintille** con uno schiocco. In missione le scintille aumentano con i danni.
+- **Armi con la loro finitura** di fabbrica (grafite, ceramica, verde militare, cerakote, acciaio azzurrato), qualunque sia la livrea del mech. Riverniciare un mech è un **lavoro d'officina**: costa crediti e ore, durante le quali il mech resta fermo.
+- **Mech e armi separati**: il mecha è la macchina, le armi un catalogo a parte che si monta su interfacce d'attacco standard (flangia bullonata, innesto rapido, connettore, tubi idraulici), sempre visibili anche vuote. Un mecha senza nessuna arma mostra davanti allo scafo un segnale olografico rosso di divieto.
+- **Dettaglio meccanico**: portelli d'ispezione, file di rivetti, fasci idraulici, tubi lungo le gambe; sulle armi freni di bocca, alette di raffreddamento, tamburi e nastri di munizioni, telemetri, culatte e adattatori d'attacco.
+- **Stazione Mech Simulator** attorno al capannone: il portone del Titan è aperto sul piazzale, con le piattaforme d'atterraggio e le navette da sbarco, la torre di controllo con il radar, due hangar gemelli con i pannelli solari, i portali di montaggio, l'arena di prova, la centrale a fusione con le torri di raffreddamento, la monorotaia sopraelevata, il muro di cinta e le montagne. `E` porta la camera fuori, sopra la base.
+- **Capannone di 64 × 80 m, alto 17**, pieno come un'officina vera: pareti in lamiera grecata, capriate, condotte dell'aria, carroponte sopra il Titan, scaffalature porta pallet, banchi di lavoro, bombole, compressore, muletto, cabina di controllo sopraelevata e torri ombelicali accanto alle baie.
+- **Sei sagome diverse**: scafi a scatola smussata, a goccia, a cupola, a tamburo e a cittadella, gambe carenate in modo diverso per modulo, lamiere curve dove serve.
+- **Materiali consumati**: sui mecha vernice con sporco che cola, graffi, giunti fra le lamiere e rivetti; acciaio nudo per perni e steli dei pistoni. Pavimento in cemento con macchie d'olio, segni di pneumatici e crepe; oggetti dell'officina sporchi sui bordi e alla base.
+- Luce delle lampade a campana, una pozza per baia, ombre morbide e riflessi sul metallo. Tone mapping AgX, colori spenti come in fotografia. Niente bagliori, niente post-processing.
+- L'app si apre sulla **panoramica** con tutti e sei i mecha schierati; scegliendo una baia compaiono i pannelli di lavoro.
+- **Vista baia** di tre quarti con transizioni interpolate da `camera-controls`.
+- **Barra del titolo integrata**: niente barra bianca di Windows, i pulsanti della finestra stanno nella barra superiore scura, che si trascina per spostare la finestra.
+
+![La baia Titan](docs/assets/titan.jpg)
+
+![La stazione vista dall'alto](docs/assets/stazione.jpg)
 
 ### Assemblaggio
-- **25 moduli**: 4 telai, 5 gambe (bipedi, quadrupede, cingoli), 4 braccia, 8 armi, 4 reattori.
-- **6 livree** (gunmetal, arctic, crimson, olive, void, desert).
+- **45 moduli**: 29 di classe standard (4 telai, 5 gambe bipedi, 4 braccia, 8 armi, 4 reattori, 4 elettroniche) e 16 di classe Titan (2 telai, 2 gambe, 2 braccia, 6 armi, 2 reattori, 2 elettroniche). L'arsenale mostra solo i moduli della classe della baia.
+- **Anteprime 3D**: ogni scheda dell'arsenale, del montaggio, della scheda del mech, del catalogo e dell'officina mostra il pezzo o il mech veri, fotografati dal modello 3D. Anche i cinque materiali hanno la loro immagine (lamiere e trave, lingotti, scheda elettronica, cilindro idraulico, celle).
+- **Elettronica di bordo**: sesto modulo, con radar, telemetro laser, stabilizzazione delle armi, guerra elettronica e collegamento dati. In missione decide fin dove vedi gli ostili, quanto è esatta la distanza letta, quanto disperdono i colpi in marcia e quanto sbagliano la mira gli ostili.
+- **6 livree** opache: grigio canna di fucile, bianco artico, rosso ossido, verde oliva, nero opaco, sabbia.
 - Equipaggiamento con **clic** o **drag & drop** su uno dei quattro hardpoint (`leftShoulder`, `rightShoulder`, `leftHand`, `rightHand`).
-- Callsign personalizzabile, costo build, salvataggio/caricamento locale e reset di fabbrica.
+- Nominativo personalizzabile, costo build, salvataggio/caricamento locale e reset di fabbrica.
 - Blocchi di sicurezza: nessuna modifica mentre il collaudo è in corso.
 
 ### Diagnostica
 - Massa totale e **carico strutturale** rispetto al limite delle gambe.
 - **Bilancio energetico** (consumo vs. produzione del reattore).
 - **Centro di massa** calcolato sui componenti reali.
-- **Stabilità** e **baricentro** con avvisi `INFO`, `ATTENZIONE`, `CRITICO`.
+- **Stabilità** ed **equilibrio**, con avvisi su tre livelli di gravità.
 - Riepilogo di corazza, rinculo cumulato, altezza e numero di moduli.
-- Log operativo e notifiche toast.
+- Registro operativo e notifiche.
 
 ### Collaudo fisico
 - Simulazione **Rapier** con passo fisso a 60 Hz e loop indipendente dal frame rate.
-- Corpo rigido composto per il telaio + braccia collegate da **giunti sferici**.
-- Collider dedicati per gambe bipedi, quadrupedi e cingoli.
-- **Rinculo reale** applicato al punto di volata e agli arti.
-- **Stress test** con impatti cinematici sul tronco.
-- Build instabili: impulso di collasso e perdita del controllo di assetto.
-- Bersaglio corazzato con integrità 0–1000, barra HP, flash e cedimento.
-- Proiettili balistici, missilistici ed energetici con **hit test swept** (nessun tunnelling anche a frame bassi).
-- Particelle, onde d'urto e camera shake.
+- Massa, baricentro e inerzia dal **modello delle masse** di catalogo, senza densità arbitrarie.
+- **Sospensioni attive** sulle gambe: un raggio per punto di appoggio, molla-smorzatore, attrito e controllo d'assetto entro i limiti degli attuatori.
+- Braccia su **giunti rotoidali con servo** che cedono al rinculo e tornano in mira.
+- **Rinculo reale**: quantità di moto del proiettile applicata alla volata.
+- Nessuna caduta forzata: una build cede o si ribalta solo se la fisica lo comporta.
+- Proiettili con gravità, vento e **raycast contro i collider reali** (nessun tunnelling anche a frame bassi).
+- Traccianti, vampe di volata, scintille e scuotimento della camera.
+
+### Missione sul campo
+- Premendo `T` un **elicottero da trasporto a due rotori** porta il mech appeso a due cavi sopra un quartiere semidistrutto di **480 × 480 m** e lo sgancia sulla piazzola.
+- Si guida il mech **in prima persona** dalla cabina (o da fuori con `V`): `W`/`S` avanti e indietro, `A`/`D` virata, e il mouse muove lo sguardo: **scafo e gambe si girano verso dove guardi**. Un bipede arriva a **8 m/s** (29 km/h, meno se carico o danneggiato). La marcia passa dalla fisica: accelerazione, frenata e virata sono limitate dal punto in cui il mech si ribalterebbe, calcolato dall'appoggio dei piedi e dall'altezza del baricentro.
+- **Mira manuale con calcolatore di tiro**: le armi puntano dove guarda il pilota, non sul nemico. I servocomandi compensano la caduta dei colpi e, quando la canna è entro 8° dalla linea di tiro, il calcolatore corregge l'ultimo grado: il colpo va sul mirino se la linea è libera. Il **vento** cambia direzione e forza durante la missione e devia i colpi, i missili più dei proiettili.
+- **Missili veri**: escono lenti dal tubo, accendono il motore, accelerano fino a 140 m/s, si dirigono sul punto mirato e lasciano una **scia di fumo** chiaro con la fiammata del motore. Volano fino a 9 secondi. Le gittate delle armi vanno da 220 a 450 m (480 per l'obice Titan).
+- **Plancia**: bussola con rotta e marcatori, vento, minimappa con edifici, depositi e ostili avvistati, integrità per zona, armi con munizioni e stato.
+- Due missioni: **Poligono**, con 17 bersagli piccoli fissi e su rotaia, e **Scontro**, con tre mech ostili guidati dal computer. Gli ostili pattugliano le strade, ti cercano, tengono la distanza e sparano solo se ti vedono. Non correggono il vento.
+- **Danni per zona**: struttura, nucleo, serbatoio, gambe e braccia. Un serbatoio perforato perde integrità da solo, un nucleo colpito toglie potenza alle armi a energia, gambe danneggiate rallentano. Le armi si **danneggiano, si inceppano o si distruggono**.
+- **Munizioni limitate**: si sceglie il carico prima di partire (25–100%). Ogni colpo pesa e la massa entra nella fisica. Si ricarica solo fermandosi su uno dei **tre depositi**, due volte ciascuno.
+- Sotto il **15% di integrità**, o con il telaio a terra, il pilota viene **espulso** e la missione finisce.
+- **Visiera olografica**: la plancia è proiettata sul vetro in azzurro traslucido, con righe di scansione, angoli del vetro e uno **schema 2D del mech** visto da dietro, dove ogni parte (scafo, reattore, serbatoio, gambe, braccia, ogni arma) prende il colore della sua salute e lampeggia quando viene colpita.
+- **Barra di missione** al posto di baie e materiali: munizioni per tipo, batteria, carburante, lamiere e bulloni.
+- **Carburante e batteria**: il reattore consuma carburante e ricarica la batteria; le armi a energia e l'elettronica vanno a batteria. A serbatoio vuoto si va a batteria, a batteria scarica il mech si ferma. Si fa il pieno ai depositi.
+- **Riparazioni in campo**: tenendo `R` da fermi, una lamiera e otto bulloni rimettono a posto la zona più colpita (il serbatoio si tappa).
+- **Armi che scaldano**: ogni colpo scalda la canna; oltre il surriscaldamento ogni colpo la danneggia e alla fine **si fonde**. `X` **sgancia** l'arma selezionata, che cade a terra.
+- **Distruzione**: palazzi, auto, container e la torre si danneggiano con i colpi, con le esplosioni nel loro raggio e camminandoci contro. I palazzi perdono i piani alti a pezzi e poi crollano in un cumulo di macerie, con polvere e detriti; crollati, ci si passa sopra. Le esplosioni lanciano schegge di cemento, i relitti e alcuni palazzi bruciano con fiamme e colonne di fumo spinte dal vento.
+- **Cielo fisico** con il sole dove sta la luce delle ombre, foschia che sfuma i palazzi lontani, riflessi del cielo sul metallo, ombre del sole su un riquadro di circa 110 m attorno al mech.
+- **Suoni**: in missione il generatore e il ronzio dei motori delle gambe seguono il mech e salgono con la velocità; a ogni passo il tonfo, l'olio negli ammortizzatori e il fine corsa; urti contro i muri, esplosioni, crolli, l'arma che si sgancia e il metallo che fonde. La cabina sobbalza a ogni passo.
+
+### Scheda del mecha
+- Tasto `D` o pulsante **Scheda**: una pagina per il mecha selezionato, fuori dalla scena.
+- Profilo con codice di serie, dottrina d'impiego, punti di forza e limiti.
+- **Qualità di combattimento** da 0 a 100 ricavate dai moduli: potenza di fuoco, gittata, protezione, tenuta, controllo del rinculo, mobilità, autonomia.
+- Caratteristiche tecniche, armamento per attacco e prospetto quotato.
+- **Distinta di costruzione**: materiali per modulo, ore di lavoro, fasi d'officina e giorni con una squadra di otto tecnici.
+
+### Azienda e progressione
+- Seconda barra in alto: **data simulata** (un giorno ogni due minuti, con pausa, 10× e salto al prossimo evento), crediti, cinque materiali (acciaio, titanio, elettronica, attuatori, celle), reputazione e livello d'accesso.
+- Un modulo che non è in magazzino si **produce**: costa materiali e manodopera e richiede tempo simulato; quando è pronto si monta da solo sul mecha per cui è stato ordinato. I moduli smontati tornano in magazzino.
+- **Accesso ai moduli**: all'inizio solo tier I e II. Il livello 3 si ottiene certificando in collaudo due mecha di livello 2 in baie diverse, il livello 4 tre mecha di livello 3; i moduli Titan chiedono anche reputazione 60.
+- Un collaudo è **certificato** se la missione si chiude con successo, senza espulsione e senza avvisi critici nella build: paga crediti, materiali e reputazione.
+- Dopo un'espulsione la **squadra di recupero** riporta in officina i pezzi salvabili in 8 ore simulate; un mech solo danneggiato rientra in elicottero in 2. L'officina fa la **perizia pezzo per pezzo**: ripara quello che si può riparare con materiali e ore proporzionali al danno, ricicla e sostituisce quello che è distrutto. In alternativa il mech si **rottama e ricicla** e la baia resta vuota finché non lo si ricostruisce.
+- **Catalogo mech**: cinque modelli completi venduti da altre aziende, con la foto di ognuno, pagati all'ordine e consegnati nella baia scelta dopo 4–14 giorni.
+- **Mercato** con fornitori e tempi di consegna, **prestiti** di materiali da tre aziende con sovrapprezzo e scadenza: un insoluto costa reputazione e chiude il credito per un mese.
+
+### Suoni
+- **Sintetizzati in tempo reale** con Web Audio, nessun file: spari (balistici, missili, armi a energia), impatti sui bersagli d'acciaio, sulla corazza e sul cemento, passi pesanti con il ronzio dei servomotori, turbina del generatore al minimo e a regime, avvitatore pneumatico quando si monta un modulo, crollo del bersaglio e del mecha.
+- Riverbero di un capannone di lamiera, posizione stereo e distanza calcolate dalla camera.
+- Rumore di fondo dell'officina: aria nelle condotte, ronzio delle lampade, attrezzi e catene lontani.
+- Tasto `A` o pulsante **Audio** nella barra in basso per accendere e spegnere; la scelta viene ricordata.
 
 ### Prestazioni
-- Qualità **AUTO / ALTA / BASSA** con rilevamento della GPU.
-- Risoluzione adattiva (DPR 0.6–0.9 in bassa) misurata sul frame rate reale.
-- Instancing per strisce di pericolo e raggi delle piattaforme.
-- Ombre di contatto "cotte" una sola volta in qualità bassa.
-- Luce dinamica solo sulla baia attiva quando la qualità è bassa.
-- Post-processing modulare: SSAO solo in alta, Bloom + ACES + Vignette sempre.
+- **Pensato per 60 fps su una GPU integrata** (Intel UHD): la risoluzione adattiva scende quando serve, fino al 75% nelle scene più pesanti con lo schermo a 165 Hz. Misure in [docs/rendering-e-prestazioni.md](docs/rendering-e-prestazioni.md).
+- Tre luci, ombre morbide VSM congelate quando nulla si muove, mappa d'ambiente generata all'avvio, nessun post-processing. La luce di soffitto e pareti laterali, che non ricevono ombre, è cotta nel colore.
+- **Batch statico**: le centinaia di pezzi di un mecha si fondono in una dozzina di mesh; l'hangar in poche geometrie con colore per vertice.
+- Qualità **auto / alta / bassa** con rilevamento della GPU: cambia la risoluzione massima.
+- **Risoluzione adattiva** che tiene i 60 fps e ignora gli inciampi isolati.
 
 ---
 
@@ -102,10 +159,12 @@ npm start
 | `npm run dev` | Avvia l'app in sviluppo con HMR |
 | `npm run typecheck` | Typecheck separato di `electron/` e `src/` |
 | `npm run build` | Typecheck + build di produzione in `out/` |
+| `npm test` | Prove automatiche di azienda, salvataggi, mappe e marcia |
+| `npm run dist` | Build e installer per Windows in `release/` |
 | `npm start` | Avvia l'anteprima della build già generata |
 | `npm run preview` | Alias di `electron-vite preview` |
 
-> Non è ancora configurato un packager (electron-builder/forge). Per distribuire l'app come installer vedere [docs/sviluppo.md](docs/sviluppo.md#packaging).
+> L'installer non è firmato: Windows mostra l'avviso di SmartScreen. Per firmarlo vedere [docs/sviluppo.md](docs/sviluppo.md#7-packaging).
 
 ---
 
@@ -113,18 +172,31 @@ npm start
 
 | Tasto | Azione |
 | --- | --- |
-| `1`–`5` | Seleziona la baia in primo piano |
+| `1`–`6` | Apre una baia (`6` è la Titan) |
 | `O` | Alterna vista baia / panoramica |
-| `T` | Avvia o termina il collaudo fisico |
-| `F` | Ciclo di fuoco su tutti gli hardpoint |
-| `S` | Stress test cinematico sul telaio |
-| `M` | Attiva/spegne il gait procedurale |
-| `R` | Sostituisce il bersaglio corazzato |
-| `Q` | Cicla qualità grafica (AUTO → ALTA → BASSA) |
+| `E` | Stazione: la base vista dall'alto, fuori dal capannone |
+| `D` | Scheda del mecha selezionato |
+| `T` | Parte in missione o rientra in hangar |
+| `Q` | Qualità grafica: auto → alta → bassa |
+| `A` | Audio acceso / spento |
 | `H` | Apre/chiude la guida |
-| `Esc` | Chiude guida e notifiche |
+| `Esc` | Chiude guida, scheda, pannelli dell'azienda e notifiche |
 
-**Camera:** trascina con il tasto sinistro per orbitare, rotella per lo zoom, tasto destro per traslare. La camera segue la baia attiva e inquadra il bersaglio durante il collaudo.
+**In missione:**
+
+| Comando | Azione |
+| --- | --- |
+| `W` / `S` | Avanti e indietro |
+| `A` / `D` | Virata |
+| Mouse | Sguardo e mira, dopo un clic sulla scena (`Esc` rilascia il puntatore); il mech si gira verso dove guardi |
+| Clic sinistro | Fuoco con l'arma selezionata |
+| `1`–`4`, `0` | Seleziona un'arma, `0` tutte |
+| `F` | Fuoco con tutte le armi |
+| `V` | Cabina o vista esterna |
+| `X` | Sgancia l'arma selezionata |
+| `R` (tenuto) | Riparazione in campo, da fermi |
+
+**Camera in hangar:** trascina con il tasto sinistro per orbitare, rotella per lo zoom, tasto destro per traslare. La camera segue la baia attiva.
 
 ---
 
@@ -136,37 +208,55 @@ Mech_Simulator/
 │  ├─ main.ts                 # finestra, switch anti-throttling, link esterni
 │  └─ preload.ts              # bridge minimale (platform + versioni)
 ├─ src/
-│  ├─ App.tsx                 # layout HUD, dock a schede, scorciatoie globali
-│  ├─ main.tsx                # bootstrap React
+│  ├─ App.tsx                 # layout, dock a schede, scorciatoie globali
+│  ├─ main.tsx                # bootstrap React e font
 │  ├─ index.css               # design system (Tailwind + componenti)
 │  ├─ components/
-│  │  ├─ 3d/                  # scena, camera, fisica, FX, materiali
-│  │  │  ├─ HangarScene.tsx   # Canvas, luci, Physics, qualità, DPR adattivo
-│  │  │  ├─ MechaAssembly.tsx # mecha statico + mecha fisico
+│  │  ├─ 3d/                  # scena, camera, fisica, effetti, materiali
+│  │  │  ├─ HangarScene.tsx   # Canvas, Physics, risoluzione adattiva
+│  │  │  ├─ Lighting.tsx      # luci, ombre, mappa d'ambiente
+│  │  │  ├─ HangarEnvironment.tsx # capannone e segnaletica, geometrie fuse
+│  │  │  ├─ BayPlatform.tsx   # piattaforma
+│  │  │  ├─ city/             # campo di prova in città: rovine, allestimento, cielo
+│  │  │  ├─ DisarmedHologram.tsx # segnale di arma mancante
+│  │  │  ├─ StaticBatch.tsx   # fusione delle mesh per materiale
+│  │  │  ├─ staticGeometry.ts # solidi con colore per vertice
+│  │  │  ├─ mecha/            # mecha statico/fisico, sospensioni, tiro, stress
 │  │  │  ├─ MechaModel.tsx    # composizione modulare del modello
-│  │  │  ├─ TestRange.tsx     # stage fisico, bersaglio, proiettili
-│  │  │  ├─ BayPlatform.tsx   # piattaforma, barriere, decal, instancing
-│  │  │  ├─ CameraRig.tsx     # preset camera baia/panoramica/test
-│  │  │  ├─ Effects.tsx       # SSAO/Bloom/ACES/Vignette per qualità
-│  │  │  ├─ HangarEnvironment.tsx
-│  │  │  ├─ FX.tsx            # scintille, onde d'urto, impulsi olografici
-│  │  │  ├─ materials.ts
-│  │  │  └─ parts/            # Chassis, Legs, Arms, Reactor, Weapon, Greebles
-│  │  └─ ui/                  # TopBar, Arsenal, Build, Hardpoint, Collaudo,
-│  │                          # Log, Toast, Boot, Help, PerfMeter, primitives
+│  │  │  ├─ parts/            # Chassis, Legs, Arm, Reactor, Weapon, MountInterface, Armor, Greebles
+│  │  │  ├─ ProjectileSystem.tsx # volo dei proiettili e impatti
+│  │  │  ├─ TestRange.tsx     # stage fisico, recinto, bersaglio
+│  │  │  ├─ CameraRig.tsx     # preset camera baia/panoramica/collaudo
+│  │  │  ├─ FX.tsx            # scintille, vampe, onde d'urto
+│  │  │  ├─ SoundBridge.tsx   # collega eventi e camera al motore audio
+│  │  │  └─ materials.ts      # materiali condivisi per livrea
+│  │  └─ ui/                  # TopBar, ResourceBar, Arsenale, Build, Montaggio, Collaudo,
+│  │                          # MechDossier, CompanyPanel, Registro, Toast, Boot, Guida, primitives
+│  ├─ audio/engine.ts         # suoni sintetizzati, riverbero, motore del mecha, ambiente
 │  ├─ data/
-│  │  ├─ partsCatalog.ts      # 25 moduli + mount + resolver
-│  │  ├─ defaultBays.ts       # loadout di fabbrica delle 5 baie
-│  │  └─ bays.ts              # layout, trasformazioni locali→mondo, target
+│  │  ├─ partsCatalog.ts      # 45 moduli + mount + resolver
+│  │  ├─ defaultBays.ts       # loadout di fabbrica delle 6 baie
+│  │  ├─ mechProfiles.ts      # profili dei sei mecha di fabbrica
+│  │  └─ bays.ts              # layout, classi, bersagli
 │  ├─ lib/
 │  │  ├─ stats.ts             # calcolo deterministico della build
-│  │  ├─ textures.ts          # texture procedurali + event bus
+│  │  ├─ textures.ts          # scritte a stencil, segnale di divieto, aloni
+│  │  ├─ production.ts        # materiali, distinte, ore e fasi di costruzione
+│  │  ├─ economy.ts           # tempo simulato, accessi, mercato, prestiti, premi
+│  │  ├─ combat.ts            # qualità di combattimento
+│  │  ├─ surfaces.ts          # vernice consumata, lamiera, cemento, sporco
+│  │  ├─ events.ts            # bus di eventi (fuoco, impatti, scuotimento)
 │  │  ├─ palette.ts           # livree
 │  │  ├─ names.ts             # naming dei muzzle
 │  │  └─ format.ts            # formattazione numeri/tempo + damping
+│  ├─ sim/                    # modello fisico puro: rig, masse, sospensioni,
+│  │                          # cinematica delle gambe, balistica
+│  ├─ dev/frameProbe.ts       # sonda del costo di un fotogramma (solo sviluppo)
 │  ├─ store/
-│  │  ├─ useHangarStore.ts    # stato baie, log, toast, persistenza
-│  │  └─ useQualityStore.ts   # qualità grafica e rilevamento GPU
+│  │  ├─ useHangarStore.ts    # stato baie, registro, toast, persistenza
+│  │  ├─ useCompanyStore.ts   # azienda: tempo, cassa, magazzino, lavori, prestiti, collaudi
+│  │  ├─ useQualityStore.ts   # qualità grafica e rilevamento GPU
+│  │  └─ useAudioStore.ts     # audio acceso/spento e volume
 │  └─ types/mecha.ts          # modello di dominio tipizzato
 ├─ electron.vite.config.ts
 ├─ tailwind.config.js
@@ -177,12 +267,12 @@ Mech_Simulator/
 
 ## Come funziona in 60 secondi
 
-1. **Scegli una baia** con `1`–`5` o dal selettore in alto.
+1. **Scegli una baia** con `1`–`6` o dal selettore in alto: dalla panoramica si passa alla baia e compaiono i pannelli.
 2. **Equipaggia** i moduli dall'Arsenale a sinistra: clic per installare, drag & drop per scegliere l'hardpoint.
 3. **Leggi la diagnostica** nella scheda *Build*: carico, potenza, baricentro, stabilità e avvisi.
-4. **Avvia il collaudo** con `T`. La baia si chiude, la fisica prende il controllo e la camera passa alla regia di test.
-5. **Spara** con `F`, **stressa** il telaio con `S`, **sostituisci il bersaglio** con `R`.
-6. **Termina** con `T` e torna a modificare la build.
+4. **Scegli la missione** nella scheda *Collaudo*: poligono o scontro, e quante munizioni caricare.
+5. **Parti** con `T`: l'elicottero sgancia il mech, poi guidi e miri tu. Il tasto `H` riassume i comandi.
+6. **Rientra** con `T`, oppure a missione finita. Se il mech torna danneggiato, la perizia è in *Officina*.
 
 Il flusso completo è descritto in [docs/manuale-operativo.md](docs/manuale-operativo.md).
 
@@ -197,7 +287,7 @@ Il flusso completo è descritto in [docs/manuale-operativo.md](docs/manuale-oper
 | [docs/manuale-operativo.md](docs/manuale-operativo.md) | Uso passo-passo, UI, comandi, camera, qualità |
 | [docs/fisica.md](docs/fisica.md) | Rapier, collider, stabilità, rinculo, proiettili |
 | [docs/dati-e-catalogo.md](docs/dati-e-catalogo.md) | Modello di dominio, catalogo completo, baie, salvataggi |
-| [docs/rendering-e-prestazioni.md](docs/rendering-e-prestazioni.md) | Qualità, DPR adattivo, post-processing, profiling |
+| [docs/rendering-e-prestazioni.md](docs/rendering-e-prestazioni.md) | Come si arriva a 60 fps: luci, batch, ombre, risoluzione adattiva, misure |
 | [docs/sviluppo.md](docs/sviluppo.md) | Convenzioni, estensioni, debug, packaging |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Problemi comuni e soluzioni |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Come contribuire |
@@ -210,7 +300,7 @@ Il flusso completo è descritto in [docs/manuale-operativo.md](docs/manuale-oper
 - **Node.js 20+** e npm 10+
 - **Windows 10/11**, macOS 12+ o Linux con driver grafici aggiornati
 - WebGL 2 funzionante
-- GPU dedicata consigliata per la qualità ALTA; GPU integrata supportata dalla qualità BASSA con DPR adattivo
+- Basta una GPU integrata: il riferimento è una Intel UHD a 60 fps
 
 L'app non richiede rete: tutto gira in locale e i salvataggi usano `localStorage`.
 
@@ -220,13 +310,21 @@ L'app non richiede rete: tutto gira in locale e i salvataggi usano `localStorage
 
 Il progetto è **completo e utilizzabile** come simulatore/portfolio, ma non è un prodotto commerciale. In particolare:
 
-- Una sola baia alla volta esegue il collaudo fisico; le altre restano statiche (scelta di prestazioni).
-- I proiettili sono traccianti con hit test sul bersaglio, non corpi rigidi balistici completi.
-- Le armi da mischia producono FX e rinculo ma non danno diretto al bersaglio.
-- Il "gait procedurale" è un movimento di assetto, non una locomozione con pathfinding.
-- Non c'è audio.
-- Non c'è una suite di test automatica: la verifica avviene con typecheck, build e smoke test manuali/CDP.
-- La persistenza è locale (`localStorage`), senza cloud né account.
+- Un solo mech del giocatore alla volta è in missione; i mech ostili sono corpi cinematici che seguono le strade, non simulati con le sospensioni come quello del pilota.
+- I proiettili sono punti materiali con gravità, vento e raycast, non corpi rigidi: colpiscono ma non spostano il bersaglio.
+- Le esplosioni degli ostili feriscono il pilota solo se lo centrano: il loro fuoco è tarato così.
+- In marcia il controllo d'equilibrio tiene a terra, per la fisica, anche il piede in volo: senza un vero controllo del bilanciamento un bipede su un piede solo si ribalterebbe alla prima spinta. Il passo si vede solo nella posa del modello.
+- Un bipede alto con i piedi corti non può frenare più in fretta di circa 1 m/s² senza ribaltarsi: da 8 m/s servono una decina di secondi per fermarsi. In scontro, girare e frenare in retromarcia a piena velocità mentre si viene colpiti può ancora farlo cadere.
+- La stazione attorno al capannone è scenografia con la luce cotta: non ci si cammina e non proietta ombre.
+- I detriti e le particelle sono solo visivi: non urtano il mech.
+- Il tempo simulato scorre solo con l'app aperta. I progressi dell'azienda sono in `localStorage`, come le build.
+- Su uno schermo a frequenza alta (per esempio 165 Hz) la risoluzione adattiva tiene la scena sotto la risoluzione piena: i fotogrammi si allineano a multipli di 6 ms invece che di 16,7.
+- I suoni sono sintetizzati: credibili, non registrazioni.
+- Sulla GPU integrata di riferimento la raffica del Titan e l'ingresso in una baia abbassano per qualche secondo la risoluzione della scena (fino all'80%) per restare a 60 fps.
+- Negli stress test i bipedi leggeri (baie 01, 02 e 05) possono cadere: è l'esito della simulazione, non un difetto.
+- I test automatici (`npm test`) coprono azienda, danni, salvataggi, mappe e marcia; interfaccia e missioni si verificano a mano.
+- I salvataggi sono locali (`localStorage` più i file delle partite), senza cloud né account. Versione di sviluppo e app installata hanno partite in corso separate, ma vedono gli stessi file.
+- Il gamepad comanda solo in missione: l'hangar si usa con mouse e tastiera.
 
 Dettagli e possibili estensioni in [docs/sviluppo.md](docs/sviluppo.md#roadmap-tecnica).
 
@@ -258,4 +356,4 @@ Il repository non contiene `node_modules`, `out/` né artefatti di build: si rig
 
 Rilasciato sotto licenza **MIT**. Vedi [LICENSE](LICENSE).
 
-AEGIS FOUNDRY è un progetto dimostrativo: nomi, marchi e callsign sono di fantasia.
+Mech Simulator è un progetto dimostrativo: nomi, marchi e callsign sono di fantasia.
