@@ -1,0 +1,57 @@
+import { app, BrowserWindow, ipcMain, Notification, shell } from 'electron'
+import { autoUpdater } from 'electron-updater'
+
+const DOWNLOAD_PAGE = 'https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest'
+const CHECK_EVERY_MS = 4 * 3600 * 1000
+
+/** La versione portatile è un file solo, senza installazione: può avvisare ma non sostituirsi. */
+const portable = Boolean(process.env['PORTABLE_EXECUTABLE_FILE'])
+
+let update: { version: string; ready: boolean } | null = null
+
+function apply(): void {
+  if (!update) return
+  // Installa in silenzio nella stessa cartella e riapre il gioco.
+  if (update.ready) autoUpdater.quitAndInstall(true, true)
+  else void shell.openExternal(DOWNLOAD_PAGE)
+}
+
+function announce(version: string, ready: boolean): void {
+  // Il controllo si ripete: la stessa versione si annuncia una volta sola.
+  if (update?.version === version) return
+  update = { version, ready }
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send('update:changed', update)
+  const notification = new Notification({
+    title: `Mech Simulator ${version} è disponibile`,
+    body: ready ? "Già scaricato: si installa quando chiudi il gioco, o subito con «Aggiorna» in alto." : 'Fai clic per aprire la pagina di download.',
+    silent: true
+  })
+  // Il clic non riavvia mai: potrebbe esserci una missione in corso.
+  notification.on('click', () => {
+    if (!ready) return apply()
+    const [win] = BrowserWindow.getAllWindows()
+    if (win?.isMinimized()) win.restore()
+    win?.focus()
+  })
+  notification.show()
+}
+
+export function startUpdates(): void {
+  ipcMain.handle('update:get', () => update)
+  ipcMain.handle('update:apply', apply)
+  if (!app.isPackaged) return
+
+  // Senza questo nome, uguale all'appId dell'installer, Windows non mostra le notifiche.
+  app.setAppUserModelId('com.mechsimulator.app')
+  autoUpdater.logger = null
+  autoUpdater.autoDownload = !portable
+  autoUpdater.autoInstallOnAppQuit = !portable
+  if (portable) autoUpdater.on('update-available', ({ version }) => announce(version, false))
+  autoUpdater.on('update-downloaded', ({ version }) => announce(version, true))
+  // Senza rete si gioca lo stesso: si riprova al controllo dopo.
+  autoUpdater.on('error', () => undefined)
+
+  const check = (): void => void autoUpdater.checkForUpdates().catch(() => undefined)
+  check()
+  setInterval(check, CHECK_EVERY_MS)
+}

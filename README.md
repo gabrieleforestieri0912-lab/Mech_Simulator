@@ -11,6 +11,8 @@ Electron 45 · React 18 · Three.js 0.170 · React Three Fiber 8 · Rapier 1.5 �
 </div>
 
 > Windows 10 o 11 a 64 bit. I file non sono firmati: se compare «PC protetto da Windows», scegli *Ulteriori informazioni* e poi *Esegui comunque*.
+>
+> Il gioco installato si tiene aggiornato da solo: quando esce una versione nuova la scarica e ti avvisa. La versione portatile avvisa soltanto.
 
 ![Panoramica dell'hangar](docs/assets/overview.jpg)
 

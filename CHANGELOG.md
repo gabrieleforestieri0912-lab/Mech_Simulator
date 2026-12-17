@@ -2,6 +2,11 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [1.2.0] — 2026-12-17
+
+### Aggiunto
+- **Aggiornamenti** (`electron/updates.ts`): il gioco controlla su GitHub all'avvio e ogni 4 ore. La versione installata scarica da sola quella nuova, avvisa con una notifica di Windows e la installa alla chiusura, o subito con il pulsante *Aggiorna* in alto. La versione portatile avvisa e porta alla pagina di download. Le partite restano.
+
 ## [1.1.0] — 2026-12-17
 
 ### Aggiunto

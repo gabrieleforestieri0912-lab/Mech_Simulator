@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { startUpdates } from './updates'
 
 const isDev = !app.isPackaged
 
@@ -99,6 +100,7 @@ app.on('second-instance', () => {
 
 app.whenReady().then(() => {
   if (!app.hasSingleInstanceLock()) return
+  startUpdates()
   createWindow()
 
   app.on('activate', () => {

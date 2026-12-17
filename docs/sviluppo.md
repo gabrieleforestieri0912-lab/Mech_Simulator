@@ -246,7 +246,7 @@ Fa la build e crea con electron-builder `release/Mech-Simulator-Setup.exe` (inst
 - **Pubblicare una versione**: aggiorna `version` in `package.json` (`npm version 1.2.0 --no-git-tag-version`) e il changelog, fai il commit, poi `git tag v1.2.0` e `git push origin v1.2.0`. Il flusso `.github/workflows/release.yml` prova, costruisce e allega gli eseguibili alla Release. I nomi dei file non cambiano, così i collegamenti `releases/latest/download/…` portano sempre all'ultima.
 - **Icona**: `build/icon.png`, 512 × 512.
 - **Firma**: senza certificato electron-builder la salta e Windows mostra l'avviso di SmartScreen. Con un certificato di firma del codice basta impostare `CSC_LINK` (percorso del `.pfx`) e `CSC_KEY_PASSWORD` nell'ambiente prima di `npm run dist`. Non metterli nel repository.
-- **Aggiornamenti automatici**: non ci sono. Si installa la versione nuova sopra la vecchia; le partite restano.
+- **Aggiornamenti automatici**: `electron/updates.ts`, con `electron-updater`. Il gioco installato legge `latest.yml` dall'ultima Release: se nella Release manca quel file nessuno riceve l'aggiornamento, perciò il flusso lo allega insieme a `Mech-Simulator-Setup.exe.blockmap` (serve a scaricare solo le parti cambiate). `electron-updater` sta fra le `devDependencies` perché finisce dentro `out/main`. `appId` in `package.json` e il nome in `setAppUserModelId` devono restare uguali, o Windows non mostra le notifiche. In sviluppo il controllo è spento.
 
 ## 8. Checklist prima di un commit
 

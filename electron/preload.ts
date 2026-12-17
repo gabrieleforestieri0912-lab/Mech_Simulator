@@ -1,8 +1,8 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
 /**
  * Minimal, safe bridge. The simulation is fully client-side: the renderer only
- * needs diagnostic metadata and the saved-game files from the host process.
+ * needs diagnostic metadata, the saved-game files and app updates from the host process.
  */
 contextBridge.exposeInMainWorld('aegis', {
   platform: process.platform,
@@ -15,5 +15,14 @@ contextBridge.exposeInMainWorld('aegis', {
     list: () => ipcRenderer.invoke('saves:list'),
     write: (id: string, text: string) => ipcRenderer.invoke('saves:write', id, text),
     remove: (id: string) => ipcRenderer.invoke('saves:remove', id)
+  },
+  update: {
+    get: () => ipcRenderer.invoke('update:get'),
+    apply: () => ipcRenderer.invoke('update:apply'),
+    onChange: (listener: (update: unknown) => void) => {
+      const handler = (_event: IpcRendererEvent, update: unknown): void => listener(update)
+      ipcRenderer.on('update:changed', handler)
+      return () => void ipcRenderer.off('update:changed', handler)
+    }
   }
 })

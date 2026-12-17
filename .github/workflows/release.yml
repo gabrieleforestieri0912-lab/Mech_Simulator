@@ -43,5 +43,7 @@ jobs:
             echo
             echo "Novità: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
           } > note.md
+          # latest.yml è ciò che il gioco installato legge per sapere che c'è una versione nuova.
           gh release create "$GITHUB_REF_NAME" Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe SHA256SUMS.txt \
+            latest.yml Mech-Simulator-Setup.exe.blockmap \
             --repo "$GITHUB_REPOSITORY" --title "Mech Simulator ${GITHUB_REF_NAME#v}" --notes-file note.md

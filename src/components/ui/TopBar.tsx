@@ -3,6 +3,7 @@ import { MAPS, missionOf } from "@/field/missions";
 import { useActiveBay, useHangarStore } from "@/store/useHangarStore";
 import { BaySelector } from "./BaySelector";
 import { KeyHint } from "./primitives";
+import { UpdateButton } from "./UpdateButton";
 
 /** Barra superiore: nome del prodotto, baie, vista e guida. */
 export function TopBar() {
@@ -26,6 +27,7 @@ export function TopBar() {
       {testing ? <MissionTitle /> : <BaySelector />}
 
       <div className="flex shrink-0 items-center gap-1">
+        {!testing && <UpdateButton />}
         {!testing && (
           <button
             type="button"

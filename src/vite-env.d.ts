@@ -1,5 +1,11 @@
 /// <reference types="vite/client" />
 
+/** Versione nuova: `ready` se è già scaricata e pronta da installare. */
+export interface AppUpdate {
+  version: string
+  ready: boolean
+}
+
 /**
  * Minimal bridge exposed by electron/preload.ts. In browser preview the object
  * is simply undefined, so every consumer must treat it as optional.
@@ -16,6 +22,11 @@ export interface AegisHostInfo {
     list: () => Promise<Array<{ id: string; text: string }>>
     write: (id: string, text: string) => Promise<void>
     remove: (id: string) => Promise<void>
+  }
+  update: {
+    get: () => Promise<AppUpdate | null>
+    apply: () => Promise<void>
+    onChange: (listener: (update: AppUpdate) => void) => () => void
   }
 }
 
