@@ -1,6 +1,6 @@
 {
   "name": "aegis-mechbay",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Mech Simulator: officina e missioni di mech bipedi (Electron + React Three Fiber + Rapier)",
   "main": "./out/main/index.js",
   "author": "Mech Simulator",

@@ -16,7 +16,7 @@ export function UpdateButton() {
       onClick={() => void window.aegis?.update.apply()}
       title={update.ready ? 'Riavvia il gioco e installa la versione nuova. Le partite restano.' : 'Apre la pagina di download'}
     >
-      {update.ready ? 'Aggiorna' : 'Scarica'} alla {update.version}
+      {update.ready ? 'Aggiorna alla' : 'Scarica la'} {update.version}
     </button>
   )
 }

@@ -2,6 +2,11 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [1.2.1] — 2026-12-17
+
+### Corretto
+- Testo del pulsante di aggiornamento nella versione portatile.
+
 ## [1.2.0] — 2026-12-17
 
 ### Aggiunto
