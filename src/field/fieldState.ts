@@ -1,0 +1,464 @@
+import * as THREE from 'three'
+import { create } from 'zustand'
+import { getMountAvailability, resolveLoadout } from '@/data/partsCatalog'
+import type { MechRig } from '@/sim/rig'
+import type { Loadout, MountId, WeaponPart } from '@/types/mecha'
+import { buildFieldLayout, type FieldLayout } from './fieldMap'
+import type { Difficulty, FieldMode, MapId } from './missions'
+
+/* ============================================================================
+ * Stato della missione sul campo
+ * Due livelli: uno store piccolo per ciò che cambia di rado e decide cosa si
+ * monta (fase, modalità, esito), e un oggetto mutabile per tutto ciò che
+ * cambia a ogni passo fisico (posizione, mira, munizioni, danni, vento). La
+ * plancia legge l'oggetto mutabile a 10 Hz: niente React a 60 Hz.
+ * ========================================================================== */
+
+export type { Difficulty, FieldMode, MapId } from './missions'
+export type FieldPhase = 'idle' | 'drop' | 'combat' | 'ejecting' | 'over'
+export type FieldResult = 'won' | 'ejected' | 'aborted'
+export type Zone = 'core' | 'tank' | 'legs' | 'arms' | 'structure'
+export type CameraView = 'cockpit' | 'chase'
+
+/** Durata dello sgancio: avvicinamento, discesa e rilascio, secondi. */
+export const DROP_SECONDS = 9
+/** Quota iniziale del mecha appeso sotto l'elicottero, metri. */
+export const DROP_ALTITUDE = 46
+/** Da qui in poi lo sgancio si vede dal posto di guida: l'arrivo si guarda da fuori. */
+export const DROP_INSIDE_FROM = 0.36
+/** Sotto questa integrità il mecha non combatte più ed espelle il pilota. */
+export const EJECT_THRESHOLD = 0.15
+/** Distanza entro cui un deposito rifornisce, metri. */
+export const DEPOT_RADIUS = 11
+/** Rifornimenti per deposito. */
+export const DEPOT_USES = 2
+
+export const ZONE_LABEL: Record<Zone, string> = {
+  core: 'Nucleo',
+  tank: 'Serbatoio',
+  legs: 'Gambe',
+  arms: 'Braccia',
+  structure: 'Struttura'
+}
+
+export interface WeaponState {
+  mount: MountId
+  weapon: WeaponPart
+  ammo: number
+  capacity: number
+  /** Salute dell'arma 0-1: sotto 0,35 si inceppa più spesso, a 0 è distrutta. */
+  health: number
+  jammedUntil: number
+  nextShot: number
+  /** Calore della canna o delle bobine: 1 = surriscaldata, oltre si deforma a ogni colpo. */
+  heat: number
+  /** Fusa dal calore: non spara più. */
+  melted: boolean
+  /** Sganciata dal pilota: non c'è più. */
+  ejected: boolean
+  /** Avvisi di calore già dati, per non ripeterli a ogni colpo. */
+  heatWarned: number
+}
+
+export interface EnemyState {
+  id: number
+  loadout: Loadout
+  position: THREE.Vector3
+  heading: number
+  hp: number
+  maxHp: number
+  zones: Record<Zone, number>
+  alive: boolean
+  /** Ultima volta che il giocatore l'ha visto o colpito: compare in minimappa per qualche secondo. */
+  spottedAt: number
+  aimPoint: THREE.Vector3
+  route: Array<[number, number]>
+  nextShot: Partial<Record<MountId, number>>
+  state: 'patrol' | 'engage' | 'retreat'
+}
+
+export interface TargetState {
+  id: number
+  base: THREE.Vector3
+  position: THREE.Vector3
+  alive: boolean
+  rail?: { axis: 'x' | 'z'; amplitude: number; speed: number }
+}
+
+export interface FieldRuntime {
+  time: number
+  /** Centro della mappa nel mondo: la piazzola di sgancio sulla baia in collaudo. */
+  centre: THREE.Vector3
+  layout: FieldLayout
+  input: { forward: number; turn: number; trigger: boolean; fireAll: boolean; repair: boolean }
+  /** Gruppo d'armi selezionato: 0 = tutte, altrimenti il mount. */
+  selection: MountId | 'all'
+  /**
+   * Sguardo del pilota rispetto allo scafo. `holdUntil`: fino a quell'istante (orologio della
+   * missione) il mech non insegue lo sguardo, perché sta finendo una virata data con A/D.
+   */
+  look: { yaw: number; pitch: number; holdUntil: number }
+  view: CameraView
+  /** Posto di guida: dove sono gli occhi del pilota, senza sobbalzi, e se la camera è lì. */
+  cabin: { active: boolean; position: THREE.Vector3; heading: number }
+  player: {
+    position: THREE.Vector3
+    heading: number
+    speed: number
+    /** Punto del mondo su cui cade il mirino. */
+    aimPoint: THREE.Vector3
+    range: number
+    hp: number
+    maxHp: number
+    zones: Record<Zone, number>
+    /** Perdita del serbatoio, frazione d'integrità al secondo. */
+    leak: number
+    weapons: WeaponState[]
+    /** Peso delle munizioni a bordo, kg. */
+    ammoMass: number
+    massKg: number
+    /** Il telaio è a terra: non combatte più. */
+    fallen: boolean
+    /** Il pilota chiede di muoversi ma gli attuatori delle gambe sono già al limite. */
+    stalled: boolean
+    /** Elettronica di bordo: portata del radar, errore del telemetro, stabilizzazione, disturbo. */
+    sensors: Sensors
+    /** Distanza letta dal telemetro, con il suo errore. Zero se il laser non torna. */
+    rangeReading: number
+    /** Carburante del reattore, 0-1 del serbatoio. */
+    fuel: number
+    /** Capacità del serbatoio, kg. */
+    fuelCapacity: number
+    /** Batteria di bordo, 0-1: armi a energia, elettronica, marcia a reattore spento. */
+    battery: number
+    /** Ricambi a bordo per le riparazioni in campo. */
+    plates: number
+    bolts: number
+    /** Riparazione in campo in corso, 0-1. */
+    repair: number
+    /** Massa di carburante e ricambi a bordo, kg. */
+    cargoMass: number
+    /** Ultimo colpo subito per zona e per arma, orologio della missione: la visiera lo fa lampeggiare. */
+    hitAt: Partial<Record<Zone | MountId, number>>
+    lastHit: { at: number; label: string }
+  }
+  wind: { direction: number; speed: number; drift: number }
+  /** Rig del mecha del pilota, alla scala reale: serve a localizzare i colpi. */
+  playerRig: MechRig | null
+  enemyRigs: Map<number, MechRig>
+  drop: { progress: number; released: boolean }
+  enemies: EnemyState[]
+  /** Ostili abbattuti nelle ondate precedenti, già tolti dalla scena. */
+  downed: number
+  /** Istante dell'ondata successiva; negativo se non è attesa. */
+  nextWaveAt: number
+  /** Edifici da demolire nell'incursione: indici nelle impronte della mappa. */
+  objectives: number[]
+  targets: TargetState[]
+  depotUses: number[]
+  /** Sosta in corso su un deposito: indice e secondi accumulati. */
+  resupply: { current: { depot: number; held: number } }
+  messages: Array<{ id: number; at: number; text: string; level: 'info' | 'warning' | 'critical' }>
+  ejectAt: number
+}
+
+export interface Sensors {
+  range: number
+  rangingError: number
+  stabilization: number
+  ecm: number
+}
+
+/** Senza modulo il mech ha solo gli occhi del pilota e un telemetro a vista. */
+export const BARE_SENSORS: Sensors = { range: 90, rangingError: 0.15, stabilization: 0, ecm: 0 }
+
+/** Un ostile compare su bussola e minimappa se è nel raggio del radar o se il pilota lo ha visto da poco. */
+export function detected(enemy: EnemyState): boolean {
+  if (!enemy.alive) return false
+  if (field.time - enemy.spottedAt < 6) return true
+  return enemy.position.distanceTo(field.player.position) <= field.player.sensors.range
+}
+
+function fullZones(): Record<Zone, number> {
+  return { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }
+}
+
+const layoutCache: Partial<Record<MapId, FieldLayout>> = {}
+/** Pianta della mappa scelta. La scelta si fa in hangar: durante una missione non cambia. */
+export function fieldLayout(): FieldLayout {
+  const { map } = useFieldStore.getState()
+  return (layoutCache[map] ??= buildFieldLayout(map))
+}
+
+export const field: FieldRuntime = {
+  time: 0,
+  centre: new THREE.Vector3(),
+  get layout() {
+    return fieldLayout()
+  },
+  input: { forward: 0, turn: 0, trigger: false, fireAll: false, repair: false },
+  selection: 'all',
+  look: { yaw: 0, pitch: 0, holdUntil: 0 },
+  view: 'cockpit',
+  cabin: { active: false, position: new THREE.Vector3(), heading: 0 },
+  player: {
+    position: new THREE.Vector3(),
+    heading: 0,
+    speed: 0,
+    aimPoint: new THREE.Vector3(),
+    range: 0,
+    hp: 1,
+    maxHp: 1,
+    zones: fullZones(),
+    leak: 0,
+    weapons: [],
+    ammoMass: 0,
+    massKg: 0,
+    fallen: false,
+    stalled: false,
+    sensors: { ...BARE_SENSORS },
+    rangeReading: 0,
+    fuel: 1,
+    fuelCapacity: 900,
+    battery: 1,
+    plates: 0,
+    bolts: 0,
+    repair: 0,
+    cargoMass: 0,
+    hitAt: {},
+    lastHit: { at: -100, label: '' }
+  },
+  wind: { direction: 0, speed: 4, drift: 0 },
+  playerRig: null,
+  enemyRigs: new Map(),
+  drop: { progress: 0, released: false },
+  enemies: [],
+  downed: 0,
+  nextWaveAt: -1,
+  objectives: [],
+  targets: [],
+  depotUses: [],
+  resupply: { current: { depot: -1, held: 0 } },
+  messages: [],
+  ejectAt: 0
+}
+
+/* -------------------------------------------------------------------------- */
+/* Munizioni                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/** Colpi a pieno carico: circa un minuto di fuoco continuo per le armi lente, venti secondi per quelle rapide. */
+export function ammoCapacity(weapon: WeaponPart): number {
+  if (weapon.weaponClass === 'melee') return Infinity
+  if (weapon.weaponClass === 'energy') return Math.round(Math.max(12, weapon.rateOfFire * 45))
+  if (weapon.weaponClass === 'missile') return Math.round(Math.max(8, weapon.rateOfFire * 50))
+  return Math.round(Math.max(16, weapon.rateOfFire * (weapon.rateOfFire >= 4 ? 25 : 60)))
+}
+
+/** Massa di un colpo completo (proiettile, bossolo o contenitore, cariche), kg. */
+export function roundMass(weapon: WeaponPart): number {
+  if (weapon.weaponClass === 'melee') return 0
+  if (weapon.weaponClass === 'energy') return 4
+  if (weapon.weaponClass === 'missile') return Math.max(25, weapon.projectileMass * 1.4)
+  return weapon.projectileMass * 2.2
+}
+
+export function loadoutWeapons(loadout: Loadout, load: number): WeaponState[] {
+  const resolved = resolveLoadout(loadout)
+  const available = getMountAvailability(loadout)
+  return (Object.keys(resolved.weapons) as MountId[])
+    .filter((mount) => available[mount] && resolved.weapons[mount])
+    .map((mount) => {
+      const weapon = resolved.weapons[mount] as WeaponPart
+      const capacity = ammoCapacity(weapon)
+      return {
+        mount,
+        weapon,
+        capacity,
+        ammo: Number.isFinite(capacity) ? Math.round(capacity * load) : Infinity,
+        health: 1,
+        jammedUntil: 0,
+        nextShot: 0,
+        heat: 0,
+        melted: false,
+        ejected: false,
+        heatWarned: 0
+      }
+    })
+}
+
+export function ammoMassOf(weapons: WeaponState[]): number {
+  return weapons.reduce((sum, state) => sum + (Number.isFinite(state.ammo) ? state.ammo * roundMass(state.weapon) : 0), 0)
+}
+
+/* -------------------------------------------------------------------------- */
+/* Calore, carburante, batteria, ricambi                                      */
+/* -------------------------------------------------------------------------- */
+
+/** Secondi di fuoco continuo dopo cui un'arma arriva al surriscaldamento. */
+const SECONDS_TO_OVERHEAT: Record<WeaponPart['weaponClass'], number> = { ballistic: 9, missile: 12, energy: 6, melee: 30 }
+/** Raffreddamento, quota di calore persa al secondo. */
+export const HEAT_COOLING = 0.08
+/** Salute persa da un colpo sparato con l'arma oltre il surriscaldamento. */
+export const MELT_DAMAGE = 0.07
+/** Carica della batteria spesa da un colpo a energia. */
+export const ENERGY_SHOT_COST = 0.012
+
+/** Calore aggiunto da un colpo: tarato perché il fuoco continuo arrivi a 1 nei secondi previsti per la classe. */
+export function heatPerShot(weapon: WeaponPart): number {
+  const rate = Math.max(0.1, weapon.rateOfFire)
+  return 1 / (SECONDS_TO_OVERHEAT[weapon.weaponClass] * rate) + HEAT_COOLING / rate
+}
+
+/** Un kit di ricambi: due lamiere e ventiquattro bulloni, con la cassetta. */
+export const SPARE_KIT = { plates: 2, bolts: 24, mass: 130 }
+/** Una riparazione in campo: una lamiera, otto bulloni, quattro secondi da fermi. */
+export const FIELD_REPAIR = { plates: 1, bolts: 8, seconds: 4, restore: 0.25 }
+/** Serbatoio, kg di carburante per classe. */
+export const FUEL_CAPACITY = { standard: 900, titan: 3600 }
+
+let messageSequence = 0
+
+export function pushMessage(text: string, level: 'info' | 'warning' | 'critical' = 'info'): void {
+  messageSequence += 1
+  field.messages = [{ id: messageSequence, at: field.time, text, level }, ...field.messages].slice(0, 6)
+}
+
+/** Massa di lamiere e bulloni, kg: la cassetta di un kit pesa il resto. */
+const PLATE_MASS = 59
+const BOLT_MASS = 0.5
+
+/** Carburante e ricambi a bordo, kg. */
+export function cargoMassOf(player: FieldRuntime['player']): number {
+  return player.fuel * player.fuelCapacity + player.plates * PLATE_MASS + player.bolts * BOLT_MASS
+}
+
+/* -------------------------------------------------------------------------- */
+/* Store della missione                                                       */
+/* -------------------------------------------------------------------------- */
+
+interface FieldStore {
+  mode: FieldMode
+  difficulty: Difficulty
+  map: MapId
+  /** Ondata in corso, da 0: cambia quando entrano ostili nuovi e vanno montati. */
+  wave: number
+  /** Carico di munizioni scelto, 0,25-1. */
+  ammoLoad: number
+  /** Carburante imbarcato, 0,25-1 del serbatoio. */
+  fuelLoad: number
+  /** Kit di ricambi a bordo. */
+  spareKits: number
+  phase: FieldPhase
+  result: FieldResult | null
+  setMode: (mode: FieldMode) => void
+  setDifficulty: (difficulty: Difficulty) => void
+  setMap: (map: MapId) => void
+  setAmmoLoad: (load: number) => void
+  setFuelLoad: (load: number) => void
+  setSpareKits: (kits: number) => void
+  setPhase: (phase: FieldPhase) => void
+  finish: (result: FieldResult) => void
+}
+
+export const useFieldStore = create<FieldStore>((set) => ({
+  mode: 'range',
+  difficulty: 'normal',
+  map: 'district',
+  wave: 0,
+  ammoLoad: 1,
+  fuelLoad: 1,
+  spareKits: 2,
+  phase: 'idle',
+  result: null,
+  setMode: (mode) => set({ mode }),
+  setDifficulty: (difficulty) => set({ difficulty }),
+  setMap: (map) => set({ map }),
+  setAmmoLoad: (ammoLoad) => set({ ammoLoad }),
+  setFuelLoad: (fuelLoad) => set({ fuelLoad }),
+  setSpareKits: (spareKits) => set({ spareKits }),
+  setPhase: (phase) => set({ phase }),
+  finish: (result) => set({ phase: 'over', result })
+}))
+
+/** Ultimo esito di missione per baia, letto dall'azienda per certificare e mandare in riparazione. */
+export interface MissionReport {
+  bayId: number
+  result: FieldResult
+  mode: FieldMode
+  difficulty: Difficulty
+  zones: Record<Zone, number>
+  integrity: number
+  weaponHealth: Partial<Record<MountId, number>>
+  kills: number
+  targetsDown: number
+  duration: number
+}
+
+type ReportListener = (report: MissionReport) => void
+const reportListeners = new Set<ReportListener>()
+export const missionBus = {
+  on(listener: ReportListener): () => void {
+    reportListeners.add(listener)
+    return () => reportListeners.delete(listener)
+  },
+  emit(report: MissionReport): void {
+    for (const listener of reportListeners) listener(report)
+  }
+}
+
+export function resetRuntime(): void {
+  field.time = 0
+  field.input = { forward: 0, turn: 0, trigger: false, fireAll: false, repair: false }
+  field.selection = 'all'
+  field.look = { yaw: 0, pitch: 0, holdUntil: 0 }
+  field.player.zones = fullZones()
+  field.player.hitAt = {}
+  field.player.speed = 0
+  field.player.stalled = false
+  field.player.range = 0
+  field.player.rangeReading = 0
+  field.player.fallen = false
+  field.player.lastHit = { at: -100, label: '' }
+  field.player.leak = 0
+  field.player.fallen = false
+  field.player.weapons = []
+  field.enemies = []
+  field.downed = 0
+  field.nextWaveAt = -1
+  field.objectives = []
+  field.targets = []
+  field.messages = []
+  field.depotUses = fieldLayout().depots.map(() => DEPOT_USES)
+  field.drop = { progress: 0, released: false }
+  field.ejectAt = 0
+  field.cabin.active = false
+  field.wind = { direction: Math.random() * Math.PI * 2, speed: 3 + Math.random() * 6, drift: (Math.random() - 0.5) * 0.02 }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sgancio                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Lunghezza dei due cavi fra il gancio dell'elicottero e le spalle del mecha, metri. */
+export const CABLE_LENGTH = 9
+/** Distanza da cui arriva l'elicottero, metri. */
+const APPROACH_DISTANCE = 150
+
+const smooth = (t: number): number => {
+  const k = Math.min(1, Math.max(0, t))
+  return k * k * (3 - 2 * k)
+}
+
+/**
+ * Dove sta il mecha appeso, rispetto alla piazzola, a una certa frazione
+ * dello sgancio: arriva in volo da dietro, si ferma sulla piazzola, scende
+ * fino a terra, e lì i cavi si sganciano.
+ * @param yaw orientamento della baia: l'elicottero arriva da dietro il mecha.
+ */
+export function dropPose(progress: number, yaw: number, out: THREE.Vector3): THREE.Vector3 {
+  const approach = 1 - smooth(progress / 0.3)
+  const altitude = progress < 0.3 ? DROP_ALTITUDE : DROP_ALTITUDE * (1 - smooth((progress - 0.3) / 0.58))
+  // Durante l'avvicinamento il carico oscilla appena all'indietro.
+  return out.set(-Math.sin(yaw) * APPROACH_DISTANCE * approach, altitude, -Math.cos(yaw) * APPROACH_DISTANCE * approach)
+}

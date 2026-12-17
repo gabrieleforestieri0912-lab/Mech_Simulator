@@ -1,35 +1,44 @@
 /* ============================================================================
- * AEGIS FOUNDRY — Domain model
+ * MECH SIMULATOR — Domain model
  * Every physical/economic property used by the simulator is typed here.
  * All masses are kg, energy values are MW, distances are metres (1 unit = 1 m).
  * ========================================================================== */
 
 export type Vec3 = [number, number, number]
 
-export type PartCategory = 'chassis' | 'legs' | 'arms' | 'weapon' | 'reactor'
+export type PartCategory = 'chassis' | 'legs' | 'arms' | 'weapon' | 'reactor' | 'electronics'
 export type PartTier = 'I' | 'II' | 'III' | 'IV'
 
 export type LegType = 'biped' | 'quad' | 'tracks'
 export type WeaponClass = 'ballistic' | 'missile' | 'melee' | 'energy'
 export type WeaponVisual = 'rail' | 'gatling' | 'missile' | 'plasma' | 'blade' | 'cannon' | 'laser' | 'mortar'
 export type ArmStyle = 'heavy' | 'medium' | 'light' | 'brawler'
-export type ChassisStyle = 'bastion' | 'stiletto' | 'colossus' | 'warden'
+export type ChassisStyle = 'bastion' | 'stiletto' | 'colossus' | 'warden' | 'citadel'
 
 export type PaintScheme = 'gunmetal' | 'arctic' | 'crimson' | 'olive' | 'void' | 'desert'
 
 /** The four weapon attachment points exposed by a chassis + arm pair. */
 export type MountId = 'leftShoulder' | 'rightShoulder' | 'leftHand' | 'rightHand'
-export type EquipSlot = MountId | 'chassis' | 'legs' | 'arms' | 'reactor'
-export type BayId = 1 | 2 | 3 | 4 | 5
+export type EquipSlot = MountId | 'chassis' | 'legs' | 'arms' | 'reactor' | 'electronics'
+export type BayId = 1 | 2 | 3 | 4 | 5 | 6
+
+/**
+ * Classe di telaio. I pezzi Titan sono disegnati alla stessa scala di progetto
+ * degli altri e ingranditi dal rig: non sono intercambiabili con quelli standard.
+ */
+export type MechClass = 'standard' | 'titan'
 
 export interface PaintDefinition {
-  id: PaintScheme
+  /** Una livrea (`PaintScheme`) o una finitura d'arma. */
+  id: string
   name: string
   primary: string
   secondary: string
   dark: string
+  /** Tinta delle marcature verniciate. */
   accent: string
-  glow: string
+  /** Colore delle ottiche dei sensori. */
+  lens: string
   roughness: number
   metalness: number
 }
@@ -51,27 +60,22 @@ export interface BasePart {
   power: number
   /** Structural integrity in HP. */
   armor: number
-  /** Recoil energy rating (weapons mostly). */
-  recoil: number
   cost: number
-  accent?: string
-  emissive?: string
+  /** Assente = standard. */
+  mechClass?: MechClass
 }
 
+/** Dorsal weapon pylon. Its position is derived by the rig, not stored here. */
 export interface HardpointDef {
   id: MountId
   label: string
-  /** Local mount position on the chassis root. */
-  position: Vec3
-  rotation: Vec3
   accepts: PartCategory[]
   size: 'light' | 'medium' | 'heavy'
 }
 
 export interface ChassisSilhouette {
+  /** Hull envelope: width (X), height (Y), depth (Z) in metres. */
   torso: Vec3
-  hipWidth: number
-  shoulderY: number
   head: 'visor' | 'sensor' | 'command'
 }
 
@@ -80,8 +84,6 @@ export interface ChassisPart extends BasePart {
   hardpoints: HardpointDef[]
   silhouette: ChassisSilhouette
   style: ChassisStyle
-  /** Armour plating material roughness hint for the procedural renderer. */
-  plating: number
 }
 
 export interface LegsPart extends BasePart {
@@ -89,22 +91,21 @@ export interface LegsPart extends BasePart {
   legType: LegType
   /** Maximum supported total mass, kg. */
   maxLoad: number
-  /** Factory stability rating, 0-100. */
+  /** Factory stability rating, 0-100. Drives the suspension damping ratio. */
   stability: number
-  /** Vertical distance from ground to the hip joint. */
+  /** Vertical distance from ground to the hip joint (unloaded). */
   hipHeight: number
+  /** Footprint of the contact pads (outer edge to outer edge), metres. */
   supportWidth: number
   supportDepth: number
-  stride: number
 }
 
 export interface ArmsPart extends BasePart {
   category: 'arms'
   style: ArmStyle
-  /** One ranged/melee hardpoint per hand. */
-  weaponSlotsPerArm: number
+  /** Shoulder pivot to wrist, metres. */
   length: number
-  /** 0-1, how much firing recoil the arm assembly absorbs. */
+  /** 0-1, damping ratio of the shoulder servo: how quickly a recoil kick dies out. */
   recoilAbsorb: number
 }
 
@@ -115,11 +116,13 @@ export interface WeaponPart extends BasePart {
   damage: number
   /** Shots per second. */
   rateOfFire: number
-  /** m/s (scaled for readability in the hangar range). */
+  /** On-screen tracer speed, m/s (scaled down so the flight is readable in the range). */
   projectileSpeed: number
   range: number
-  /** Impulse applied to the mecha on every shot. */
-  recoilImpulse: number
+  /** Mass of a single projectile, kg. Zero for beams and blades. */
+  projectileMass: number
+  /** Real muzzle velocity, m/s. Recoil momentum per shot = projectileMass × muzzleVelocity. */
+  muzzleVelocity: number
   barrelLength: number
   tracerColor: string
   blastRadius: number
@@ -133,7 +136,31 @@ export interface ReactorPart extends BasePart {
   spinUp: number
 }
 
-export type Part = ChassisPart | LegsPart | ArmsPart | WeaponPart | ReactorPart
+/** Aspetto del gruppo sensori sullo scafo. */
+export type ElectronicsStyle = 'mast' | 'dome' | 'array'
+
+/**
+ * Elettronica di bordo: radar, telemetro laser, calcolatore di tiro,
+ * stabilizzazione delle armi e guerra elettronica in un solo modulo.
+ */
+export interface ElectronicsPart extends BasePart {
+  category: 'electronics'
+  style: ElectronicsStyle
+  /** Portata del radar, m: oltre, gli ostili non compaiono su bussola e minimappa. */
+  sensorRange: number
+  /** Errore del telemetro laser, quota della distanza (0,01 = 1%). */
+  rangingError: number
+  /** Stabilizzazione delle armi in marcia, 0-1: quanto della dispersione da movimento annulla. */
+  stabilization: number
+  /** Disturbo elettronico, 0-1: allarga l'errore di mira degli ostili. */
+  ecm: number
+  /** Canali del collegamento dati con la base. */
+  datalink: number
+  /** Cablaggio, km: serve alla distinta e alla scheda. */
+  wiring: number
+}
+
+export type Part = ChassisPart | LegsPart | ArmsPart | WeaponPart | ReactorPart | ElectronicsPart
 
 /* -------------------------------------------------------------------------- */
 /* Loadout                                                                    */
@@ -144,6 +171,8 @@ export interface Loadout {
   legsId: string
   armsId: string
   reactorId: string
+  /** Elettronica di bordo. I salvataggi precedenti non l'hanno: la riempie `withElectronics`. */
+  electronicsId: string
   weapons: Partial<Record<MountId, string | null>>
   paint: PaintScheme
   callsign: string
@@ -177,6 +206,7 @@ export interface ResolvedLoadout {
   legs?: LegsPart
   arms?: ArmsPart
   reactor?: ReactorPart
+  electronics?: ElectronicsPart
   weapons: Partial<Record<MountId, WeaponPart>>
 }
 
@@ -204,12 +234,22 @@ export interface BuildStats {
   powerOutput: number
   powerBalance: number
   totalArmor: number
+  /** Momentum of one full firing cycle, N·s. */
   totalRecoil: number
+  /** Combined rating 0-100 (leg quality + static tip-over angle − penalties). */
   stability: number
+  /** 0-100: how centred the centre of mass sits inside the support polygon. */
   balance: number
+  /** Centre of mass in the mecha frame (origin on the ground under the hips). */
   com: Vec3
-  supportWidth: number
-  supportDepth: number
+  /** Static tip-over angle towards the nearest edge of the support polygon, degrees. */
+  tipAngle: number
+  /** Recoil of a full cycle over the impulse that would topple the frame backwards. */
+  recoilTipRatio: number
+  /** Static suspension deflection under the current mass, metres. */
+  rideSag: number
+  /** True when the suspension rests on its bump stops. */
+  bottomedOut: boolean
   isOverweight: boolean
   powerDeficit: boolean
   weaponCount: number
@@ -237,30 +277,46 @@ export interface Toast {
   message: string
 }
 
-export type CameraMode = 'bay' | 'overview'
+export type CameraMode = 'bay' | 'overview' | 'station'
 
 export interface BayLayout {
   id: BayId
   name: string
-  sector: string
   position: Vec3
   yaw: number
+  /** Classe di telaio che la baia può ospitare. */
+  mechClass: MechClass
+  /** Raggio della piattaforma girevole, metri. */
+  platformRadius: number
+  /** Distanza del bersaglio di collaudo lungo l'asse della baia, metri. */
+  targetDistance: number
 }
 
 export interface ProjectileEvent {
+  bayId: BayId
   origin: Vec3
-  direction: Vec3
-  speed: number
+  /** Initial velocity, m/s. */
+  velocity: Vec3
+  /** Multiplier on world gravity: 1 for shells, 0 for beams and powered missiles. */
+  gravityScale: number
   damage: number
+  /** Momentum delivered to whatever the projectile hits, N·s. */
+  momentum: number
   color: string
   size: number
   kind: WeaponClass
+  /** Chi ha sparato, in missione: decide che cosa il colpo può colpire. */
+  owner?: 'player' | 'enemy'
+  /** Punto mirato al lancio: un missile ci si dirige con il suo autodirettore. */
+  target?: Vec3
+  /** Raggio dell'esplosione all'impatto, m; zero o assente per i colpi pieni. */
+  blast?: number
 }
 
 export interface ImpactEvent {
   position: Vec3
   color: string
   scale?: number
-  damage?: number
-  target?: boolean
+  /** Cosa è stato colpito: decide il suono. */
+  surface?: 'target' | 'floor' | 'mech' | 'blade'
 }

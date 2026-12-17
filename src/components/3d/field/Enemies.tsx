@@ -1,0 +1,317 @@
+import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier'
+import * as THREE from 'three'
+import { fireBus, shotBus } from '@/lib/events'
+import { muzzleName } from '@/lib/names'
+import { field, fieldLayout, useFieldStore, type EnemyState, type WeaponState } from '@/field/fieldState'
+import { spawnExhaust } from '@/field/effects'
+import { MAP_HALF } from '@/field/fieldMap'
+import { DIFFICULTIES } from '@/field/missions'
+import { dispersion, gravityScale, shotMomentum, solveLaunchElevation } from '@/sim/ballistics'
+import { createGait, stepGait } from '@/sim/gait'
+import { createLegPose } from '@/sim/legKinematics'
+import { GRAVITY } from '@/sim/suspension'
+import type { BayId } from '@/types/mecha'
+import { MechaModel } from '../MechaModel'
+import { SegmentBatching } from '../StaticBatch'
+import { ENEMY_PROJECTILE_QUERY, TARGET_GROUPS } from '../mecha/collision'
+import { MISSILE_LAUNCH_FRACTION } from '../mecha/useFireControl'
+
+/** Distanza oltre cui un nemico non spara, metri. */
+const ENEMY_REACH = 260
+import { enemyWeapons } from './enemyRoster'
+
+/* ============================================================================
+ * Mech nemici
+ * Corpi cinematici che camminano sulle strade del quartiere. Cercano il
+ * pilota, lo attaccano quando lo vedono, tengono una distanza di tiro e
+ * sparano con le loro armi vere: colpi balistici, vento e dispersione uguali
+ * a quelli del pilota, più un errore di mira che cresce con la distanza.
+ * Non barano: senza linea di vista non sparano.
+ * ========================================================================== */
+
+const SIGHT_RANGE = 190
+const ENGAGE_MIN = 32
+const ENGAGE_MAX = 75
+const WALK_SPEED = 2.6
+const TURN_RATE = 0.9
+/** Ritmo di fuoco: raffiche di qualche secondo e pause per ricentrare. */
+const BURST_ON = 2.2
+const BURST_OFF = 1.6
+const SIGHT_INTERVAL = 0.25
+
+/** Le volate dei nemici non devono condividere il nome con quelle del pilota. */
+function enemyBay(id: number): BayId {
+  return (100 + id) as BayId
+}
+
+const UP = new THREE.Vector3(0, 1, 0)
+
+/** Il punto (coordinate della mappa) cade dentro un edificio, allargato di `radius`? */
+function blocked(x: number, z: number, radius: number): boolean {
+  for (const print of fieldLayout().footprints) {
+    const dx = x - print.x
+    const dz = z - print.z
+    if (Math.abs(dx) > print.w + print.d + radius || Math.abs(dz) > print.w + print.d + radius) continue
+    const cos = Math.cos(print.yaw)
+    const sin = Math.sin(print.yaw)
+    const lx = dx * cos - dz * sin
+    const lz = dx * sin + dz * cos
+    if (Math.abs(lx) < print.w / 2 + radius && Math.abs(lz) < print.d / 2 + radius) return true
+  }
+  return false
+}
+
+/** Deviazioni provate, in ordine, quando la direzione voluta entra in un muro. */
+const DETOURS = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, (3 * Math.PI) / 4, (-3 * Math.PI) / 4]
+
+export function Enemies() {
+  const phase = useFieldStore((state) => state.phase)
+  // L'elenco degli ostili è mutabile: si rilegge a ogni cambio di fase e di ondata.
+  const wave = useFieldStore((state) => state.wave)
+  if (phase === 'idle') return null
+  return (
+    <>
+      {field.enemies.map((enemy) => (
+        <Enemy key={`${wave}-${enemy.id}`} enemy={enemy} />
+      ))}
+    </>
+  )
+}
+
+function Enemy({ enemy }: { enemy: EnemyState }) {
+  const { world, rapier } = useRapier()
+  const rig = field.enemyRigs.get(enemy.id)
+  const body = useRef<RapierRigidBody>(null)
+  const visual = useRef<THREE.Group>(null)
+  const sag = rig?.suspension?.staticSag ?? 0
+  const pose = useMemo(() => createLegPose(rig?.legs.length ?? 2, sag / (rig?.scale ?? 1)), [rig, sag])
+  const weapons = useMemo<WeaponState[]>(() => enemyWeapons(enemy), [enemy])
+  const signature = useMemo(() => JSON.stringify(enemy.loadout), [enemy.loadout])
+  const memory = useRef({ sightAt: 0, visible: false, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1 })
+  const gait = useMemo(() => createGait(rig?.legs.length ?? 2), [rig])
+  const scratch = useMemo(
+    () => ({
+      ray: new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }),
+      to: new THREE.Vector3(),
+      move: new THREE.Vector3(),
+      origin: new THREE.Vector3(),
+      direction: new THREE.Vector3(),
+      quaternion: new THREE.Quaternion()
+    }),
+    [rapier]
+  )
+
+  /** Linea di vista libera fra due punti, contro edifici e terreno. */
+  const clear = (from: THREE.Vector3, to: THREE.Vector3): boolean => {
+    const { ray, direction } = scratch
+    direction.subVectors(to, from)
+    const length = direction.length()
+    direction.divideScalar(Math.max(1e-6, length))
+    ray.origin.x = from.x
+    ray.origin.y = from.y
+    ray.origin.z = from.z
+    ray.dir.x = direction.x
+    ray.dir.y = direction.y
+    ray.dir.z = direction.z
+    const hit = world.castRay(ray, length, true, undefined, ENEMY_PROJECTILE_QUERY)
+    if (!hit) return true
+    return (hit.collider?.parent()?.userData as { kind?: string } | undefined)?.kind === 'player'
+  }
+
+  /** Prossimo incrocio verso `goal`, sulla griglia delle strade. */
+  const nextNode = (goal: THREE.Vector3): [number, number] => {
+    const nodes = fieldLayout().nodes
+    const x = enemy.position.x - field.centre.x
+    const z = enemy.position.z - field.centre.z
+    const gx = goal.x - field.centre.x
+    const gz = goal.z - field.centre.z
+    let best: [number, number] = nodes[0]
+    let score = Infinity
+    // Fuori dalle strade (nel cortile di un isolato) si torna prima all'incrocio più vicino.
+    let closest = Infinity
+    for (const [nx, nz] of nodes) {
+      const near = Math.hypot(nx - x, nz - z)
+      if (near < closest) {
+        closest = near
+        if (score === Infinity) best = [nx, nz]
+      }
+      // Solo incroci adiacenti sulla stessa strada: si cammina lungo gli assi.
+      if (near < 4 || near > 64 || (Math.abs(nx - x) > 4 && Math.abs(nz - z) > 4)) continue
+      const value = Math.hypot(nx - gx, nz - gz)
+      if (value < score) {
+        score = value
+        best = [nx, nz]
+      }
+    }
+    return best
+  }
+
+  useFrame((_, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.1)
+    if (!rig) return
+    const group = visual.current
+    if (!enemy.alive) {
+      // Fuori combattimento: si accascia su un fianco e resta lì come relitto.
+      if (group) {
+        group.rotation.z += (0.5 - group.rotation.z) * delta * 1.5
+        group.position.y += (-0.6 - sag - group.position.y) * delta
+      }
+      return
+    }
+    const phase = useFieldStore.getState().phase
+    const memo = memory.current
+    const player = field.player
+    const eye = scratch.origin.set(enemy.position.x, rig.hull.centerY, enemy.position.z)
+    const target = scratch.to.set(player.position.x, player.position.y + (field.playerRig?.hull.centerY ?? 3), player.position.z)
+    const distance = eye.distanceTo(target)
+
+    if (phase === 'combat' && field.time - memo.sightAt > SIGHT_INTERVAL) {
+      memo.sightAt = field.time
+      memo.visible = distance < SIGHT_RANGE && clear(eye, target)
+      if (memo.visible) enemy.spottedAt = field.time
+    }
+    const hunted = memo.visible || field.time - enemy.spottedAt < 6
+    enemy.state = phase === 'combat' && hunted ? 'engage' : 'patrol'
+
+    /* ------------------------------ Movimento ------------------------------ */
+    const move = scratch.move.set(0, 0, 0)
+    if (phase === 'combat') {
+      if (enemy.state === 'engage' && memo.visible) {
+        move.subVectors(target, eye).setY(0).normalize()
+        if (distance < ENGAGE_MIN) move.negate()
+        else if (distance < ENGAGE_MAX) move.set(-move.z * memo.strafe, 0, move.x * memo.strafe).multiplyScalar(0.6)
+      } else {
+        // Verso il pilota lungo le strade, un incrocio alla volta.
+        if (enemy.route.length === 0) enemy.route.push(nextNode(target))
+        const [nx, nz] = enemy.route[0]
+        move.set(field.centre.x + nx - enemy.position.x, 0, field.centre.z + nz - enemy.position.z)
+        if (move.length() < 3) enemy.route.shift()
+        move.normalize()
+      }
+    }
+    // I nemici sono cinematici: i muri li fermano solo se li guardano. Prima di ogni passo si
+    // controlla il punto d'arrivo contro gli edifici e, se serve, si gira attorno all'ostacolo.
+    if (move.lengthSq() > 1e-4) {
+      const radius = rig.hull.width * 0.6 + 0.8
+      const probe = 3
+      const baseX = enemy.position.x - field.centre.x
+      const baseZ = enemy.position.z - field.centre.z
+      let found = false
+      for (const angle of DETOURS) {
+        const cos = Math.cos(angle)
+        const sin = Math.sin(angle)
+        const mx = move.x * cos + move.z * sin
+        const mz = -move.x * sin + move.z * cos
+        if (!blocked(baseX + mx * probe, baseZ + mz * probe, radius)) {
+          move.set(mx, 0, mz)
+          found = true
+          break
+        }
+      }
+      if (!found) move.set(0, 0, 0)
+      // Chi aggira un ostacolo riparte dalla rete stradale: niente scorciatoie nei cortili.
+      if (!found || (enemy.state === 'engage' && blocked(baseX + move.x * probe * 2, baseZ + move.z * probe * 2, radius))) enemy.route.length = 0
+    }
+    const walking = move.lengthSq() > 1e-4
+    const headingBefore = enemy.heading
+    let forward = 0
+    if (walking) {
+      const want = Math.atan2(move.x, move.z)
+      let turn = want - enemy.heading
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn))
+      enemy.heading += THREE.MathUtils.clamp(turn, -TURN_RATE * delta, TURN_RATE * delta)
+      const speed = WALK_SPEED * (0.35 + 0.65 * enemy.zones.legs) * Math.max(0, Math.cos(turn))
+      enemy.position.addScaledVector(move, speed * delta)
+      const limit = MAP_HALF - 22
+      enemy.position.x = THREE.MathUtils.clamp(enemy.position.x, field.centre.x - limit, field.centre.x + limit)
+      enemy.position.z = THREE.MathUtils.clamp(enemy.position.z, field.centre.z - limit, field.centre.z + limit)
+      // Camminano anche di lato: i piedi seguono la parte di moto lungo lo scafo.
+      forward = speed * (move.x * Math.sin(enemy.heading) + move.z * Math.cos(enemy.heading))
+    }
+    stepGait(gait, pose, rig.legs, forward, (enemy.heading - headingBefore) / Math.max(1e-3, delta), rig.hipHeight, rig.scale, walking, delta)
+    if (walking && Math.floor(field.time * 8) !== Math.floor((field.time - delta) * 8)) spawnExhaust(enemy.position, enemy.heading, rig.hull, 0.6)
+    body.current?.setNextKinematicTranslation({ x: enemy.position.x, y: 0, z: enemy.position.z })
+    body.current?.setNextKinematicRotation(scratch.quaternion.setFromAxisAngle(UP, enemy.heading))
+    if (group) {
+      group.position.set(enemy.position.x, -sag, enemy.position.z)
+      group.rotation.set(0, enemy.heading, 0)
+    }
+
+    /* -------------------------------- Fuoco -------------------------------- */
+    if (field.time - memo.errorAt > 0.6) {
+      memo.errorAt = field.time
+      // Errore di mira: circa 2 m a 50 m, 4 m a 120 m. Un mech fermo all'aperto regge circa un minuto.
+      // Il disturbo elettronico del pilota allarga l'errore.
+      const sigma = (0.9 + distance * 0.026) * (1 + field.player.sensors.ecm * 0.9) * DIFFICULTIES[useFieldStore.getState().difficulty].aim
+      memo.error.set((Math.random() - 0.5) * 2 * sigma, (Math.random() - 0.5) * sigma, (Math.random() - 0.5) * 2 * sigma)
+    }
+    enemy.aimPoint.copy(target).add(memo.error)
+    if (phase !== 'combat' || !memo.visible || distance > SIGHT_RANGE) {
+      memo.burstStart = field.time
+      return
+    }
+    const cycle = (field.time - memo.burstStart) % (BURST_ON + BURST_OFF)
+    if (cycle > BURST_ON) return
+    let lineChecked = false
+    for (const state of weapons) {
+      const weapon = state.weapon
+      if (weapon.weaponClass === 'melee' || state.ammo <= 0 || field.time < state.nextShot) continue
+      // I nemici aprono il fuoco solo a distanza di combattimento, anche con armi a lunga gittata.
+      if (Math.min(weapon.range, ENEMY_REACH) < distance * 0.8) continue
+      state.nextShot = field.time + 1 / Math.max(0.1, weapon.rateOfFire)
+      const mount = rig.mounts[state.mount]
+      const origin = new THREE.Vector3(...mount.position).applyAxisAngle(UP, enemy.heading).add(enemy.position)
+      // Dalla bocca dell'arma, non dagli occhi: un muretto davanti al braccio blocca il tiro.
+      if (!lineChecked) {
+        lineChecked = true
+        if (!clear(origin, target)) return
+      }
+      state.ammo -= 1
+      const direction = new THREE.Vector3().subVectors(enemy.aimPoint, origin)
+      const flat = Math.hypot(direction.x, direction.z)
+      // Alzo per la caduta: i nemici conoscono le loro armi, ma non il vento.
+      const elevation = solveLaunchElevation(flat, direction.y, weapon.projectileSpeed, GRAVITY * gravityScale(weapon))
+      direction.set(direction.x / flat, Math.tan(elevation), direction.z / flat).normalize()
+      const sigma = dispersion(weapon) * 1.5
+      direction.x += (Math.random() - 0.5) * 2 * sigma
+      direction.y += (Math.random() - 0.5) * 2 * sigma
+      direction.z += (Math.random() - 0.5) * 2 * sigma
+      direction.normalize()
+      origin.addScaledVector(direction, weapon.barrelLength * rig.scale + 0.6)
+      shotBus.emit(muzzleName(enemyBay(enemy.id), state.mount))
+      fireBus.emit({
+        bayId: 1,
+        origin: origin.toArray() as [number, number, number],
+        velocity: direction.multiplyScalar(weapon.projectileSpeed * (weapon.weaponClass === 'missile' ? MISSILE_LAUNCH_FRACTION : 1)).toArray() as [number, number, number],
+        target: weapon.weaponClass === 'missile' ? (enemy.aimPoint.toArray() as [number, number, number]) : undefined,
+        gravityScale: gravityScale(weapon),
+        damage: weapon.damage * DIFFICULTIES[useFieldStore.getState().difficulty].damage,
+        momentum: shotMomentum(weapon),
+        color: weapon.tracerColor,
+        size: weapon.weaponClass === 'missile' ? 1.8 : 0.55,
+        kind: weapon.weaponClass,
+        owner: 'enemy',
+        blast: weapon.blastRadius
+      })
+    }
+  })
+
+  if (!rig) return null
+  const { hull } = rig
+  return (
+    <>
+      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[enemy.position.x, 0, enemy.position.z]} userData={{ kind: 'enemy', id: enemy.id }}>
+        <CuboidCollider args={[hull.width / 2, hull.height / 2, (hull.depth + hull.prowLength) / 2]} position={[0, hull.centerY, hull.prowLength / 2]} collisionGroups={TARGET_GROUPS} />
+        <CuboidCollider args={[hull.width * 0.45, hull.bottomY / 2, hull.depth * 0.4]} position={[0, hull.bottomY / 2, 0]} collisionGroups={TARGET_GROUPS} />
+      </RigidBody>
+      <group ref={visual} position={[enemy.position.x, -sag, enemy.position.z]} rotation={[0, enemy.heading, 0]}>
+        <SegmentBatching signature={signature}>
+          <MechaModel loadout={enemy.loadout} bayId={enemyBay(enemy.id)} rig={rig} pose={pose} aimAt={enemy.aimPoint} />
+        </SegmentBatching>
+      </group>
+    </>
+  )
+}
+

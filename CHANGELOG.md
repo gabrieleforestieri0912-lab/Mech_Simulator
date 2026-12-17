@@ -2,6 +2,162 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [1.1.0] — 2026-12-17
+
+### Aggiunto
+- **Eseguibili su GitHub**: a ogni etichetta `v…` un flusso di lavoro costruisce installer e versione portatile e li allega alla Release (`.github/workflows/release.yml`).
+- **Abitacolo in prima persona** (`CockpitInterior.tsx`, `cabinGeometry.ts`): plancia con tre schermi che funzionano (danni e riserve, navigazione, armi), pannello spie, cloche che si muovono con i comandi nelle mani del pilota, pedali, interruttori, piastrine che dondolano. I montanti del parabrezza cambiano con lo scafo. Il vetro si sporca e si crepa quando il mech è messo male.
+- **Visiera del casco**: in cabina restano bussola, mirino, velocità, integrità e arma scelta; il resto è sugli schermi. Si accende all'atterraggio.
+- **Discesa vissuta da dentro**: dopo l'arrivo lo sgancio continua dal posto di guida, e guardando in alto si vede l'elicottero.
+- **Suoni**: battito delle pale e turbine, cicala per gli avvisi critici, mondo esterno ovattato dal vetro blindato.
+- **Installer per Windows** (`npm run dist`, electron-builder): icona, collegamento sul desktop, disinstallazione che conserva le partite. Non è firmato: serve un certificato.
+- **Partite salvate** (`lib/saves.ts`, *Opzioni* `P`): più partite con nome come file nella cartella dell'app, esportazione e importazione, nuova partita, cinque copie automatiche a rotazione.
+- **Opzioni** (`OptionsPanel.tsx`, `useSettingsStore.ts`): volume, sensibilità dello sguardo, tasti di missione riassegnabili. In missione, opzioni e guida mettono in pausa.
+- **Gamepad** in missione, con la disposizione standard.
+- **Due missioni** (`field/missions.ts`): **Resistenza**, tre ondate di ostili, e **Incursione**, tre edifici da demolire segnati da una bandiera arancio. **Tre difficoltà** per numero, mira, danno e corazza degli ostili, con paga proporzionata.
+- **Seconda mappa**, la **Zona industriale**: capannoni, silos, piazzali di container, aria più torbida.
+- **Test automatici** (`npm test`): azienda, danni, salvataggi, mappe e marcia dei sei mech a pieno carico con le sospensioni vere.
+- **Stazione esterna** (`StationExterior.tsx`): il portone del Titan è aperto; fuori piazzale con vie di rullaggio, piattaforme e navette, torre di controllo con radar rotante e luci d'ostacolo, hangar gemelli con pannelli solari, portali di montaggio, arena di prova, centrale a fusione, monorotaia, muro di cinta, montagne e cielo. Luce cotta nel colore per vertice. Vista **Stazione** con `E` (`CameraMode` `'station'`).
+- **Cabine diverse per scafo** sul muso (`cockpitFrame` in `sim/rig.ts`, `ArmoredHead`, `FighterCanopy`, `CageDome`, `VisorTurret`, `CommandBridge` in `ChassisModel.tsx`); la camera in prima persona ci si siede dentro.
+- **Vernice lucida** (trasparente su corazza, `MeshPhysicalMaterial` con `clearcoat`), acciaio più a specchio, **vetro delle cabine che riflette**.
+- **Scintille dei circuiti** (`CircuitSparks.tsx`, `sparkBus`, `SparkAnchor`) con lo schiocco (`sound.zap`) e **spie di stato** animate (`statusGreen`, `statusAmber`).
+- **Calcolatore di tiro** (`useFireControl`): colpo diretto sul mirino entro 8° dalla canna, alzo dei servocomandi per la caduta dei colpi (`WeaponMount` `muzzleSpeed`).
+- **Missili a propulsione** (`ProjectileSystem`): lancio lento, accelerazione a 110 m/s², autodirettore verso il punto mirato, 9 s di volo, scia di fumo e fiammata.
+- **Lo scafo segue lo sguardo**: senza A/D il mech vira verso dove guarda il pilota; dopo una virata da tastiera la vista resta solidale allo scafo per un secondo.
+- **Nome Mech Simulator** e barra del titolo integrata (`titleBarStyle: 'hidden'` con i pulsanti di Windows disegnati sulla barra scura, che si trascina).
+- **Cabina di pilotaggio** visibile su ogni scafo (`Cockpit` in `ChassisModel.tsx`): tettuccio vetrato, montanti, sedile, consolle, maniglioni e pioli.
+- **Finiture delle armi** indipendenti dalla livrea (`WEAPON_FINISHES` in `lib/palette.ts`) e **verniciatura come lavoro d'officina** con ore e crediti (`requestPaint`, `paintJob`).
+- **Risorse di missione**: carburante, batteria, lamiere e bulloni, scelti prima della partenza e mostrati nella **barra di missione** (`MissionBar.tsx`) con le munizioni per tipo. Riparazione in campo con `R`, rifornimento completo ai depositi.
+- **Calore delle armi**: surriscaldamento, danno a ogni colpo oltre il limite, fusione; **sgancio** dell'arma selezionata con `X`.
+- **Visiera olografica** azzurra con righe di scansione e **schema 2D del mech** con le parti colpite (`MechSchematic` in `FieldHud.tsx`).
+- **Distruzione** (`field/destruction.ts`): punti struttura per palazzi e oggetti, due cedimenti e il crollo dei palazzi (`Demolition` in `FieldMap.tsx`), collider tolti, mech che sfonda i muri camminando.
+- **Effetti** (`field/effects.ts`, `FieldEffects.tsx`): detriti di cemento con rimbalzi, polvere, fumo e fuoco istanziati, incendi persistenti, palla di fuoco delle esplosioni.
+- **Cielo fisico** (`MissionSky.tsx`): modello di Preetham cotto in una cubemap a inizio missione, mappa d'ambiente dal cielo, foschia; ombre del sole su un riquadro più largo.
+- **Suoni nuovi**: motori delle gambe continui, ammortizzatori a ogni passo, urti, esplosioni, crolli, sgancio delle armi, metallo che fonde; sobbalzo della cabina a ogni passo.
+- **Animazioni** di comparsa di pannelli, schede, carte dell'arsenale, anteprime e messaggi della visiera, disattivate con la riduzione del movimento del sistema.
+- **Elettronica di bordo** (`ElectronicsPart`, sesta categoria, campo `electronicsId` del loadout): 4 moduli standard e 2 Titan con radar, telemetro laser, stabilizzazione, guerra elettronica, collegamento dati e cablaggio. In missione: ostili visibili su bussola e minimappa entro il raggio del radar (cerchio sulla minimappa), distanza letta con l'errore del telemetro, dispersione in marcia ridotta dalla stabilizzazione, mira ostile allargata dal disturbo. Sullo scafo un albero radar, una cupola o una schiera di pannelli (`ElectronicsModel`). Sezione dedicata nella scheda del mech, con la distribuzione delle schede elettroniche nei moduli.
+- **Anteprime 3D** (`components/thumbs/`): uno studio fuori schermo fotografa i modelli veri e le schede le mostrano nell'arsenale, nel montaggio, nella scheda del mech, nel catalogo, nell'officina e nella baia vuota. **Immagini dei materiali** nella barra delle risorse, nel mercato e in tutte le distinte.
+- **Missioni sul campo** (`src/field/`, `components/3d/field/`): un quartiere semidistrutto di 480 × 480 m generato a isolati (`fieldMap.ts`), con collider per ogni edificio, tre depositi di munizioni e una griglia di strade. Il mech arriva appeso a due cavi sotto un **elicottero a due rotori** (`Helicopter.tsx`) e viene sganciato sulla piazzola.
+- **Guida in prima persona** (`FieldCamera.tsx`): `W`/`S`/`A`/`D` per marciare e virare, mouse per sguardo e mira con il puntatore bloccato, `V` per la vista esterna, `1`–`4`/`0` per scegliere le armi, clic e `F` per sparare. Le torrette dorsali e le braccia ruotano verso il punto mirato entro i loro limiti (`WeaponMount`).
+- **Plancia di comando** (`FieldHud.tsx`): bussola, vento, reticolo con tacche di caduta e telemetro, minimappa, integrità per zona, armi con munizioni e stato, messaggi, avvisi d'espulsione e rifornimento.
+- **Vento** che devia i colpi in volo, **munizioni limitate** che pesano sul mech e si ricaricano ai depositi, **danni per zona** (struttura, nucleo, serbatoio, gambe, braccia; `field/damage.ts`) con perdita dal serbatoio, armi che si danneggiano, si inceppano e si distruggono, **espulsione** al 15% d'integrità.
+- **Mech ostili guidati dal computer** (`Enemies.tsx`, `enemyRoster.ts`): pattugliano le strade, girano attorno agli edifici, ti cercano, tengono una distanza di tiro e sparano con le loro armi vere solo con la linea di tiro libera.
+- **Recupero, perizia e officina** (`lib/repair.ts`): dopo un'espulsione la squadra di recupero riporta il mech; l'officina ripara pezzo per pezzo con materiali e ore proporzionali al danno, ricicla e sostituisce i pezzi distrutti, oppure rottama tutto il mech e la baia resta vuota finché non lo si ricostruisce.
+- **Catalogo mech** (`data/mechCatalog.ts`): cinque modelli completi di tre aziende, consegnati nella baia scelta dopo 4–14 giorni.
+- **Mech e armi separati**: interfaccia d'attacco standard (`MountInterface`) sempre visibile su piloni e avambracci, con tappi gialli quando è vuota; segnale olografico rosso di divieto davanti allo scafo di un mecha senza armi (`DisarmedHologram`).
+- **Elementi di città semidistrutta** (`city/cityGeometry.ts`): palazzi in rovina con crolli, solai spezzati e ferri scoperti, macerie, auto bruciate, barriere New Jersey, sacchi di sabbia, filo spinato, container, torre di osservazione, fari, cartelli di distanza. Luci e audio da esterno, dissolvenza dal nero al cambio di luogo.
+- **Scheda del mecha** (`MechDossier`, tasto `D`): profilo, qualità di combattimento, caratteristiche, armamento, prospetto quotato, distinta materiali, ore e fasi di costruzione.
+- **Azienda e progressione** (`useCompanyStore`, `ResourceBar`, `CompanyPanel`): data simulata, crediti, materiali, magazzino moduli, produzione con tempi, mercato con consegne, prestiti da tre aziende, livelli d'accesso sbloccati dai collaudi certificati, licenza Titan.
+- **Più dettaglio** su scafi, gambe, braccia e su tutte le armi.
+
+- **Baia Titan** (`T`, tasto `6`): sesta baia al centro, dietro la prima fila, per una classe di mecha a sé, 1,6 volte la scala degli altri. Mecha di fabbrica: LEVIATHAN.
+- **14 moduli di classe Titan** (2 telai, 2 gambe, 2 braccia, 6 armi, 2 reattori): il catalogo passa da 25 a 39. Ogni baia accetta solo i moduli della sua classe.
+- **Suoni sintetizzati** con Web Audio, senza file: spari per tipo d'arma, impatti su acciaio, corazza e cemento, passi con servomotori, generatore al minimo e a regime, avvitatore pneumatico al montaggio, crollo del bersaglio e del mecha, rumore di fondo dell'officina. Riverbero di capannone, stereo e distanza dalla camera. Tasto `A` e pulsante **Audio** per accenderli e spegnerli (`src/audio/engine.ts`, `SoundBridge.tsx`, `useAudioStore.ts`).
+- **Mecha con sagome diverse e lamiere curve**: un nuovo solido a sezioni (`Loft`) dà a ogni stile di telaio uno scafo suo — scatola corazzata smussata, guscio a goccia con tettuccio a bolla, carapace a cupola, torretta a tamburo, cittadella con plancia vetrata (nuovo stile `citadel` per il Titan CITADEL-1) — e a ogni modulo di gambe una carenatura sua. Spallacci a cupola per le braccia pesanti, omeri e avambracci arrotondati.
+- **Hangar arredato**: carroponte, scaffalature porta pallet, banchi di lavoro, bombole, compressore, muletto, cabina di controllo, container officina, torri ombelicali accanto alle baie, condotte e lampade a campana.
+- **Superfici realistiche** (`src/lib/surfaces.ts`): vernice consumata sui mecha (sporco, colature, graffi, giunti, rivetti, normal map), acciaio nudo per perni e pistoni, lamiera grecata alle pareti, cemento con macchie d'olio e crepe, sporco sui bordi degli oggetti, strisce di pericolo consumate sui bordi delle piattaforme.
+- **Livello del mecha**: la media dei tier dei moduli montati (`computeBuildLevel`), mostrata nella scheda e usata per i collaudi.
+- **Luci e ombre**: lampade del soffitto con una pozza di luce per baia, ombre morbide (VSM) da faro e lampade, riflessi sul metallo da una mappa d'ambiente generata all'avvio (`Lighting.tsx`).
+- **Batch statico** (`StaticBatch`, `Segment`): le mesh di un mecha si fondono in una geometria per materiale.
+- **Sonda del fotogramma** in sviluppo: `await __hangar.measure()` riporta tempo di GPU e CPU, draw call e triangoli.
+- `src/sim/`: modello fisico puro (rig, masse, sospensioni, cinematica, balistica), condiviso da motore e statistiche ed eseguibile senza interfaccia.
+- Scuotimento della camera su rinculo, impatti e cadute (`shakeBus` ora ha un consumatore).
+
+### Modificato
+
+- **Elicottero ridisegnato**: cellula con piloni, turbine, pinne, vetrata, oblò, rampa e carrello, vernice consumata. L'assetto viene dall'accelerazione, le pale si flettono, il flusso alza polvere, quattro bretelle reggono il mech, luci di via e lampeggianti.
+- **Mech ridisegnati come macchine pesanti**: piastre sfaccettate e imbullonate su distanziali, spigoli smussati con il metallo a vista, fango sulle gambe, vernice satinata, vetri blindati fumé, lamiere di misure diverse, piedi con suola, tasselli e dita incernierate. Spallacci a falde al posto delle cupole.
+- **Via il reattore dalla schiena**: sta dentro lo scafo. Dietro ci sono i portelli del vano motore con le feritoie, due ventole, gli scarichi con il coperchio a molla, ganci e cavo di traino. Il nucleo si colpisce solo dai portelli.
+- **Camminata vera** (`sim/gait.ts`): il piede in appoggio resta fermo sul terreno, quello in volo torna avanti, la falcata si allunga con la velocità. Tallone che si stacca, dita che restano piatte, scafo che si carica sulla gamba in appoggio. Vale anche per gli ostili.
+- **Martinetti idraulici** a cavallo di ginocchio e garretto: lo stelo esce e rientra quanto la gamba si apre.
+- **Mech acceso in baia** (`IdleMecha.tsx`): respira, sposta il peso, prova il brandeggio delle armi. Spento con la riduzione del movimento del sistema.
+- **Moti secondari**: antenne a frusta, ventole e scarichi che seguono lo sforzo, rinculo con freno e ricuperatore, canne rotanti che girano per inerzia, polvere sotto i piedi.
+- **Esposizione all'aperto** più chiusa: la vernice non sbianca sotto il cielo.
+- **Massa simulata dal vivo**: colpi sparati, carburante bruciato e armi sganciate alleggeriscono il corpo fisico, non solo la cifra in plancia.
+- **REVENANT** di fabbrica con reattore ATLAS e senza railgun: cammina (5,9 m/s nella prova) e si può certificare. Chi aveva ancora quello vecchio lo trova aggiornato, con i pezzi tolti in magazzino.
+- **Electron 45**, Vite 7, electron-vite 5: nessuna vulnerabilità nota nelle dipendenze dell'app.
+- **Marcia più veloce**: bipede fino a 8 m/s (era 4,6), virata 1,05 rad/s. Accelerazione, frenata e curva limitate dal ribaltamento (`tipLimit` in `suspensionSolver.ts`, quota 0,36 del limite statico, 1,6 volte in partenza in avanti); i mech con il reattore in deficit marciano al 55%.
+- **Gittate e velocità dei colpi** più alte per tutte le armi (per esempio railgun 420 m/s e 400 m, mortaio 62 m/s e 350 m); gli ostili sparano entro 260 m.
+- **Sagome del poligono** colpibili solo dai proiettili: il mech le travolge invece di fermarsi contro (`RANGE_TARGET_GROUPS`).
+- **Solo mech bipedi**: il quadrupede BASTION, i cingoli MK-4 e il quadrupede Titan MAMMOTH diventano BASTION SIEGE BIPED, MK-4 STRIDER e MAMMOTH T-STRIDER. GOLIATH e SENTINEL camminano su due gambe; i salvataggi vengono convertiti (`RETIRED_LEGS`).
+- **Audio acceso per impostazione predefinita**: chiave nuova `mechsim.audio.v2`, una volta sola.
+- Il generatore e i motori delle gambe in missione suonano dal mech, non dalla piattaforma dell'hangar.
+
+- **Facciate dei palazzi**: texture da 1024 px su quattro moduli per quattro piani con pannelli prefabbricati, sei tipi di finestra, balconi, colature, colpi e crateri, mappa di rilievo, intonaco diverso per palazzo, tetti in cemento liscio.
+- **Frenata** più decisa dell'accelerazione (1,7 volte): il mech si ferma in due o tre secondi invece di scivolare. Con gli attuatori senza margine il controllo di marcia tiene il mech fermo e la plancia lo segnala.
+- I consumi sotto 1 MW si leggono in kW.
+- **Collaudo = missione**: `T` parte con l'elicottero invece di avviare la prova sulla piattaforma. La certificazione arriva dal rapporto di fine missione (successo senza espulsione e senza avvisi critici), non più dal bersaglio dell'hangar. Un mech in recupero, da periziare, in riparazione o rottamato non parte.
+- **Marcia comandata nelle sospensioni** (`suspensionSolver.ts`): l'attrito dei piedi insegue la velocità comandata, con accelerazione limitata, virata con una coppia pura sullo scafo, virata ridotta in velocità per non superare l'accelerazione laterale ammessa, e tutto più dolce quando gli attuatori sono vicini al limite. Fermo, il mech si comporta come prima: le cadute agli stress test sono le stesse.
+- **Guida in app** aggiornata con i comandi del pilota.
+- **Hangar ridisegnato come officina militare**: cemento, acciaio verniciato, segnaletica gialla, numeri di baia a stencil sul muro. Cinque mecha a ferro di cavallo attorno al Titan, al centro dietro di loro.
+- **REVENANT su gambe GHOST V-BIPED** al posto delle ATLAS, per non avere due mecha con le stesse gambe e braccia: 18,6 t su 20 t di portata, cade 10 volte su 12 negli stress test (prima 8). Chi ha già una baia 05 salvata la vede cambiare solo con **Ripristina**.
+- **Via i cartelli dall'hangar**: le informazioni sul mecha sono nella sua scheda.
+- **Hangar più piccolo**: da 92 × 82 m, alto 26, a 64 × 80 m, alto 17.
+- **Colori meno da gioco**: tone mapping AgX, marcature delle livree spente, cartelli in lamiera con bulloni e ruggine invece della linguetta gialla, ottiche dei sensori meno luminose.
+- **Formazione più stretta e camera più vicina**: le baie esterne passano da ±21 m a ±17,5 m dal centro, la panoramica da 52 m a 41,5 m, la vista baia da 14 m a 12 m.
+- **Interfaccia ridisegnata**: superfici grigie, un solo accento giallo, nessun bagliore né gradiente. Font IBM Plex Sans e Mono, Saira Stencil One per le sigle. Testi in italiano corrente.
+- **L'app si apre in panoramica**; i pannelli compaiono scegliendo una baia. Durante il collaudo l'arsenale si nasconde.
+- **Prestazioni: 60 fps su GPU integrata** (prima 12–19 fps a risoluzione ridotta). Durante la raffica del Titan la risoluzione scende per qualche secondo all'80%. Materiali condivisi per livrea, hangar fuso in poche geometrie, luce cotta su soffitto e pareti laterali.
+- **Ombre** congelate quando nulla si muove e ridisegnate a turni durante il collaudo. I due livelli di qualità ora differiscono solo per la risoluzione massima.
+- **Risoluzione adattiva** rifatta: punta a 60 fps, parte dalla risoluzione piena, ignora gli inciampi isolati e scende solo dopo tre secondi lenti di fila.
+- **Livree** opache con nomi italiani: grigio canna di fucile, bianco artico, rosso ossido, verde oliva, nero opaco, sabbia.
+- **Bersaglio**: piastra d'acciaio con cerchi di mira; a zero si ribalta. Distanza definita per baia (`targetDistance`).
+- **Vista baia** di tre quarti; regie dedicate per il Titan.
+- I numeri aprono la baia anche dalla panoramica (`1`–`6`).
+- **Struttura dei mecha** ridisegnata come camminatori pesanti: gambe digitigrade a tre segmenti con cosce corazzate e piedi artigliati, zampe da granchio per i quadrupedi, scafo a piastre inclinate con prua e piloni dorsali, braccia-arma con l'arma sotto l'avambraccio. Le gambe sono mosse da cinematica inversa: i piedi restano piantati mentre lo scafo si muove.
+- **Fisica del collaudo** riscritta su basi reali: masse e baricentro dal catalogo, sospensioni molla-smorzatore con un raggio per punto di appoggio, attrito, controllo d'assetto entro i limiti degli attuatori, braccia su giunti rotoidali con servo.
+- **Rinculo** come quantità di moto del proiettile (`projectileMass · muzzleVelocity`) applicata alla volata; le armi sono puntate da una soluzione di tiro.
+- **Proiettili** con gravità e raycast contro i collider: colpiscono ciò che incontrano.
+- **Stress test**: tre impatti da 6–16 kN·s; l'esito dipende da massa, appoggio e potenza disponibile.
+- Postura dei bipedi allargata (`supportWidth` delle tre gambe bipedi).
+- Diagnostica: nuovi campi `tipAngle`, `recoilTipRatio`, `rideSag`, `bottomedOut`; il rinculo è in kN·s.
+
+### Corretto
+
+- **Mirino fuori centro**: la croce era disegnata 20 px sopra il punto in cui puntano davvero le armi, e i colpi cadevano bassi.
+- **Fine missione**: il mech spariva e la camera saltava alla piazzola appena arrivava il rapporto. Ora resta in campo fino al rientro.
+- **Armi da mischia senza effetto**: la lama ora ferisce gli ostili davanti a sé entro la sua portata e gli edifici.
+- **Esplosioni del pilota** che ferivano gli edifici vicini ma non gli ostili.
+- **Magazzino**: un mech in recupero, in perizia, in riparazione o in verniciatura cedeva armi (anche distrutte) come nuove, si poteva ripristinare e riceveva i moduli appena prodotti.
+- **Moduli pagati e mai montati**: senza un attacco libero, o con lo stesso pezzo già lì, la produzione partiva lo stesso. Lasciare un modulo sull'arsenale dopo averlo trascinato lo ordinava.
+- **Consegne**: un mech nuovo arrivava su una baia in lavorazione, prendeva la vernice ordinata per il precedente e faceva sparire quello danneggiato. Ora aspetta, e il danneggiato si rottama.
+- **Ripristina e Carica** cambiavano la livrea gratis.
+- **Licenza Titan** non concessa quando la reputazione arrivava da un rimborso.
+- **Orologio**: dopo la sospensione del computer passavano mesi simulati e scadevano i prestiti.
+- **`T` tenuto premuto** avviava e interrompeva missioni a raffica, pagandole tutte; con un pannello aperto la missione partiva sotto il pannello.
+- **Visiera illeggibile** contro il cielo: vetro più scuro, avvisi ambra e rossi più chiari.
+- **Finestra stretta**: barre in alto tagliate a 1280 px. Intestazioni numeriche delle tabelle allineate ai valori.
+- Colpo contato due volte con fotogrammi lenti, munizioni degli ostili consumate senza sparare, avviso di batteria muto nella missione successiva, velocità calcolata senza carburante e ricambi, numero di moduli senza l'elettronica, voto di gittata sempre al massimo, profili che parlavano ancora di quadrupedi e cingoli.
+- **Electron**: una sola copia aperta alla volta (due si sovrascrivevano i salvataggi), un file trascinato sulla finestra non la porta più via dall'app, si aprono fuori solo link `https`.
+- **Schermo nero in sviluppo** dopo un cambio di dipendenze: Electron teneva in cache un pezzo di Rapier della volta prima e ne caricava due copie.
+- Revisione del codice nuovo: stato per missione non azzerato (velocità, telemetro, polvere degli urti), serbatoio squarciato non riparabile e perdita che restava, build salvate con le gambe ritirate non ricaricabili, avvisi di calore spenti dopo la batteria scarica, chiavi duplicate nei messaggi, texture degli effetti non liberate, massa non aggiornata con carburante e sgancio, oggetti senza geometria che perdevano il collider, barra spaziatrice che cambiava l'arma, avviamento del generatore ripetuto a ogni colpo, rapporto di missione sulla baia sbagliata.
+- **Cadute in marcia**: la versione intermedia della marcia comandata faceva cadere i bipedi alla prima partenza. Ora tutte le build di fabbrica marciano, virano, frenano e fanno retromarcia con i tasti veri senza cadere; il REVENANT, che non regge la marcia, resta fermo.
+- **Mech del pilota invisibile ai colpi nemici**: il suo filtro di collisione escludeva il livello dei proiettili e Rapier controlla i gruppi nei due sensi.
+- **Ostili che camminavano dentro i palazzi** e sparavano nei muri.
+- **Matrici ricalcolate per pezzi invisibili**: three.js aggiorna ogni fotogramma anche gli oggetti nascosti. In missione i mech fermi dell'hangar vengono smontati, e i pezzi già fusi nei batch saltano l'aggiornamento: in scontro gli oggetti della scena scendono da circa 9.000 a circa 4.200.
+- **Il fuoco faceva crollare gli fps**: ogni colpo a segno aggiornava lo store e React ridisegnava tutti i mecha. Ora il modello si iscrive alla propria baia ignorando lo stato del bersaglio.
+- **Scatto a ogni comando di collaudo**: `MechaModel` e `MechaArm` sono memoizzati.
+- **Mecha che sparivano in sviluppo dopo una ricarica a caldo**: le geometrie fuse venivano liberate mentre erano ancora a schermo e three.js non le ricaricava. Ora si liberano un giro dopo, solo se nessuno le ha riprese.
+- **Geometria del bersaglio ricreata a ogni collaudo** senza essere liberata.
+- La risoluzione adattiva non scende più a ogni cambio di baia.
+- **Hangar disegnato in ordine sparso**: pavimento e pareti venivano illuminati e poi coperti. Con un ordine di disegno esplicito la scheda video risparmia 5,5 ms a 1920×1080.
+- **Mezzo secondo di blocco all'avvio di ogni collaudo**: il modello simulato veniva montato, disegnato pezzo per pezzo, fuso e caricato sulla scheda video in tre fotogrammi. Ora entra come transizione, si fonde un po' per fotogramma senza che i pezzi sciolti vengano mai disegnati, e il modello fermo resta a schermo finché l'altro è pronto. Restano da uno a tre fotogrammi di durata doppia.
+- **Rientro dei mecha sgomberati dalla corsia di tiro**: venivano smontati e rifusi alla fine del collaudo del Titan (un fotogramma da 0,1 s). Ora vengono solo nascosti.
+- **Shader degli effetti ricompilati a ogni collaudo**: three.js li scartava alla fine del collaudo precedente. `FxShaderKeeper` li tiene vivi dall'avvio.
+
+### Rimosso
+
+- Scorciatoie `F`, `S`, `M`, `R` in hangar: non facevano più nulla.
+- La città-poligono statica (`city/ProvingGround.tsx`), sostituita dal quartiere delle missioni. Restano gli elementi di `city/cityGeometry.ts`.
+- Fuoco, stress test, motori e bersaglio da tastiera (`F`, `S`, `M`, `R`) dalla guida: in missione i comandi sono quelli del pilota.
+- Post-processing (`Effects.tsx`, bloom, SSAO, vignetta) e le dipendenze `@react-three/postprocessing` e `postprocessing`.
+- La mappa d'ambiente con `Lightformer` (ora ne viene generata una più leggera, una volta sola all'avvio), nebbia, normal map, un faro per baia, barriere olografiche ed effetti luminosi decorativi.
+- Riquadri e numeri di baia verniciati sul pavimento: la sigla ora sta sul cartello.
+- Campi `accent` ed `emissive` dei moduli, `sector` delle baie, `TARGET_LOCAL_OFFSET` (sostituito da `targetLocalOffset(id)`), `PARTS_BY_CATEGORY` (sostituito da `partsFor`).
+
+- Impulso di collasso per le build instabili, stabilizzazione PD e `RECOIL_SCALE`.
+- Campi di catalogo non più usati: `recoil`, `recoilImpulse`, `plating`, `stride`, `weaponSlotsPerArm`, `hipWidth`, `shoulderY`.
+
 ## [1.0.0] — 2026-12-02
 
 Prima release completa e giocabile del banco di prova.

@@ -1,15 +1,8 @@
 import { useEffect } from 'react'
 import { useHangarStore } from '@/store/useHangarStore'
-import type { LogLevel } from '@/types/mecha'
+import { Dot, LEVEL_STATUS } from './primitives'
 
-const LEVEL_META: Record<LogLevel, { color: string; tag: string }> = {
-  info: { color: '#7dd3fc', tag: 'SYS' },
-  success: { color: '#5eead4', tag: 'OK' },
-  warning: { color: '#fbbf24', tag: 'WARN' },
-  critical: { color: '#f87171', tag: 'ALERT' }
-}
-
-/** Notifica centrale con auto-dismiss. */
+/** Notifica in alto al centro, si chiude da sola o con un clic. */
 export function Toast() {
   const toast = useHangarStore((state) => state.toast)
   const dismissToast = useHangarStore((state) => state.dismissToast)
@@ -21,20 +14,13 @@ export function Toast() {
   }, [toast?.id, dismissToast])
 
   if (!toast) return null
-  const meta = LEVEL_META[toast.level]
 
   return (
-    <div
-      className="toast"
-      style={{ borderColor: `${meta.color}66`, boxShadow: `0 16px 44px rgba(0,0,0,0.55), 0 0 26px ${meta.color}22` }}
-      role="status"
-      aria-live="polite"
-      onClick={dismissToast}
-    >
-      <span className="mr-2 font-semibold" style={{ color: meta.color }}>
-        [{meta.tag}]
+    <div key={toast.id} className="toast" role="status" aria-live="polite" onClick={dismissToast}>
+      <span className="translate-y-[-1px]">
+        <Dot status={LEVEL_STATUS[toast.level]} />
       </span>
-      <span style={{ color: '#d5f7f1' }}>{toast.message}</span>
+      <span>{toast.message}</span>
     </div>
   )
 }

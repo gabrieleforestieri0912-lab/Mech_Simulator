@@ -23,7 +23,7 @@ Leggi almeno:
 - **Commenti in italiano**, identificatori in inglese. Spiega il *perché*.
 - **Una modifica, un tema**: non mescolare refactor e feature.
 - **Nessun asset binario** senza discussione: texture e modelli sono procedurali.
-- **Nessuna nuova dipendenza** senza motivazione (Three + Rapier + postprocessing sono già pesanti).
+- **Nessuna nuova dipendenza** senza motivazione (Three + Rapier sono già pesanti).
 - **Non cambiare i numeri della fisica** senza una misura o una prova visiva.
 - **Rispetta i pattern esistenti**: Zustand per lo stato, bus per gli FX, funzioni pure per la diagnostica.
 
@@ -33,12 +33,12 @@ Leggi almeno:
 - [ ] `npm run build` verde
 - [ ] smoke test: boot, cambio baia, equip, test, fuoco, stop
 - [ ] nessuna eccezione in console
-- [ ] FPS non peggiorati in modo evidente
+- [ ] 60 fps mantenuti in panoramica, in baia e durante il fuoco (finestra visibile)
 - [ ] documentazione aggiornata se cambia un comportamento o un numero
 
 ## Aree aperte
 
-Vedi [docs/sviluppo.md#roadmap-tecnica](docs/sviluppo.md#roadmap-tecnica): test automatici, danno da mischia, audio, LOD, packaging, localizzazione, accessibilità.
+Vedi [docs/sviluppo.md#roadmap-tecnica](docs/sviluppo.md#roadmap-tecnica): test automatici, danno da mischia, audio, packaging, localizzazione, accessibilità.
 
 ## Licenza
 

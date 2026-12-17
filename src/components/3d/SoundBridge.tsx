@@ -1,0 +1,111 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
+import { sound, type EngineLevel } from '@/audio/engine'
+import { PLATFORM_TOP, TARGET_CENTER_Y, bayLocalToWorld, getBayLayout, targetLocalOffset } from '@/data/bays'
+import { blastBus, ejectBus, fallBus, fireBus, impactBus, stepBus } from '@/lib/events'
+import { field, useFieldStore } from '@/field/fieldState'
+import { computeBuildStats } from '@/lib/stats'
+import { useHangarStore } from '@/store/useHangarStore'
+import type { BayId, Vec3 } from '@/types/mecha'
+
+/* ============================================================================
+ * Ponte fra la simulazione e il motore audio
+ * Ascolta gli stessi bus degli effetti visivi (colpi, impatti, passi,
+ * cadute) e le modifiche dello store (moduli montati, bersaglio abbattuto,
+ * motori), e tiene l'ascoltatore sulla camera. Non disegna nulla.
+ * ========================================================================== */
+
+/** Quantità di moto di un colpo che suona a piena potenza, N·s. */
+const FULL_POWER_MOMENTUM = 16000
+
+function mechCentre(id: BayId): Vec3 {
+  const [x, , z] = getBayLayout(id).position
+  return [x, PLATFORM_TOP + 3, z]
+}
+
+export function SoundBridge() {
+  // Il contesto audio nasce al primo gesto dell'utente, come chiedono i browser.
+  useEffect(() => {
+    const unlock = () => sound.unlock()
+    window.addEventListener('pointerdown', unlock)
+    window.addEventListener('keydown', unlock)
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
+  }, [])
+
+  useEffect(() => {
+    const off = [
+      fireBus.on((shot) => sound.shot(shot.kind, shot.origin, shot.momentum / FULL_POWER_MOMENTUM)),
+      impactBus.on((impact) => {
+        const surface = impact.surface ?? 'floor'
+        if (surface === 'blade') sound.swing(impact.position)
+        sound.impact(surface, impact.position, impact.scale ?? 1)
+      }),
+      stepBus.on((step) => sound.footstep(step.position, step.tons)),
+      fallBus.on((fall) => sound.fall(fall.position, fall.tons)),
+      ejectBus.on((event) => sound.clank(event.position)),
+      blastBus.on((blast) => (blast.sound === 'collapse' ? sound.collapse(blast.position, blast.power) : blast.sound === 'crush' ? sound.crush(blast.position, blast.power) : sound.explosion(blast.position, blast.power)))
+    ]
+    return () => {
+      for (const unsubscribe of off) unsubscribe()
+    }
+  }, [])
+
+  // Moduli montati e bersagli abbattuti si leggono dalle differenze dello store.
+  useEffect(
+    () =>
+      useHangarStore.subscribe((state, previous) => {
+        state.bays.forEach((bay, index) => {
+          const before = previous.bays[index]
+          if (!before) return
+          if (bay.lastEquip && bay.lastEquip.tick !== before.lastEquip?.tick) sound.equip(mechCentre(bay.id))
+          if (bay.testMode && bay.targetHp <= 0 && before.targetHp > 0) {
+            const [x, , z] = bayLocalToWorld(bay.id, targetLocalOffset(bay.id))
+            sound.targetDown([x, TARGET_CENTER_Y, z])
+          }
+        })
+      }),
+    []
+  )
+
+  const scratch = useMemo(() => ({ right: new THREE.Vector3() }), [])
+  const activeBay = useHangarStore((state) => state.activeBay)
+  const testMode = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
+  const engineOn = useHangarStore((state) => state.bays[state.activeBay - 1]?.engineOn ?? false)
+  const loadout = useHangarStore((state) => state.bays[state.activeBay - 1]?.loadout)
+  const tons = useMemo(() => (loadout ? computeBuildStats(loadout).totalWeight / 1000 : 20), [loadout])
+  const level: EngineLevel = testMode ? (engineOn ? 'running' : 'idle') : 'off'
+
+  const busyAt = useRef(-100)
+  const alarmed = useRef(0)
+  const engineMission = useRef<EngineLevel>('idle')
+
+  useFrame(({ camera }) => {
+    scratch.right.setFromMatrixColumn(camera.matrixWorld, 0)
+    sound.setListener([camera.position.x, camera.position.y, camera.position.z], [scratch.right.x, scratch.right.y, scratch.right.z])
+    // In missione generatore e motori delle gambe stanno sul mech, non sulla piattaforma.
+    const mission = testMode && useFieldStore.getState().phase !== 'idle'
+    const at: Vec3 = mission ? [field.player.position.x, field.player.position.y + 3, field.player.position.z] : mechCentre(activeBay)
+    sound.setEnginePosition(at)
+    // Il generatore va a regime quando si marcia o si spara e torna al minimo dopo due secondi di quiete:
+    // senza l'isteresi a ogni colpo ripartirebbe l'avviamento.
+    if (mission) {
+      if (field.player.speed > 0.6 || field.input.trigger || field.input.fireAll) busyAt.current = field.time
+      engineMission.current = field.time - busyAt.current < 2 ? 'running' : 'idle'
+    }
+    sound.setEngine(mission ? engineMission.current : level, tons)
+    sound.setGait(mission ? field.player.speed : 0, at, tons)
+    sound.setOutdoor(testMode)
+    // Ogni avviso critico ha la sua cicala, ma solo per chi sta in cabina.
+    const latest = field.messages[0]
+    if (mission && latest && latest.id !== alarmed.current) {
+      alarmed.current = latest.id
+      if (latest.level === 'critical' && field.cabin.active) sound.alarm()
+    }
+  })
+
+  return null
+}

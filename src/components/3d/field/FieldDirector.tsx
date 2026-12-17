@@ -1,0 +1,354 @@
+import { useEffect, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
+import { getBayLayout } from '@/data/bays'
+import { playerIntegrity } from '@/field/damage'
+import { getElectronics } from '@/data/partsCatalog'
+import { MAX_LEAK, ZONE_SHARE } from '@/field/damage'
+import { WAVES, WAVE_BREAK, enemyCount, missionOf, pickObjectives } from '@/field/missions'
+import { crushAt, destruction, resetDestruction } from '@/field/destruction'
+import { addFire, resetEffects, spawnExhaust, spawnPuffs } from '@/field/effects'
+import { blastBus } from '@/lib/events'
+import {
+  BARE_SENSORS,
+  cargoMassOf,
+  FIELD_REPAIR,
+  FUEL_CAPACITY,
+  HEAT_COOLING,
+  SPARE_KIT,
+  type Zone,
+  DEPOT_RADIUS,
+  DROP_SECONDS,
+  EJECT_THRESHOLD,
+  ammoMassOf,
+  field,
+  fieldLayout,
+  missionBus,
+  pushMessage,
+  resetRuntime,
+  loadoutWeapons,
+  useFieldStore,
+  type FieldResult
+} from '@/field/fieldState'
+import { computeBuildStats } from '@/lib/stats'
+import { computeMechRig } from '@/sim/rig'
+import { useHangarStore } from '@/store/useHangarStore'
+import { spawnEnemies } from './enemyRoster'
+
+/** Secondi fermi su un deposito per completare il rifornimento. */
+const RESUPPLY_SECONDS = 3
+/** Secondi a terra prima che il telaio caduto dichiari la resa e il pilota si espella. */
+const FALLEN_GRACE = 4
+/** Secondi fra l'allarme e l'espulsione. */
+const EJECT_DELAY = 2.5
+/** Secondi fra la fine della missione e il ritorno in hangar. */
+const DEBRIEF_SECONDS = 5
+
+/**
+ * Regia della missione: prepara il campo quando parte un collaudo, conduce lo
+ * sgancio, fa evolvere vento e perdite, gestisce i rifornimenti, decide
+ * l'espulsione e la vittoria, e riporta tutto in hangar con un rapporto.
+ */
+export function FieldDirector() {
+  const activeBay = useHangarStore((state) => state.activeBay)
+  const testing = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
+  const resupply = field.resupply
+  const fallenSince = useRef(-1)
+  const finishedAt = useRef(-1)
+  const kills = useRef(0)
+  const missionBay = useRef(activeBay)
+
+  // Avvio e chiusura della missione.
+  useEffect(() => {
+    const store = useFieldStore.getState()
+    if (!testing) {
+      if (store.phase === 'drop' || store.phase === 'combat' || store.phase === 'ejecting') report('aborted')
+      store.setPhase('idle')
+      return
+    }
+    const bay = useHangarStore.getState().bays[activeBay - 1]
+    const layout = getBayLayout(activeBay)
+    resetRuntime()
+    field.centre.set(layout.position[0], 0, layout.position[2])
+    const stats = computeBuildStats(bay.loadout)
+    field.player.maxHp = Math.max(1, stats.totalArmor)
+    field.player.hp = field.player.maxHp
+    field.player.weapons = loadoutWeapons(bay.loadout, store.ammoLoad)
+    field.player.ammoMass = ammoMassOf(field.player.weapons)
+    field.player.massKg = stats.totalWeight
+    // Consumabili scelti prima di partire: carburante e kit di ricambi pesano sul mech.
+    field.player.fuelCapacity = FUEL_CAPACITY[layout.mechClass]
+    field.player.fuel = store.fuelLoad
+    field.player.battery = 1
+    field.player.plates = store.spareKits * SPARE_KIT.plates
+    field.player.bolts = store.spareKits * SPARE_KIT.bolts
+    field.player.repair = 0
+    field.player.cargoMass = store.fuelLoad * field.player.fuelCapacity + store.spareKits * SPARE_KIT.mass
+    const electronics = getElectronics(bay.loadout.electronicsId)
+    field.player.sensors = electronics
+      ? { range: electronics.sensorRange, rangingError: electronics.rangingError, stabilization: electronics.stabilization, ecm: electronics.ecm }
+      : { ...BARE_SENSORS }
+    field.player.position.set(layout.position[0], 0, layout.position[2])
+    field.player.heading = layout.yaw
+    // Il rig serve già durante lo sgancio (cavi, inquadratura); il modello simulato lo riprende quando tocca terra.
+    field.playerRig = computeMechRig(bay.loadout)
+    if (store.mode === 'range') {
+      field.targets = fieldLayout().targets.map((spot) => {
+        const base = new THREE.Vector3(field.centre.x + spot.x, 0, field.centre.z + spot.z)
+        return { id: spot.id, base, position: base.clone(), alive: true, rail: spot.rail }
+      })
+      pushMessage(`Poligono: ${field.targets.length} bersagli sparsi per la mappa`)
+    } else {
+      field.enemies = spawnEnemies(bay.loadout, enemyCount(store.mode, store.difficulty, 0))
+      if (store.mode === 'raid') field.objectives = pickObjectives(fieldLayout())
+      pushMessage(store.mode === 'raid' ? `Incursione: ${field.objectives.length} edifici da demolire, bandiera arancio sul tetto` : `${missionOf(store.mode).label}: ${field.enemies.length} mech ostili in arrivo`)
+    }
+    field.resupply.current = { depot: -1, held: 0 }
+    resetDestruction()
+    resetEffects()
+    startingFires()
+    lastCrush = -1
+    missionBay.current = activeBay
+    fallenSince.current = -1
+    finishedAt.current = -1
+    kills.current = 0
+    useFieldStore.setState({ phase: 'drop', result: null, wave: 0 })
+    // Il rapporto parte una volta sola per missione; `report` legge lo stato corrente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [testing, activeBay])
+
+  const report = (result: FieldResult) => {
+    const store = useFieldStore.getState()
+    if (store.phase === 'over') return
+    store.finish(result)
+    finishedAt.current = field.time
+    missionBus.emit({
+      // Il mech della missione, anche se nel frattempo è stata scelta un'altra baia.
+      bayId: missionBay.current,
+      result,
+      mode: store.mode,
+      difficulty: store.difficulty,
+      zones: { ...field.player.zones },
+      integrity: playerIntegrity(),
+      weaponHealth: Object.fromEntries(field.player.weapons.map((state) => [state.mount, state.health])),
+      kills: field.downed + field.enemies.filter((enemy) => !enemy.alive).length,
+      targetsDown: field.targets.filter((target) => !target.alive).length,
+      duration: field.time
+    })
+  }
+
+  useFrame((_, rawDelta) => {
+    const store = useFieldStore.getState()
+    if (!testing || store.phase === 'idle') return
+    const delta = Math.min(rawDelta, 0.1)
+    field.time += delta
+
+    if (store.phase === 'drop') {
+      field.drop.progress = Math.min(1, field.time / DROP_SECONDS)
+      if (field.drop.progress >= 1) {
+        field.drop.released = true
+        store.setPhase('combat')
+        pushMessage('Cavi sganciati. Mech operativo')
+      }
+      return
+    }
+
+    if (store.phase === 'over') {
+      if (finishedAt.current >= 0 && field.time - finishedAt.current > DEBRIEF_SECONDS) {
+        finishedAt.current = -1
+        const hangar = useHangarStore.getState()
+        if (hangar.bays[hangar.activeBay - 1]?.testMode) hangar.toggleTestMode(hangar.activeBay)
+      }
+      return
+    }
+
+    // Vento: direzione che ruota piano, raffiche che vanno e vengono.
+    const wind = field.wind
+    wind.drift += (Math.random() - 0.5) * 0.004 * delta
+    wind.drift = THREE.MathUtils.clamp(wind.drift, -0.03, 0.03)
+    wind.direction += wind.drift * delta * 10
+    wind.speed = THREE.MathUtils.clamp(wind.speed + (Math.random() - 0.5) * 1.6 * delta, 1, 14)
+
+    const player = field.player
+    tickSystems(delta)
+    tickCrush(delta)
+    // Serbatoio perforato: l'integrità scende da sola.
+    if (player.leak > 0 && player.hp > 0) player.hp = Math.max(0, player.hp - player.leak * player.maxHp * delta)
+
+    if (store.phase === 'ejecting') {
+      if (field.time - field.ejectAt > EJECT_DELAY) {
+        pushMessage('Pilota espulso. Squadra di recupero in arrivo', 'critical')
+        report('ejected')
+      }
+      return
+    }
+
+    // Espulsione: integrità sotto soglia o telaio a terra troppo a lungo.
+    if (player.fallen) {
+      if (fallenSince.current < 0) fallenSince.current = field.time
+    } else fallenSince.current = -1
+    const down = fallenSince.current >= 0 && field.time - fallenSince.current > FALLEN_GRACE
+    if (playerIntegrity() <= EJECT_THRESHOLD || down) {
+      field.ejectAt = field.time
+      store.setPhase('ejecting')
+      pushMessage(down ? 'Telaio a terra, impossibile rialzarsi. Espulsione' : 'Integrità al 15%: il mech non può più combattere. Espulsione', 'critical')
+      return
+    }
+
+    // Rifornimento: fermi su un deposito per qualche secondo.
+    const depots = fieldLayout().depots
+    let near = -1
+    depots.forEach((depot, index) => {
+      if (Math.hypot(player.position.x - (field.centre.x + depot.x), player.position.z - (field.centre.z + depot.z)) < DEPOT_RADIUS) near = index
+    })
+    if (near >= 0 && player.speed < 0.8 && field.depotUses[near] > 0) {
+      if (resupply.current.depot !== near) resupply.current = { depot: near, held: 0 }
+      resupply.current.held += delta
+      if (resupply.current.held >= RESUPPLY_SECONDS) {
+        const load = store.ammoLoad
+        for (const state of player.weapons) {
+          // Un'arma sganciata o fusa non si ricarica.
+          if (state.ejected || state.melted) continue
+          if (Number.isFinite(state.capacity)) state.ammo = Math.max(state.ammo, Math.round(state.capacity * load))
+          state.nextShot = 0
+        }
+        player.ammoMass = ammoMassOf(player.weapons)
+        // Al deposito c'è anche il carburante e una cassetta di ricambi.
+        player.fuel = 1
+        player.plates += SPARE_KIT.plates
+        player.bolts += SPARE_KIT.bolts
+        player.cargoMass = cargoMassOf(player)
+        field.depotUses[near] -= 1
+        resupply.current = { depot: -1, held: 0 }
+        pushMessage(`Munizioni, carburante e ricambi caricati. Al deposito restano ${field.depotUses[near]} rifornimenti`)
+      }
+    } else resupply.current = { depot: -1, held: 0 }
+
+    // Vittoria.
+    if (store.mode === 'range' && field.targets.length > 0 && field.targets.every((target) => !target.alive)) {
+      pushMessage('Poligono completato')
+      report('won')
+    }
+    if (store.mode === 'raid' && field.objectives.length > 0 && field.objectives.every((index) => destruction.structures[index]?.down)) {
+      pushMessage('Obiettivi demoliti')
+      report('won')
+    }
+    if ((store.mode === 'skirmish' || store.mode === 'waves') && field.enemies.length > 0 && field.enemies.every((enemy) => !enemy.alive)) {
+      if (store.mode === 'skirmish' || store.wave >= WAVES.length - 1) {
+        pushMessage('Area bonificata')
+        report('won')
+      } else if (field.nextWaveAt < 0) {
+        field.nextWaveAt = field.time + WAVE_BREAK
+        pushMessage(`Ondata respinta. La prossima arriva fra ${WAVE_BREAK} secondi`, 'warning')
+      } else if (field.time >= field.nextWaveAt) {
+        // I relitti lasciano il posto ai nuovi arrivati: tenerli tutti a schermo costerebbe fotogrammi.
+        const wave = store.wave + 1
+        const bay = useHangarStore.getState().bays[missionBay.current - 1]
+        field.nextWaveAt = -1
+        field.downed += field.enemies.length
+        field.enemies = spawnEnemies(bay.loadout, enemyCount('waves', store.difficulty, wave))
+        useFieldStore.setState({ wave })
+        pushMessage(`Ondata ${wave + 1} di ${WAVES.length}: ${field.enemies.length} mech ostili`, 'warning')
+      }
+    }
+  })
+
+  return null
+}
+
+
+/** Consumo del reattore, quota del serbatoio al secondo: al minimo e in più a piena marcia. */
+const FUEL_IDLE = 0.00045
+const FUEL_MARCH = 0.0011
+/** Ricarica della batteria con il reattore acceso, e consumo del radar. */
+const BATTERY_CHARGE = 0.012
+const BATTERY_SENSORS = 0.0003
+/** A reattore spento le gambe vanno a batteria. */
+const BATTERY_MARCH = 0.0035
+
+/**
+ * Sistemi di bordo, un passo alla volta: carburante, batteria, raffreddamento
+ * delle armi e riparazione in campo.
+ */
+function tickSystems(delta: number): void {
+  const player = field.player
+  const march = Math.min(1, player.speed / 4)
+  if (player.fuel > 0) {
+    if (field.playerRig && march > 0.1 && Math.floor(field.time * 12) !== Math.floor((field.time - delta) * 12)) spawnExhaust(player.position, player.heading, field.playerRig.hull, march)
+    const before = player.fuel
+    player.fuel = Math.max(0, player.fuel - (FUEL_IDLE + FUEL_MARCH * march) * delta)
+    player.battery = Math.min(1, player.battery + BATTERY_CHARGE * delta)
+    player.cargoMass = cargoMassOf(player)
+    if (before > 0.15 && player.fuel <= 0.15) pushMessage('Carburante al 15%: torna a un deposito', 'warning')
+    if (before > 0 && player.fuel <= 0) pushMessage('Serbatoio vuoto: reattore spento, si va a batteria', 'critical')
+  } else {
+    const before = player.battery
+    player.battery = Math.max(0, player.battery - BATTERY_MARCH * march * delta)
+    if (before > 0 && player.battery <= 0) pushMessage('Batteria scarica: il mech è fermo', 'critical')
+  }
+  player.battery = Math.max(0, player.battery - BATTERY_SENSORS * delta)
+
+  for (const state of player.weapons) state.heat = Math.max(0, state.heat - HEAT_COOLING * delta)
+
+  // Riparazione in campo: fermi, con R tenuto, una lamiera e otto bulloni sulla zona più colpita.
+  const zones = player.zones
+  // Anche una zona a zero si ripara: un serbatoio squarciato si tappa.
+  const worst = (Object.keys(zones) as Zone[]).filter((zone) => zones[zone] < 1).sort((a, b) => zones[a] - zones[b])[0]
+  const can = field.input.repair && player.speed < 0.6 && worst && player.plates >= FIELD_REPAIR.plates && player.bolts >= FIELD_REPAIR.bolts
+  if (!can) {
+    if (field.input.repair && player.repair === 0 && field.time % 2 < delta) {
+      pushMessage(!worst ? 'Niente da riparare' : player.plates < FIELD_REPAIR.plates || player.bolts < FIELD_REPAIR.bolts ? 'Ricambi finiti' : 'Fermati per riparare', 'warning')
+    }
+    player.repair = 0
+    return
+  }
+  player.repair += delta / FIELD_REPAIR.seconds
+  if (player.repair < 1) return
+  player.repair = 0
+  player.plates -= FIELD_REPAIR.plates
+  player.bolts -= FIELD_REPAIR.bolts
+  const gain = Math.min(FIELD_REPAIR.restore, 1 - zones[worst])
+  zones[worst] += gain
+  player.hp = Math.min(player.maxHp, player.hp + gain * player.maxHp * ZONE_SHARE[worst])
+  if (worst === 'tank') player.leak = zones.tank > 0.5 ? 0 : (1 - zones.tank) * MAX_LEAK
+  player.cargoMass = cargoMassOf(player)
+  pushMessage(`Riparazione: ${worst === 'tank' ? 'serbatoio tappato' : 'lamiera saldata'} (+${Math.round(gain * 100)}%)`)
+}
+
+
+/** Il quartiere brucia già quando si arriva: qualche palazzo in fiamme, fumo che sale. */
+function startingFires(): void {
+  const prints = fieldLayout().footprints.filter((print) => print.kind === 'building' && Math.abs(print.x) < 200 && Math.abs(print.z) < 200)
+  for (let k = 0; k < 7 && prints.length > 0; k += 1) {
+    const print = prints[Math.floor(Math.random() * prints.length)]
+    const side = Math.random() < 0.5 ? -1 : 1
+    const at = new THREE.Vector3(field.centre.x + print.x + side * print.w * 0.3, print.h * (0.3 + Math.random() * 0.4), field.centre.z + print.z + print.d / 2)
+    addFire(at, 600, 0.8 + Math.random() * 0.6)
+  }
+}
+
+let lastCrush = -1
+
+/** Il mech che spinge contro un muro lo sfonda, con rumore e polvere. */
+function tickCrush(delta: number): void {
+  const player = field.player
+  const rig = field.playerRig
+  if (!rig || field.input.forward === 0) return
+  const reach = rig.hull.width * 0.6 + 0.8
+  // Le sagome del poligono non fermano il mech: le travolge.
+  for (const target of field.targets) {
+    if (!target.alive || Math.hypot(target.position.x - player.position.x, target.position.z - player.position.z) > reach) continue
+    target.alive = false
+    const left = field.targets.filter((entry) => entry.alive).length
+    pushMessage(left > 0 ? `Bersaglio travolto, ne restano ${left}` : 'Tutti i bersagli abbattuti')
+    blastBus.emit({ position: [target.position.x, 1.5, target.position.z], power: 0.3, rubble: false, sound: 'crush' })
+  }
+  const hit = crushAt(player.position, reach, player.massKg / 1000, player.speed, delta)
+  if (hit < 0 || field.time - lastCrush < 0.45) return
+  lastCrush = field.time
+  const forward = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading))
+  const at = player.position.clone().addScaledVector(forward, reach + 0.5)
+  at.y = 2.5
+  spawnPuffs('dust', at, 2, { radius: 1, size: 2.5, rise: 0.5, life: 5 })
+  blastBus.emit({ position: at.toArray() as [number, number, number], power: 0.45, rubble: true, sound: 'crush' })
+}

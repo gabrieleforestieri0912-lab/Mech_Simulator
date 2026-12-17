@@ -1,43 +1,50 @@
 import { useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
-import { ALL_MOUNTS, MOUNT_LABELS, getMountPositions, getPart, getWeapon } from '@/data/partsCatalog'
-import { formatKg, formatNumber } from '@/lib/format'
+import { ALL_MOUNTS, MOUNT_LABELS, getMountAvailability, getPart, getWeapon } from '@/data/partsCatalog'
+import { formatDecimal, formatKg, formatNumber } from '@/lib/format'
+import { useCompanyStore } from '@/store/useCompanyStore'
 import { useActiveBay, useHangarStore } from '@/store/useHangarStore'
-import type { EquipSlot, MountId, Part } from '@/types/mecha'
+import type { EquipSlot, MountId } from '@/types/mecha'
+import { Thumb } from '../thumbs/Thumb'
 import { readPartDrag } from './drag'
-import { Divider, Panel, TierBadge } from './primitives'
+import { CloseIcon, PlusIcon } from './icons'
+import { WEAPON_CLASS_LABEL, makerName } from './labels'
+import { Divider, Meta, Panel, SectionLabel, Tier } from './primitives'
 
-type CoreCategory = 'chassis' | 'legs' | 'arms' | 'reactor'
+type CoreCategory = 'chassis' | 'legs' | 'arms' | 'reactor' | 'electronics'
 
 const CORE_SLOTS: Array<{ slot: EquipSlot; category: CoreCategory; label: string }> = [
-  { slot: 'chassis', category: 'chassis', label: 'TELAIO' },
-  { slot: 'legs', category: 'legs', label: 'GAMBE' },
-  { slot: 'arms', category: 'arms', label: 'BRACCIA' },
-  { slot: 'reactor', category: 'reactor', label: 'REATTORE' }
+  { slot: 'chassis', category: 'chassis', label: 'Telaio' },
+  { slot: 'legs', category: 'legs', label: 'Gambe' },
+  { slot: 'arms', category: 'arms', label: 'Braccia' },
+  { slot: 'reactor', category: 'reactor', label: 'Reattore' },
+  { slot: 'electronics', category: 'electronics', label: 'Elettronica' }
 ]
 
-const CORE_IDS: Record<CoreCategory, 'chassisId' | 'legsId' | 'armsId' | 'reactorId'> = {
+const CORE_IDS: Record<CoreCategory, 'chassisId' | 'legsId' | 'armsId' | 'reactorId' | 'electronicsId'> = {
   chassis: 'chassisId',
   legs: 'legsId',
   arms: 'armsId',
-  reactor: 'reactorId'
+  reactor: 'reactorId',
+  electronics: 'electronicsId'
 } as const
 
 /**
- * Pannello di assemblaggio: moduli primari (telaio, gambe, braccia, reattore)
- * e i quattro hardpoint. Ogni riga accetta drag & drop dall'arsenale.
+ * Montaggio: i quattro moduli primari (telaio, gambe, braccia, reattore) e i
+ * quattro hardpoint. Ogni hardpoint accetta un'arma trascinata dall'arsenale.
  */
 export function LoadoutPanel() {
   const bay = useActiveBay()
   const bayId = bay.id
   const setCategory = useHangarStore((state) => state.setInventoryCategory)
-  const equipPart = useHangarStore((state) => state.equipPart)
-  const unequipPart = useHangarStore((state) => state.unequipPart)
+  const requestInstall = useCompanyStore((state) => state.requestInstall)
+  const requestUnequip = useCompanyStore((state) => state.requestUnequip)
   const pushLog = useHangarStore((state) => state.pushLog)
   const [dropMount, setDropMount] = useState<MountId | null>(null)
 
-  const mountPositions = useMemo(() => getMountPositions(bay.loadout), [bay.loadout])
+  const mountAvailable = useMemo(() => getMountAvailability(bay.loadout), [bay.loadout])
   const weaponCount = ALL_MOUNTS.filter((mount) => Boolean(bay.loadout.weapons[mount])).length
+  const chassis = getPart(bay.loadout.chassisId)
 
   const handleDrop = (event: DragEvent<HTMLElement>, mount: MountId) => {
     event.preventDefault()
@@ -45,47 +52,48 @@ export function LoadoutPanel() {
     const partId = readPartDrag(event)
     if (!partId) return
     if (partId === bay.loadout.weapons[mount]) return
-    equipPart(bayId, partId, mount)
+    requestInstall(bayId, partId, mount)
+  }
+
+  const activate = (mount: MountId) => {
+    if (!mountAvailable[mount]) {
+      pushLog('warning', `${MOUNT_LABELS[mount].label}: installa prima le braccia`)
+      return
+    }
+    if (bay.loadout.weapons[mount]) requestUnequip(bayId, mount)
+    else setCategory('weapon')
   }
 
   return (
-    <Panel
-      title="Assemblaggio"
-      subtitle="Moduli primari // 4 hardpoint"
-      right={<span className="chip">{weaponCount} / 4 SLOT</span>}
-      className="shrink-0"
-      bodyClassName="!px-2.5 !py-2.5"
-    >
-      {/* Moduli primari ---------------------------------------------------- */}
-      <div className="space-y-1">
+    <Panel title="Montaggio" right={<Meta>{weaponCount} / 4 armi</Meta>} className="shrink-0">
+      <SectionLabel>Moduli primari</SectionLabel>
+      <div className="mt-2 space-y-1">
         {CORE_SLOTS.map(({ slot, category, label }) => {
           const part = getPart(bay.loadout[CORE_IDS[category]])
-          const empty = !part
           return (
             <div key={slot} className="flex items-stretch gap-1">
               <button
                 type="button"
                 onClick={() => setCategory(category)}
-                className="group flex min-w-0 flex-1 items-center gap-2 border border-slate-500/15 bg-black/25 px-2 py-1.5 text-left transition-colors hover:border-holo/45 hover:bg-holo/[0.04]"
-                title={part ? `${part.name} — ${part.description}` : `Seleziona un modulo ${label.toLowerCase()}`}
+                className="row row-action flex h-12 min-w-0 flex-1 items-center gap-3 px-2 text-left"
+                title={part ? `${part.name}: apri ${label.toLowerCase()} nell'arsenale` : `Scegli ${label.toLowerCase()} dall'arsenale`}
               >
-                <span className="w-[58px] shrink-0 font-tech text-[8px] uppercase tracking-[0.12em] text-slate-500/75">
-                  {label}
+                <Thumb subject={part ? { kind: 'part', partId: part.id } : null} alt={part?.name ?? label} className="h-9 w-12 shrink-0" />
+                <span className="label w-[72px] shrink-0">{label}</span>
+                <span className={`min-w-0 flex-1 truncate text-body ${part ? 'font-medium text-fg' : 'text-crit'}`}>
+                  {part ? part.name : 'Non installato'}
                 </span>
-                <span className={`min-w-0 flex-1 truncate font-display text-[11.5px] font-semibold tracking-[0.04em] ${empty ? 'text-danger/80' : 'text-slate-200'}`}>
-                  {part ? part.name : 'NON INSTALLATO'}
-                </span>
-                {part ? <TierBadge tier={part.tier} /> : <span className="font-tech text-[8px] text-danger/70">!</span>}
+                {part ? <Tier tier={part.tier} /> : null}
               </button>
               {category === 'arms' && part ? (
                 <button
                   type="button"
-                  onClick={() => unequipPart(bayId, 'arms')}
-                  className="shrink-0 border border-danger/30 bg-danger/[0.06] px-2 font-tech text-[11px] text-rose-200/80 transition-colors hover:border-danger/70 hover:text-rose-100"
+                  onClick={() => requestUnequip(bayId, 'arms')}
+                  className="btn btn-quiet btn-icon h-12 w-9"
                   title="Smonta le braccia"
                   aria-label="Smonta le braccia"
                 >
-                  ×
+                  <CloseIcon />
                 </button>
               ) : null}
             </div>
@@ -95,15 +103,11 @@ export function LoadoutPanel() {
 
       <Divider />
 
-      {/* Hardpoint --------------------------------------------------------- */}
-      <div className="flex items-center justify-between">
-        <span className="section-label">Hardpoint armi</span>
-        <span className="font-tech text-[7.5px] uppercase tracking-[0.1em] text-slate-500/65">drop qui</span>
-      </div>
-      <div className="mt-1 space-y-1">
+      <SectionLabel>Hardpoint</SectionLabel>
+      <div className="mt-2 space-y-1">
         {ALL_MOUNTS.map((mount) => {
           const weapon = getWeapon(bay.loadout.weapons[mount] ?? null)
-          const available = mountPositions[mount].available
+          const available = mountAvailable[mount]
           const hovering = dropMount === mount
           return (
             <div
@@ -119,77 +123,61 @@ export function LoadoutPanel() {
               }}
               onDragLeave={() => setDropMount((current) => (current === mount ? null : current))}
               onDrop={(event) => handleDrop(event, mount)}
-              onClick={() => {
-                if (!available) {
-                  pushLog('warning', `${MOUNT_LABELS[mount].label}: installa prima le braccia.`)
-                  return
-                }
-                if (weapon) unequipPart(bayId, mount)
-                else setCategory('weapon')
-              }}
+              onClick={() => activate(mount)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault()
-                  if (weapon) unequipPart(bayId, mount)
-                  else setCategory('weapon')
+                  activate(mount)
                 }
               }}
-              className="hardpoint-row flex cursor-pointer items-center gap-2 px-2 py-1.5"
+              className="row row-action hardpoint-row flex h-12 cursor-pointer items-center gap-3 px-2"
               title={
                 available
                   ? weapon
-                    ? `${weapon.name} — clicca per smontare`
-                    : 'Hardpoint libero — trascina un\'arma o clicca per aprire l\'arsenale'
-                  : 'Hardpoint non disponibile: serve un modulo braccia'
+                    ? `${weapon.name}: clic per smontare`
+                    : "Hardpoint libero: trascina un'arma o fai clic per aprire le armi"
+                  : 'Hardpoint non disponibile senza braccia'
               }
             >
-              <span className="w-[52px] shrink-0 font-tech text-[7.5px] uppercase leading-tight tracking-[0.1em] text-slate-500/75">
-                {MOUNT_LABELS[mount].short}
-              </span>
+              <Thumb subject={weapon ? { kind: 'part', partId: weapon.id } : null} alt={weapon?.name ?? MOUNT_LABELS[mount].label} className="h-9 w-12 shrink-0" />
+              <span className="label w-16 shrink-0">{MOUNT_LABELS[mount].short}</span>
               <div className="min-w-0 flex-1">
-                <p className={`truncate font-display text-[11px] font-semibold tracking-[0.04em] ${weapon ? 'text-slate-100' : available ? 'text-slate-500/70' : 'text-danger/60'}`}>
-                  {weapon ? weapon.name : available ? 'SLOT LIBERO' : 'RICHIEDE BRACCIA'}
+                <p className={`truncate text-body ${weapon ? 'font-medium text-fg' : 'text-fg-3'}`}>
+                  {weapon ? weapon.name : available ? 'Libero' : 'Servono le braccia'}
                 </p>
                 {weapon ? (
-                  <p className="mt-0.5 truncate font-tech text-[7.5px] uppercase tracking-[0.08em] text-slate-500/70">
-                    {weapon.weaponClass.toUpperCase()} // {formatNumber(weapon.damage)} DMG // {weapon.rateOfFire.toFixed(1)}/s
+                  <p className="num truncate text-meta text-fg-3">
+                    {WEAPON_CLASS_LABEL[weapon.weaponClass]} · danno {formatNumber(weapon.damage)} · {formatDecimal(weapon.rateOfFire)}/s
                   </p>
                 ) : null}
               </div>
               {weapon ? (
-                <span className="shrink-0 font-tech text-[8px] uppercase tracking-[0.08em] text-amber-200/75">
-                  {formatKg(weapon.weight)}
+                <span className="num shrink-0 text-label text-fg-2">{formatKg(weapon.weight)}</span>
+              ) : available ? (
+                <span className="text-fg-3">
+                  <PlusIcon />
                 </span>
-              ) : (
-                <span className={`shrink-0 font-tech text-[13px] leading-none ${available ? 'text-holo/55' : 'text-danger/45'}`}>
-                  {available ? '+' : '×'}
-                </span>
-              )}
+              ) : null}
             </div>
           )
         })}
       </div>
 
-      <p className="mt-1.5 font-tech text-[8px] uppercase leading-relaxed tracking-[0.08em] text-slate-500/60">
-        Trascina un&apos;arma su uno slot libero. Le armi installate tornano nell&apos;arsenale con un clic.
+      <p className="mt-3 text-label text-fg-3">
+        Trascina un&apos;arma su un hardpoint libero. Un clic su un&apos;arma montata la smonta.
       </p>
 
-      {/* Sintesi equipaggiamento ------------------------------------------ */}
-      <PartSummary part={getPart(bay.loadout.chassisId)} label="Telaio" />
+      {chassis ? (
+        <>
+          <Divider />
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="label truncate">Telaio di {makerName(chassis)}</span>
+            <span className="num shrink-0 text-label text-fg-2">
+              {formatKg(chassis.weight)} · corazza {formatNumber(chassis.armor)}
+            </span>
+          </div>
+        </>
+      ) : null}
     </Panel>
-  )
-}
-
-function PartSummary({ part, label }: { part: Part | undefined; label: string }) {
-  if (!part) return null
-  return (
-    <div className="mt-2 flex items-center justify-between border-t border-slate-500/10 pt-1.5">
-      <span className="font-tech text-[7.5px] uppercase tracking-[0.1em] text-slate-500/60">
-        {label} // {part.manufacturer}
-      </span>
-      <span className="font-tech text-[7.5px] uppercase tracking-[0.1em] text-slate-500/60">
-        {formatKg(part.weight)} · {formatNumber(part.armor)} HP
-      </span>
-    </div>
   )
 }

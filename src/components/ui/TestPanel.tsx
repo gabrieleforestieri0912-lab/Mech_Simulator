@@ -1,129 +1,161 @@
 import { useMemo } from 'react'
+import { FUEL_CAPACITY, SPARE_KIT, ammoMassOf, loadoutWeapons, roundMass, useFieldStore } from '@/field/fieldState'
+import { DIFFICULTIES, MAPS, MISSIONS, missionOf, missionReward, type Difficulty, type MapId } from '@/field/missions'
+import { getBayLayout } from '@/data/bays'
+import { formatDecimal, formatNumber } from '@/lib/format'
 import { computeBuildStats, isPhysicallyUnstable } from '@/lib/stats'
-import { useActiveBay, useHangarStore } from '@/store/useHangarStore'
-import { Dot, Meter, Panel } from './primitives'
+import { bayBlock, useCompanyStore } from '@/store/useCompanyStore'
+import { useActiveBay } from '@/store/useHangarStore'
+import { Dot, KeyHint, Panel, Stat } from './primitives'
 
 /**
- * Controlli di collaudo: avvio/arresto della simulazione Rapier, motori,
- * fuoco, stress test e bersaglio corazzato con integrità in tempo reale.
+ * Collaudo: avvio e arresto della simulazione fisica, motori, fuoco, stress
+ * test e bersaglio corazzato con l'integrità residua.
  */
 export function TestPanel() {
   const bay = useActiveBay()
   const bayId = bay.id
-  const toggleTestMode = useHangarStore((state) => state.toggleTestMode)
-  const toggleEngine = useHangarStore((state) => state.toggleEngine)
-  const triggerFire = useHangarStore((state) => state.triggerFire)
-  const triggerStress = useHangarStore((state) => state.triggerStress)
-  const resetTarget = useHangarStore((state) => state.resetTarget)
+  const requestMission = useCompanyStore((state) => state.requestMission)
+  const setView = useCompanyStore((state) => state.setView)
+  const wear = useCompanyStore((state) => state.wear[bayId])
+  const jobs = useCompanyStore((state) => state.jobs)
+  const clock = useCompanyStore((state) => state.clock)
+  const blocked = bayBlock(bayId, wear, jobs, clock)
+  const mode = useFieldStore((state) => state.mode)
+  const setMode = useFieldStore((state) => state.setMode)
+  const { difficulty, setDifficulty, map, setMap } = useFieldStore()
+  const ammoLoad = useFieldStore((state) => state.ammoLoad)
+  const setAmmoLoad = useFieldStore((state) => state.setAmmoLoad)
+  const fuelLoad = useFieldStore((state) => state.fuelLoad)
+  const setFuelLoad = useFieldStore((state) => state.setFuelLoad)
+  const spareKits = useFieldStore((state) => state.spareKits)
+  const setSpareKits = useFieldStore((state) => state.setSpareKits)
+  const tank = FUEL_CAPACITY[getBayLayout(bayId).mechClass]
 
   const stats = useMemo(() => computeBuildStats(bay.loadout), [bay.loadout])
+  const weapons = useMemo(() => loadoutWeapons(bay.loadout, ammoLoad), [bay.loadout, ammoLoad])
+  const ammoMass = ammoMassOf(weapons)
+  const cargo = fuelLoad * tank + spareKits * SPARE_KIT.mass
+  const total = stats.totalWeight + ammoMass + cargo
   const unstable = isPhysicallyUnstable(stats)
-  const armed = stats.weaponCount > 0
-  const destroyed = bay.targetHp <= 0
+  const critical = stats.warnings.some((warning) => warning.severity === 'critical')
 
-  if (!bay.testMode) {
-    return (
-      <Panel
-        title="Collaudo fisico"
-        subtitle="Rapier // balistica // stress"
-        right={<span className="chip chip-slate">STANDBY</span>}
-        className="shrink-0"
-        bodyClassName="!px-2.5 !py-2.5"
-      >
-        <div className="flex items-start gap-2">
-          <span className="mt-[3px]">
-            <Dot tone={unstable ? 'danger' : 'holo'} />
-          </span>
-          <p className="text-[10.5px] leading-relaxed text-slate-400/85">
-            {unstable
-              ? 'La configurazione supera i limiti di stabilità: al via il telaio potrebbe collassare o ribaltarsi. È comunque possibile collaudarla.'
-              : 'La configurazione è entro i limiti. Il test attiva gravità, attriti, rinculo e baricentro reali.'}
-          </p>
-        </div>
-        <div className="mt-2 grid grid-cols-3 gap-1">
-          <Readout label="STABILITÀ" value={`${Math.round(stats.stability)}%`} danger={stats.stability < 58} />
-          <Readout label="CARICO" value={`${Math.round(stats.loadRatio * 100)}%`} danger={stats.isOverweight} />
-          <Readout label="ARMI" value={`${stats.weaponCount}`} danger={!armed} />
-        </div>
-        <button
-          type="button"
-          onClick={() => toggleTestMode(bayId)}
-          className={`btn mt-2 w-full py-2 ${unstable ? 'btn-danger' : 'btn-primary'}`}
-        >
-          {unstable ? 'Avvia collaudo a rischio' : 'Avvia collaudo fisico'}
-          <span className="kbd ml-1">T</span>
-        </button>
-        <p className="mt-1.5 text-center font-tech text-[8px] uppercase tracking-[0.1em] text-slate-500/60">
-          I blocchi di sicurezza impediscono modifiche durante il test
-        </p>
-      </Panel>
-    )
-  }
+  // In missione il pannello lascia il posto alla plancia.
+  if (bay.testMode) return null
 
   return (
-    <Panel
-      title="Collaudo fisico"
-      subtitle="Simulazione attiva"
-      right={
-        <span className="chip chip-danger flex items-center gap-1.5">
-          <span className="live-dot" /> LIVE
-        </span>
-      }
-      className="shrink-0 border-danger/30"
-      bodyClassName="!px-2.5 !py-2.5"
-    >
-      <div className="flex items-center justify-between">
-        <span className="font-tech text-[9px] uppercase tracking-[0.12em] text-rose-200/80">
-          {bay.engineOn ? 'GAIT PROCEDURALE ATTIVO' : 'MOTORI A REGIME MINIMO'}
-        </span>
-        <button type="button" className="btn btn-ghost px-2 py-1" onClick={() => toggleEngine(bayId)}>
-          Motori <span className="kbd ml-1">M</span>
-        </button>
+    <Panel title="Collaudo sul campo" subtitle="Area di 480 × 480 m" className="shrink-0">
+      <p className="label">Missione</p>
+      <div className="seg mt-2 grid grid-cols-2" role="radiogroup" aria-label="Tipo di missione">
+        {MISSIONS.map((entry) => (
+          <button key={entry.id} type="button" role="radio" aria-checked={mode === entry.id} className="seg-item" data-active={mode === entry.id} onClick={() => setMode(entry.id)}>
+            {entry.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-label text-fg-3">{missionOf(mode).description}</p>
+
+      <p className="label mt-4">Mappa</p>
+      <div className="seg mt-2" role="radiogroup" aria-label="Mappa">
+        {(Object.keys(MAPS) as MapId[]).map((id) => (
+          <button key={id} type="button" role="radio" aria-checked={map === id} className="seg-item" data-active={map === id} onClick={() => setMap(id)}>
+            {MAPS[id].label}
+          </button>
+        ))}
       </div>
 
-      <div className="mt-2">
-        <Meter
-          label="Integrità bersaglio"
-          value={bay.targetHp}
-          max={1000}
-          display={`${Math.round(bay.targetHp)} / 1000`}
-          tone={destroyed ? 'danger' : bay.targetHp / 1000 > 0.6 ? 'holo' : 'amber'}
-          hint={destroyed ? 'BERSAGLIO NEUTRALIZZATO — sostituire la corazza' : 'Impatto continuo consentito'}
-        />
+      {mode === 'range' ? null : (
+        <>
+          <p className="label mt-4">Difficoltà</p>
+          <div className="seg mt-2" role="radiogroup" aria-label="Difficoltà">
+            {(Object.keys(DIFFICULTIES) as Difficulty[]).map((id) => (
+              <button key={id} type="button" role="radio" aria-checked={difficulty === id} className="seg-item" data-active={difficulty === id} onClick={() => setDifficulty(id)}>
+                {DIFFICULTIES[id].label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="num mt-2 text-label text-fg-3">Paga: {Math.round(missionReward(mode, difficulty) * 100)}% di un collaudo ordinario</p>
+
+      <p className="label mt-4">Carico di munizioni</p>
+      <div className="seg mt-2" role="radiogroup" aria-label="Carico di munizioni">
+        {LOADS.map((load) => (
+          <button key={load} type="button" role="radio" aria-checked={ammoLoad === load} className="seg-item" data-active={ammoLoad === load} onClick={() => setAmmoLoad(load)}>
+            {Math.round(load * 100)}%
+          </button>
+        ))}
+      </div>
+      <ul className="mt-2 space-y-1">
+        {weapons.map((state) => (
+          <li key={state.mount} className="flex items-baseline justify-between gap-2 text-label">
+            <span className="truncate text-fg-2">{state.weapon.name}</span>
+            <span className="num text-fg-3">{Number.isFinite(state.ammo) ? `${state.ammo} colpi · ${formatNumber(Math.round(state.ammo * roundMass(state.weapon)))} kg` : 'lama'}</span>
+          </li>
+        ))}
+      </ul>
+
+      <p className="label mt-4">Carburante</p>
+      <div className="seg mt-2" role="radiogroup" aria-label="Carburante">
+        {LOADS.map((load) => (
+          <button key={load} type="button" role="radio" aria-checked={fuelLoad === load} className="seg-item" data-active={fuelLoad === load} onClick={() => setFuelLoad(load)}>
+            {Math.round(load * 100)}%
+          </button>
+        ))}
+      </div>
+      <p className="num mt-1 text-label text-fg-3">
+        {formatNumber(Math.round(fuelLoad * tank))} kg · circa {Math.round((fuelLoad / 0.00155) / 60)} minuti di marcia
+      </p>
+
+      <p className="label mt-4">Ricambi per riparazioni in campo</p>
+      <div className="seg mt-2" role="radiogroup" aria-label="Kit di ricambi">
+        {KITS.map((kits) => (
+          <button key={kits} type="button" role="radio" aria-checked={spareKits === kits} className="seg-item" data-active={spareKits === kits} onClick={() => setSpareKits(kits)}>
+            {kits === 0 ? 'Nessuno' : `${kits} kit`}
+          </button>
+        ))}
+      </div>
+      <p className="num mt-1 text-label text-fg-3">
+        {spareKits * SPARE_KIT.plates} lamiere, {spareKits * SPARE_KIT.bolts} bulloni · {formatNumber(spareKits * SPARE_KIT.mass)} kg · R tenuto per riparare
+      </p>
+
+      <div className="mt-4 grid grid-cols-3 gap-4">
+        <Stat label="Massa in missione" value={formatDecimal(total / 1000)} unit="t" />
+        <Stat label="Carico" value={String(Math.round((total / Math.max(1, stats.maxLoad)) * 100))} unit="%" status={total > stats.maxLoad ? 'crit' : 'neutral'} />
+        <Stat label="Stabilità" value={String(Math.round(stats.stability))} unit="%" status={stats.stability < 58 ? 'crit' : 'neutral'} />
       </div>
 
-      <div className="mt-2 grid grid-cols-3 gap-1.5">
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => triggerFire(bayId)}
-          disabled={!armed}
-          title={armed ? 'Ciclo di fuoco su tutti gli hardpoint' : 'Nessun armamento installato'}
-        >
-          Fuoco <span className="kbd">F</span>
-        </button>
-        <button type="button" className="btn btn-danger" onClick={() => triggerStress(bayId)}>
-          Stress <span className="kbd">S</span>
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => resetTarget(bayId)} title="Sostituisci il bersaglio corazzato">
-          Target <span className="kbd">R</span>
-        </button>
-      </div>
+      {unstable || critical ? (
+        <p className="mt-3 flex items-baseline gap-2 text-label text-fg-2">
+          <span className="translate-y-[-1px]">
+            <Dot status="crit" />
+          </span>
+          {critical ? 'La build ha avvisi critici: anche vincendo, il collaudo non sarà certificato.' : 'Build oltre i limiti di stabilità: in campo può cadere.'}
+        </p>
+      ) : null}
 
-      <button type="button" className="btn mt-2 w-full" onClick={() => toggleTestMode(bayId)}>
-        Termina collaudo <span className="kbd ml-1">T</span>
-      </button>
+      {blocked ? (
+        <div className="mt-4">
+          <p className="flex items-baseline gap-2 text-label text-fg-2">
+            <span className="translate-y-[-1px]">
+              <Dot status="warn" />
+            </span>
+            {blocked}
+          </p>
+          <button type="button" onClick={() => setView('workshop')} className="btn mt-3 w-full">
+            Apri l'officina
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => requestMission(bayId)} className="btn btn-primary btn-lg mt-4 w-full">
+          Parti con l'elicottero
+          <KeyHint>T</KeyHint>
+        </button>
+      )}
+      <p className="mt-2 text-center text-label text-fg-3">WASD marcia · mouse mira · clic fuoco · 1–4 armi · F tutte · X sgancia · R ripara · V vista · T rientro</p>
     </Panel>
   )
 }
 
-function Readout({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
-  return (
-    <div className="border border-slate-500/12 bg-black/30 px-1.5 py-1">
-      <p className="font-tech text-[7px] uppercase tracking-[0.1em] text-slate-500/65">{label}</p>
-      <p className={`mt-0.5 font-display text-[12px] font-semibold leading-none ${danger ? 'text-danger' : 'text-slate-200'}`}>
-        {value}
-      </p>
-    </div>
-  )
-}
+const LOADS = [0.25, 0.5, 0.75, 1]
+const KITS = [0, 1, 2, 4]

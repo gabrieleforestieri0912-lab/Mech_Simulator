@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import type { BayId } from '@/types/mecha'
+
+/* Regressioni dell'azienda: magazzino, officina, consegne e licenze. `npm test`. */
+
+const saved = new Map<string, string>()
+const localStorage = {
+  getItem: (key: string) => saved.get(key) ?? null,
+  setItem: (key: string, value: string) => void saved.set(key, value),
+  removeItem: (key: string) => void saved.delete(key)
+}
+Object.assign(globalThis, { localStorage, window: { localStorage } })
+
+async function main(): Promise<void> {
+  const { useHangarStore: hangar } = await import('@/store/useHangarStore')
+  const { useCompanyStore: company } = await import('@/store/useCompanyStore')
+  const { missionBus } = await import('@/field/fieldState')
+  const { splashEnemies } = await import('@/field/damage')
+  const { field } = await import('@/field/fieldState')
+  const { applySave, parseSave, snapshot } = await import('@/lib/saves')
+  const { buildFieldLayout } = await import('@/field/fieldMap')
+  const { pickObjectives } = await import('@/field/missions')
+  const { spawnEnemies } = await import('@/components/3d/field/enemyRoster')
+
+  const bay = (id: BayId) => hangar.getState().bays[id - 1]
+  const eject = (bayId: BayId) =>
+    missionBus.emit({ bayId, result: 'ejected', mode: 'range', difficulty: 'normal', zones: { core: 1, tank: 1, legs: 0.1, arms: 1, structure: 1 }, integrity: 0.1, weaponHealth: { leftShoulder: 0 }, kills: 0, targetsDown: 0, duration: 9 })
+  const skip = (times: number) => {
+    for (let k = 0; k < times; k += 1) company.getState().skipToNextEvent()
+  }
+  const check = (name: string, run: () => void) => {
+    company.setState(company.getInitialState(), true)
+    hangar.setState(hangar.getInitialState(), true)
+    company.setState({ stock: {}, credits: 9e7 })
+    run()
+    console.log(`ok  ${name}`)
+  }
+
+  check("un mech in recupero non cede le sue armi al magazzino", () => {
+    eject(1)
+    company.getState().requestUnequip(1, 'leftShoulder')
+    assert.deepEqual(company.getState().stock, {})
+    assert.ok(bay(1).loadout.weapons.leftShoulder)
+  })
+  check('un mech in recupero non si ripristina', () => {
+    hangar.getState().unequipPart(1, 'leftShoulder')
+    eject(1)
+    company.getState().requestRestore(1, 'factory')
+    assert.equal(bay(1).loadout.weapons.leftShoulder, undefined)
+  })
+  check('il ripristino tiene la livrea', () => {
+    hangar.getState().setPaint(1, 'crimson')
+    company.getState().requestRestore(1, 'factory')
+    assert.equal(bay(1).loadout.paint, 'crimson')
+  })
+  check('un modulo pronto per un mech danneggiato resta in magazzino', () => {
+    company.getState().requestInstall(2, 'wpn-vulcan-v30', 'leftShoulder')
+    eject(2)
+    skip(4)
+    assert.equal(bay(2).loadout.weapons.leftShoulder, undefined)
+    assert.equal(company.getState().stock['wpn-vulcan-v30'], 1)
+  })
+  check('un modulo prodotto si monta nella sua baia', () => {
+    company.getState().requestInstall(2, 'wpn-vulcan-v30', 'leftShoulder')
+    skip(1)
+    assert.equal(bay(2).loadout.weapons.leftShoulder, 'wpn-vulcan-v30')
+    assert.equal(company.getState().stock['wpn-vulcan-v30'], 0)
+  })
+  check('senza attacchi liberi o con il pezzo già montato non si paga', () => {
+    company.getState().requestInstall(1, 'wpn-vulcan-v30')
+    company.getState().requestInstall(4, 'wpn-marauder-40', 'leftShoulder')
+    company.getState().requestInstall(4, 'legs-mk4-strider')
+    assert.equal(company.getState().credits, 9e7)
+    assert.equal(company.getState().jobs.length, 0)
+  })
+  check('un mech nuovo aspetta la fine della verniciatura', () => {
+    company.getState().orderMech('meridian-md9', 1)
+    company.setState({ clock: 4 * 1440 - 60 })
+    company.getState().requestPaint(1, 'crimson')
+    skip(4)
+    assert.equal(bay(1).loadout.callsign, 'SPETTRO')
+    assert.equal(bay(1).loadout.paint, 'arctic')
+    assert.equal(company.getState().stock['chassis-aegis-7'], 1)
+  })
+  check('alla consegna un mech danneggiato si rottama', () => {
+    company.getState().orderMech('meridian-md9', 1)
+    company.setState({ clock: 4 * 1440 - 60 })
+    const steel = company.getState().materials.steel
+    eject(1)
+    skip(4)
+    assert.equal(bay(1).loadout.callsign, 'SPETTRO')
+    assert.deepEqual(company.getState().jobs, [])
+    assert.equal(company.getState().wear[1], undefined)
+    assert.ok(company.getState().materials.steel > steel)
+  })
+  check('la licenza Titan arriva anche rimborsando un prestito', () => {
+    company.setState({ clearance: 4, reputation: 59, loans: [{ id: 99, lenderId: 'orbital', taken: 0, due: 1e6, amountDue: 1, status: 'open' }] })
+    company.getState().repayLoan(99)
+    assert.equal(company.getState().titanLicense, true)
+  })
+  check('la missione chiude i pannelli aperti', () => {
+    company.getState().setView('market')
+    hangar.getState().toggleDossier()
+    company.getState().requestMission(1)
+    assert.equal(company.getState().view, null)
+    assert.equal(hangar.getState().dossierOpen, false)
+    assert.equal(bay(1).testMode, true)
+  })
+  check("un'esplosione ferisce l'ostile vicino e non quello lontano", () => {
+    field.enemies = spawnEnemies(bay(1).loadout)
+    const [near, far] = field.enemies
+    const point = near.position.clone()
+    point.x += (field.enemyRigs.get(near.id)?.hull.width ?? 0) / 2 + 2
+    point.y = 1
+    splashEnemies(point, 500, 4.5)
+    assert.ok(near.hp < near.maxHp)
+    assert.equal(far.hp, far.maxHp)
+  })
+  check('una partita esportata si ricarica identica, un file estraneo si rifiuta', () => {
+    company.getState().requestInstall(2, 'wpn-vulcan-v30', 'leftShoulder')
+    skip(1)
+    const file = parseSave(JSON.stringify(snapshot('prova')))
+    const { credits, stock } = company.getState()
+    hangar.getState().resetBay(2)
+    company.setState({ credits: 1, stock: { 'arms-hydra': 3 } })
+    applySave(file)
+    assert.equal(bay(2).loadout.weapons.leftShoulder, 'wpn-vulcan-v30')
+    assert.equal(company.getState().credits, credits)
+    assert.deepEqual(company.getState().stock, stock)
+    assert.throws(() => parseSave('{"app":"altro"}'))
+    assert.throws(() => parseSave('non json'))
+  })
+  for (const map of ['district', 'industrial'] as const) {
+    check(`mappa ${map}: partenze libere e tre obiettivi distinti`, () => {
+      const layout = buildFieldLayout(map)
+      const inside = ([x, z]: [number, number]) => layout.footprints.some((print) => Math.abs(x - print.x) < print.w / 2 + 2 && Math.abs(z - print.z) < print.d / 2 + 2)
+      assert.ok(![[0, 0] as [number, number], ...layout.spawns].some(inside))
+      for (let k = 0; k < 50; k += 1) assert.equal(new Set(pickObjectives(layout)).size, 3)
+    })
+  }
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})

@@ -1,160 +1,299 @@
 # Manuale operativo
 
-Guida pratica all'hangar: cosa mostra ogni pannello, come si assembla un mecha e come si conduce un collaudo.
+Guida pratica all'hangar: cosa mostra ogni pannello, come si monta un mecha e come si conduce un collaudo.
 
 ## 1. Avvio
 
-All'apertura parte la **sequenza di boot**: barra di progresso, righe diagnostiche (`BUS DATI`, `ARSENALE`, `RAPIER`, `BALISTICA`, `TELEMETRIA`) e conferma finale. La sequenza dura circa 2 secondi e si può saltare con un clic.
+L'app si apre sulla **panoramica**: l'officina vista dal corridoio, con cinque mecha standard a ferro di cavallo e il Titan al centro, dietro di loro. In panoramica non ci sono pannelli: la fila ha tutto lo schermo.
 
-L'app parte sulla **BAY 03** con il mecha `GOLIATH` (configurazione di fabbrica). Le baie sono cinque e indipendenti: ognuna ha il proprio loadout, il proprio callsign e il proprio bersaglio.
+Nell'hangar ci sono solo le macchine. Nome, livello, caratteristiche e qualità di combattimento di ogni mecha stanno nella sua **scheda**: tasto `D` o pulsante **Scheda** in alto (vedi §8). Un mecha senza nessuna arma mostra davanti allo scafo un segnale olografico rosso di divieto.
+
+![Panoramica dell'hangar](assets/overview.jpg)
+
+Per lavorare su un mecha **apri la sua baia**: clic su una scheda in alto oppure tasti `1`–`6` (`6` è la Titan). La camera si porta sulla baia e compaiono i pannelli. `O` torna alla panoramica.
+
+Le baie sono indipendenti: ognuna ha il suo loadout, il suo nominativo e il suo bersaglio.
+
+| Baia | Sigla | Mecha di fabbrica | Ruolo |
+| --- | --- | --- | --- |
+| 1 | `01` | VALKYRIE | assalto |
+| 2 | `02` | WRAITH | ricognizione |
+| 3 | `03` | GOLIATH | assedio |
+| 4 | `04` | SENTINEL | presidio |
+| 5 | `05` | REVENANT | sperimentale |
+| 6 | `T` | LEVIATHAN | Titan d'assedio |
 
 ## 2. Interfaccia
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ TopBar: logo · selettore baie · stato · vista · orologio · guida            │
+│ Barra in alto: Mech Simulator · baie · Panoramica · Scheda · Guida · finestra │
+│ Seconda barra: data · velocità · crediti · materiali · Mercato · Officina …  │
 ├───────────────┬──────────────────────────────────────────┬───────────────────┤
-│ ARSENALE      │                                          │ DOCK DESTRO       │
-│ (catalogo,    │             SCENA 3D                    │ ┌ Build           │
-│  ricerca,     │      (baia attiva + hangar)              │ ├ Hardpoint       │
-│  categorie)   │                                          │ └ Collaudo        │
-│               │                                          │                   │
-├───────────────┤                                          │                   │
-│ LOG           │                                          │                   │
-│ (telemetria)  │                                          │                   │
+│ ARSENALE      │                                          │ Build │ Montaggio │
+│ (categorie,   │               SCENA 3D                   │       │ Collaudo  │
+│  ricerca,     │                                          │                   │
+│  moduli)      │                                          │ (una scheda       │
+├───────────────┤                                          │  alla volta)      │
+│ REGISTRO      │                                          │                   │
 └───────────────┴──────────────────────────────────────────┴───────────────────┘
-                  HUD inferiore: baia · modalità · scorciatoie · FPS/qualità
+                    Striscia in basso: baia e stato · 1–6 · fps · Qualità · Opzioni
 ```
 
-### TopBar
-- **Selettore baie**: cinque tab `BAY 01`–`BAY 05`. Il cambio baia interrompe un eventuale collaudo in corso.
-- **Stato baia**: `COSTRUZIONE` (verde) o `COLLAUDO FISICO` (rosso).
-- **VISTA PANORAMICA / VISTA BAIA**: alterna la regia (tasto `O`).
-- **Orologio locale** e pulsante guida `?` (tasto `H`).
+### Barra in alto
+- **Schede delle baie**: `01`–`05` e `T`, con il nominativo del mecha. Un punto rosso segna la baia in collaudo. Cambiare baia interrompe il collaudo in corso.
+- **Panoramica / baia** (tasto `O`).
+- **Scheda** del mecha selezionato (tasto `D`).
+- **Guida** (tasto `H`).
 
-### Arsenale (sinistra, alto)
-- Cinque categorie: **ARMI**, **GAMBE**, **TELAI**, **BRACCIA**, **REATTORI**; ogni tab mostra il conteggio.
+### Arsenale (sinistra)
+- Sei categorie: **Armi**, **Gambe**, **Telaio**, **Braccia**, **Reattore**, **Elettronica**.
+- Mostra solo i moduli della **classe della baia**: standard nelle baie 01–05, Titan nella baia T.
 - **Ricerca** per nome, costruttore, descrizione o id.
-- Ogni scheda mostra peso, potenza, corazza e un valore caratteristico (danno, limite di carico, hardpoint, assorbimento rinculo, MW).
-- Le armi mostrano i quattro pulsanti di hardpoint (`SP.SX`, `SP.DX`, `MA.SX`, `MA.DX`) con stato disponibile/occupato/non disponibile.
-- **Clic** su una scheda installa il modulo nel primo slot libero (o nello slot primario della categoria).
-- **Drag & drop** su una scheda dell'Arsenale o su una riga di *Hardpoint* installa nel punto scelto.
-- I moduli già installati sono marcati `IN USO`.
-- Durante il test l'arsenale è disabilitato e mostra l'avviso dei blocchi di sicurezza.
+- Ogni modulo mostra peso, potenza e corazza. Quelli già montati sono marcati `In uso`.
+- **Clic** su un modulo: lo installa (le armi nel primo attacco libero).
+- **Trascinamento** di un'arma su una riga della scheda *Montaggio*: la installa in quell'attacco.
+- Durante il collaudo l'arsenale è nascosto: il mecha non si può modificare.
 
-### Log (sinistra, basso)
-Telemetria operativa: equipaggiamenti, cambi baia, avvio/stop test, fuoco, stress, bersaglio neutralizzato, salvataggi. Tiene le ultime 48 voci; le più recenti stanno in alto. Il badge `LIVE` indica un collaudo attivo.
+### Registro (sinistra, in basso)
+Cronologia delle operazioni: installazioni, cambi di baia, avvio e fine dei collaudi, fuoco, stress test, bersaglio abbattuto, salvataggi. Tiene le ultime 48 voci, le più recenti in alto.
 
-### Dock destro (schede)
+### Dock di destra
 
 **Build**
-- Callsign modificabile (max 20 caratteri, convertito in maiuscolo).
-- Costo totale della build in crediti.
-- Selettore livrea con sei schemi.
-- Barre: carico strutturale, bilancio energetico, stabilità, baricentro.
-- Celle: massa, corazza, rinculo, altezza, centro di massa (X/Z), numero moduli.
-- Diagnostica con avvisi `INFO` / `ATTENZIONE` / `CRITICO` (massimo 4 in evidenza).
+- Nominativo modificabile.
+- Livrea: grigio canna di fucile, bianco artico, rosso ossido, verde oliva, nero opaco, sabbia.
+- Barre: carico sulle gambe, energia assorbita.
+- Valori: stabilità, equilibrio, corazza, rinculo (kN·s), altezza, numero di moduli, baricentro (X, Z).
+- **Avvisi**: quello che la build ha fuori dai limiti, con un punto colorato per la gravità.
 - Azioni: **Salva**, **Carica**, **Reset**.
 
-**Hardpoint**
-- Moduli primari: telaio, gambe, braccia, reattore. Clic sulla riga → apre la categoria corrispondente nell'Arsenale.
-- Le braccia si possono smontare con `×`; senza braccia gli hardpoint delle mani non sono disponibili.
-- Quattro righe hardpoint: drag & drop per installare, clic su un'arma per smontarla, clic su uno slot libero per aprire le armi.
-- Sintesi del telaio installato (costruttore, peso, corazza).
+**Montaggio**
+- Moduli primari: telaio, gambe, braccia, reattore. Clic su una riga apre la categoria nell'arsenale.
+- Le braccia si possono smontare; senza braccia i due attacchi sugli avambracci non esistono.
+- Quattro attacchi per le armi: pilone dorsale sinistro e destro, braccio sinistro e destro. Trascina un'arma su un attacco per installarla, clic su un'arma montata per smontarla: torna in magazzino. Sul mecha l'attacco vuoto resta visibile, con i tappi gialli sugli innesti.
 
 **Collaudo**
-- In standby: stabilità, carico, numero armi e avviso se la build è instabile. Il pulsante diventa `Avvia collaudo a rischio` quando `isPhysicallyUnstable` è vero.
-- Durante il test: stato motori, integrità bersaglio (0–1000), pulsanti **Fuoco**, **Stress**, **Target**, **Termina collaudo**.
+- Prima di partire: stabilità, carico, numero di armi e un avviso se la build è instabile.
+- In missione i pannelli lasciano il posto alla plancia; `T` fa rientrare il mech. La scena passa dall'hangar al **campo di prova** in città, con una breve dissolvenza; terminando si torna in hangar.
 
-### HUD inferiore
-Mostra baia e settore, modalità corrente, promemoria `1-5`, `T`, `H`, FPS reali e pulsante **QUALITÀ**.
+### Striscia in basso
+Nome della baia e stato (in montaggio o in collaudo), promemoria dei tasti `1`–`6`, **fps** reali e i pulsanti **Qualità** e **Opzioni**. Il numero degli fps prende colore solo quando scende sotto 50.
 
-![Scheda Build con diagnostica, arsenale e log](assets/build.jpg)
+![Scheda Build con arsenale e registro](assets/build.jpg)
 
-*Vista baia con la scheda Build aperta: a sinistra l'Arsenale e il log, a destra la diagnostica, in basso FPS e qualità.*
+*Vista baia con la scheda Build: a sinistra l'arsenale con le anteprime 3D dei pezzi e il registro, a destra valori e avvisi.*
 
 ## 3. Flusso di lavoro consigliato
 
-1. **Scegli la baia** (`1`–`5`).
-2. **Parti dal telaio**: apri *Hardpoint* e sostituisci telaio/gambe/braccia/reattore se vuoi cambiare il profilo della build.
-3. **Installa le armi**: dall'Arsenale con clic, oppure trascinale su uno slot specifico.
-4. **Controlla la diagnostica**: carico sotto il 100%, bilancio energetico non negativo, baricentro e stabilità non critici.
+1. **Apri la baia** (`1`–`6`).
+2. **Parti dalla struttura**: nella scheda *Montaggio* cambia telaio, gambe, braccia o reattore se vuoi un altro profilo.
+3. **Installa le armi**: clic nell'arsenale, oppure trascinale su un attacco preciso.
+4. **Leggi gli avvisi** nella scheda *Build*: carico sotto il 100%, energia non in deficit, equilibrio e stabilità non critici.
 5. **Salva** la build se vuoi poterla richiamare.
-6. **Avvia il collaudo** (`T`): la baia si chiude, la camera passa alla regia di test.
-7. **Prova il fuoco** (`F`): ogni arma spara verso il bersaglio; il rinculo viene applicato al telaio e agli arti.
-8. **Stressa il telaio** (`S`): tre impatti violenti in punti casuali del tronco.
-9. **Sostituisci il bersaglio** (`R`) quando è a 0 HP.
-10. **Termina** (`T`) e torna a modificare.
+6. **Prepara la missione** nella scheda *Collaudo*: **Poligono** (17 bersagli piccoli, fissi e su rotaia), **Scontro** (mech ostili da eliminare), **Resistenza** (tre ondate) o **Incursione** (tre edifici con la bandiera arancio da demolire); poi la **mappa**, la **difficoltà** e il **carico di munizioni** dal 25 al 100%. Il pannello mostra colpi e peso per arma e la massa in missione.
+7. **Parti** (`T`): un elicottero a due rotori porta il mech appeso a quattro bretelle e lo sgancia sulla piazzola. L'arrivo si vede da fuori, la discesa dal posto di guida: guarda in alto per vedere la macchina. Dopo nove secondi hai i comandi.
+8. **Guida e mira** (vedi sotto), poi **rientra** con `T` o aspetta la fine della missione: dopo cinque secondi si torna in hangar.
 
-![Collaudo fisico con bersaglio neutralizzato](assets/test.jpg)
+### Mirare e colpire
 
-*Regia di collaudo della baia 1: barriera olografica, mecha in assetto, bersaglio sul fondo e integrità a 0/1000 dopo una volata.*
+Il colpo va dove sta il mirino, se fra la volata e il bersaglio la linea è libera: i servocomandi alzano la canna per la caduta del colpo e il calcolatore di tiro corregge l'ultimo grado. Serve che l'arma abbia finito di ruotare: dopo un colpo d'occhio rapido aspetta un istante. Il numero accanto al mirino è la distanza del punto mirato; se è molto più corta di quella del bersaglio, c'è un ostacolo in mezzo e il colpo prenderà quello. I missili seguono il punto mirato al lancio, accelerano e lasciano una scia di fumo: vanno bene sui bersagli lontani.
 
-## 4. Come leggere la diagnostica
+### Risorse a bordo, calore e sgancio
 
-| Indicatore | Cosa significa | Soglie |
+Prima di partire si scelgono munizioni, **carburante** (25–100% del serbatoio) e **kit di ricambi** (due lamiere e ventiquattro bulloni ciascuno). Tutto pesa sul mech. In missione la barra in alto mostra munizioni per tipo, batteria, carburante, lamiere e bulloni.
+
+- Il **reattore** brucia carburante, poco da fermi e di più in marcia, e intanto ricarica la **batteria**. Armi a energia e radar consumano batteria. A serbatoio vuoto le gambe vanno a batteria; a batteria scarica il mech si ferma.
+- Ai **depositi** si caricano munizioni, il pieno e un kit di ricambi.
+- Le armi **scaldano**: la seconda barra di ogni arma è il calore. Da *calda* a *surriscaldata*: oltre, ogni colpo danneggia l'arma, e a salute zero è **fusa** e non spara più. Smettere di sparare la raffredda in una decina di secondi.
+- `X` **sgancia** l'arma selezionata: si stacca e cade, con il suo peso e le sue munizioni. Al rientro va sostituita.
+
+### Visiera e schema dei danni
+
+In **cabina** gli strumenti sono tre schermi sulla plancia: basta abbassare lo sguardo.
+
+- **Sinistra**: integrità, schema del mech visto da dietro con il colore di ogni parte (azzurro, ambra, rosso; bianco appena colpita), carburante, batteria e ricambi.
+- **Centro**: mappa con il radar, rotta, velocità, distanza del punto mirato e vento.
+- **Destra**: armi con colpi, stato e calore; quella selezionata è in evidenza.
+- Sopra gli schermi sei **spie**: nucleo, serbatoio, gambe, calore, batteria, carburante. Ambra è un avviso, rossa lampeggiante è critica e suona la cicala.
+
+Sulla **visiera del casco** restano bussola, mirino, velocità, integrità, arma scelta e messaggi. Il vetro si crepa sotto il 75, il 50 e il 30% di integrità. Nella vista esterna (`V`) tutti gli strumenti tornano sul vetro, come pannelli.
+
+
+### Distruggere la città
+
+Tutto ciò che ha un collider si può rompere. I colpi consumano palazzi, auto, container e la torre; le esplosioni anche nel loro raggio; camminandoci contro il mech li sfonda. Un palazzo perde i piani alti due volte e poi crolla in un cumulo di macerie, alzando polvere e detriti; dopo, ci si passa sopra. Relitti e alcuni palazzi bruciano.
+
+### Elettronica di bordo
+
+Il sesto modulo (categoria **Elettronica** nell'arsenale, riga *Elettronica* nel montaggio) è il gruppo sensori sul ponte dello scafo. Conta solo in missione:
+
+| Sottosistema | Effetto |
+| --- | --- |
+| Radar | Gli ostili compaiono su bussola e minimappa entro la sua portata, anche dietro i palazzi. Il cerchio tratteggiato della minimappa la mostra |
+| Telemetro laser | La distanza sul reticolo ha il suo errore: ±8% per il SENTRY S1, ±1% per il TALON FC-3 |
+| Stabilizzazione | Quanto della dispersione in marcia viene annullata. Fermi non serve |
+| Guerra elettronica | Allarga l'errore di mira degli ostili |
+| Collegamento dati e cablaggio | Una antenna per canale sullo scafo; il cablaggio entra nella distinta e nelle ore di costruzione |
+
+Consuma decine di kW, non MW: sul bilancio energetico pesa poco, sulla distinta (schede elettroniche) molto. La scheda del mech (`D`) ha una sezione *Elettronica di bordo* con il modulo, i suoi valori e quante schede elettroniche stanno in ogni altro modulo.
+
+### In missione
+
+| Comando | Azione |
+| --- | --- |
+| Clic sulla scena | Prende il mouse (`Esc` lo rilascia) |
+| Mouse | Sguardo e mira: le armi ruotano verso il punto mirato, entro i limiti delle torrette e delle braccia, e scafo e gambe si girano verso dove guardi |
+| `W` / `S` | Avanti e indietro (indietro più piano) |
+| `A` / `D` | Virata |
+| Clic sinistro | Fuoco con l'arma selezionata |
+| `1`–`4`, `0` | Seleziona un'arma, `0` tutte |
+| `F` (tenuto) | Fuoco con tutte le armi |
+| `V` | Cabina o vista esterna |
+| `X` | Sgancia l'arma selezionata (prima scegline una con `1`–`4`) |
+| `R` (tenuto, da fermi) | Ripara la zona più colpita: una lamiera e otto bulloni, quattro secondi |
+
+Nella vista esterna la **plancia** ha in alto la bussola con rotta, depositi e ostili avvistati. A destra stanno minimappa e vento: la freccia dice dove spinge i colpi rispetto allo sguardo. Al centro c'è il reticolo, con le tacche di caduta e la distanza del punto mirato. In basso a sinistra integrità per zona, velocità, massa e munizioni, in basso a destra le armi.
+
+- **Mischia**: le lame colpiscono ciò che hanno davanti entro pochi metri.
+- **Nessun aggancio automatico**: si colpisce solo dove si mira. A distanza bisogna alzare il tiro per la caduta e correggere per il vento, i missili più dei proiettili; le armi a energia non risentono del vento.
+- **Munizioni**: finite, l'arma tace. Ci si ricarica fermandosi qualche secondo su un **deposito** (riquadri gialli in minimappa), due volte per deposito. Le munizioni pesano: un carico pieno rende il mech più lento e meno stabile.
+- **Danni**: un colpo allo **scafo** consuma la struttura, ai portelli posteriori il nucleo (le armi a energia sparano più piano), dietro in basso il **serbatoio** (perde integrità da solo), alle **gambe** rallenta, alle **braccia** rovina le armi a mano. Le armi danneggiate si inceppano più spesso; a zero sono distrutte.
+- **Espulsione**: al 15% d'integrità, o con il telaio a terra per più di quattro secondi, il pilota viene espulso e la missione è persa.
+![Missione di scontro in cabina](assets/test.jpg)
+
+*Scontro dalla cabina del GOLIATH: visiera del casco, schermi della plancia, mani sulle cloche.*
+
+- **Marcia**: il mech accelera e vira con gradualità e frena più deciso, in due o tre secondi. In velocità vira più largo, perché un mech alto su due piedi si rovescerebbe. Una build con deficit di potenza sulle gambe o fuori equilibrio può cadere anche solo camminando.
+
+## 4. Come leggere i valori
+
+| Valore | Cosa significa | Soglie |
 | --- | --- | --- |
-| **Carico strutturale** | Massa totale / portata massima delle gambe | > 90% attenzione, > 100% critico |
-| **Bilancio energetico** | Produzione reattore − consumo di tutti i moduli | negativo = deficit, brownout |
-| **Stabilità** | Rating gambe + baricentro + penalità | < 58 = instabile |
-| **Baricentro** | Quanto il centro di massa è centrato sull'impronta di appoggio | < 58 = critico, < 72 = attenzione |
-| **Rinculo** | Somma dei rating di rinculo delle armi | > 70 N·s = raffiche rischiose |
+| **Carico sulle gambe** | Massa totale sulla portata massima delle gambe | oltre 90% attenzione, oltre 100% critico |
+| **Energia assorbita** | Consumo di tutti i moduli sulla produzione del reattore | oltre 100% = deficit |
+| **Stabilità** | Qualità delle gambe, angolo di ribaltamento, penalità | sotto 58 = instabile |
+| **Equilibrio** | Quanto il baricentro è centrato sull'impronta di appoggio | sotto 58 critico, sotto 72 attenzione |
+| **Rinculo** | Quantità di moto di un ciclo di fuoco completo, in kN·s | avviso oltre il 60% dell'impulso che ribalta il telaio |
 
-Una build **instabile** non viene bloccata: il pulsante diventa rosso e il test parte comunque. All'avvio riceve un impulso di collasso e perde il controllo di assetto, quindi può ribaltarsi davvero. È il comportamento voluto.
+Una build **instabile** non viene bloccata: il collaudo parte comunque. Nessuna caduta è forzata: se le sospensioni sono a fine corsa, il baricentro è al limite o il rinculo è eccessivo, il mecha cede o si ribalta perché la simulazione lo porta lì.
 
-## 5. Camera
+## 5. Il Titan
 
-- **Vista baia**: inquadratura 3/4 dietro il mecha, ruotata con lo yaw della baia.
-- **Vista panoramica**: dall'alto del corridoio centrale, mostra tutte e cinque le baie.
-- **Vista collaudo**: entra automaticamente quando parte un test; mecha in primo piano, bersaglio sul fondo. Per le baie di destra l'offset è specchiato per restare dentro l'hangar.
-- **Controlli manuali**: trascina con il tasto sinistro per orbitare, rotella per zoom, tasto destro per traslare. I limiti sono 4–34 m di distanza e 0.18–π/2.02 di angolo polare.
+La baia `T` ospita una classe diversa: un camminatore 1,6 volte più grande degli altri, con un catalogo suo (2 telai, 2 gambe, 2 braccia, 6 armi, 2 reattori). I moduli standard non si montano sul Titan e viceversa.
 
-## 6. Qualità grafica
+![La baia Titan](assets/titan.jpg)
 
-Il pulsante `QUALITÀ` (o `Q`) cicla:
+In missione va il 25% più veloce degli altri mech e vira il 30% più piano.
 
-```text
-AUTO → ALTA → BASSA → AUTO
-```
+## 6. Camera
 
-- **AUTO**: usa il livello rilevato dalla GPU. Parte da BASSA e si affina sul renderer reale del canvas.
-- **ALTA**: DPR 1–1.8, SSAO, shadow map 2048, bloom con mipmap, ombre di contatto continue, luci dinamiche su tutte le baie.
-- **BASSA**: DPR 0.6–0.85, niente SSAO, shadow map 1024, bloom senza mipmap, ombre di contatto cotte una volta, luci dinamiche solo sulla baia attiva.
+- **Panoramica**: dal corridoio, tutte e sei le baie.
+- **Vista baia**: di tre quarti e ravvicinata, dal lato libero dai pannelli. Per il Titan è più distante.
+- **Regia di collaudo**: entra da sola quando parte un test.
+- **Stazione** (`E`): fuori dal capannone, dall'alto, sopra la base. Si orbita fino a 520 m. `E` di nuovo torna alla panoramica.
+- **Comandi manuali**: trascina con il tasto sinistro per orbitare, rotella per lo zoom, tasto destro per traslare. Distanza da 4 a 64 m.
 
-La scelta è ricordata in `localStorage` (`aegis.mechbay.quality.v1`). In AUTO la risoluzione può scendere fino a DPR 0.6 se gli FPS restano sotto 20, e risalire fino a 0.9 sopra 34 FPS. La UI è DOM e resta nitida anche quando il 3D è renderizzato a risoluzione ridotta.
+## 7. Qualità grafica
 
-## 7. Salvataggi
+Il pulsante `Qualità` (o il tasto `Q`) cicla **auto → alta → bassa**.
 
-- **Salva** scrive il loadout corrente in `localStorage` sotto `aegis.mechbay.builds.v1`, per baia.
-- **Carica** ripristina il loadout salvato per la baia attiva; valida telaio, gambe e reattore prima di applicarlo.
-- **Reset** riporta la baia alla configurazione di fabbrica.
-- Lo stato delle baie e la baia attiva sono persistiti automaticamente in `aegis-hangar-state-v1`.
-- Al reload il test è sempre spento, il bersaglio torna a 1000 HP e i motori sono off.
+- **auto**: sceglie in base alla scheda video. Il suggerimento sul pulsante dice quale livello è in uso e su quale scheda.
+- **alta**: risoluzione fino a quella nativa dello schermo.
+- **bassa**: risoluzione 1×.
 
-## 8. Comportamenti da conoscere
+Luci, ombre morbide e riflessi sono gli stessi nei due livelli.
 
-- **Un solo collaudo alla volta.** Avviare un test in un'altra baia termina il precedente.
-- **Cambio baia durante il test** → il test viene interrotto e nel log compare `Collaudo interrotto: cambio postazione`.
-- **Modifiche bloccate in test**: niente equipaggiamento, smontaggio o caricamento build.
-- **Fuoco senza armi** → toast di avviso.
-- **Fuoco in costruzione** → toast `Armamenti abilitati solo in modalità test`.
-- **Bersaglio a 0 HP** → cedimento visivo, barra rossa, log `BERSAGLIO NEUTRALIZZATO`; si ripristina con `R`.
-- **Stress test** → tre impulsi, scintille, camera shake; può ribaltare una build al limite.
-- **Motori** (`M`) → attiva il gait procedurale: micro-oscillazioni di assetto, non locomozione.
-- **Finestra coperta** → la simulazione continua (throttling disattivato), ma il rendering può rallentare molto.
+In tutti i casi la risoluzione della scena 3D si adatta da sola per tenere i 60 fps: se la scheda non regge scende a passi di 0,1 (fino a 0,65) e risale quando può. L'interfaccia resta sempre nitida. La scelta è ricordata tra una sessione e l'altra.
 
-## 9. Problemi rapidi
+Dettagli in [rendering-e-prestazioni.md](rendering-e-prestazioni.md).
+
+## 8. Suoni
+
+Tutto ciò che succede nell'hangar ha il suo suono, sintetizzato al momento: gli spari di ogni tipo d'arma, i colpi sul bersaglio d'acciaio, sulla corazza e sul cemento, i passi con il ronzio dei servomotori, il generatore del mecha al minimo durante il collaudo e a regime con i motori accesi, l'avvitatore pneumatico quando monti un modulo, il bersaglio e il mecha che crollano. Sotto c'è il rumore di fondo dell'officina.
+
+Il suono arriva dalla direzione in cui sta la sua sorgente rispetto alla camera, e si allontana con lei. Il tasto `A` lo accende e lo spegne, il volume è in **Opzioni** (`P`); la scelta è ricordata.
+
+## 9. Scheda del mecha
+
+`D` o **Scheda** apre la pagina del mecha selezionato; `D` o `Esc` la chiude. Durante un collaudo non si apre.
+
+- **Profilo**: codice di serie, designazione, dottrina d'impiego, punti di forza e limiti. I sei mecha di fabbrica hanno un profilo scritto; una build modificata ne ha uno ricavato dai moduli e dagli avvisi.
+- **Qualità di combattimento**, da 0 a 100: potenza di fuoco (danni al secondo di tutte le armi), gittata, protezione, tenuta, controllo del rinculo, mobilità, autonomia. Sotto ogni barra c'è la cifra da cui viene.
+- **Caratteristiche tecniche**, **armamento** per attacco (quelli vuoti in rosso) e un **prospetto** quotato con altezza, quota dell'anca e larghezza d'appoggio.
+- **Distinta di costruzione**: materiali totali e per modulo, ore di lavoro, fasi d'officina e giorni con una squadra di otto tecnici su due turni.
+
+## 10. Azienda: tempo, materiali, produzione, prestiti
+
+La seconda barra in alto mostra la **data simulata** (un giorno ogni due minuti; *Pausa*, *1×*, *10×*, e *Avanti* per saltare al prossimo evento), i crediti, i cinque materiali, la reputazione e il livello d'accesso. A destra apre i pannelli **Mercato**, **Officina**, **Prestiti** e **Licenze**; `Esc` li chiude.
+
+- **Montare un modulo**: dall'arsenale. Se è in magazzino si monta subito. Altrimenti va **prodotto**: la scheda dice tempo e costo della manodopera; servono i materiali della sua distinta e il livello d'accesso. Quando è pronto si monta da solo sul mecha per cui l'hai ordinato. Un modulo smontato torna in magazzino.
+- **Ripristina** e **Carica** funzionano solo se i pezzi che mancano al mecha sono in magazzino.
+- **Mercato**: ordini di materiali con i giorni di consegna del fornitore.
+- **Prestiti**: tre aziende prestano lotti di materiali, da restituire in crediti con un sovrapprezzo entro una scadenza. Un insoluto costa 20 punti di reputazione e chiude il credito per 30 giorni.
+- **Licenze e collaudi**: all'inizio si producono solo moduli di tier I e II. Ogni missione costa 12.000 cr; è **certificata** se si chiude con successo, senza espulsione e senza avvisi critici nella build, e paga crediti, materiali e reputazione. Un'espulsione resta nel registro come collaudo bocciato. Due mecha di livello 2 certificati in baie diverse danno l'accesso di livello 3, tre di livello 3 il livello 4; i moduli Titan chiedono anche reputazione 60.
+
+### Recupero, officina e rottamazione
+
+1. Dopo un'**espulsione** parte la squadra di recupero: il mech arriva in officina dopo 8 ore simulate. Un mech che torna con dei danni senza espulsione rientra in elicottero in 2 ore. Nel frattempo la piattaforma è vuota.
+2. In **Officina → Mech danneggiati** c'è la perizia: per ogni pezzo la salute e l'intervento. Sopra il 15% si **ripara**, con materiali e ore proporzionali al danno. Sotto si **ricicla e si sostituisce**, con il ricambio dal magazzino se c'è, altrimenti prodotto da zero.
+3. **Ripara** consuma materiali e manodopera; i rottami riciclati entrano subito nel conto. Finito il lavoro il mech torna operativo.
+4. **Rottama e ricicla** recupera una parte dei materiali di tutto il mech, di più per i pezzi sani. La baia resta **vuota**: si può **ricostruire** lo stesso mech con tutta la sua distinta, oppure comprarne uno.
+
+![Perizia in officina](assets/officina.jpg)
+
+*La perizia di un mech espulso: pezzi da riparare e pezzi da riciclare e sostituire, con i due preventivi.*
+
+Finché il mech è in recupero, in perizia o in riparazione non parte in missione e non cambia pezzi; il pannello *Collaudo* dice perché e porta all'officina.
+
+### Catalogo mech
+
+**Catalogo mech** elenca cinque modelli completi di tre aziende (Meridian Dynamics, Ferrum Atlas, Korvax Heavy Industries), con livello, giorni di consegna e prezzo. Si paga all'ordine; il mech arriva montato nella **baia selezionata** in alto, e quello che c'era torna smontato in magazzino, o si rottama se è danneggiato. Se nella baia è in corso un lavoro la consegna aspetta. Non servono materiali né livelli d'accesso, ma costa più che costruirlo. Il Titan si vende solo a chi ha la licenza Titan e va nella baia Titan.
+
+### Verniciatura
+
+Cambiare livrea nella scheda *Build* è un lavoro d'officina: il costo e le ore dipendono dalla massa del mech (circa 6 ore più un'ora per tonnellata). Durante la verniciatura il mech non parte e non cambia pezzi. Le armi tengono la finitura di fabbrica.
+
+## 11. Opzioni e salvataggi
+
+**Opzioni** (tasto `P` o pulsante nella striscia in basso) ha due schede. In missione mette in pausa e mostra solo la seconda.
+
+- **Partite**: salva la partita in corso con un nome, la ricarica, la esporta in un file o ne importa uno. Sono file nella cartella dati dell'app (`partite`). A ogni avvio, e prima di caricare, importare o ricominciare, l'app tiene una copia automatica; restano le ultime cinque.
+- **Audio e comandi**: volume, sensibilità dello sguardo, tasti di missione. Un tasto già usato da un'altra azione si scambia con il suo.
+- **Gamepad**: levetta sinistra marcia e virata, destra sguardo, grilletto destro fuoco, sinistro tutte le armi, dorsali cambio arma, A ripara, B sgancia, Y vista, Start opzioni.
+
+Pulsanti della scheda *Build*:
+
+- **Salva** scrive il loadout della baia su questo computer (`localStorage`, chiave `aegis.mechbay.builds.v1`).
+- **Carica** ripristina l'ultimo loadout salvato per la baia attiva, dopo aver verificato che telaio, gambe e reattore esistano.
+- **Ripristina** riporta la baia alla configurazione di fabbrica. Né *Ripristina* né *Carica* cambiano la livrea: è un lavoro d'officina.
+- Lo stato delle baie e la baia attiva si salvano da soli (`aegis-hangar-state-v1`), come lo stato dell'azienda (`aegis.mechbay.company.v1`).
+- Alla riapertura l'app è in hangar: una missione in corso non si riprende. Mech danneggiati, lavori d'officina e acquisti in arrivo restano salvati con l'azienda.
+
+## 12. Comportamenti da conoscere
+
+- **Una sola missione alla volta**, con il mech della baia aperta.
+- **In missione la tastiera è del pilota**: i numeri scelgono le armi, non le baie. Restano attivi solo `T`, `H`, `Q` e `P`.
+- **Modifiche bloccate in missione**: niente installazioni, smontaggi o caricamenti.
+- **Gli ostili non barano**: sparano solo se ti vedono e con la linea di tiro libera, e perdono le tue tracce dopo qualche secondo dietro un palazzo. Non correggono il vento.
+- **Finestra coperta**: la simulazione continua.
+
+## 13. Problemi rapidi
 
 | Sintomo | Soluzione |
 | --- | --- |
-| FPS bassi | `Q` → BASSA; chiudi altre app GPU; riduci la finestra |
-| Il mecha si ribalta subito | È una build instabile: controlla carico, baricentro e stabilità |
-| Il bersaglio non viene colpito | Verifica che il test sia attivo e che ci siano armi installate |
-| La UI non risponde ai tasti | Il focus è su un campo di testo: clicca fuori o premi `Esc` |
-| Non carica la build | Salva prima una build per quella baia |
+| fps bassi | `Q` fino a *bassa*; chiudi altri programmi che usano la scheda video |
+| Immagine 3D sgranata | la risoluzione adattiva è scesa: vedi sopra |
+| Il mecha si ribalta subito | È una build instabile: controlla carico, equilibrio e stabilità |
+| I colpi non arrivano | Mira più in alto per la caduta e controvento; guarda le tacche del reticolo |
+| `T` non parte | Il mech è in officina o la baia è vuota: il pannello *Collaudo* dice perché |
+| Il mouse non muove lo sguardo | Fai clic sulla scena per prenderlo |
+| I tasti non rispondono | Il cursore è in un campo di testo: clic fuori o `Esc` |
+| Non carica la build | Serve prima un salvataggio per quella baia |
+| Non trovo un modulo | L'arsenale mostra solo la classe della baia aperta |
 
 Altri casi in [troubleshooting.md](troubleshooting.md).
 
-![Guida operativa a schermo intero](assets/help.jpg)
+![Guida a schermo intero](assets/help.jpg)
 
-*La guida `H`: quattro passi operativi, scorciatoie e controlli camera.*
+*La guida `H`: i passi operativi, le scorciatoie, i comandi del pilota e quelli della camera.*

@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { QUALITY_LABEL, nextQualityPreference, useQualityStore } from '@/store/useQualityStore'
+import { nextQualityPreference, useQualityStore, type QualityPreference } from '@/store/useQualityStore'
+import { useSettingsStore } from '@/store/useSettingsStore'
 import { KeyHint } from './primitives'
 
+const QUALITY_NAME: Record<QualityPreference, string> = { auto: 'auto', high: 'alta', low: 'bassa' }
+
 /**
- * Telemetria del renderer: FPS reali misurati con requestAnimationFrame più il
- * selettore di qualità grafica. Il pulsante cicla AUTO → ALTA → BASSA e la
- * scelta viene ricordata fra le sessioni.
+ * Fotogrammi al secondo reali (misurati con requestAnimationFrame) e selettore
+ * della qualità grafica: il pulsante cicla auto → alta → bassa e la scelta
+ * viene ricordata fra le sessioni.
  */
 export function PerfMeter() {
   const preference = useQualityStore((state) => state.preference)
   const tier = useQualityStore((state) => state.tier)
   const renderer = useQualityStore((state) => state.renderer)
   const setPreference = useQualityStore((state) => state.setPreference)
+  const setOptionsOpen = useSettingsStore((state) => state.setOpen)
   const [fps, setFps] = useState<number | null>(null)
   const frames = useRef(0)
   const windowStart = useRef(0)
@@ -37,23 +41,32 @@ export function PerfMeter() {
     return () => cancelAnimationFrame(handle)
   }, [])
 
-  const tone = fps === null ? 'text-slate-500/70' : fps >= 45 ? 'text-holo' : fps >= 24 ? 'text-amber-300' : 'text-danger'
+  // La cifra resta neutra a regime e prende colore solo quando il frame rate cala.
+  const tone = fps === null || fps >= 50 ? 'text-fg' : fps >= 30 ? 'text-warn' : 'text-crit'
 
   return (
-    <span className="pointer-events-auto flex items-center gap-2">
-      <span className="flex items-center gap-1 font-tech text-[8px] uppercase tracking-[0.12em] text-slate-500/65">
-        <span className={`tabular-nums ${tone}`}>{fps === null ? '—' : fps}</span>
-        FPS
+    <span className="pointer-events-auto flex items-center gap-3">
+      <span className="num flex items-baseline gap-1 text-label text-fg-3" title="Fotogrammi al secondo">
+        <span className={`inline-block min-w-[2ch] text-right ${tone}`}>{fps === null ? '–' : fps}</span>
+        fps
       </span>
       <button
         type="button"
-        className="flex items-center gap-1 border border-holo/20 bg-black/40 px-2 py-0.5 font-tech text-[8px] uppercase tracking-[0.12em] text-slate-300 transition-colors hover:border-holo/50 hover:text-holo"
+        className="btn btn-quiet h-7 px-2 text-label font-normal"
         onClick={() => setPreference(nextQualityPreference(preference))}
-        title={`Qualità ${QUALITY_LABEL[preference].toLowerCase()} — livello attivo: ${tier === 'high' ? 'alta' : 'bassa'}\nRenderer: ${renderer}\nClicca (o premi Q) per cambiare`}
+        title={`Qualità ${QUALITY_NAME[preference]}, livello in uso: ${tier === 'high' ? 'alta' : 'bassa'}\nScheda video: ${renderer}\nClic o tasto Q per cambiare`}
       >
-        <span className={`h-1.5 w-1.5 rounded-full ${tier === 'high' ? 'bg-holo' : 'bg-amber-400'}`} />
-        QUALITÀ {QUALITY_LABEL[preference]}
+        Qualità {QUALITY_NAME[preference]}
         <KeyHint>Q</KeyHint>
+      </button>
+      <button
+        type="button"
+        className="btn btn-quiet h-7 px-2 text-label font-normal"
+        onClick={() => setOptionsOpen(true)}
+        title="Partite salvate, volume, sensibilità, tasti e gamepad"
+      >
+        Opzioni
+        <KeyHint>P</KeyHint>
       </button>
     </span>
   )

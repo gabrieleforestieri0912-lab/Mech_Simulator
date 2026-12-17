@@ -1,0 +1,420 @@
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useFrame, type GroupProps } from '@react-three/fiber'
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+/* ============================================================================
+ * Batch statico
+ * Un mecha è fatto di centinaia di piccole mesh: disegnarle una per una costa
+ * una draw call ciascuna, due con le ombre. Le mesh che non si muovono l'una
+ * rispetto all'altra vengono fuse in una geometria per materiale; le originali
+ * restano montate ma nascoste, così React continua a gestirle normalmente.
+ * Le originali non vengono mai disegnate, nemmeno prima della fusione: ognuna
+ * sarebbe una geometria caricata sulla scheda video per essere buttata due
+ * fotogrammi dopo.
+ *
+ * - `StaticBatch` fonde tutto quello che contiene: è il mecha fermo in baia.
+ * - `Segment` è un pezzo rigido (uno scafo, una coscia, un'arma). Dentro uno
+ *   `StaticBatch` è un gruppo qualunque; sotto `SegmentBatching`, cioè nel
+ *   mecha in collaudo, ogni segmento diventa un batch a sé e resta mobile.
+ * ========================================================================== */
+
+/** Fotogrammi lasciati ai figli per mettersi in posa prima della fusione. */
+const SETTLE_FRAMES = 2
+/** Tempo di fusione concesso a un fotogramma: oltre, i batch che restano aspettano il successivo. */
+const BAKE_BUDGET_MS = 4
+const KEPT_ATTRIBUTES = ['position', 'normal', 'uv', 'color']
+const BATCH_ROOT = 'batchRoot'
+const BATCH_OUTPUT = 'batchOutput'
+
+const OUTPUT_DATA = { [BATCH_OUTPUT]: true }
+
+interface Batch {
+  geometry: THREE.BufferGeometry
+  material: THREE.Material
+  castShadow: boolean
+}
+
+interface Baked {
+  signature: string
+  batches: Batch[]
+  /** Mesh originali sostituite dai batch. */
+  absorbed: THREE.Mesh[]
+}
+
+/** Copia della geometria nel sistema di `root`, ridotta agli attributi comuni a tutte. */
+function normalised(mesh: THREE.Mesh, rootInverse: THREE.Matrix4): THREE.BufferGeometry {
+  const source = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()
+  for (const name of Object.keys(source.attributes)) {
+    if (!KEPT_ATTRIBUTES.includes(name)) source.deleteAttribute(name)
+  }
+  if (!source.attributes.normal) source.computeVertexNormals()
+  if (!source.attributes.uv) {
+    source.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(source.attributes.position.count * 2), 2))
+  }
+  if (!source.attributes.color) {
+    source.setAttribute('color', new THREE.BufferAttribute(new Float32Array(source.attributes.position.count * 3).fill(1), 3))
+  }
+  source.morphAttributes = {}
+  source.applyMatrix4(mesh.matrixWorld)
+  weather(source)
+  source.applyMatrix4(rootInverse)
+  projectUvs(source)
+  return source
+}
+
+/** Fino a che altezza arrivano gli schizzi di fango, metri. */
+const MUD_HEIGHT = 1.9
+const MUD = [0.8, 0.66, 0.5]
+
+/**
+ * Sporco cotto nel colore dei vertici, in coordinate del mondo: fango che
+ * sfuma salendo dai piedi e ombra sulle facce che guardano a terra, dove la
+ * luce dell'officina non arriva. Non costa nulla a ogni fotogramma.
+ */
+function weather(geometry: THREE.BufferGeometry): void {
+  const { position, normal, color } = geometry.attributes
+  for (let i = 0; i < position.count; i += 1) {
+    const y = position.getY(i)
+    const blotch = 0.65 + 0.35 * Math.sin(position.getX(i) * 9.1 + y * 5.3) * Math.sin(position.getZ(i) * 7.7 - y * 3.1)
+    const mud = Math.min(1, Math.max(0, 1 - y / MUD_HEIGHT)) ** 1.6 * blotch
+    const shade = 1 - 0.38 * Math.max(0, -normal.getY(i))
+    color.setXYZ(
+      i,
+      color.getX(i) * shade * (1 + (MUD[0] - 1) * mud),
+      color.getY(i) * shade * (1 + (MUD[1] - 1) * mud),
+      color.getZ(i) * shade * (1 + (MUD[2] - 1) * mud)
+    )
+  }
+}
+
+const weatheredMaterials = new WeakMap<THREE.Material, THREE.Material>()
+
+/**
+ * La versione di una vernice che legge il colore dei vertici. Solo per i
+ * materiali con texture: ottiche, spie e vetri restano quelli condivisi, che
+ * qualcuno anima.
+ */
+function weathered(material: THREE.Material): THREE.Material {
+  const source = material as THREE.MeshStandardMaterial
+  if (!source.isMeshStandardMaterial || !source.roughnessMap) return material
+  let variant = weatheredMaterials.get(material)
+  if (!variant) {
+    variant = source.clone()
+    variant.vertexColors = true
+    weatheredMaterials.set(material, variant)
+  }
+  return variant
+}
+
+/** Metri di superficie per ripetizione delle texture della vernice. */
+const UV_PER_METRE = 0.6
+
+/**
+ * UV proiettate sulle tre facce di un cubo: ogni triangolo prende le due
+ * coordinate perpendicolari alla sua normale dominante. Così sporco, giunti
+ * e rivetti hanno la stessa scala su un prisma di due metri e su un perno di
+ * dieci centimetri, che con le UV native della primitiva avrebbe la texture
+ * intera schiacciata sopra.
+ */
+function projectUvs(geometry: THREE.BufferGeometry): void {
+  const position = geometry.attributes.position
+  const normal = geometry.attributes.normal
+  const uv = geometry.attributes.uv
+  if (!position || !normal || !uv) return
+  for (let i = 0; i + 2 < position.count; i += 3) {
+    // Una sola proiezione per triangolo: con normali smussate i vertici potrebbero sceglierne due diverse.
+    const nx = Math.abs(normal.getX(i) + normal.getX(i + 1) + normal.getX(i + 2))
+    const ny = Math.abs(normal.getY(i) + normal.getY(i + 1) + normal.getY(i + 2))
+    const nz = Math.abs(normal.getZ(i) + normal.getZ(i + 1) + normal.getZ(i + 2))
+    for (let k = i; k < i + 3; k += 1) {
+      const x = position.getX(k) * UV_PER_METRE
+      const y = position.getY(k) * UV_PER_METRE
+      const z = position.getZ(k) * UV_PER_METRE
+      if (nx >= ny && nx >= nz) uv.setXY(k, z, y)
+      else if (ny >= nz) uv.setXY(k, x, z)
+      else uv.setXY(k, x, y)
+    }
+  }
+  uv.needsUpdate = true
+}
+
+/** Sostituto di `updateMatrixWorld` per le originali già fuse: non devono più essere aggiornate. */
+function skipMatrixWorld(): void {}
+
+/** Mesh nascoste in attesa della fusione: per il resto contano come visibili. */
+const withheld = new WeakSet<THREE.Object3D>()
+
+/** Le mesh che il batch di `root` assorbe: quelle visibili, escluse quelle dei batch annidati. */
+function absorbable(root: THREE.Group): THREE.Mesh[] {
+  const found: THREE.Mesh[] = []
+  const visit = (object: THREE.Object3D): void => {
+    if (!object.visible && !withheld.has(object)) return
+    // Un batch annidato si fonde da solo, e il suo risultato non va rifuso.
+    if (object.userData[BATCH_OUTPUT] || (object !== root && object.userData[BATCH_ROOT])) return
+    const mesh = object as THREE.Mesh
+    if (mesh.isMesh && !(mesh as unknown as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(mesh.material)) found.push(mesh)
+    for (const child of object.children) visit(child)
+  }
+  visit(root)
+  return found
+}
+
+/** Fonde le mesh di `root` e restituisce i batch e le mesh assorbite. */
+function bake(root: THREE.Group): { batches: Batch[]; absorbed: THREE.Mesh[] } {
+  root.updateWorldMatrix(true, true)
+  const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert()
+  const groups = new Map<string, Omit<Batch, 'geometry'> & { geometries: THREE.BufferGeometry[] }>()
+  const absorbed = absorbable(root)
+
+  // Un batch per materiale: tutto ciò che è opaco proietta e riceve ombra.
+  for (const mesh of absorbed) {
+    const material = weathered(mesh.material as THREE.Material)
+    let group = groups.get(material.uuid)
+    if (!group) {
+      group = { material, castShadow: !material.transparent, geometries: [] }
+      groups.set(material.uuid, group)
+    }
+    group.geometries.push(normalised(mesh, rootInverse))
+  }
+
+  const batches: Batch[] = []
+  for (const group of groups.values()) {
+    const geometry = mergeGeometries(group.geometries, false)
+    for (const part of group.geometries) part.dispose()
+    if (geometry) {
+      batches.push({ geometry, material: group.material, castShadow: group.castShadow })
+    }
+  }
+  return { batches, absorbed }
+}
+
+/* --------------------------------------------------------------------------
+ * Le geometrie fuse si liberano un giro dopo, e solo se nessuno le ha riprese.
+ * Un effetto può essere smontato e rimontato senza che il batch cambi (lo fa
+ * la ricarica a caldo): liberare subito una geometria ancora a schermo la
+ * farebbe sparire. three.js ricarica i buffer una sola volta per fotogramma,
+ * e nel fotogramma che segue una passata di ombre considera il lavoro già
+ * fatto: il pezzo resterebbe con un VAO vuoto.
+ * ------------------------------------------------------------------------ */
+
+const pendingRelease = new Map<Baked, number>()
+
+function retain(baked: Baked): void {
+  const timer = pendingRelease.get(baked)
+  if (timer === undefined) return
+  window.clearTimeout(timer)
+  pendingRelease.delete(baked)
+}
+
+function release(baked: Baked): void {
+  const timer = window.setTimeout(() => {
+    pendingRelease.delete(baked)
+    for (const batch of baked.batches) batch.geometry.dispose()
+  }, 0)
+  pendingRelease.set(baked, timer)
+}
+
+/* --------------------------------------------------------------------------
+ * Le fusioni si distribuiscono sui fotogrammi. Un mecha in collaudo sono una
+ * ventina di batch: fusi tutti insieme fermano il rendering per un decimo di
+ * secondo. `frame` è il tempo del clock di R3F, uguale per tutti i batch dello
+ * stesso fotogramma.
+ * ------------------------------------------------------------------------ */
+
+const bakeBudget = { frame: -1, spent: 0 }
+
+function bakeWithinBudget<T>(frame: number, work: () => T): T | null {
+  if (bakeBudget.frame !== frame) {
+    bakeBudget.frame = frame
+    bakeBudget.spent = 0
+  }
+  if (bakeBudget.spent >= BAKE_BUDGET_MS) return null
+  const started = performance.now()
+  const result = work()
+  bakeBudget.spent += performance.now() - started
+  return result
+}
+
+/** Un insieme di batch che deve comparire tutto insieme (vedi `SegmentBatching`). */
+interface BatchGroup {
+  signature: string
+  /** Il batch `member` ha una fusione in corso. */
+  wait: (member: object) => void
+  /** Il batch `member` è a schermo, oppure non esiste più. */
+  settle: (member: object) => void
+}
+
+interface StaticBatchProps {
+  /** Cambia quando cambia l'aspetto dei figli: fa rifare la fusione. */
+  signature: string
+  children: ReactNode
+}
+
+/**
+ * Disegna i figli fusi in poche mesh. Tutto quello che contiene viene
+ * congelato nella posa che ha al momento della fusione. Finché la fusione non
+ * è pronta resta a schermo quella precedente, se c'è.
+ */
+export function StaticBatch({ signature, children, group }: StaticBatchProps & { group?: BatchGroup }) {
+  const source = useRef<THREE.Group>(null)
+  const frames = useRef(0)
+  /** Firma già fusa e in attesa del commit: evita una seconda fusione nel frattempo. */
+  const requested = useRef<string | null>(null)
+  const [baked, setBaked] = useState<Baked | null>(null)
+  const current = baked?.signature === signature ? baked : null
+
+  useEffect(() => {
+    frames.current = 0
+    requested.current = null
+  }, [signature])
+
+  // Le originali si nascondono appena montate, prima del primo fotogramma.
+  useLayoutEffect(() => {
+    if (!source.current) return
+    for (const mesh of absorbable(source.current)) {
+      withheld.add(mesh)
+      mesh.visible = false
+    }
+  }, [signature])
+
+  // A fusione fatta non serve nemmeno ricalcolarne la matrice a ogni
+  // fotogramma. `matrixAutoUpdate` non basta: un genitore che si muove forza
+  // comunque il ricalcolo della matrice mondo di tutto il sottoalbero, e un
+  // mech ha circa 600 originali nascoste. Le foglie quindi saltano del tutto
+  // `updateMatrixWorld`; `bake` aggiorna le matrici da sé prima di fondere.
+  // Quando la fusione non vale più tornano come appena montate, così
+  // l'effetto qui sopra le ritrova.
+  useLayoutEffect(() => {
+    if (!current) return
+    for (const mesh of current.absorbed) {
+      mesh.visible = false
+      mesh.matrixAutoUpdate = false
+      if (mesh.children.length === 0) mesh.updateMatrixWorld = skipMatrixWorld
+    }
+    return () => {
+      for (const mesh of current.absorbed) {
+        mesh.visible = true
+        mesh.matrixAutoUpdate = true
+        if (mesh.updateMatrixWorld === skipMatrixWorld) Reflect.deleteProperty(mesh, 'updateMatrixWorld')
+      }
+    }
+  }, [current])
+
+  const member = source
+  useLayoutEffect(() => {
+    if (!group) return
+    if (current) group.settle(member)
+    else group.wait(member)
+  }, [group, current, member])
+  useLayoutEffect(() => {
+    if (!group) return
+    return () => group.settle(member)
+  }, [group, member])
+
+  useEffect(() => {
+    if (!baked) return
+    retain(baked)
+    return () => release(baked)
+  }, [baked])
+
+  useFrame((state) => {
+    const root = source.current
+    if (current || requested.current === signature || !root) return
+    frames.current += 1
+    if (frames.current < SETTLE_FRAMES) return
+    const result = bakeWithinBudget(state.clock.elapsedTime, () => bake(root))
+    if (!result) return
+    requested.current = signature
+    setBaked({ signature, ...result })
+  })
+
+  return (
+    <>
+      <group ref={source} userData={{ [BATCH_ROOT]: true }}>
+        {children}
+      </group>
+      {baked?.batches.map((batch, index) => (
+        <mesh
+          key={index}
+          geometry={batch.geometry}
+          material={batch.material}
+          castShadow={batch.castShadow}
+          receiveShadow
+          userData={OUTPUT_DATA}
+        />
+      ))}
+    </>
+  )
+}
+
+const SegmentContext = createContext<BatchGroup | null>(null)
+
+interface SegmentBatchingProps extends StaticBatchProps {
+  /** Tutti i segmenti sono fusi e a schermo. */
+  onReady?: () => void
+}
+
+/**
+ * Sotto questo componente ogni `Segment` diventa un batch a sé.
+ * I segmenti si fondono un po' per fotogramma e compaiono tutti insieme, a
+ * fusione finita: chi monta questo componente tiene a schermo il modello
+ * precedente fino a `onReady`.
+ */
+export function SegmentBatching({ signature, onReady, children }: SegmentBatchingProps) {
+  const wrapper = useRef<THREE.Group>(null)
+  const shown = useRef(false)
+  const notify = useRef(onReady)
+  notify.current = onReady
+
+  const group = useMemo<BatchGroup & { waiting: Set<object>; show: () => void }>(() => {
+    const waiting = new Set<object>()
+    const show = (): void => {
+      if (shown.current) return
+      shown.current = true
+      if (wrapper.current) wrapper.current.visible = true
+      notify.current?.()
+    }
+    return {
+      signature,
+      waiting,
+      show,
+      wait: (member) => waiting.add(member),
+      settle: (member) => {
+        waiting.delete(member)
+        if (waiting.size === 0) show()
+      }
+    }
+  }, [signature])
+
+  // Gli effetti dei segmenti sono già passati: se nessuno aspetta, non c'è nulla da fondere.
+  useLayoutEffect(() => {
+    if (wrapper.current) wrapper.current.visible = shown.current
+    if (group.waiting.size === 0) group.show()
+  }, [group])
+
+  return (
+    <SegmentContext.Provider value={group}>
+      <group ref={wrapper}>{children}</group>
+    </SegmentContext.Provider>
+  )
+}
+
+/**
+ * Un pezzo rigido del modello: i suoi figli non si muovono l'uno rispetto
+ * all'altro. Accetta le stesse proprietà di un gruppo.
+ */
+export function Segment({ children, ...group }: GroupProps) {
+  const batching = useContext(SegmentContext)
+  return (
+    <group {...group}>
+      {batching === null ? (
+        children
+      ) : (
+        <StaticBatch signature={batching.signature} group={batching}>
+          {children}
+        </StaticBatch>
+      )}
+    </group>
+  )
+}

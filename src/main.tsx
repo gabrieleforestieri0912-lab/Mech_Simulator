@@ -1,16 +1,17 @@
 import ReactDOM from 'react-dom/client'
-import '@fontsource/rajdhani/400.css'
-import '@fontsource/rajdhani/500.css'
-import '@fontsource/rajdhani/600.css'
-import '@fontsource/rajdhani/700.css'
-import '@fontsource/share-tech-mono/400.css'
+import '@fontsource/ibm-plex-sans/latin-400.css'
+import '@fontsource/ibm-plex-sans/latin-500.css'
+import '@fontsource/ibm-plex-sans/latin-600.css'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import '@fontsource/saira-stencil-one/latin-400.css'
 import './index.css'
 import { App } from './App'
 
 const container = document.getElementById('root')
 
 if (!container) {
-  throw new Error('AEGIS FOUNDRY: #root container non trovato.')
+  throw new Error('Mech Simulator: contenitore #root non trovato.')
 }
 
 /*

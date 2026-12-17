@@ -11,6 +11,12 @@ export interface AegisHostInfo {
     chrome: string
     node: string
   }
+  /** Partite salvate come file nella cartella dell'app. */
+  saves: {
+    list: () => Promise<Array<{ id: string; text: string }>>
+    write: (id: string, text: string) => Promise<void>
+    remove: (id: string) => Promise<void>
+  }
 }
 
 declare global {

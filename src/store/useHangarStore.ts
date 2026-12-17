@@ -1,10 +1,11 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DEFAULT_LOADOUTS, createDefaultBays } from '@/data/defaultBays'
-import { ALL_MOUNTS, MOUNT_LABELS, getMountPositions, getPart, resolveLoadout } from '@/data/partsCatalog'
-import { getBayLayout } from '@/data/bays'
+import { ALL_MOUNTS, ALL_PARTS, MOUNT_LABELS, getMountAvailability, getPart, partClass, resolveLoadout, normalizeLoadout } from '@/data/partsCatalog'
+import { BAY_LAYOUTS, DEFAULT_BAY, getBayLayout, isBayId } from '@/data/bays'
 import { computeBuildStats } from '@/lib/stats'
 import { formatTime } from '@/lib/format'
+import { PAINT_SCHEMES } from '@/lib/palette'
 import type {
   BayId,
   BayState,
@@ -46,6 +47,8 @@ interface HangarStore {
   toast: Toast | null
   booted: boolean
   helpOpen: boolean
+  /** La scheda del mecha della baia attiva è aperta. */
+  dossierOpen: boolean
 
   setActiveBay: (id: BayId) => void
   setCameraMode: (mode: CameraMode) => void
@@ -53,6 +56,7 @@ interface HangarStore {
   setInventorySearch: (search: string) => void
   setBooted: (booted: boolean) => void
   toggleHelp: () => void
+  toggleDossier: () => void
   dismissToast: () => void
 
   equipPart: (bayId: BayId, partId: string, slot?: EquipSlot) => void
@@ -60,6 +64,8 @@ interface HangarStore {
   setPaint: (bayId: BayId, paint: PaintScheme) => void
   setCallsign: (bayId: BayId, callsign: string) => void
   resetBay: (bayId: BayId) => void
+  /** Monta un mech completo nella baia: un acquisto dal catalogo appena consegnato. */
+  installLoadout: (bayId: BayId, loadout: Loadout) => void
 
   toggleTestMode: (bayId?: BayId) => void
   toggleEngine: (bayId?: BayId) => void
@@ -71,16 +77,18 @@ interface HangarStore {
   saveBuild: (bayId?: BayId) => void
   loadBuild: (bayId?: BayId) => void
   pushLog: (level: LogLevel, message: string) => void
+  /** Messaggio a schermo e nel registro insieme. */
+  notify: (level: LogLevel, message: string) => void
 }
 
 function updateBay(bays: BayState[], bayId: BayId, updater: (bay: BayState) => BayState): BayState[] {
   return bays.map((bay) => (bay.id === bayId ? updater(bay) : bay))
 }
 
-function firstFreeMount(loadout: Loadout): MountId | null {
-  const positions = getMountPositions(loadout)
+export function firstFreeMount(loadout: Loadout): MountId | null {
+  const available = getMountAvailability(loadout)
   for (const id of WEAPON_MOUNTS) {
-    if (positions[id].available && !loadout.weapons[id]) return id
+    if (available[id] && !loadout.weapons[id]) return id
   }
   return null
 }
@@ -95,17 +103,16 @@ export const useHangarStore = create<HangarStore>()(
   persist(
     (set, get) => ({
       bays: initialBays,
-      activeBay: 3,
-      cameraMode: 'bay',
+      activeBay: DEFAULT_BAY,
+      cameraMode: 'overview',
       inventoryCategory: 'weapon',
       inventorySearch: '',
       booted: false,
       helpOpen: false,
+      dossierOpen: false,
       toast: null,
       logs: [
-        { id: 7, time: formatTime(), level: 'success', message: 'AEGIS FOUNDRY — kernel hangar online.' },
-        { id: 8, time: formatTime(), level: 'info', message: '5 baie sincronizzate. Telemetria attiva.' },
-        { id: 9, time: formatTime(), level: 'info', message: 'Arsenale caricato: 25 moduli certificati.' }
+        { id: 8, time: formatTime(), level: 'info', message: `${BAY_LAYOUTS.length} baie pronte, ${ALL_PARTS.length} moduli a catalogo` }
       ],
 
       setActiveBay: (id) => {
@@ -121,8 +128,8 @@ export const useHangarStore = create<HangarStore>()(
               return { ...entry, testMode: false, engineOn: false }
             }),
             logs: [
-              ...(interrupted ? [log('warning', 'Collaudo interrotto: cambio postazione.')] : []),
-              log('info', `Focus su ${bay.name} / ${bay.sector}.`),
+              ...(interrupted ? [log('warning', 'Collaudo interrotto per il cambio di baia')] : []),
+              log('info', `${bay.name} selezionata`),
               ...state.logs
             ].slice(0, MAX_LOGS)
           }
@@ -131,15 +138,27 @@ export const useHangarStore = create<HangarStore>()(
 
       setCameraMode: (mode) => {
         set({ cameraMode: mode })
-        if (mode === 'overview') {
-          set({ logs: [log('info', 'Vista panoramica hangar.'), ...get().logs].slice(0, MAX_LOGS) })
+        if (mode !== 'bay') {
+          set({ logs: [log('info', mode === 'station' ? 'Vista della stazione' : 'Vista panoramica'), ...get().logs].slice(0, MAX_LOGS) })
         }
       },
 
       setInventoryCategory: (category) => set({ inventoryCategory: category }),
       setInventorySearch: (search) => set({ inventorySearch: search }),
       setBooted: (booted) => set({ booted }),
-      toggleHelp: () => set({ helpOpen: !get().helpOpen }),
+      toggleHelp: () => {
+        if (document.pointerLockElement) document.exitPointerLock()
+        set({ helpOpen: !get().helpOpen })
+      },
+      // Durante un collaudo la scheda non si apre: la scena deve continuare a girare.
+      toggleDossier: () => {
+        const state = get()
+        if (!state.dossierOpen && state.bays[state.activeBay - 1]?.testMode) {
+          set({ toast: makeToast('warning', 'Termina il collaudo per aprire la scheda') })
+          return
+        }
+        set({ dossierOpen: !state.dossierOpen })
+      },
       dismissToast: () => set({ toast: null }),
 
       equipPart: (bayId, partId, slot) => {
@@ -147,16 +166,20 @@ export const useHangarStore = create<HangarStore>()(
         const bay = get().bays.find((entry) => entry.id === bayId)
         if (!part || !bay) return
         if (bay.testMode) {
-          set({ toast: makeToast('warning', 'Blocchi di sicurezza attivi: torna in modalità costruzione per modificare il mecha.') })
+          set({ toast: makeToast('warning', 'Termina il collaudo per modificare il mecha') })
+          return
+        }
+        if (partClass(part) !== getBayLayout(bayId).mechClass) {
+          const titan = partClass(part) === 'titan'
+          set({ toast: makeToast('warning', titan ? `${part.name} è un modulo Titan e si monta solo nella baia Titan` : `${part.name} è un modulo standard, la baia Titan accetta solo moduli Titan`) })
           return
         }
 
         let targetSlot: EquipSlot | null = null
         if (part.category === 'weapon') {
-          const positions = getMountPositions(bay.loadout)
           if (slot && isValidSlot(slot)) {
-            if (!positions[slot].available) {
-              set({ toast: makeToast('critical', `${MOUNT_LABELS[slot].label}: hardpoint non disponibile.`) })
+            if (!getMountAvailability(bay.loadout)[slot]) {
+              set({ toast: makeToast('critical', `${MOUNT_LABELS[slot].label}: hardpoint non disponibile`) })
               return
             }
             targetSlot = slot
@@ -164,7 +187,7 @@ export const useHangarStore = create<HangarStore>()(
             targetSlot = firstFreeMount(bay.loadout)
           }
           if (!targetSlot) {
-            set({ toast: makeToast('warning', 'Nessun hardpoint libero. Smonta un\'arma per installarne un\'altra.') })
+            set({ toast: makeToast('warning', 'Nessun hardpoint libero, smonta prima un\'arma') })
             return
           }
         } else {
@@ -178,6 +201,7 @@ export const useHangarStore = create<HangarStore>()(
             if (part.category === 'legs') loadout.legsId = part.id
             if (part.category === 'arms') loadout.armsId = part.id
             if (part.category === 'reactor') loadout.reactorId = part.id
+            if (part.category === 'electronics') loadout.electronicsId = part.id
             if (part.category === 'weapon' && targetSlot && isValidSlot(targetSlot)) {
               loadout.weapons[targetSlot] = part.id
             }
@@ -187,8 +211,8 @@ export const useHangarStore = create<HangarStore>()(
               lastEquip: { slot: targetSlot ?? part.category, partId: part.id, tick: (current.lastEquip?.tick ?? 0) + 1 }
             }
           }),
-          logs: [log('success', `${part.name} installato su ${String(targetSlot).toUpperCase()}.`), ...state.logs].slice(0, MAX_LOGS),
-          toast: makeToast('success', `${part.name} agganciato. Telemetria aggiornata.`)
+          logs: [log('success', `${part.name} installato${targetSlot && isValidSlot(targetSlot) ? ` su ${MOUNT_LABELS[targetSlot].label.toLowerCase()}` : ''}`), ...state.logs].slice(0, MAX_LOGS),
+          toast: makeToast('success', `${part.name} installato`)
         }))
       },
 
@@ -196,11 +220,11 @@ export const useHangarStore = create<HangarStore>()(
         const bay = get().bays.find((entry) => entry.id === bayId)
         if (!bay) return
         if (bay.testMode) {
-          set({ toast: makeToast('warning', 'Impossibile smontare durante il test fisico.') })
+          set({ toast: makeToast('warning', 'Non si può smontare durante il collaudo') })
           return
         }
         if (!isValidSlot(slot) && slot !== 'arms') {
-          set({ toast: makeToast('warning', 'Gli slot primari non possono essere rimossi: installa un componente alternativo.') })
+          set({ toast: makeToast('warning', 'Telaio, gambe e reattore non si rimuovono: installa un altro modulo al loro posto') })
           return
         }
 
@@ -221,11 +245,11 @@ export const useHangarStore = create<HangarStore>()(
               lastEquip: { slot, partId: '', tick: (current.lastEquip?.tick ?? 0) + 1 }
             }
           })
-          const label = isValidSlot(slot) ? MOUNT_LABELS[slot].label : 'BRACCIA'
+          const label = isValidSlot(slot) ? MOUNT_LABELS[slot].label.toLowerCase() : 'braccia'
           return {
             bays,
-            logs: [log('warning', `Componente rimosso da ${label}.`), ...state.logs].slice(0, MAX_LOGS),
-            toast: makeToast('info', 'Componente smontato.')
+            logs: [log('warning', `Modulo smontato: ${label}`), ...state.logs].slice(0, MAX_LOGS),
+            toast: makeToast('info', 'Modulo smontato')
           }
         })
       },
@@ -236,7 +260,7 @@ export const useHangarStore = create<HangarStore>()(
             ...bay,
             loadout: { ...bay.loadout, paint }
           })),
-          logs: [log('info', `Livrea aggiornata: ${paint.toUpperCase()}.`), ...state.logs].slice(0, MAX_LOGS)
+          logs: [log('info', `Livrea: ${PAINT_SCHEMES[paint].name.toLowerCase()}`), ...state.logs].slice(0, MAX_LOGS)
         }))
       },
 
@@ -249,20 +273,35 @@ export const useHangarStore = create<HangarStore>()(
         }))
       },
 
+      installLoadout: (bayId, loadout) => {
+        set((state) => ({
+          bays: updateBay(state.bays, bayId, (bay) => ({
+            ...bay,
+            loadout: { ...loadout, weapons: { ...loadout.weapons } },
+            testMode: false,
+            engineOn: false,
+            targetHp: 1000,
+            targetHitTick: 0,
+            lastEquip: null
+          }))
+        }))
+      },
+
       resetBay: (bayId) => {
         const defaults = DEFAULT_LOADOUTS[bayId]
         set((state) => ({
           bays: updateBay(state.bays, bayId, (bay) => ({
             ...bay,
-            loadout: { ...defaults, weapons: { ...defaults.weapons } },
+            // La livrea è un lavoro d'officina a pagamento: il ripristino non la cambia.
+            loadout: { ...defaults, weapons: { ...defaults.weapons }, paint: bay.loadout.paint },
             testMode: false,
             engineOn: false,
             targetHp: 1000,
             targetHitTick: 0,
             lastEquip: null
           })),
-          logs: [log('warning', `Baia ${bayId}: configurazione di fabbrica ripristinata.`), ...state.logs].slice(0, MAX_LOGS),
-          toast: makeToast('info', 'Build di fabbrica ripristinata.')
+          logs: [log('warning', `${getBayLayout(bayId).name} riportata alla configurazione di fabbrica`), ...state.logs].slice(0, MAX_LOGS),
+          toast: makeToast('info', 'Configurazione di fabbrica ripristinata')
         }))
       },
 
@@ -277,6 +316,7 @@ export const useHangarStore = create<HangarStore>()(
         set((state) => ({
           activeBay: id,
           cameraMode: 'bay',
+          dossierOpen: false,
           bays: state.bays.map((entry) => {
             if (entry.id === id) {
               return {
@@ -294,8 +334,8 @@ export const useHangarStore = create<HangarStore>()(
             log(
               enabling ? 'warning' : 'info',
               enabling
-                ? `${layout.name}: barriere olografiche attive. Fisica Rapier innescata.`
-                : `${layout.name}: test terminato. Mecha riportato in assetto statico.`
+                ? `${layout.name}: collaudo avviato`
+                : `${layout.name}: collaudo terminato`
             ),
             ...state.logs
           ].slice(0, MAX_LOGS),
@@ -303,9 +343,9 @@ export const useHangarStore = create<HangarStore>()(
             enabling ? (stats.warnings.some((warning) => warning.severity === 'critical') ? 'critical' : 'warning') : 'info',
             enabling
               ? stats.warnings.some((warning) => warning.severity === 'critical')
-                ? 'TEST AVVIATO — instabilità prevista. Verifica i parametri di build.'
-                : 'TEST AVVIATO — vincoli fisici e balistici attivi.'
-              : 'Modalità costruzione ripristinata.'
+                ? 'Collaudo avviato, la build ha avvisi critici'
+                : 'Collaudo avviato'
+              : 'Collaudo terminato'
           )
         }))
       },
@@ -314,13 +354,13 @@ export const useHangarStore = create<HangarStore>()(
         const id = bayId ?? get().activeBay
         const bay = get().bays.find((entry) => entry.id === id)
         if (!bay?.testMode) {
-          set({ toast: makeToast('warning', 'Attiva la modalità test per alimentare i motori.') })
+          set({ toast: makeToast('warning', 'I motori si avviano solo in collaudo') })
           return
         }
         const next = !bay.engineOn
         set((state) => ({
           bays: updateBay(state.bays, id, (current) => ({ ...current, engineOn: next })),
-          logs: [log(next ? 'success' : 'info', next ? 'Motori: gait procedurale attivo.' : 'Motori: regime minimo.'), ...state.logs].slice(0, MAX_LOGS)
+          logs: [log(next ? 'success' : 'info', next ? 'Motori in marcia sul posto' : 'Motori al minimo'), ...state.logs].slice(0, MAX_LOGS)
         }))
       },
 
@@ -328,17 +368,17 @@ export const useHangarStore = create<HangarStore>()(
         const id = bayId ?? get().activeBay
         const bay = get().bays.find((entry) => entry.id === id)
         if (!bay?.testMode) {
-          set({ toast: makeToast('warning', 'Armamenti abilitati solo in modalità test.') })
+          set({ toast: makeToast('warning', 'Le armi sparano solo in collaudo') })
           return
         }
         const weaponCount = Object.values(bay.loadout.weapons).filter(Boolean).length
         if (weaponCount === 0) {
-          set({ toast: makeToast('warning', 'Nessun armamento installato.') })
+          set({ toast: makeToast('warning', 'Nessuna arma installata') })
           return
         }
         set((state) => ({
           bays: updateBay(state.bays, id, (current) => ({ ...current, fireTick: current.fireTick + 1 })),
-          logs: [log('critical', `Ciclo di fuoco: ${weaponCount} armi. Rinculo applicato al telaio.`), ...state.logs].slice(0, MAX_LOGS)
+          logs: [log('critical', `Fuoco, armi in linea: ${weaponCount}`), ...state.logs].slice(0, MAX_LOGS)
         }))
       },
 
@@ -346,13 +386,13 @@ export const useHangarStore = create<HangarStore>()(
         const id = bayId ?? get().activeBay
         const bay = get().bays.find((entry) => entry.id === id)
         if (!bay?.testMode) {
-          set({ toast: makeToast('warning', 'Stress test disponibile solo in modalità test.') })
+          set({ toast: makeToast('warning', 'Lo stress test si avvia solo in collaudo') })
           return
         }
         set((state) => ({
           bays: updateBay(state.bays, id, (current) => ({ ...current, stressTick: current.stressTick + 1 })),
-          logs: [log('critical', 'STRESS TEST — impatti cinematici simulati sul telaio.'), ...state.logs].slice(0, MAX_LOGS),
-          toast: makeToast('warning', 'Stress test in corso: impatti applicati.')
+          logs: [log('critical', 'Stress test: urti applicati al telaio'), ...state.logs].slice(0, MAX_LOGS),
+          toast: makeToast('warning', 'Stress test avviato')
         }))
       },
 
@@ -368,7 +408,7 @@ export const useHangarStore = create<HangarStore>()(
           })),
           logs:
             hp <= 0 && bay.targetHp > 0
-              ? [log('success', 'BERSAGLIO NEUTRALIZZATO — corazza penetrata.'), ...state.logs].slice(0, MAX_LOGS)
+              ? [log('success', 'Bersaglio distrutto'), ...state.logs].slice(0, MAX_LOGS)
               : state.logs
         }))
       },
@@ -377,7 +417,7 @@ export const useHangarStore = create<HangarStore>()(
         const id = bayId ?? get().activeBay
         set((state) => ({
           bays: updateBay(state.bays, id, (bay) => ({ ...bay, targetHp: 1000, targetHitTick: 0 })),
-          logs: [log('info', 'Bersaglio corazzato sostituito.'), ...state.logs].slice(0, MAX_LOGS)
+          logs: [log('info', 'Bersaglio sostituito'), ...state.logs].slice(0, MAX_LOGS)
         }))
       },
 
@@ -391,11 +431,11 @@ export const useHangarStore = create<HangarStore>()(
           stored[String(id)] = { loadout: bay.loadout, savedAt: new Date().toISOString() }
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
           set({
-            logs: [log('success', `Build ${bay.loadout.callsign} salvata in locale.`), ...get().logs].slice(0, MAX_LOGS),
-            toast: makeToast('success', `Build ${bay.loadout.callsign} salvata.`)
+            logs: [log('success', `Build ${bay.loadout.callsign} salvata`), ...get().logs].slice(0, MAX_LOGS),
+            toast: makeToast('success', `Build ${bay.loadout.callsign} salvata`)
           })
         } catch {
-          set({ toast: makeToast('critical', 'Salvataggio locale non disponibile.') })
+          set({ toast: makeToast('critical', 'Salvataggio non disponibile') })
         }
       },
 
@@ -404,46 +444,52 @@ export const useHangarStore = create<HangarStore>()(
         const bay = get().bays.find((entry) => entry.id === id)
         if (!bay) return
         if (bay.testMode) {
-          set({ toast: makeToast('warning', 'Termina il test prima di caricare una build.') })
+          set({ toast: makeToast('warning', 'Termina il collaudo prima di caricare una build') })
           return
         }
         try {
           const raw = window.localStorage.getItem(STORAGE_KEY)
           if (!raw) {
-            set({ toast: makeToast('warning', 'Nessuna build salvata in locale.') })
+            set({ toast: makeToast('warning', 'Nessuna build salvata') })
             return
           }
           const stored = JSON.parse(raw) as Record<string, { loadout: Loadout; savedAt: string }>
           const entry = stored[String(id)]
           if (!entry) {
-            set({ toast: makeToast('warning', `Nessuna build salvata per la baia ${id}.`) })
+            set({ toast: makeToast('warning', `Nessuna build salvata per questa baia`) })
             return
           }
+          entry.loadout = normalizeLoadout({ ...entry.loadout, weapons: { ...entry.loadout.weapons } })
           const resolved = resolveLoadout(entry.loadout)
           if (!resolved.chassis || !resolved.legs || !resolved.reactor) {
-            set({ toast: makeToast('critical', 'Build corrotta o incompatibile.') })
+            set({ toast: makeToast('critical', 'La build salvata non è leggibile') })
             return
           }
           set((state) => ({
             bays: updateBay(state.bays, id, (current) => ({
               ...current,
-              loadout: {
+              loadout: normalizeLoadout({
                 ...current.loadout,
                 ...entry.loadout,
-                weapons: { ...entry.loadout.weapons }
-              },
+                weapons: { ...entry.loadout.weapons },
+                paint: current.loadout.paint
+              }),
               lastEquip: null
             })),
-            logs: [log('success', `Build ${entry.loadout.callsign} caricata da localStorage.`), ...state.logs].slice(0, MAX_LOGS),
-            toast: makeToast('success', 'Build ripristinata.')
+            logs: [log('success', `Build ${entry.loadout.callsign} caricata`), ...state.logs].slice(0, MAX_LOGS),
+            toast: makeToast('success', 'Build caricata')
           }))
         } catch {
-          set({ toast: makeToast('critical', 'Errore di lettura della build locale.') })
+          set({ toast: makeToast('critical', 'Errore di lettura della build salvata') })
         }
       },
 
       pushLog: (level, message) => {
         set((state) => ({ logs: [log(level, message), ...state.logs].slice(0, MAX_LOGS) }))
+      },
+
+      notify: (level, message) => {
+        set((state) => ({ toast: makeToast(level, message), logs: [log(level, message), ...state.logs].slice(0, MAX_LOGS) }))
       }
     }),
     {
@@ -453,20 +499,18 @@ export const useHangarStore = create<HangarStore>()(
       merge: (persisted, current) => {
         const saved = persisted as Partial<HangarStore> | undefined
         if (!saved?.bays?.length) return current
-        const activeBay = ([1, 2, 3, 4, 5] as BayId[]).includes(saved.activeBay as BayId)
-          ? (saved.activeBay as BayId)
-          : current.activeBay
+        const activeBay = isBayId(saved.activeBay) ? saved.activeBay : current.activeBay
         const bays = current.bays.map((bay) => {
           const savedBay = saved.bays?.find((entry) => entry.id === bay.id)
           if (!savedBay) return bay
           return {
             ...bay,
             ...savedBay,
-            loadout: {
+            loadout: normalizeLoadout({
               ...bay.loadout,
               ...savedBay.loadout,
               weapons: { ...savedBay.loadout.weapons }
-            },
+            }),
             testMode: false,
             engineOn: false,
             fireTick: 0,
@@ -476,7 +520,7 @@ export const useHangarStore = create<HangarStore>()(
             lastEquip: null
           }
         })
-        return { ...current, ...saved, bays, activeBay, toast: null, booted: false, helpOpen: false }
+        return { ...current, ...saved, bays, activeBay, toast: null, booted: false, helpOpen: false, dossierOpen: false }
       }
     }
   )
@@ -484,10 +528,10 @@ export const useHangarStore = create<HangarStore>()(
 
 /** Piccoli selettori condivisi per evitare subscription inutili nei componenti. */
 export function useActiveBay(): BayState {
-  return useHangarStore((state) => state.bays[state.activeBay - 1] ?? state.bays[2])
+  return useHangarStore((state) => state.bays[state.activeBay - 1] ?? state.bays[DEFAULT_BAY - 1])
 }
 
 export function getWeaponMounts(loadout: Loadout): MountId[] {
-  const positions = getMountPositions(loadout)
-  return ALL_MOUNTS.filter((id) => positions[id].available && Boolean(loadout.weapons[id]))
+  const available = getMountAvailability(loadout)
+  return ALL_MOUNTS.filter((id) => available[id] && Boolean(loadout.weapons[id]))
 }

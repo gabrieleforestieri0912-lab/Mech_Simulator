@@ -1,78 +1,118 @@
 import type { PaintDefinition, PaintScheme } from '@/types/mecha'
 
 /**
- * Palette industriali. Ogni livrea ricalcola i materiali PBR dei pezzi:
- * non ci sono texture esterne, quindi la coerenza cromatica nasce da qui.
+ * Livree. Sono vernici opache da officina: colore pieno, poco metallo, e una
+ * sola tinta di marcatura, spenta come la vernice militare vera. I materiali dei pezzi si ricavano da qui.
  */
 export const PAINT_SCHEMES: Record<PaintScheme, PaintDefinition> = {
   gunmetal: {
     id: 'gunmetal',
-    name: 'GUNMETAL / TACTICAL',
-    primary: '#46505a',
-    secondary: '#232a31',
-    dark: '#10151a',
-    accent: '#f2a33c',
-    glow: '#67e8f9',
-    roughness: 0.34,
-    metalness: 0.88
+    name: 'Grigio canna di fucile',
+    primary: '#5b636a',
+    secondary: '#353b40',
+    dark: '#17191c',
+    accent: '#a98a3c',
+    lens: '#cfe3ea',
+    roughness: 0.55,
+    metalness: 0.3
   },
   arctic: {
     id: 'arctic',
-    name: 'ARCTIC / WHITEOUT',
-    primary: '#9aa9b4',
-    secondary: '#4f606c',
-    dark: '#1b262e',
-    accent: '#38bdf8',
-    glow: '#a5f3fc',
-    roughness: 0.42,
-    metalness: 0.72
+    name: 'Bianco artico',
+    primary: '#b8bfc2',
+    secondary: '#6b757b',
+    dark: '#20262a',
+    accent: '#8c4630',
+    lens: '#cfe3ea',
+    roughness: 0.6,
+    metalness: 0.15
   },
   crimson: {
     id: 'crimson',
-    name: 'CRIMSON / STRIKE',
-    primary: '#7a2b2b',
-    secondary: '#3b1717',
-    dark: '#170b0b',
-    accent: '#f59e0b',
-    glow: '#fb7185',
-    roughness: 0.38,
-    metalness: 0.8
+    name: 'Rosso ossido',
+    primary: '#84342a',
+    secondary: '#43221d',
+    dark: '#171010',
+    accent: '#d6d0c2',
+    lens: '#f0d9b0',
+    roughness: 0.58,
+    metalness: 0.2
   },
   olive: {
     id: 'olive',
-    name: 'OLIVE / SIEGE',
-    primary: '#55603c',
-    secondary: '#2d3522',
-    dark: '#141910',
-    accent: '#facc15',
-    glow: '#bef264',
-    roughness: 0.55,
-    metalness: 0.62
+    name: 'Verde oliva',
+    primary: '#5e6944',
+    secondary: '#373e2b',
+    dark: '#161912',
+    accent: '#bdb6a2',
+    lens: '#f0d9b0',
+    roughness: 0.66,
+    metalness: 0.12
   },
   void: {
     id: 'void',
-    name: 'VOID / BLACK OPS',
-    primary: '#252a33',
-    secondary: '#12161c',
-    dark: '#050709',
-    accent: '#a78bfa',
-    glow: '#c084fc',
-    roughness: 0.3,
-    metalness: 0.92
+    name: 'Nero opaco',
+    primary: '#2c2f34',
+    secondary: '#191b1e',
+    dark: '#08090a',
+    accent: '#8d939a',
+    lens: '#e9b0a0',
+    roughness: 0.5,
+    metalness: 0.3
   },
   desert: {
     id: 'desert',
-    name: 'DESERT / DUNE',
-    primary: '#9c7b4d',
-    secondary: '#5c4728',
-    dark: '#241b0e',
-    accent: '#2dd4bf',
-    glow: '#5eead4',
-    roughness: 0.5,
-    metalness: 0.66
+    name: 'Sabbia',
+    primary: '#a68859',
+    secondary: '#695539',
+    dark: '#272017',
+    accent: '#3d4a3b',
+    lens: '#f0d9b0',
+    roughness: 0.68,
+    metalness: 0.1
   }
 }
 
 export function getPalette(id: PaintScheme): PaintDefinition {
   return PAINT_SCHEMES[id] ?? PAINT_SCHEMES.gunmetal
+}
+
+/* -------------------------------------------------------------------------- */
+/* Finiture delle armi                                                        */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Le armi arrivano dal fabbricante con la loro finitura e non si riverniciano
+ * con il mech: brunitura, cerakote, ceramica. Si riconoscono a colpo d'occhio
+ * su qualunque livrea.
+ */
+export const WEAPON_FINISHES: Record<string, PaintDefinition> = {
+  graphite: { id: 'w-graphite', name: 'Grafite brunita', primary: '#33383d', secondary: '#202428', dark: '#0e1012', accent: '#c9a24a', lens: '#cfe3ea', roughness: 0.4, metalness: 0.55 },
+  coldGrey: { id: 'w-cold-grey', name: 'Grigio freddo', primary: '#737b80', secondary: '#4a5156', dark: '#15181a', accent: '#4f86a6', lens: '#cfe3ea', roughness: 0.45, metalness: 0.45 },
+  oliveDrab: { id: 'w-olive-drab', name: 'Verde militare', primary: '#4d5233', secondary: '#2f3220', dark: '#111209', accent: '#d8d2c2', lens: '#f0d9b0', roughness: 0.7, metalness: 0.1 },
+  ceramic: { id: 'w-ceramic', name: 'Ceramica bianca', primary: '#c9ccca', secondary: '#7e8487', dark: '#1d2124', accent: '#3d7fb0', lens: '#cfe3ea', roughness: 0.35, metalness: 0.05 },
+  heatBlued: { id: 'w-heat-blued', name: 'Acciaio azzurrato', primary: '#2b3240', secondary: '#1a1f28', dark: '#0b0d11', accent: '#b07a3a', lens: '#f0d9b0', roughness: 0.32, metalness: 0.75 },
+  tan: { id: 'w-tan', name: 'Cerakote sabbia', primary: '#8f7a55', secondary: '#5b4d35', dark: '#1e1a12', accent: '#2f2f2c', lens: '#f0d9b0', roughness: 0.62, metalness: 0.12 }
+}
+
+const WEAPON_FINISH_OF: Record<string, keyof typeof WEAPON_FINISHES> = {
+  'wpn-railgun-mk9': 'graphite',
+  'wpn-vulcan-v30': 'coldGrey',
+  'wpn-hydra-6': 'oliveDrab',
+  'wpn-plasma-lance': 'ceramic',
+  'wpn-reaper-blade': 'heatBlued',
+  'wpn-marauder-40': 'tan',
+  'wpn-helios-l2': 'ceramic',
+  'wpn-quake-mortar': 'oliveDrab',
+  'wpn-titan-longbow': 'graphite',
+  'wpn-titan-tremor': 'tan',
+  'wpn-titan-thresher': 'coldGrey',
+  'wpn-titan-bulwark': 'oliveDrab',
+  'wpn-titan-sunspear': 'ceramic',
+  'wpn-titan-cleaver': 'heatBlued'
+}
+
+/** La finitura di fabbrica di un'arma. */
+export function weaponFinish(weaponId: string): PaintDefinition {
+  return WEAPON_FINISHES[WEAPON_FINISH_OF[weaponId] ?? 'graphite']
 }

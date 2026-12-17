@@ -1,0 +1,225 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { backup, exportSave, listSaves, loadSave, newGame, parseSave, writeSave, type SaveEntry } from '@/lib/saves'
+import { useAudioStore } from '@/store/useAudioStore'
+import { useHangarStore } from '@/store/useHangarStore'
+import { ACTION_LABEL, isReserved, keyName, useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
+import { CloseIcon } from './icons'
+import { KeyHint, SectionLabel } from './primitives'
+
+const TABS = [
+  { id: 'saves' as const, label: 'Partite' },
+  { id: 'controls' as const, label: 'Audio e comandi' }
+]
+
+/** Opzioni: partite salvate, audio e comandi. In missione mette in pausa. */
+export function OptionsPanel() {
+  const open = useSettingsStore((state) => state.open)
+  const setOpen = useSettingsStore((state) => state.setOpen)
+  const testing = useHangarStore((state) => state.bays.some((bay) => bay.testMode))
+  const [tab, setTab] = useState<'saves' | 'controls'>('saves')
+  if (!open) return null
+  // Cambiare partita a missione in corso lascerebbe il mech sul campo: lì restano solo i comandi.
+  const shown = testing ? 'controls' : tab
+
+  return (
+    <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/60 p-6" onClick={() => setOpen(false)} role="presentation">
+      <section className="panel rise-in max-h-full w-[min(680px,100%)]" onClick={(event) => event.stopPropagation()} aria-modal="true" role="dialog" aria-label="Opzioni">
+        <header className="panel-head">
+          <h2 className="panel-title">{testing ? 'Opzioni, missione in pausa' : 'Opzioni'}</h2>
+          <button type="button" className="btn btn-quiet" onClick={() => setOpen(false)} aria-label="Chiudi le opzioni">
+            <CloseIcon />
+            <KeyHint>Esc</KeyHint>
+          </button>
+        </header>
+        <div className="panel-body flex-1 overflow-y-auto">
+          {testing ? null : (
+            <div className="seg mb-4" role="tablist" aria-label="Opzioni">
+              {TABS.map(({ id, label }) => (
+                <button key={id} type="button" role="tab" className="seg-item" aria-selected={shown === id} data-active={shown === id} onClick={() => setTab(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {shown === 'saves' ? <Saves /> : <Controls />}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+const dateOf = (iso: string) => new Date(iso).toLocaleString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+function Saves() {
+  const [saves, setSaves] = useState<SaveEntry[]>([])
+  const [name, setName] = useState('')
+  /** Azione che cancella qualcosa, in attesa del secondo clic. */
+  const [asking, setAsking] = useState<string | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const notify = useHangarStore((state) => state.notify)
+  const onDisk = Boolean(window.aegis)
+
+  const refresh = useCallback(() => void listSaves().then(setSaves), [])
+  useEffect(refresh, [refresh])
+
+  const run = async (action: () => Promise<void> | void, done: string) => {
+    setAsking(null)
+    try {
+      await action()
+      notify('success', done)
+    } catch (error) {
+      notify('critical', error instanceof Error ? error.message : 'Operazione non riuscita')
+    }
+    refresh()
+  }
+  const confirmed = (key: string, action: () => Promise<void> | void, done: string) => () => (asking === key ? void run(action, done) : setAsking(key))
+
+  const title = name.trim() || 'Partita'
+  return (
+    <div className="space-y-4">
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void run(() => writeSave(title), `Partita salvata: ${title}`)
+          setName('')
+        }}
+      >
+        <input className="field flex-1" value={name} maxLength={40} placeholder="Nome della partita" aria-label="Nome della partita" onChange={(event) => setName(event.target.value)} />
+        <button type="submit" className="btn btn-primary" disabled={!onDisk}>
+          Salva
+        </button>
+      </form>
+      {onDisk ? null : <p className="text-label text-fg-3">Le partite su disco funzionano solo nell'app, non nell'anteprima del browser. Qui puoi esportare e importare.</p>}
+      {onDisk && saves.length === 0 ? <p className="text-label text-fg-3">Nessuna partita salvata. Quella in corso si conserva comunque da sola; qui ne tieni altre copie.</p> : null}
+
+      <ul className="divide-y divide-line">
+        {saves.map(({ id, file, auto }) => (
+          <li key={id} className="flex items-center justify-between gap-3 py-2">
+            <span className="min-w-0">
+              <span className="block truncate text-body text-fg">{file.name}</span>
+              <span className="num block text-meta text-fg-3">{dateOf(file.savedAt)}</span>
+            </span>
+            <span className="flex shrink-0 gap-1">
+              <button type="button" className="btn h-8" onClick={confirmed(`load:${id}`, () => loadSave(file), `Partita caricata: ${file.name}`)}>
+                {asking === `load:${id}` ? 'Sostituire quella in corso?' : 'Carica'}
+              </button>
+              {auto ? null : (
+                <button type="button" className="btn btn-quiet h-8" onClick={confirmed(`write:${id}`, () => writeSave(file.name, id), `Partita aggiornata: ${file.name}`)}>
+                  {asking === `write:${id}` ? 'Conferma' : 'Sovrascrivi'}
+                </button>
+              )}
+              <button type="button" className="btn btn-quiet h-8" onClick={confirmed(`delete:${id}`, () => window.aegis?.saves.remove(id), `Partita eliminata: ${file.name}`)}>
+                {asking === `delete:${id}` ? 'Conferma' : 'Elimina'}
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="divider" />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => void run(() => exportSave(title), 'Esportazione avviata')}>
+          Esporta in un file
+        </button>
+        <button type="button" className="btn" onClick={() => picker.current?.click()}>
+          Importa da un file
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={confirmed('new', newGame, 'Nuova partita iniziata')}>
+          {asking === 'new' ? 'Ricominciare da zero?' : 'Nuova partita'}
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          aria-label="File della partita da importare"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void run(async () => loadSave(parseSave(await file.text())), 'Partita importata')
+          }}
+        />
+      </div>
+      <p className="text-label text-fg-3">A ogni avvio, e prima di caricare, importare o ricominciare, l'app tiene da sola una copia della partita in corso. Restano le ultime cinque.</p>
+    </div>
+  )
+}
+
+function Controls() {
+  const { volume, setVolume, enabled, toggle } = useAudioStore()
+  const { sensitivity, setSensitivity, bindings, bind, resetBindings } = useSettingsStore()
+  const [listening, setListening] = useState<PilotAction | null>(null)
+  const [refused, setRefused] = useState<string | null>(null)
+
+  // In cattura, prima di ogni altra scorciatoia: il tasto scelto non deve anche fare qualcosa.
+  useEffect(() => {
+    if (!listening) return
+    const capture = (event: KeyboardEvent) => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (event.code === 'Escape') setListening(null)
+      else if (isReserved(event.code)) setRefused(`${keyName(event.code)} ha già un altro compito in missione`)
+      else {
+        bind(listening, event.code)
+        setRefused(null)
+        setListening(null)
+      }
+    }
+    window.addEventListener('keydown', capture, true)
+    return () => window.removeEventListener('keydown', capture, true)
+  }, [listening, bind])
+
+  return (
+    <div className="space-y-4">
+      <Slider label="Volume" value={volume} min={0} max={1} display={enabled ? `${Math.round(volume * 100)}%` : 'spento'} onChange={setVolume} />
+      <button type="button" className="btn" onClick={toggle}>
+        {enabled ? "Spegni l'audio" : "Accendi l'audio"}
+      </button>
+      <Slider label="Sensibilità di mouse e levetta" value={sensitivity} min={0.25} max={3} display={`${sensitivity.toLocaleString('it-IT')}×`} onChange={setSensitivity} />
+
+      <div className="divider" />
+      <SectionLabel>Tasti in missione</SectionLabel>
+      <dl className="grid gap-x-8 sm:grid-cols-2">
+        {(Object.keys(ACTION_LABEL) as PilotAction[]).map((action) => (
+          <div key={action} className="flex h-10 items-center justify-between gap-3">
+            <dt className="truncate text-body text-fg-2">{ACTION_LABEL[action]}</dt>
+            <dd>
+              <button type="button" className="btn h-8 min-w-[88px]" aria-label={`Cambia il tasto: ${ACTION_LABEL[action]}`} onClick={() => setListening(action)}>
+                {listening === action ? 'Premi…' : keyName(bindings[action])}
+              </button>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {refused ? (
+        <p className="text-label text-warn" role="status">
+          {refused}
+        </p>
+      ) : null}
+      <button type="button" className="btn btn-quiet" onClick={resetBindings}>
+        Ripristina i tasti
+      </button>
+
+      <div className="divider" />
+      <SectionLabel>Gamepad</SectionLabel>
+      <p className="text-label text-fg-2">
+        Collegalo e premi un tasto. Levetta sinistra marcia e virata, destra sguardo, grilletto destro fuoco, sinistro tutte le armi, dorsali cambio arma, A ripara, B sgancia, Y vista, Start opzioni. L'hangar si usa con mouse e tastiera.
+      </p>
+    </div>
+  )
+}
+
+function Slider({ label, value, min, max, display, onChange }: { label: string; value: number; min: number; max: number; display: string; onChange: (value: number) => void }) {
+  return (
+    <label className="block">
+      <SectionLabel right={display}>{label}</SectionLabel>
+      <input type="range" className="slider mt-2 w-full" value={value} min={min} max={max} step={0.05} onChange={(event) => onChange(Number(event.target.value))} />
+    </label>
+  )
+}
+
+/** Una copia all'avvio: protegge dalla sessione che sta per cominciare. */
+export function useStartupBackup(): void {
+  useEffect(() => void backup().catch(() => undefined), [])
+}

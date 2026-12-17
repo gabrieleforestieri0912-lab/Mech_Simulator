@@ -1,6 +1,6 @@
 # Architettura
 
-AEGIS FOUNDRY è un'app **Electron + React Three Fiber**. La logica di gioco è interamente nel renderer: il processo main serve solo ad aprire la finestra e a disattivare il throttling di Chromium, mentre il preload espone metadati diagnostici. Non ci sono server, database o chiamate di rete.
+Mech Simulator è un'app **Electron + React Three Fiber**. La logica di gioco è interamente nel renderer: il processo main serve solo ad aprire la finestra e a disattivare il throttling di Chromium, mentre il preload espone metadati diagnostici. Non ci sono server, database o chiamate di rete.
 
 ## 1. Processi
 
@@ -20,7 +20,7 @@ flowchart LR
 ```
 
 ### `electron/main.ts`
-- Crea una `BrowserWindow` 1680×960 (minimo 1280×760), sfondo `#05080a`, menu auto-nascosto.
+- Crea una `BrowserWindow` 1680×960 (minimo 1280×760), sfondo `#1b1e21`, menu auto-nascosto.
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: false`: il renderer non ha accesso a Node, il preload è l'unico bridge.
 - In sviluppo carica `ELECTRON_RENDERER_URL` (HMR di electron-vite); in produzione carica `out/renderer/index.html`.
 - Disattiva l'occlusione nativa di Windows e il background throttling:
@@ -59,62 +59,141 @@ flowchart TD
   App[App.tsx]
   App --> Scene[HangarScene]
   App --> TopBar
+  App --> Bar[ResourceBar + CompanyPanel]
+  App --> Dossier[MechDossier]
   App --> Left[InventoryPanel + LogPanel]
-  App --> Dock[RightDock: Build / Hardpoint / Collaudo]
+  App --> Dock[RightDock: Build / Montaggio / Collaudo]
   App --> HUD[ViewportHud + PerfMeter]
+  App --> Field[FieldHud in missione, EmptyBayCard a baia vuota]
   App --> Overlays[Toast + HelpOverlay + BootScreen]
   Scene --> Canvas[Canvas R3F]
   Canvas --> Content[SceneContent]
-  Content --> Env[HangarEnvironment + gantry]
-  Content --> Platforms[BayPlatform ×5]
+  Content --> Light[HangarLighting + AdaptiveResolution]
+  Content --> Env[HangarEnvironment]
+  Content --> Platforms[BayPlatform ×6]
   Content --> Physics[Physics Rapier]
   Physics --> Stage[PhysicsStage]
-  Physics --> Mecha[MechaAssembly ×5]
-  Physics --> Range[TestRange]
-  Content --> Projectiles[ProjectileSystem]
+  Physics --> Map[FieldMap + bersagli]
+  Physics --> Enemies[Enemies]
+  Physics --> Mecha[MechaAssembly ×6]
+  Physics --> Projectiles[ProjectileSystem]
+  Physics --> Mission[FieldCamera + FieldDirector + Helicopter]
   Content --> Camera[CameraRig]
-  Content --> Effects[Effects]
 ```
 
 ### `App.tsx`
 - Gestisce le **scorciatoie globali** con un solo `keydown` listener; ignora gli eventi quando il focus è su `INPUT`, `TEXTAREA`, `SELECT` o `contentEditable`.
-- Compone il layout: TopBar, colonna sinistra (Arsenale + Log), dock destro a schede, HUD in basso, overlay.
-- `RightDock` tiene montata **una sola** scheda alla volta (`build`, `loadout`, `test`) per evitare overflow verticale; lo stato resta nello store, quindi cambiare scheda non perde nulla. Quando parte un test, la scheda *Collaudo* si apre da sola.
-- La colonna centrale è vuota e `pointer-events-none`: lascia passare mouse e drag verso il canvas 3D.
+- Compone il layout: barra in alto, colonna sinistra (Arsenale + Registro), dock destro a schede, striscia in basso, overlay.
+- **In panoramica i pannelli laterali non sono montati**: la fila dei mecha ha tutto lo schermo. Tornano scegliendo una baia.
+- **Durante un collaudo l'Arsenale non è montato**: è comunque bloccato e lascia vedere la corsia.
+- `RightDock` tiene montata **una sola** scheda alla volta (`build`, `loadout`, `test`); lo stato resta nello store, quindi cambiare scheda non perde nulla. Quando parte un collaudo si apre da sola la scheda *Collaudo*.
 
 ### `HangarScene.tsx`
-- Configura il `<Canvas>`: DPR per qualità, ombre, `frameloop="always"`, camera `[0, 4.7, 14.2]` con FOV 44.
-- In `onCreated` imposta tone mapping, shadow map, clear color e classifica la GPU reale (`readGlRenderer`).
-- `SceneContent` monta una sola volta ambiente, 5 piattaforme, 5 mecha, stage fisico, range, proiettili, camera e DPR adattivo.
-- `<Physics>` è **in pausa** finché nessuna baia è in test; quando una baia parte, la simulazione gira con passo fisso 60 Hz e loop indipendente dal render.
-- `BayLighting` crea un proiettore per baia; in qualità bassa solo la baia attiva riceve luce dinamica.
+- Configura il `<Canvas>`: `shadows="variance"`, `frameloop` fermo (`never`) mentre la scheda o un pannello dell'azienda coprono la scena fuori dal collaudo, camera `[0, 7.6, 41.5]` con FOV 32, tone mapping AgX.
+- In `onCreated` classifica la scheda video reale (`readGlRenderer`) e, solo in sviluppo, installa la sonda `__hangar` e attiva il controllo degli shader.
+- `SceneContent` monta luci, hangar, 6 piattaforme, campo di prova, 6 mecha, stage fisico, poligono, proiettili e camera. Legge dallo store **solo** la baia attiva e se è in collaudo: non l'array `bays`, che cambia a ogni colpo.
+- Durante un collaudo nasconde hangar, piattaforme e tutti i mecha tranne quello in prova, e mostra il campo di prova attorno alla sua baia. Tutto resta montato: al ritorno non va ricaricato né rifuso nulla. Lo sfondo passa al grigio del cielo coperto.
+- `<Physics>` è **in pausa** finché nessuna baia è in collaudo; poi gira a passo fisso 60 Hz con loop indipendente dal render.
+- `AdaptiveResolution`: regola la risoluzione del canvas per tenere i 60 fps.
 
-### `MechaAssembly.tsx`
-- Calcola `computeBuildStats` con `useMemo` sul loadout.
-- Se la baia è attiva **e** in test → `PhysicsMecha`; altrimenti `StaticMecha`.
-- `StaticMecha` è un semplice `<group>` con il modello: nessun corpo rigido, nessun costo fisico. Le altre quattro baie restano visibili ma statiche.
-- `PhysicsMecha` è descritto in dettaglio in [fisica.md](fisica.md).
+Nessun post-processing e nessuna nebbia: vedi [rendering-e-prestazioni.md](rendering-e-prestazioni.md).
+
+### `Lighting.tsx`
+- `HangarLighting`: emisfero, faro direzionale e lampade del soffitto (un solo faro a cono con una texture che disegna una pozza di luce per baia). Faro e lampade fanno ombra. Le shadow map sono congelate a scena ferma e si rinfrescano quando cambia un loadout o parte un collaudo; in collaudo si ridisegnano a turni.
+- `StudioEnvironment`: genera all'avvio la mappa d'ambiente che dà i riflessi al metallo.
+
+### Missione sul campo: `src/field/` e `components/3d/field/`
+- `field/fieldMap.ts`: genera il quartiere (480 × 480 m, isolati da 60 m con strade da 14) da un seme fisso: palazzi a guscio con il profilo di crollo, macerie, poligoni, depositi, il perimetro. Restituisce gli isolati da disegnare, le impronte degli edifici (collider), i depositi, le posizioni dei bersagli, gli incroci della rete stradale e gli ingressi degli ostili. La mappa è centrata sulla baia del mech: la piazzola di sgancio è la sua piattaforma.
+- `field/fieldState.ts`: lo stato per passo della missione in un oggetto mutabile `field` (input, sguardo, mech del pilota con zone e armi, vento, ostili, bersagli, messaggi), letto e scritto ogni fotogramma senza passare da React; `useFieldStore` tiene solo modo, carico di munizioni e fase (`idle`, `drop`, `combat`, `ejecting`, `over`). `missionBus` porta il rapporto di fine missione.
+- `field/damage.ts`: dove cade un colpo sullo scafo (`locateHullHit`), danni per zona, armi colpite, effetti sul mech (velocità, potenza, dispersione), integrità.
+- `FieldDirector.tsx`: prepara la missione, fa scorrere lo sgancio, il vento e la perdita del serbatoio, decide espulsione, rifornimento e vittoria, ed emette il rapporto.
+- `FieldMap.tsx`: disegna gli isolati e, durante la missione, i collider fissi degli edifici e i bersagli cinematici.
+- `FieldCamera.tsx`: comandi del pilota, puntatore bloccato, cabina o vista esterna, raggio di mira che scrive il punto mirato e la distanza.
+- `Helicopter.tsx`: il velivolo dello sgancio con i due cavi; `StaticMecha` con `hoist` appende il mech sotto di lui finché il modello simulato non tocca terra.
+- `Enemies.tsx`, `enemyRoster.ts`: i mech ostili, corpi cinematici con il loro rig e il modello fuso, che seguono la griglia delle strade, aggirano gli edifici, controllano la linea di vista ed emettono colpi veri su `fireBus` con `owner: 'enemy'`.
+- `ui/FieldHud.tsx`: la visiera, aggiornata dieci volte al secondo; nella vista esterna anche gli strumenti.
+- `CockpitInterior.tsx` e `cabinGeometry.ts`: l'abitacolo. `FieldCamera` scrive in `field.cabin` dove sono gli occhi del pilota, l'abitacolo si mette lì e nasconde il guscio esterno (`COCKPIT_SHELL`). Una sola mesh con la luce cotta nei vertici, più cloche e schermi.
+- `field/instruments.ts`: letture e disegno degli strumenti, condivisi fra schermi della cabina e visiera.
+
+`city/cityGeometry.ts` resta la libreria di pezzi di città (rovine, barriere, sacchi, auto, filo spinato) usata dalla mappa.
+
+### Anteprime: `components/thumbs/`
+- `thumbStore.ts`: coda delle richieste e immagini già scattate, per chiave (`part:<id>`, `mech:<loadout>`, `material:<id>`). `useThumbnail` chiede la foto se manca; `Thumb` la mostra, con un riquadro vuoto della stessa misura finché non è pronta.
+- `ThumbnailStudio.tsx`: un secondo canvas da 480 × 360, fuori schermo, montato solo finché la coda non è vuota (più quattro secondi). Monta il modello vero (`WeaponModel`, `ChassisModel`, `LegsModel`, `ArmModel`, `ReactorModel`, `ElectronicsModel`, `MechaModel`) con il rig del mech di fabbrica della sua classe, aspetta quattro fotogrammi, inquadra le parti visibili di tre quarti e salva la foto in WebP con lo sfondo trasparente. Usa la stessa mappa d'ambiente della scena (`StudioEnvironment`).
+- `MaterialSample.tsx`: i cinque materiali come oggetti riconoscibili, solo per lo studio.
+
+### Stazione, cabine e scintille
+- `StationExterior.tsx`: la base fuori dal capannone, in quattro geometrie fuse con la luce cotta (`bakeOutdoor`, più contrastata di `BAKED_LIGHT`), un cielo a gradiente che segue la camera e due pezzi animati (radar, luci d'ostacolo). Disegnata dopo l'hangar (`renderOrder` 4 e 5) così dall'interno i pixel coperti dalle pareti vengono scartati. Le misure del capannone stanno in `hangarShell.ts`, condiviso con `HangarEnvironment`. Allunga `camera.far` a 900 m in hangar e 1.600 nella vista Stazione.
+- `cockpitFrame(hull)` in `sim/rig.ts`: posizione e misure della cabina, usate dal modello (`Cockpit` in `ChassisModel`) e dalla camera in prima persona (`FieldCamera`).
+- `CircuitSparks.tsx`: ogni 1–3 s sceglie un `SparkAnchor` visibile e lo fa scintillare (`sparkBus` → `SparkBurst` in `ProjectileSystem`), più spesso in missione con il mech danneggiato; anima anche le spie (`animateStatusLights` in `materials.ts`).
+
+### Distruzione ed effetti: `field/destruction.ts`, `field/effects.ts`, `FieldEffects.tsx`, `MissionSky.tsx`
+- `destruction.ts`: punti struttura per impronta (`footprints` di `fieldMap.ts`, che ora sanno quali solidi sono loro: `parts`), `damageAt` per colpi ed esplosioni, `crushAt` per il mech che spinge. Chiede a `FieldMap` cedimenti e crolli (`changes`) e toglie i collider (`useDestruction`). `mergeSolids` scrive in `geometry.userData.solidStarts` il primo vertice di ogni solido.
+- `effects.ts`: pool fissi di detriti, nuvole e fiamme, emettitori d'incendio; `FieldEffects.tsx` li disegna con tre mesh istanziate e li alimenta dai bus `impactBus` e `blastBus`.
+- `MissionSky.tsx`: cielo di Preetham in una cubemap da 256, mappa d'ambiente PMREM e foschia, solo in missione.
+- `ui/MissionBar.tsx` sostituisce la barra delle risorse in missione; `TopBar` mostra il mech e la missione al posto delle baie.
+
+### `parts/ElectronicsModel.tsx`
+Il gruppo sensori sul ponte dello scafo, fra i piloni: albero con antenna radar che gira, cupola o schiera di pannelli con la torretta del telemetro, e un'antenna a frusta per canale del collegamento dati. Più lontano vede il radar, più è grande.
+
+### `DisarmedHologram.tsx`
+Il segnale di divieto rosso davanti allo scafo di un mecha senza nessuna arma (`isDisarmed` in `partsCatalog.ts`). Piano trasparente che ruota attorno alla verticale verso la camera, con trama di scansione e leggero sfarfallio; fuori dal batch del mecha perché si muove. Colore pieno, nessuna somma additiva.
+
+### `parts/MountInterface.tsx`
+L'interfaccia d'attacco standard fra mecha e arma, disegnata da `WeaponMount` su ogni pilone dorsale e su ogni slitta dell'avambraccio, con o senza arma: flangia con corona di bulloni, innesto rapido con collare, connettore di potenza e dati, due tubi idraulici. Vuota ha i tappi gialli. Ogni arma ha un adattatore che si appoggia sulla flangia.
+
+### `HangarEnvironment.tsx`, `BayPlatform.tsx`, `staticGeometry.ts`
+Il capannone (64 × 80 m, alto 17: pareti, colonne, capriate, condotte, lampade, carroponte, scaffalature, banchi, cabina di controllo, torri ombelicali, segnaletica a terra) e le piattaforme sono descritti come liste di solidi colorati e fusi in poche geometrie con colore per vertice (`mergeSolids`). Le torri ombelicali delle baie 02 e 04 sono una mesh a parte, nascosta durante i collaudi della baia 03 e del Titan, la cui regia le avrebbe davanti. I bordi delle piattaforme hanno le strisce di pericolo con le UV avvolte lungo la circonferenza. I numeri sul muro di fondo sono texture a stencil generate su canvas. Il guscio è diviso in due mesh: il muro di fondo riceve ombra, soffitto e pareti laterali no (con le ombre VSM chi riceve proietta anche).
+
+### Azienda: `store/useCompanyStore.ts`, `lib/economy.ts`, `lib/production.ts`, `lib/combat.ts`
+- `useCompanyStore` (persistito in `aegis.mechbay.company.v1`) tiene l'orologio simulato, la cassa, i materiali, il magazzino dei moduli, i lavori (produzioni e consegne), i prestiti e il registro dei collaudi. `tick` avanza l'orologio ed esegue in ordine gli eventi che cadono nel frattempo; `useCompanyClock` in `ResourceBar.tsx` lo chiama ogni 250 ms.
+- È il livello che decide se una modifica si può fare: l'arsenale e il montaggio chiamano `requestInstall`, che monta dal magazzino o mette in produzione (accesso, materiali, manodopera); *Ripristina* e *Carica* passano da `requestRestore`, che pretende in magazzino i pezzi mancanti. Lo store dell'hangar resta quello che applica la modifica.
+- Un `subscribe` sullo store dell'hangar confronta i loadout prima e dopo: ogni pezzo tolto torna in magazzino, ogni pezzo montato ne esce (salvo quando arriva un mech intero dal catalogo). Lo stesso ascolto apre una sessione a ogni missione e addebita il campo.
+- Un ascolto di `missionBus` chiude la sessione: certifica o boccia, poi trasforma zone e armi del rapporto in **usura** dei pezzi (`wear`, per baia) e apre il lavoro di recupero. `requestMission` è l'unica porta per partire: rifiuta i mech in recupero, in perizia, in riparazione o rottamati.
+- `lib/repair.ts`: dalla salute dei pezzi il preventivo (`planRepair`: riparazione proporzionale al danno, oppure riciclo e ricambio sotto il 15%) e la resa della rottamazione (`scrapYield`). `data/mechCatalog.ts`: i mech completi in vendita e il loro prezzo.
+- `production.ts`: distinta materiali di ogni modulo (da massa, categoria e tier), ore di lavoro, fasi di costruzione. `economy.ts`: velocità del tempo, listini, prestatori, regole d'accesso, premi. `combat.ts`: le qualità di combattimento della scheda.
+
+### Interfaccia nuova: `ResourceBar`, `CompanyPanel`, `MechDossier`
+`ResourceBar` è la seconda barra in alto (data, velocità, risorse, pulsanti dei pannelli). `CompanyPanel` apre sopra la scena le schede Mercato, Officina (con la perizia dei mech danneggiati), Catalogo mech, Prestiti, Licenze e collaudi. `EmptyBayCard` prende il posto dei pannelli quando la baia aperta è vuota. `MechDossier` è la scheda del mecha selezionato, con il prospetto quotato in SVG. Entrambi fermano il rendering 3D finché sono aperti, salvo durante un collaudo.
+
+### `SoundBridge.tsx` e `src/audio/engine.ts`
+`SoundBridge` è montato nella scena e non disegna nulla: ascolta gli stessi bus degli effetti (`fireBus`, `impactBus`, più `stepBus` per i passi e `fallBus` per le cadute), le differenze dello store (modulo montato, bersaglio abbattuto) e lo stato del collaudo, e a ogni fotogramma passa al motore audio posizione e orientamento della camera. `engine.ts` sintetizza tutto con Web Audio: sintesi modale per il metallo, rumore filtrato per colpi e sfiati, onde che scendono di tono per tonfi e rimbombi, un riverbero a convoluzione con la risposta all'impulso generata per il capannone. Il contesto audio nasce al primo gesto dell'utente; `useAudioStore` ricorda acceso/spento (`aegis.mechbay.audio.v1`).
+
+### `StaticBatch.tsx`
+Fonde le mesh di un sottoalbero React in una geometria per materiale. `StaticBatch` per il mecha fermo, `SegmentBatching` + `Segment` per quello in collaudo, dove ogni pezzo rigido resta mobile. Le mesh originali non vengono mai disegnate, le fusioni si distribuiscono su più fotogrammi e i segmenti compaiono tutti insieme. Dettagli e avvertenze in [rendering-e-prestazioni.md](rendering-e-prestazioni.md#3-draw-call-batch-statico).
+
+### `src/sim/` — modello del mecha
+Moduli puri, senza React né Three nel contratto pubblico. Sono l'unica sorgente di verità per geometria e fisica:
+- `rig.ts`: da un loadout ricava anche, piedi, scafo, spalle, piloni e volate (`computeMechRig`). Modelli 3D, collider, statistiche ed effetti leggono tutti da qui.
+- `massModel.ts`: masse di catalogo → elementi rigidi, baricentro, inerzia.
+- `suspension.ts`, `suspensionSolver.ts`: sospensioni delle gambe e passo di simulazione.
+- `legKinematics.ts`: cinematica inversa e canale di posa tra fisica e modello.
+- `ballistics.ts`: rinculo, raffiche, soluzione di tiro.
+
+### `mecha/`
+- `MechaAssembly.tsx`: riceve `bayId`, `active` e `cleared`, e si iscrive da sé alla propria baia con un confronto (`sameMech`) che ignora lo stato del bersaglio. Calcola rig e posa dal loadout. Fuori missione monta `StaticMecha`; in missione lo appende all'elicottero durante lo sgancio, poi monta `PhysicsMecha` dentro una transizione e smonta quello statico quando il simulato è a schermo. I mech delle altre baie, in missione, sono smontati. Una baia rottamata o con il mech ancora sul campo non monta nulla.
+- `StaticMecha.tsx`: il modello dentro uno `StaticBatch`, nessun corpo rigido. Gestisce gli effetti di equipaggiamento.
+- `PhysicsMecha.tsx`: corpo rigido dello scafo, braccia (`PhysicsArm`), e i tre hook `useLegSuspension`, `useFireControl`, `useStressTest`. In missione traduce i comandi del pilota in `drive` per le sospensioni, aggiunge la massa delle munizioni e scrive posizione, rotta e velocità in `field.player`.
+- `MassCollider.tsx`, `collision.ts`: collider dal modello delle masse e gruppi di collisione.
+- Dettagli in [fisica.md](fisica.md).
+
+### `MechaModel.tsx` e `parts/`
+Solo aspetto: compone telaio, gambe, braccia e armi a partire dal rig (il reattore è dentro lo scafo e non si disegna; `ReactorModel` serve solo alle anteprime dell'arsenale). `MechaModel` e `MechaArm` sono `memo`: fuoco, stress e motori non li ridisegnano. I materiali vengono da `materials.ts`, sette per livrea e condivisi fra tutti i pezzi, condizione perché il batch funzioni. `parts/Armor.tsx` fornisce le piastre a facce piane (`Prism`), le lamiere curve (`Loft`: sezioni a superellisse una dopo l'altra, dal tubo alla scatola smussata) e gli snodi (`Joint`) con cui sono costruiti i pezzi. Ogni stile di telaio ha uno scafo suo (`HullBody` in `ChassisModel.tsx`), ogni modulo di gambe una carenatura sua (`LEG_LOOKS` in `LegsModel.tsx`: gusci spessi e ginocchiere per l'Atlas, tubi sottili per lo Scout, carene lisce e smorzatori per il Ghost), e gli spallacci cambiano con lo stile delle braccia; `WeaponMount.tsx` orienta le armi secondo la soluzione di tiro.
 
 ### `TestRange.tsx`
-- `PhysicsStage`: pavimento statico e colonne delle piattaforme, sempre presenti.
-- In test mode aggiunge il recinto fisico invisibile (4 pareti) e il bersaglio fisso.
-- `TestTarget`: geometria corazzata, punto debole, barra HP, flash e cedimento a 0 HP.
-- `ProjectileSystem`: si iscrive ai bus `fireBus` e `impactBus`, gestisce traccianti e particelle. Il danno viene applicato alla baia di origine del proiettile, anche se nel frattempo si cambia postazione.
+- `PhysicsStage`: il terreno (600 × 600 m) e, in hangar, le piattaforme. In missione le piattaforme non ci sono: il mech scende a terra e cammina sul piano.
+- `TestTarget` resta nel file ma non è più montato: il bersaglio dell'hangar è stato sostituito dalle missioni.
+
+### `ProjectileSystem.tsx`
+Si iscrive ai bus `fireBus` e `impactBus`, integra il volo dei proiettili (gravità, e in missione il vento) e ne verifica il percorso con raggi contro i collider: i colpi del pilota vedono mondo e bersagli, quelli degli ostili mondo e mech del pilota. Un colpo a segno in missione passa da `fieldHit`, che lo traduce in bersaglio abbattuto o danno per zona. Il danno viene applicato alla baia di origine del proiettile, anche se nel frattempo si cambia postazione. Tiene sempre montato `FxShaderKeeper`, che fa compilare all'avvio gli shader di traccianti, vampe e scintille e impedisce a three.js di scartarli fra un collaudo e l'altro.
 
 ### `CameraRig.tsx`
-Tre preset, tutti ruotati con lo yaw della baia:
-- **baia**: dietro e sopra il mecha, offset `(0, 4.7, 11.4)`, look-at a 2.7 m.
-- **collaudo**: offset `(±8.5, 8.8, -9)` specchiato per le baie di destra, look-at `(0, 2.3, 6.5)`.
-- **panoramica**: `(0, 13.5, 42)` verso `(0, 2.4, 0)`.
+Preset per classe, ruotati con lo yaw della baia:
+- **panoramica**: dal corridoio, `(0, 7.6, 41.5)` verso `(0, 5.5, −4)`: tutte e sei le baie. Su una finestra più stretta di 1,9:1 la camera arretra (fino a 1,4 volte) per non tagliare le baie esterne.
+- **baia** (standard): di tre quarti, offset `(±6.3, 4.9, 11.8)`, sul lato libero dai pannelli. Titan: di tre quarti, `(−8.5, 8.6, 22)`.
+- In missione `CameraRig` si fa da parte: la camera è di `FieldCamera`.
 
-Le transizioni usano `camera-controls` con `smoothTime 0.55`; l'utente può orbitare/zoomare/traslare in ogni momento.
-
-### `Effects.tsx`
-Post-processing dipendente dalla qualità:
-- **ALTA**: SSAO (16 campioni, 4 ring, `resolutionScale 0.6`) + Bloom con mipmap + ACES + Vignette.
-- **BASSA**: niente SSAO; Bloom senza mipmap, ACES e Vignette restano perché definiscono l'identità visiva.
-
-Dettagli e misure in [rendering-e-prestazioni.md](rendering-e-prestazioni.md).
+Le transizioni usano `camera-controls` con `smoothTime 0.55`; l'utente può orbitare, zoomare e traslare in ogni momento (distanza 4–64 m).
 
 ## 3. Stato
 
@@ -124,9 +203,9 @@ Lo stato applicativo è in **Zustand**, diviso in due store.
 
 | Campo | Tipo | Note |
 | --- | --- | --- |
-| `bays` | `BayState[]` | 5 baie, loadout + stato runtime |
+| `bays` | `BayState[]` | 6 baie, loadout + stato runtime |
 | `activeBay` | `BayId` | baia in primo piano (default 3) |
-| `cameraMode` | `'bay' \| 'overview'` | vista corrente |
+| `cameraMode` | `'bay' \| 'overview'` | vista corrente; all'avvio `overview` |
 | `inventoryCategory` | `PartCategory` | filtro Arsenale |
 | `inventorySearch` | `string` | ricerca Arsenale |
 | `logs` | `LogEntry[]` | max 48 voci |
@@ -139,6 +218,8 @@ Azioni principali: `setActiveBay`, `equipPart`, `unequipPart`, `setPaint`, `setC
 Regole importanti:
 - **Un solo collaudo alla volta.** `toggleTestMode` spegne le altre baie; `setActiveBay` termina il test della baia precedente e logga `Collaudo interrotto`.
 - Le modifiche al loadout sono bloccate durante il test (`equipPart`, `unequipPart`, `loadBuild`).
+- `equipPart` rifiuta i moduli di una classe diversa da quella della baia (`partClass(part) !== layout.mechClass`).
+- `setActiveBay` porta anche la camera sulla baia.
 - `triggerFire` e `triggerStress` richiedono `testMode`; `triggerFire` richiede almeno un'arma.
 - `resetBay` ripristina `DEFAULT_LOADOUTS`, azzera test, motori e bersaglio.
 
@@ -179,38 +260,40 @@ sequenceDiagram
   S-->>UI: bays aggiornati + log + toast
   S-->>R: nuovo loadout
   R->>R: MechaModel ricompone i pezzi
-  R->>R: StaticMecha → HoloPulse + SparkBurst
+  R->>R: StaticBatch rifonde il modello, le ombre si rinfrescano
+  R->>R: StaticMecha → SparkBurst
 ```
 
-### Collaudo e fuoco
+### Missione e fuoco
 
 ```mermaid
 sequenceDiagram
-  participant U as Utente
-  participant S as useHangarStore
+  participant U as Pilota
+  participant C as FieldCamera
   participant P as PhysicsMecha
   participant B as fireBus
   participant PS as ProjectileSystem
-  participant T as TestTarget
-  U->>S: triggerFire()
-  S->>S: fireTick++
-  S-->>P: bay.fireTick cambia
-  P->>P: per ogni arma: muzzle, direzione, rinculo
-  P->>B: emit(ProjectileEvent)
-  B-->>PS: nuovo tracciante
-  PS->>PS: swept segment–sphere
-  PS->>S: damageTarget(bayId, danno)
-  S-->>T: targetHp / targetHitTick
-  T->>T: barra HP, flash, cedimento
+  participant D as FieldDirector
+  participant A as useCompanyStore
+  U->>C: mouse, WASD, clic
+  C->>C: raggio di mira → field.player.aimPoint
+  P->>P: drive alle sospensioni, fuoco dalle armi selezionate
+  P->>B: emit(ProjectileEvent, owner: player)
+  B-->>PS: nuovo proiettile
+  PS->>PS: gravità, vento, raggio contro i collider
+  PS->>PS: fieldHit: bersaglio abbattuto o danno per zona
+  D->>D: espulsione, rifornimento, vittoria
+  D->>A: missionBus.emit(rapporto)
+  A->>A: certificazione, usura, recupero
 ```
 
-I bus (`fireBus`, `impactBus`, `shakeBus`) sono semplici emitter tipizzati in `src/lib/textures.ts`. Servono a disaccoppiare il mecha (che produce eventi) dal sistema proiettili e dagli FX (che li consumano), senza far passare ogni frame dallo store.
+I bus (`fireBus`, `impactBus`, `shakeBus`, `shotBus`, e `missionBus` in `field/fieldState.ts`) sono semplici emitter tipizzati in `src/lib/events.ts`. Servono a disaccoppiare il mecha (che produce eventi) da proiettili, effetti e camera (che li consumano), senza far passare ogni frame dallo store. `CameraRig` ascolta `shakeBus` per lo scuotimento.
 
 ## 5. Sorgenti di verità
 
 | Dato | File |
 | --- | --- |
-| Geometria baie, yaw, target | `src/data/bays.ts` |
+| Geometria baie, classi, corsie, bersagli | `src/data/bays.ts` |
 | Catalogo moduli e mount | `src/data/partsCatalog.ts` |
 | Loadout di fabbrica | `src/data/defaultBays.ts` |
 | Statistiche derivate | `src/lib/stats.ts` |
@@ -218,13 +301,14 @@ I bus (`fireBus`, `impactBus`, `shakeBus`) sono semplici emitter tipizzati in `s
 | Tipi di dominio | `src/types/mecha.ts` |
 | Testi UI | componenti in `src/components/ui/` |
 
-Nessuna posizione di baia o target è hard-coded nel renderer: tutto passa da `BAY_LAYOUTS`, `bayLocalToWorld`, `bayLocalDirection` e `targetWorldPosition`.
+Nessuna posizione di baia o bersaglio è scritta nel renderer: tutto passa da `BAY_LAYOUTS`, `bayLocalToWorld` e `targetLocalOffset`.
 
 ## 6. Scelte e compromessi
 
 - **Fisica a passo fisso 60 Hz + `updateLoop="independent"`.** Con `timeStep="vary"` a 12–15 FPS un passo durava ~80 ms e i vincoli diventavano instabili: il mecha si ribaltava da solo. Il loop indipendente mantiene la simulazione in tempo reale anche su GPU lente.
 - **Una sola simulazione attiva.** Le altre baie sono modelli statici: costo fisico e di rendering molto più basso.
-- **Nessun asset esterno.** Texture, decal, hazard strip, segnaletica e glow sono generate su canvas (`src/lib/textures.ts`). Il repository resta leggero e non ci sono licenze di terze parti.
+- **Nessun asset esterno.** Vernice consumata, cemento, lamiera, strisce di pericolo, scritte a stencil e alone delle scintille sono generati su canvas (`src/lib/surfaces.ts`, `src/lib/textures.ts`); i suoni sono sintetizzati (`src/audio/engine.ts`). Il repository resta leggero e non ci sono licenze di terze parti.
 - **Modelli procedurali.** I mecha sono composti da primitive e greebles (`src/components/3d/parts/`), non da GLTF: ogni loadout è ricombinabile senza asset dedicati.
-- **Qualità adattiva.** Il livello non è solo una preferenza: DPR, ombre, luci e post-processing cambiano insieme.
+- **60 fps prima degli effetti.** Tre luci, due shadow map congelate a scena ferma, una mappa d'ambiente generata all'avvio, nessun post-processing: il dettaglio sta nella geometria, fusa in pochi batch. Ogni voce è stata misurata sulla GPU integrata prima di entrare. Il livello di qualità cambia solo la risoluzione massima.
+- **La scena non passa da React a ogni evento.** Colpi, pose e proiettili viaggiano su bus e `ref`; i componenti pesanti si iscrivono allo store con selettori stretti.
 - **Persistenza minimale.** Solo baie e baia attiva sono persistite; lo stato di test è sempre azzerato al reload.

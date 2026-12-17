@@ -1,35 +1,36 @@
-import type { Part, PartTier } from '@/types/mecha'
-
-export function formatKg(kg: number): string {
-  return `${Math.round(kg).toLocaleString('it-IT')} kg`
-}
-
-export function formatTons(kg: number): string {
-  return `${(kg / 1000).toFixed(1)} t`
-}
-
-export function formatMW(mw: number): string {
-  return `${mw >= 0 ? '+' : '−'}${Math.abs(mw).toFixed(1)} MW`
-}
+/* Un solo formato numerico in tutta l'interfaccia: convenzione italiana. */
 
 export function formatNumber(value: number): string {
   return Math.round(value).toLocaleString('it-IT')
+}
+
+export function formatDecimal(value: number, digits = 1): string {
+  return value.toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+export function formatKg(kg: number): string {
+  return `${formatNumber(kg)} kg`
+}
+
+export function formatTons(kg: number): string {
+  return `${formatDecimal(kg / 1000)} t`
+}
+
+/** Potenza con segno: negativa = consumo, positiva = generazione. */
+export function formatMW(mw: number): string {
+  const sign = mw >= 0 ? '+' : '−'
+  // L'elettronica consuma decine di kW: in MW sarebbe "0,0".
+  if (mw !== 0 && Math.abs(mw) < 0.95) return `${sign}${Math.round(Math.abs(mw) * 1000)} kW`
+  return `${sign}${formatDecimal(Math.abs(mw))} MW`
 }
 
 export function formatTime(date = new Date()): string {
   return date.toLocaleTimeString('it-IT', { hour12: false })
 }
 
-export function partPowerLabel(part: Part): string {
-  if (part.category === 'reactor') return `${part.power.toFixed(1)} MW OUT`
-  return `${Math.abs(part.power).toFixed(1)} MW`
-}
-
-export const TIER_COLOR: Record<PartTier, string> = {
-  I: 'text-slate-300 border-slate-500/40 bg-slate-500/10',
-  II: 'text-cyan-300 border-cyan-400/30 bg-cyan-400/10',
-  III: 'text-amber-300 border-amber-400/30 bg-amber-400/10',
-  IV: 'text-fuchsia-300 border-fuchsia-400/30 bg-fuchsia-400/10'
+/** "AEGIS DYNAMICS" → "Aegis Dynamics": per i nomi che il catalogo scrive in maiuscolo. */
+export function titleCase(text: string): string {
+  return text.toLowerCase().replace(/(^|[\s/-])(\p{L})/gu, (_, lead: string, letter: string) => lead + letter.toUpperCase())
 }
 
 export function clamp01(value: number): number {

@@ -1,0 +1,57 @@
+import { useMemo } from 'react'
+import { getBayLayout } from '@/data/bays'
+import { LABOR_RATE } from '@/lib/economy'
+import { formatNumber } from '@/lib/format'
+import { planRepair } from '@/lib/repair'
+import { formatSimDate, useCompanyStore } from '@/store/useCompanyStore'
+import { useHangarStore } from '@/store/useHangarStore'
+import { Thumb } from '../thumbs/Thumb'
+import { BillLine } from './CompanyPanel'
+
+/**
+ * Baia rimasta vuota dopo una rottamazione: il mech si ricostruisce in casa
+ * con i suoi stessi pezzi, oppure se ne compra uno dal catalogo.
+ */
+export function EmptyBayCard() {
+  const bayId = useHangarStore((state) => state.activeBay)
+  const wear = useCompanyStore((state) => state.wear[bayId])
+  const stock = useCompanyStore((state) => state.stock)
+  const incoming = useCompanyStore((state) => state.jobs.find((job) => job.kind === 'purchase' && job.bayId === bayId))
+  const rebuildMech = useCompanyStore((state) => state.rebuildMech)
+  const setView = useCompanyStore((state) => state.setView)
+  const plan = useMemo(() => (wear ? planRepair(wear.loadout, {}, stock, true) : null), [wear, stock])
+  if (!wear || wear.status !== 'empty' || !plan) return null
+
+  return (
+    <div className="pointer-events-auto absolute bottom-[80px] left-1/2 z-20 w-[460px] -translate-x-1/2">
+      <div className="panel p-5">
+        <p className="text-label text-fg-3">{getBayLayout(bayId).name}</p>
+        <h2 className="mt-1 text-figure font-medium text-fg">Baia vuota</h2>
+        <Thumb subject={{ kind: 'mech', loadout: wear.loadout }} alt={wear.loadout.callsign} className="mt-3 h-[150px] w-full opacity-60" />
+        <p className="mt-2 text-label text-fg-2">
+          {wear.loadout.callsign} è stato rottamato e riciclato. Si può ricostruire in officina con gli stessi pezzi, oppure comprare un mech finito da un'altra azienda.
+        </p>
+        {incoming ? (
+          <p className="mt-3 text-label text-fg">
+            In arrivo: {incoming.label}, consegna il {formatSimDate(incoming.end, false)}
+          </p>
+        ) : null}
+        <div className="mt-4">
+          <p className="label">Ricostruzione</p>
+          <BillLine bill={plan.materials} />
+          <p className="num mt-1 text-label text-fg-3">
+            {plan.hours} ore di lavoro, {formatNumber(plan.hours * LABOR_RATE)} cr di manodopera
+          </p>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" className="btn" onClick={() => rebuildMech(bayId)}>
+            Ricostruisci
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => setView('catalog')}>
+            Catalogo mech
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

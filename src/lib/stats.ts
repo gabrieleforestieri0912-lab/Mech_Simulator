@@ -1,78 +1,116 @@
-import { ALL_MOUNTS, MOUNT_LABELS, getMountPositions, resolveLoadout } from '@/data/partsCatalog'
-import type { BuildStats, BuildWarning, Loadout, MountId, Vec3 } from '@/types/mecha'
+import { ALL_MOUNTS, MOUNT_LABELS, resolveLoadout } from '@/data/partsCatalog'
+import { formatDecimal } from '@/lib/format'
+import { cycleMomentum } from '@/sim/ballistics'
+import { buildMassModel, pitchInertiaAbout, summarizeMass } from '@/sim/massModel'
+import { computeMechRig, powerBudget, type MechRig } from '@/sim/rig'
+import { GRAVITY } from '@/sim/suspension'
+import type { BuildStats, BuildWarning, Loadout, MountId, PartTier, ResolvedLoadout } from '@/types/mecha'
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
+const toDegrees = (radians: number): number => (radians * 180) / Math.PI
+
+/** Angolo di ribaltamento statico oltre il quale il telaio è considerato pienamente stabile. */
+const FULL_STABILITY_TIP_ANGLE = 25
+/** Sotto questo angolo basta un urto leggero per ribaltare il mecha. */
+const MIN_SAFE_TIP_ANGLE = 6
+/** Quota dell'impulso di ribaltamento oltre la quale il rinculo viene segnalato. */
+const RECOIL_WARNING_RATIO = 0.6
+const RECOIL_DANGER_RATIO = 0.9
+
+interface StabilityAnalysis {
+  balance: number
+  tipAngle: number
+  recoilTipRatio: number
+}
+
+/**
+ * Stabilità statica e margine al rinculo.
+ * - `tipAngle`: di quanto si può inclinare il telaio prima che il baricentro
+ *   esca dal poligono di appoggio (verso il bordo più vicino).
+ * - `recoilTipRatio`: velocità angolare impressa da un ciclo di fuoco completo,
+ *   rapportata a quella che serve per portare il baricentro sopra i talloni.
+ */
+function analyseStability(rig: MechRig, resolved: ResolvedLoadout): StabilityAnalysis & { com: BuildStats['com'] } {
+  const elements = buildMassModel(resolved, rig)
+  const { mass, com } = summarizeMass(elements)
+  const { minX, maxX, minZ, maxZ } = rig.support
+
+  const marginX = Math.min(com[0] - minX, maxX - com[0])
+  const marginZ = Math.min(com[2] - minZ, maxZ - com[2])
+  const halfWidth = (maxX - minX) / 2
+  const halfDepth = (maxZ - minZ) / 2
+  const balance = clamp(Math.min(marginX / halfWidth, marginZ / halfDepth) * 100, 0, 100)
+  const tipAngle = com[1] > 0 ? Math.max(0, toDegrees(Math.atan2(Math.min(marginX, marginZ), com[1]))) : 0
+
+  // Il rinculo spinge all'indietro: il perno di ribaltamento è la linea dei talloni.
+  const lever = com[2] - minZ
+  let recoilTipRatio = 0
+  if (mass > 0 && lever > 0) {
+    const inertia = pitchInertiaAbout(elements, 0, minZ)
+    const barrier = mass * GRAVITY * (Math.hypot(com[1], lever) - com[1])
+    const tipRate = Math.sqrt((2 * barrier) / inertia)
+    const angularMomentum = ALL_MOUNTS.reduce((sum, mount) => {
+      const weapon = resolved.weapons[mount]
+      if (!weapon || !rig.mounts[mount].available) return sum
+      return sum + cycleMomentum(weapon) * rig.mounts[mount].position[1]
+    }, 0)
+    recoilTipRatio = tipRate > 0 ? angularMomentum / inertia / tipRate : 0
+  } else if (mass > 0) {
+    recoilTipRatio = Number.POSITIVE_INFINITY
+  }
+
+  return { com, balance, tipAngle, recoilTipRatio }
+}
+
+const TIER_RANK: Record<PartTier, number> = { I: 1, II: 2, III: 3, IV: 4 }
+
+/**
+ * Livello della build, da 1 a 4: la media dei tier dei moduli montati.
+ * Un solo pezzo di tier alto non basta ad alzarlo.
+ */
+export function computeBuildLevel(loadout: Loadout): number {
+  const resolved = resolveLoadout(loadout)
+  const parts = [resolved.chassis, resolved.legs, resolved.arms, resolved.reactor, resolved.electronics, ...Object.values(resolved.weapons)]
+  const ranks = parts.flatMap((part) => (part ? [TIER_RANK[part.tier]] : []))
+  if (ranks.length === 0) return 1
+  return Math.round(ranks.reduce((sum, rank) => sum + rank, 0) / ranks.length)
+}
 
 /**
  * Calcolo deterministico del progetto.
- * È una funzione pura: la UI la richiama con useMemo, il motore fisico usa gli
- * stessi numeri per decidere se il mecha è stabile o deve cadere.
+ * È una funzione pura: la UI la richiama con useMemo, il motore fisico usa lo
+ * stesso rig e le stesse masse, quindi i numeri mostrati sono quelli simulati.
  */
 export function computeBuildStats(loadout: Loadout): BuildStats {
   const resolved = resolveLoadout(loadout)
+  const rig = computeMechRig(loadout, resolved)
   const { chassis, legs, arms, reactor } = resolved
-  const weaponList = ALL_MOUNTS.map((id) => ({ id, weapon: resolved.weapons[id] })).filter(
-    (entry) => Boolean(entry.weapon)
-  )
+  const weapons = ALL_MOUNTS.flatMap((id) => {
+    const weapon = resolved.weapons[id]
+    return weapon ? [{ id, weapon }] : []
+  })
+  const parts = [chassis, legs, arms, reactor, resolved.electronics, ...weapons.map((entry) => entry.weapon)]
 
-  const baseParts = [chassis, legs, arms, reactor].filter(Boolean)
-  const weaponWeight = weaponList.reduce((sum, entry) => sum + (entry.weapon?.weight ?? 0), 0)
-  const totalWeight = baseParts.reduce((sum, part) => sum + (part?.weight ?? 0), 0) + weaponWeight
-
+  const totalWeight = rig.totalMass
   const maxLoad = legs?.maxLoad ?? 0
   const loadRatio = maxLoad > 0 ? totalWeight / maxLoad : 1
 
-  const powerOutput = reactor?.power ?? 0
-  const consumers = [chassis, legs, arms, ...weaponList.map((entry) => entry.weapon)].filter(Boolean)
-  const powerDraw = consumers.reduce((sum, part) => sum + Math.abs(part?.power ?? 0), 0)
-  const powerBalance = powerOutput - powerDraw
+  const power = powerBudget(resolved)
+  const powerBalance = power.output - power.draw
   const powerDeficit = powerBalance < 0
 
-  const totalArmor = baseParts.reduce((sum, part) => sum + (part?.armor ?? 0), 0) +
-    weaponList.reduce((sum, entry) => sum + (entry.weapon?.armor ?? 0), 0)
+  const totalArmor = parts.reduce((sum, part) => sum + (part?.armor ?? 0), 0)
+  const totalRecoil = weapons.reduce((sum, entry) => sum + cycleMomentum(entry.weapon), 0)
 
-  const totalRecoil = weaponList.reduce((sum, entry) => sum + (entry.weapon?.recoil ?? 0), 0)
+  const { com, balance, tipAngle, recoilTipRatio } = analyseStability(rig, resolved)
+  const bottomedOut = rig.suspension?.bottomedOut ?? false
 
-  /* ----------------------------- Centro di massa ---------------------------- */
-  const shoulderY = chassis?.silhouette.shoulderY ?? 3.6
-  const mountPositions = getMountPositions(loadout)
-  const samples: Array<{ weight: number; position: Vec3 }> = []
-
-  if (chassis) samples.push({ weight: chassis.weight, position: [0, shoulderY - 0.55, 0] })
-  if (legs) samples.push({ weight: legs.weight, position: [0, legs.hipHeight * 0.5, 0] })
-  if (arms) samples.push({ weight: arms.weight, position: [0, shoulderY - arms.length * 0.55, 0] })
-  if (reactor) samples.push({ weight: reactor.weight, position: [0, shoulderY - 0.35, -0.9] })
-  for (const entry of weaponList) {
-    if (!entry.weapon) continue
-    samples.push({ weight: entry.weapon.weight, position: mountPositions[entry.id].position })
-  }
-
-  const weightSum = samples.reduce((sum, sample) => sum + sample.weight, 0) || 1
-  const com: Vec3 = [0, 0, 0]
-  for (const sample of samples) {
-    com[0] += sample.weight * sample.position[0]
-    com[1] += sample.weight * sample.position[1]
-    com[2] += sample.weight * sample.position[2]
-  }
-  com[0] /= weightSum
-  com[1] /= weightSum
-  com[2] /= weightSum
-
-  const supportWidth = legs?.supportWidth ?? 0.8
-  const supportDepth = legs?.supportDepth ?? 0.8
-  const lateralRatio = Math.abs(com[0]) / Math.max(0.4, supportWidth * 0.6)
-  const foreRatio = Math.abs(com[2]) / Math.max(0.4, supportDepth * 0.75)
-  const balance = clamp(100 - lateralRatio * 38 - foreRatio * 22, 0, 100)
-
-  const factoryStability = legs?.stability ?? 35
-  let stability = factoryStability * 0.72 + balance * 0.28
+  let stability = (legs?.stability ?? 0) * 0.55 + Math.min(1, tipAngle / FULL_STABILITY_TIP_ANGLE) * 45
   if (loadRatio > 0.95) stability -= Math.min(60, (loadRatio - 0.95) * 130)
   if (powerDeficit) stability -= 8
-  if (totalRecoil > 70) stability -= 4
+  if (recoilTipRatio > RECOIL_WARNING_RATIO) stability -= Math.min(20, (recoilTipRatio - RECOIL_WARNING_RATIO) * 40)
   if (!legs) stability = 0
   stability = clamp(stability, 0, 100)
-
-  const height = (legs?.hipHeight ?? 2.2) + (chassis?.silhouette.torso[1] ?? 1.6) + 1.05
 
   /* -------------------------------- Warning -------------------------------- */
   const warnings: BuildWarning[] = []
@@ -80,70 +118,67 @@ export function computeBuildStats(loadout: Loadout): BuildStats {
     warnings.push({
       id: 'overweight',
       severity: 'critical',
-      message: `Sovraccarico: ${Math.round((loadRatio - 1) * 100)}% oltre il limite delle gambe. Rischio collasso in test.`
+      message: `Sovraccarico del ${Math.round((loadRatio - 1) * 100)}% oltre il limite delle gambe, sospensioni a fine corsa`
     })
   } else if (loadRatio > 0.9) {
     warnings.push({
       id: 'load-near',
       severity: 'warning',
-      message: `Carico al ${Math.round(loadRatio * 100)}% del limite. Margine strutturale ridotto.`
+      message: `Carico al ${Math.round(loadRatio * 100)}% del limite delle gambe`
     })
   }
   if (powerDeficit) {
     warnings.push({
       id: 'power-deficit',
       severity: 'critical',
-      message: `Deficit energetico di ${Math.abs(powerBalance).toFixed(1)} MW. I sistemi entreranno in brownout.`
+      message: `Deficit di ${formatDecimal(Math.abs(powerBalance))} MW, gambe sottoalimentate`
     })
   }
-  if (balance < 55) {
+  if (tipAngle < MIN_SAFE_TIP_ANGLE) {
     warnings.push({
       id: 'balance',
       severity: 'critical',
-      message: `Baricentro fuori dall'impronta di appoggio (X ${com[0].toFixed(2)} m / Z ${com[2].toFixed(2)} m).`
+      message: `Baricentro al limite dell'appoggio (X ${formatDecimal(com[0], 2)} m, Z ${formatDecimal(com[2], 2)} m), ribaltamento a ${tipAngle.toFixed(0)}°`
     })
   } else if (balance < 72) {
     warnings.push({
       id: 'balance-warn',
       severity: 'warning',
-      message: `Baricentro decentrato (X ${com[0].toFixed(2)} m). Stabilità ridotta.`
+      message: `Baricentro decentrato (X ${formatDecimal(com[0], 2)} m, Z ${formatDecimal(com[2], 2)} m)`
     })
   }
   if (!arms) {
     warnings.push({
       id: 'no-arms',
       severity: 'warning',
-      message: 'Nessun manipolatore installato: i mount delle mani sono indisponibili.'
+      message: 'Senza braccia i due attacchi sulle braccia non sono disponibili'
     })
   }
-  if (totalRecoil > 70) {
+  if (recoilTipRatio > RECOIL_WARNING_RATIO) {
     warnings.push({
       id: 'recoil',
-      severity: 'warning',
-      message: `Rinculo cumulato elevato (${totalRecoil.toFixed(0)} Ns): raffiche sostenute possono sbilanciare il telaio.`
+      severity: recoilTipRatio > RECOIL_DANGER_RATIO ? 'critical' : 'warning',
+      message: `Rinculo di ${formatDecimal(totalRecoil / 1000)} kN·s, il ${Math.round(recoilTipRatio * 100)}% dell'impulso che ribalta il telaio`
     })
   }
-  if (weaponList.length === 0) {
-    warnings.push({ id: 'unarmed', severity: 'info', message: 'Configurazione non armata. Nessun carico bellico installato.' })
+  if (weapons.length === 0) {
+    warnings.push({ id: 'unarmed', severity: 'info', message: 'Nessuna arma installata' })
   }
-  for (const entry of weaponList) {
-    if (!entry.weapon) continue
-    if (!mountPositions[entry.id].available) {
+  for (const { id, weapon } of weapons) {
+    if (!rig.mounts[id].available) {
       warnings.push({
-        id: `mount-${entry.id}`,
+        id: `mount-${id}`,
         severity: 'critical',
-        message: `${MOUNT_LABELS[entry.id].label}: richiede braccia installate.`
+        message: `${MOUNT_LABELS[id].label}: servono le braccia`
       })
     }
-    if (entry.weapon.weight > 2000 && (entry.id === 'leftShoulder' || entry.id === 'rightShoulder')) {
-      const hardpoint = chassis?.hardpoints.find((hp) => hp.id === entry.id)
-      if (hardpoint?.size === 'light') {
-        warnings.push({
-          id: `hardpoint-${entry.id}`,
-          severity: 'warning',
-          message: `${entry.weapon.name} supera la portata dell'hardpoint ${MOUNT_LABELS[entry.id].short}.`
-        })
-      }
+    const hardpoint = chassis?.hardpoints.find((entry) => entry.id === id)
+    if (hardpoint?.size === 'light' && weapon.weight > 2000) {
+      warnings.push({
+        id: `hardpoint-${id}`,
+        severity: 'warning',
+        message: `${weapon.name} è troppo pesante per l'attacco: ${MOUNT_LABELS[id].label.toLowerCase()}`
+      })
     }
   }
 
@@ -151,7 +186,7 @@ export function computeBuildStats(loadout: Loadout): BuildStats {
     id,
     label: MOUNT_LABELS[id].label,
     short: MOUNT_LABELS[id].short,
-    available: mountPositions[id].available,
+    available: rig.mounts[id].available,
     weapon: resolved.weapons[id]
   }))
 
@@ -159,26 +194,39 @@ export function computeBuildStats(loadout: Loadout): BuildStats {
     totalWeight,
     maxLoad,
     loadRatio,
-    powerDraw,
-    powerOutput,
+    powerDraw: power.draw,
+    powerOutput: power.output,
     powerBalance,
     totalArmor,
     totalRecoil,
     stability,
     balance,
     com,
-    supportWidth,
-    supportDepth,
+    tipAngle,
+    recoilTipRatio,
+    rideSag: rig.suspension?.staticSag ?? 0,
+    bottomedOut,
     isOverweight: loadRatio > 1,
     powerDeficit,
-    weaponCount: weaponList.length,
-    height,
+    weaponCount: weapons.length,
+    height: rig.height,
     warnings,
     mounts
   }
 }
 
-/** Soglia oltre la quale il motore fisico disabilita il controllo di assetto. */
+/**
+ * Previsione di rischio mostrata prima del collaudo. Non pilota la simulazione:
+ * il mecha cade solo se la fisica lo fa cadere. Qui si segnalano le build per
+ * cui è probabile (sospensioni esaurite, appoggio insufficiente, rinculo oltre
+ * il margine di ribaltamento).
+ */
 export function isPhysicallyUnstable(stats: BuildStats): boolean {
-  return stats.stability < 58 || stats.isOverweight || stats.balance < 58 || !stats.maxLoad
+  return (
+    !stats.maxLoad ||
+    stats.isOverweight ||
+    stats.bottomedOut ||
+    stats.tipAngle < MIN_SAFE_TIP_ANGLE ||
+    stats.recoilTipRatio > RECOIL_DANGER_RATIO
+  )
 }

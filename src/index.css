@@ -3,20 +3,28 @@
 @tailwind utilities;
 
 /* ============================================================================
- * AEGIS FOUNDRY — global industrial / holographic styling
- * Panels, meters, hardpoints and the boot sequence are all plain CSS so the
- * HUD stays crisp at any DPI without external design assets.
+ * Aegis Foundry — interfaccia
+ * Una rampa di grigi grafite, tre ruoli di testo, un solo accento (giallo
+ * segnaletico). Le superfici sono opache: stanno sopra il canvas WebGL e non
+ * devono costare nulla al compositore. La ricchezza visiva è nella scena 3D.
  * ========================================================================== */
 
 @layer base {
   :root {
-    --holo: 94 234 212;
-    --ice: 125 211 252;
-    --amber: 251 191 36;
-    --danger: 248 113 113;
-    --steel: 148 163 184;
-    --panel-1: rgba(9, 22, 27, 0.94);
-    --panel-2: rgba(4, 10, 13, 0.92);
+    --surface-deep: #0f0f10;
+    --surface-page: #141415;
+    --surface-card: #19191b;
+    --surface-raised: #232325;
+    --fg: #ededed;
+    --fg-2: #a1a1a6;
+    --fg-3: #85858b;
+    --line: rgba(237, 237, 237, 0.08);
+    --line-strong: rgba(237, 237, 237, 0.16);
+    --accent: #e3a81c;
+    --ok: #4cc38a;
+    --warn: #d9822b;
+    --crit: #e5484d;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
     color-scheme: dark;
   }
 
@@ -29,9 +37,11 @@
   body {
     margin: 0;
     overflow: hidden;
-    background: #05080a;
-    color: #c7d5dc;
-    font-family: 'Rajdhani', system-ui, sans-serif;
+    background: var(--surface-page);
+    color: var(--fg);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 20px;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     user-select: none;
@@ -43,28 +53,27 @@
   }
 
   ::selection {
-    background: rgba(45, 212, 191, 0.32);
-    color: #f0fdfa;
+    background: rgba(227, 168, 28, 0.3);
+    color: var(--fg);
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(94, 234, 212, 0.28) rgba(255, 255, 255, 0.03);
+    scrollbar-color: rgba(237, 237, 237, 0.16) transparent;
   }
 
   ::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
   }
 
   ::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.025);
+    background: transparent;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, rgba(94, 234, 212, 0.45), rgba(45, 212, 191, 0.18));
-    border-radius: 999px;
-    border: 1px solid rgba(4, 10, 13, 0.7);
+    background: rgba(237, 237, 237, 0.16);
+    border-radius: 4px;
   }
 
   input,
@@ -75,96 +84,81 @@
     color: inherit;
   }
 
-  button:focus-visible,
-  input:focus-visible,
-  select:focus-visible {
-    outline: 1px solid rgba(94, 234, 212, 0.75);
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
   input::placeholder {
-    color: rgba(148, 163, 184, 0.45);
+    color: var(--fg-3);
   }
 }
 
 @layer components {
-  /* ------------------------------------------------------------------ panel */
+  /* ------------------------------------------------------------------ pannelli */
   .panel {
-    position: relative;
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background:
-      linear-gradient(168deg, rgba(12, 30, 36, 0.92), rgba(4, 10, 13, 0.94) 62%),
-      radial-gradient(120% 60% at 0% 0%, rgba(94, 234, 212, 0.07), transparent 60%);
-    border: 1px solid rgba(94, 234, 212, 0.16);
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.55),
-      0 24px 60px rgba(0, 0, 0, 0.5),
-      inset 0 1px 0 rgba(255, 255, 255, 0.035),
-      inset 0 0 60px rgba(45, 212, 191, 0.025);
-    clip-path: polygon(0 10px, 10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
-    backdrop-filter: blur(10px);
-  }
-
-  .panel::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 10px;
-    right: 0;
-    height: 1px;
-    background: linear-gradient(90deg, rgba(94, 234, 212, 0.7), rgba(94, 234, 212, 0.05) 55%, transparent);
-    pointer-events: none;
-  }
-
-  .panel::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: 10px;
-    width: 1px;
-    height: calc(100% - 34px);
-    background: linear-gradient(180deg, transparent, rgba(94, 234, 212, 0.22), transparent);
-    pointer-events: none;
+    background: var(--surface-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
   }
 
   .panel-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 10px 12px 9px;
-    border-bottom: 1px solid rgba(94, 234, 212, 0.1);
-    background: linear-gradient(180deg, rgba(94, 234, 212, 0.05), transparent);
+    gap: 12px;
+    min-height: 52px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--line);
   }
 
   .panel-title {
-    font-family: 'Rajdhani', system-ui, sans-serif;
-    font-weight: 700;
-    font-size: 12px;
-    line-height: 1.1;
-    letter-spacing: 0.2em;
-    color: #dcfaf5;
-    text-transform: uppercase;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--fg);
   }
 
   .panel-sub {
-    margin-top: 3px;
-    font-family: 'Share Tech Mono', ui-monospace, monospace;
-    font-size: 9px;
-    letter-spacing: 0.14em;
-    color: rgba(148, 163, 184, 0.62);
-    text-transform: uppercase;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--fg-3);
   }
 
   .panel-body {
-    position: relative;
     min-height: 0;
-    padding: 10px 12px 12px;
+    padding: 16px;
   }
 
-  /* ------------------------------------------------------------------ top bar */
+  /* ---------------------------------------------------------------- barra alta */
+  /* Seconda barra: tempo, cassa, materiali e pannelli dell'azienda. */
+  .resource-bar {
+    position: absolute;
+    top: 56px;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 44px;
+    padding: 0 16px;
+    background: var(--surface-page);
+    border-bottom: 1px solid var(--line);
+  }
+
   .topbar {
     position: absolute;
     top: 0;
@@ -175,263 +169,295 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    height: 74px;
-    padding: 0 18px;
-    background:
-      linear-gradient(180deg, rgba(3, 9, 12, 0.98) 0%, rgba(4, 12, 16, 0.9) 62%, rgba(4, 12, 16, 0) 100%);
-    border-bottom: 1px solid rgba(94, 234, 212, 0.1);
-    pointer-events: auto;
+    height: 56px;
+    /* A destra i pulsanti della finestra (riduci, ingrandisci, chiudi) disegnati da Windows. */
+    padding: 0 152px 0 16px;
+    background: var(--surface-deep);
+    border-bottom: 1px solid var(--line);
+    /* Si trascina la finestra afferrando la barra; i controlli restano cliccabili. */
+    -webkit-app-region: drag;
   }
 
-  .logo-mark {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    color: #052e2b;
-    background: linear-gradient(150deg, #99f6e4, #2dd4bf 60%, #0d9488);
-    clip-path: polygon(50% 0, 100% 26%, 100% 74%, 50% 100%, 0 74%, 0 26%);
-    font-family: 'Rajdhani', sans-serif;
-    font-weight: 700;
-    font-size: 20px;
-    box-shadow: 0 0 22px rgba(45, 212, 191, 0.45);
+  .topbar button,
+  .topbar a,
+  .topbar input,
+  .topbar [role='button'] {
+    -webkit-app-region: no-drag;
   }
 
-  .logo-mark::after {
-    content: '';
-    position: absolute;
-    inset: 4px;
-    border: 1px solid rgba(5, 46, 43, 0.55);
-    clip-path: polygon(50% 0, 100% 26%, 100% 74%, 50% 100%, 0 74%, 0 26%);
-  }
-
-  /* ------------------------------------------------------------------ bays */
-  .bay-tab {
-    position: relative;
+  .wordmark {
     display: flex;
     align-items: center;
-    gap: 7px;
-    min-width: 78px;
-    padding: 7px 10px 6px;
-    border: 1px solid rgba(148, 163, 184, 0.14);
-    background: linear-gradient(180deg, rgba(16, 32, 38, 0.7), rgba(5, 12, 15, 0.6));
-    color: rgba(148, 163, 184, 0.72);
-    cursor: pointer;
-    transition: color 140ms ease, border-color 140ms ease, background 140ms ease, transform 140ms ease;
-    clip-path: polygon(0 6px, 6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+    gap: 10px;
+    font-size: 16px;
+    line-height: 1;
+    font-weight: 600;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+
+  /* Finestra stretta (fino al minimo di 1280 px): restano i valori e i nominativi, cedono tasti ed etichette,
+     che si leggono comunque nei suggerimenti e nella guida. */
+  @media (max-width: 1439px) {
+    .topbar .kbd,
+    .topbar .wordmark span,
+    .resource-bar dt.resource-label {
+      display: none;
+    }
+  }
+
+  /* ---------------------------------------------------------------------- baie */
+  .bay-tab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--fg-2);
+    transition:
+      background-color 140ms var(--ease),
+      border-color 140ms var(--ease),
+      color 140ms var(--ease);
   }
 
   .bay-tab:hover {
-    color: #d7f8f3;
-    border-color: rgba(94, 234, 212, 0.35);
-    transform: translateY(-1px);
+    background: var(--surface-card);
+    color: var(--fg);
   }
 
   .bay-tab[data-active='true'] {
-    color: #ecfffb;
-    border-color: rgba(94, 234, 212, 0.62);
-    background: linear-gradient(180deg, rgba(45, 212, 191, 0.16), rgba(8, 20, 24, 0.7));
-    box-shadow: 0 0 20px rgba(45, 212, 191, 0.16), inset 0 0 18px rgba(45, 212, 191, 0.08);
+    background: var(--surface-raised);
+    border-color: var(--line-strong);
+    color: var(--fg);
   }
 
-  .bay-tab[data-active='true']::after {
-    content: '';
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    top: 0;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, rgb(var(--holo)), transparent);
-    animation: flicker 4s linear infinite;
-  }
-
+  /* Firma: il numero di baia a stencil, lo stesso dipinto sul pavimento. */
   .bay-num {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 15px;
+    font-family: 'Saira Stencil One', 'IBM Plex Sans', sans-serif;
+    font-size: 20px;
     line-height: 1;
-    letter-spacing: 0.04em;
-    color: rgb(var(--holo));
+    color: var(--fg-3);
+    transition: color 140ms var(--ease);
   }
 
-  .bay-callsign {
-    display: block;
-    font-family: 'Rajdhani', sans-serif;
-    font-weight: 600;
-    font-size: 9px;
-    line-height: 1;
-    letter-spacing: 0.13em;
+  .bay-tab[data-active='true'] .bay-num {
+    color: var(--accent);
   }
 
-  /* ------------------------------------------------------------------ buttons */
+  /* ------------------------------------------------------------------ pulsanti */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    padding: 7px 11px;
-    border: 1px solid rgba(94, 234, 212, 0.26);
-    background: linear-gradient(180deg, rgba(94, 234, 212, 0.1), rgba(94, 234, 212, 0.025));
-    color: #bdf4ec;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 10px;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: all 140ms ease;
-    clip-path: polygon(0 5px, 5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%);
+    gap: 8px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--surface-raised);
+    color: var(--fg);
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      background-color 140ms var(--ease),
+      border-color 140ms var(--ease),
+      color 140ms var(--ease),
+      transform 140ms var(--ease);
   }
 
   .btn:hover:not(:disabled) {
-    border-color: rgba(94, 234, 212, 0.6);
-    background: linear-gradient(180deg, rgba(94, 234, 212, 0.2), rgba(94, 234, 212, 0.05));
-    box-shadow: 0 0 18px rgba(45, 212, 191, 0.18);
-    color: #f0fffc;
+    background: #2c2c2f;
+    border-color: rgba(237, 237, 237, 0.24);
   }
 
   .btn:active:not(:disabled) {
-    transform: translateY(1px);
+    transform: scale(0.98);
   }
 
   .btn:disabled {
-    opacity: 0.38;
-    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  .btn-lg {
+    height: 40px;
+    font-size: 14px;
   }
 
   .btn-primary {
-    border-color: rgba(251, 191, 36, 0.55);
-    background: linear-gradient(180deg, rgba(251, 191, 36, 0.22), rgba(251, 191, 36, 0.05));
-    color: #fde68a;
-    box-shadow: 0 0 20px rgba(251, 191, 36, 0.12);
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--surface-page);
   }
 
   .btn-primary:hover:not(:disabled) {
-    border-color: rgba(251, 191, 36, 0.85);
-    background: linear-gradient(180deg, rgba(251, 191, 36, 0.32), rgba(251, 191, 36, 0.08));
-    box-shadow: 0 0 24px rgba(251, 191, 36, 0.24);
-    color: #fffbeb;
+    background: #eeb62d;
+    border-color: transparent;
   }
 
-  .btn-danger {
-    border-color: rgba(248, 113, 113, 0.45);
-    background: linear-gradient(180deg, rgba(248, 113, 113, 0.16), rgba(248, 113, 113, 0.04));
-    color: #fecaca;
+  .btn-primary .kbd {
+    border-color: rgba(20, 20, 21, 0.3);
+    background: rgba(20, 20, 21, 0.1);
+    color: var(--surface-page);
   }
 
-  .btn-danger:hover:not(:disabled) {
-    border-color: rgba(248, 113, 113, 0.8);
-    box-shadow: 0 0 18px rgba(248, 113, 113, 0.2);
-    color: #fff1f2;
+  .btn-quiet {
+    border-color: transparent;
+    background: transparent;
+    color: var(--fg-2);
   }
 
-  .btn-ghost {
-    border-color: rgba(148, 163, 184, 0.2);
-    background: rgba(148, 163, 184, 0.04);
-    color: rgba(203, 213, 225, 0.75);
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--surface-raised);
+    border-color: transparent;
+    color: var(--fg);
   }
 
-  .btn-ghost:hover:not(:disabled) {
-    border-color: rgba(148, 163, 184, 0.45);
-    color: #f1f5f9;
+  .btn-icon {
+    width: 32px;
+    padding: 0;
   }
 
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 6px;
-    border: 1px solid rgba(94, 234, 212, 0.2);
-    background: rgba(94, 234, 212, 0.06);
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 9px;
-    letter-spacing: 0.1em;
-    color: rgba(153, 246, 228, 0.85);
-    text-transform: uppercase;
+  /* Scelta dell'attacco direttamente dalla scheda di un'arma. */
+  .slot-btn {
+    flex: 1 1 auto;
+    height: 24px;
+    padding: 0 4px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    color: var(--fg-2);
+    font-size: 12px;
+    line-height: 16px;
     white-space: nowrap;
+    transition:
+      background-color 140ms var(--ease),
+      border-color 140ms var(--ease),
+      color 140ms var(--ease);
   }
 
-  .chip-amber {
-    border-color: rgba(251, 191, 36, 0.3);
-    background: rgba(251, 191, 36, 0.08);
-    color: rgba(253, 230, 138, 0.9);
+  .slot-btn:hover:not(:disabled) {
+    background: var(--surface-page);
+    color: var(--fg);
   }
 
-  .chip-danger {
-    border-color: rgba(248, 113, 113, 0.35);
-    background: rgba(248, 113, 113, 0.08);
-    color: rgba(254, 202, 202, 0.9);
+  .slot-btn[data-active='true'] {
+    border-color: var(--accent);
+    color: var(--fg);
   }
 
-  .chip-slate {
-    border-color: rgba(148, 163, 184, 0.18);
-    background: rgba(148, 163, 184, 0.05);
-    color: rgba(203, 213, 225, 0.7);
+  .slot-btn:disabled {
+    opacity: 0.4;
   }
 
   .kbd {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 17px;
-    height: 17px;
+    min-width: 20px;
+    height: 20px;
     padding: 0 4px;
-    border: 1px solid rgba(148, 163, 184, 0.28);
-    border-bottom-color: rgba(148, 163, 184, 0.5);
-    background: rgba(148, 163, 184, 0.08);
-    color: rgba(226, 232, 240, 0.8);
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 9px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--surface-page);
+    color: var(--fg-2);
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-size: 11px;
     line-height: 1;
+    font-weight: 400;
   }
 
-  /* ------------------------------------------------------------------ inventory */
-  .tab {
-    position: relative;
-    flex: 1 1 0;
-    padding: 6px 2px 5px;
-    border: 1px solid transparent;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-    color: rgba(148, 163, 184, 0.62);
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 9px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    cursor: pointer;
-    text-align: center;
-    transition: all 130ms ease;
+  /* -------------------------------------------------- controllo a segmenti */
+  .seg {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-deep);
   }
 
-  .tab:hover {
-    color: #d7f8f3;
-    background: rgba(94, 234, 212, 0.04);
+  .seg-item {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    color: var(--fg-2);
+    font-size: 12px;
+    line-height: 16px;
+    transition:
+      background-color 140ms var(--ease),
+      color 140ms var(--ease);
   }
 
-  .tab[data-active='true'] {
-    color: #ecfffb;
-    border-color: rgba(94, 234, 212, 0.35);
-    border-bottom-color: rgba(94, 234, 212, 0.8);
-    background: linear-gradient(180deg, rgba(94, 234, 212, 0.12), transparent);
+  .seg-item:hover {
+    color: var(--fg);
   }
 
-  .tab .tab-count {
-    margin-left: 3px;
-    font-size: 8px;
-    color: rgba(94, 234, 212, 0.65);
+  .seg-item[data-active='true'] {
+    background: var(--surface-raised);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    color: var(--fg);
+    font-weight: 500;
+  }
+
+  /* --------------------------------------------------------------------- campi */
+  .field {
+    width: 100%;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--surface-page);
+    color: var(--fg);
+    font-size: 13px;
+    line-height: 20px;
+    transition: border-color 140ms var(--ease);
+  }
+
+  .field:hover {
+    border-color: rgba(237, 237, 237, 0.24);
+  }
+
+  .field:focus {
+    border-color: var(--accent);
+    outline: none;
+  }
+
+  /* --------------------------------------------------------------------- righe */
+  .row {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    transition:
+      background-color 140ms var(--ease),
+      border-color 140ms var(--ease);
+  }
+
+  .row-action:hover {
+    background: var(--surface-raised);
+    border-color: var(--line-strong);
   }
 
   .part-card {
-    position: relative;
-    border: 1px solid rgba(148, 163, 184, 0.14);
-    background: linear-gradient(145deg, rgba(17, 33, 39, 0.72), rgba(6, 12, 15, 0.66));
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
     cursor: grab;
-    transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
-    clip-path: polygon(0 7px, 7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+    transition:
+      background-color 140ms var(--ease),
+      border-color 140ms var(--ease);
   }
 
   .part-card:hover {
-    border-color: rgba(94, 234, 212, 0.46);
-    box-shadow: inset 0 0 30px rgba(94, 234, 212, 0.06), 0 0 18px rgba(94, 234, 212, 0.08);
-    transform: translateY(-1px);
+    background: var(--surface-raised);
+    border-color: var(--line-strong);
   }
 
   .part-card:active {
@@ -439,213 +465,153 @@
   }
 
   .part-card[data-equipped='true'] {
-    border-color: rgba(251, 191, 36, 0.5);
-    box-shadow: inset 0 0 26px rgba(251, 191, 36, 0.07);
+    cursor: default;
+    background: var(--surface-raised);
   }
 
-  .part-card[data-selected='true'] {
-    border-color: rgba(94, 234, 212, 0.8);
-    box-shadow: 0 0 22px rgba(45, 212, 191, 0.22), inset 0 0 26px rgba(45, 212, 191, 0.08);
+  .hardpoint-row[data-drop='true'] {
+    border-color: var(--accent);
+    background: var(--surface-raised);
   }
 
-  /* ------------------------------------------------------------------ meters */
+  .hardpoint-row[data-drop='invalid'] {
+    border-color: var(--crit);
+  }
+
+  /* -------------------------------------------------------------------- misure */
+  .label {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--fg-3);
+  }
+
+  .num {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
   .meter-track {
-    position: relative;
-    height: 6px;
+    height: 4px;
     overflow: hidden;
-    background: rgba(2, 8, 10, 0.9);
-    border: 1px solid rgba(148, 163, 184, 0.13);
-  }
-
-  .meter-track::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: repeating-linear-gradient(
-      90deg,
-      transparent 0,
-      transparent calc(10% - 1px),
-      rgba(3, 10, 12, 0.9) calc(10% - 1px),
-      rgba(3, 10, 12, 0.9) 10%
-    );
-    pointer-events: none;
+    border-radius: 2px;
+    background: var(--surface-raised);
   }
 
   .meter-fill {
     height: 100%;
-    transition: width 260ms cubic-bezier(0.2, 0.7, 0.3, 1), background 260ms ease;
-    box-shadow: 0 0 10px currentColor;
+    width: 100%;
+    border-radius: 2px;
+    background: var(--fg-3);
+    transform-origin: left center;
+    transition:
+      transform 300ms var(--ease),
+      background-color 180ms var(--ease);
   }
 
-  .stat-cell {
-    border: 1px solid rgba(148, 163, 184, 0.11);
-    background: rgba(6, 15, 19, 0.55);
-    padding: 6px 7px;
+  .meter-fill[data-status='ok'] {
+    background: var(--ok);
   }
 
-  .stat-label {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 8px;
-    line-height: 1.1;
-    letter-spacing: 0.1em;
-    color: rgba(148, 163, 184, 0.58);
-    text-transform: uppercase;
+  .meter-fill[data-status='warn'] {
+    background: var(--warn);
   }
 
-  .stat-value {
-    margin-top: 3px;
-    font-family: 'Rajdhani', sans-serif;
-    font-weight: 600;
-    font-size: 13px;
-    line-height: 1;
-    letter-spacing: 0.02em;
-    color: #e2f8f4;
+  .meter-fill[data-status='crit'] {
+    background: var(--crit);
   }
 
-  /* ------------------------------------------------------------------ hardpoints */
-  .hardpoint-row {
-    position: relative;
-    border: 1px dashed rgba(148, 163, 184, 0.18);
-    background: rgba(6, 14, 18, 0.48);
-    transition: border-color 130ms ease, background 130ms ease, box-shadow 130ms ease;
+  .meter-fill[data-status='accent'] {
+    background: var(--accent);
   }
 
-  .hardpoint-row[data-filled='true'] {
-    border-style: solid;
-    border-color: rgba(94, 234, 212, 0.25);
-    background: linear-gradient(135deg, rgba(20, 39, 44, 0.55), rgba(6, 14, 18, 0.5));
+  .dot {
+    display: inline-block;
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--fg-3);
   }
 
-  .hardpoint-row[data-drop='true'] {
-    border-color: rgba(94, 234, 212, 0.85);
-    background: rgba(45, 212, 191, 0.12);
-    box-shadow: inset 0 0 22px rgba(45, 212, 191, 0.18), 0 0 16px rgba(45, 212, 191, 0.18);
+  .dot[data-status='ok'] {
+    background: var(--ok);
   }
 
-  .hardpoint-row[data-drop='invalid'] {
-    border-color: rgba(248, 113, 113, 0.75);
-    background: rgba(248, 113, 113, 0.1);
-    box-shadow: inset 0 0 22px rgba(248, 113, 113, 0.14);
+  .dot[data-status='warn'] {
+    background: var(--warn);
   }
 
-  /* ------------------------------------------------------------------ log & toast */
-  .log-row {
-    display: grid;
-    grid-template-columns: 52px 10px 1fr;
-    gap: 7px;
-    align-items: baseline;
-    padding: 4px 2px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.06);
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 9.5px;
-    line-height: 1.35;
+  .dot[data-status='crit'] {
+    background: var(--crit);
   }
 
-  .log-row:last-child {
-    border-bottom: 0;
-  }
-
-  .toast {
-    position: fixed;
-    top: 86px;
-    left: 50%;
-    z-index: 60;
-    transform: translateX(-50%);
-    min-width: 300px;
-    max-width: 560px;
-    padding: 10px 18px;
-    border: 1px solid rgba(94, 234, 212, 0.4);
-    background: linear-gradient(180deg, rgba(8, 24, 28, 0.97), rgba(4, 12, 15, 0.97));
-    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.55), 0 0 26px rgba(45, 212, 191, 0.14);
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 10.5px;
-    letter-spacing: 0.06em;
-    text-align: center;
-    color: #d5f7f1;
-    clip-path: polygon(0 7px, 7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
-    animation: toast-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
-  }
-
-  /* ------------------------------------------------------------------ overlays */
-  .scanlines {
-    background-image: repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.028) 0,
-      rgba(255, 255, 255, 0.028) 1px,
-      transparent 1px,
-      transparent 3px
-    );
-    opacity: 0.45;
-    mix-blend-mode: screen;
-  }
-
-  .vignette {
-    background: radial-gradient(ellipse at center, transparent 48%, rgba(1, 4, 5, 0.66) 100%);
-  }
-
-  .hud-corner {
-    position: absolute;
-    width: 26px;
-    height: 26px;
-    border-color: rgba(94, 234, 212, 0.35);
-    pointer-events: none;
+  .dot[data-status='accent'] {
+    background: var(--accent);
   }
 
   .divider {
     height: 1px;
-    background: linear-gradient(90deg, rgba(94, 234, 212, 0.18), transparent);
-  }
-
-  .section-label {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 9px;
-    letter-spacing: 0.16em;
-    color: rgba(94, 234, 212, 0.62);
-    text-transform: uppercase;
+    background: var(--line);
   }
 
   .paint-swatch {
-    width: 22px;
-    height: 22px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    cursor: pointer;
-    transition: transform 130ms ease, box-shadow 130ms ease, border-color 130ms ease;
-    clip-path: polygon(0 4px, 4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%);
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color 140ms var(--ease);
   }
 
   .paint-swatch:hover {
-    transform: translateY(-1px) scale(1.06);
-    border-color: rgba(255, 255, 255, 0.55);
+    outline-color: var(--line-strong);
   }
 
   .paint-swatch[data-active='true'] {
-    border-color: #fff;
-    box-shadow: 0 0 12px rgba(94, 234, 212, 0.55);
+    outline-color: var(--fg);
   }
 
-  .search-input {
-    width: 100%;
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    background: rgba(2, 8, 10, 0.8);
-    padding: 6px 8px 6px 26px;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 10px;
-    letter-spacing: 0.06em;
-    color: #d7f8f3;
-    transition: border-color 130ms ease;
+  /* --------------------------------------------------------------- registro */
+  .log-row {
+    display: grid;
+    grid-template-columns: 60px 6px 1fr;
+    gap: 8px;
+    align-items: baseline;
+    padding: 4px 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--fg-2);
   }
 
-  .search-input:focus {
-    border-color: rgba(94, 234, 212, 0.55);
-    outline: none;
+  /* ----------------------------------------------------------------- notifica */
+  .toast {
+    position: fixed;
+    top: 68px;
+    left: 50%;
+    z-index: 60;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    max-width: min(560px, calc(100vw - 32px));
+    padding: 8px 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--surface-raised);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--fg);
+    cursor: pointer;
+    transform: translateX(-50%);
+    animation: toast-in 200ms var(--ease);
   }
 }
 
-/* -------------------------------------------------------------------- keyframes */
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -10px);
+    transform: translate(-50%, -8px);
   }
   to {
     opacity: 1;
@@ -664,59 +630,718 @@
   }
 }
 
-@keyframes boot-sweep {
+.rise-in {
+  animation: rise-in 300ms var(--ease) both;
+}
+
+/* Cambio di luogo: dal nero alla scena in poco più di mezzo secondo. */
+.place-fade {
+  animation: place-fade 650ms var(--ease) both;
+}
+
+@keyframes place-fade {
   0% {
-    transform: translateX(-120%);
-  }
-  100% {
-    transform: translateX(320%);
-  }
-}
-
-@keyframes live-pulse {
-  0%,
-  100% {
     opacity: 1;
-    box-shadow: 0 0 6px rgba(248, 113, 113, 0.8);
   }
-  50% {
-    opacity: 0.35;
-    box-shadow: 0 0 2px rgba(248, 113, 113, 0.4);
+  30% {
+    opacity: 1;
   }
-}
-
-@keyframes spin-slow {
-  to {
-    transform: rotate(360deg);
+  100% {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 
-.animate-rise {
-  animation: rise-in 240ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+@media (prefers-reduced-motion: reduce) {
+  .place-fade {
+    animation: none;
+    display: none;
+  }
 }
 
-.live-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: #f87171;
-  animation: live-pulse 1.4s ease-in-out infinite;
+/* -------------------------------------------------------------------------- */
+/* Scheda del mecha                                                           */
+/* -------------------------------------------------------------------------- */
+
+.dossier {
+  background: var(--surface-page);
 }
 
-.boot-grid {
-  background-image:
-    linear-gradient(rgba(94, 234, 212, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(94, 234, 212, 0.06) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse at center, black 20%, transparent 78%);
+.dossier-title {
+  font-family: 'Saira Stencil One', 'IBM Plex Sans', sans-serif;
+  font-size: 48px;
+  line-height: 52px;
+  font-weight: 400;
+  color: var(--fg);
 }
 
-.boot-bar::after {
+.dossier-table {
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.dossier-table th {
+  padding: 0 0 8px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--fg-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.dossier-table td {
+  padding: 8px 0;
+  color: var(--fg-2);
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+/* Più specifiche delle regole qui sopra: le classi Tailwind da sole le perderebbero. */
+.dossier-table th.text-right {
+  text-align: right;
+}
+
+.dossier-table td.text-fg {
+  color: var(--fg);
+}
+
+.dossier-table td + td,
+.dossier-table th + th {
+  padding-left: 12px;
+}
+
+.elev-grid line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.elev-ground {
+  stroke: var(--fg-3);
+  stroke-width: 1;
+}
+
+.elev-shape {
+  fill: var(--surface-raised);
+  stroke: var(--fg-2);
+  stroke-width: 1.25;
+}
+
+polyline.elev-shape {
+  fill: none;
+  stroke-width: 6;
+  stroke: var(--surface-raised);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.elev-dim line {
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.elev-dim text {
+  fill: var(--fg-2);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  dominant-baseline: middle;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Plancia di comando in missione                                             */
+/* -------------------------------------------------------------------------- */
+
+.field-hud {
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-panel {
+  background: rgba(20, 20, 22, 0.78);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.hud-label {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--fg-3);
+}
+
+.hud-message {
+  font-size: 12px;
+  line-height: 16px;
+  background: rgba(20, 20, 22, 0.6);
+  border-radius: 6px;
+  padding: 4px 8px;
+  width: fit-content;
+}
+
+.hud-banner {
+  background: rgba(20, 20, 22, 0.82);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 14px;
+  color: var(--fg);
+}
+
+.hud-banner-crit {
+  border-color: var(--crit);
+  color: var(--crit);
+  font-weight: 500;
+}
+
+.hud-hint {
+  font-size: 12px;
+  color: var(--fg-2);
+  background: rgba(20, 20, 22, 0.7);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+
+.hud-weapon {
+  border-left: 2px solid transparent;
+  padding-left: 8px;
+  opacity: 0.6;
+}
+
+.hud-weapon-selected {
+  border-left-color: var(--accent);
+  opacity: 1;
+}
+
+.hud-svg-bg {
+  fill: rgba(20, 20, 22, 0.78);
+  stroke: var(--line);
+}
+
+.hud-svg-line {
+  stroke: var(--fg-2);
+  stroke-width: 1;
+}
+
+.hud-svg-text {
+  fill: var(--fg-3);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+}
+
+.hud-svg-text-strong {
+  fill: var(--fg);
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.hud-svg-accent {
+  fill: var(--accent);
+}
+
+.hud-svg-enemy {
+  fill: var(--crit);
+}
+
+.hud-svg-depot {
+  fill: var(--accent);
+  opacity: 0.8;
+}
+
+.hud-svg-ring {
+  fill: none;
+  stroke: var(--line-strong);
+}
+
+.hud-reticle line {
+  stroke: rgba(237, 237, 237, 0.9);
+  stroke-width: 1.5;
+}
+
+.hud-reticle-dot {
+  fill: var(--accent);
+}
+
+/* Cursori delle opzioni. */
+.slider {
+  accent-color: var(--accent);
+  height: 20px;
+  cursor: pointer;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Anteprime 3D dei pezzi, dei mech e dei materiali                           */
+/* -------------------------------------------------------------------------- */
+
+.thumb {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+}
+
+.thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.thumb[data-ready='false']::after {
+  content: '';
+  position: absolute;
+  inset: 30%;
+  border-radius: 4px;
+  background: var(--surface-raised);
+  opacity: 0.6;
+}
+
+.paint-swatch[data-pending='true'] {
+  outline: 1px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+/* Barra di missione: quello che il mech ha a bordo. */
+.mission-bar dd[data-status='warn'] {
+  color: var(--warn);
+}
+
+.mission-bar dd[data-status='crit'] {
+  color: var(--crit);
+}
+
+.mission-bar dd[data-status='neutral'] {
+  color: var(--fg);
+}
+
+.mission-gauge {
+  display: block;
+  width: 40px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-raised);
+}
+
+.mission-gauge > span {
+  display: block;
+  height: 100%;
+  background: var(--fg-3);
+  transform-origin: left center;
+  transition: transform 240ms var(--ease);
+}
+
+.mission-gauge > span[data-status='warn'] {
+  background: var(--warn);
+}
+
+.mission-gauge > span[data-status='crit'] {
+  background: var(--crit);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Visiera olografica                                                         */
+/* La plancia in missione è proiettata sul vetro della cabina: azzurro        */
+/* traslucido, linee sottili, righe di scansione. Gli avvisi restano ambra    */
+/* e rossi: sono colori che hanno un significato.                             */
+/* -------------------------------------------------------------------------- */
+
+.field-hud {
+  /* Un bordo scuro sottile al testo: si legge anche contro il cielo chiaro. */
+  text-shadow: 0 0 2px rgba(0, 18, 26, 0.9), 0 1px 1px rgba(0, 18, 26, 0.7);
+  --holo: #a8ecff;
+  --holo-2: #7fd8f5;
+  --holo-3: #8fcde2;
+  --holo-line: rgba(100, 215, 255, 0.4);
+  /* Vetro abbastanza scuro da reggere testo e avvisi anche davanti al cielo chiaro. */
+  --holo-fill: rgba(6, 26, 36, 0.84);
+  --warn: #ffb45e;
+  --crit: #ff8a8c;
+  color: var(--holo);
+}
+
+/* Righe di scansione e bordi più scuri del vetro. */
+.field-hud::before {
   content: '';
   position: absolute;
   inset: 0;
-  width: 30%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  animation: boot-sweep 1.5s linear infinite;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(140, 225, 255, 0.035) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 62%, rgba(2, 20, 28, 0.32) 100%);
+}
+
+/* Una sola banda di scansione che scende piano lungo il vetro. */
+.field-hud::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 18%;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(140, 225, 255, 0.045), transparent);
+  animation: visor-sweep 7s linear infinite;
+}
+
+@keyframes visor-sweep {
+  from {
+    transform: translateY(-20vh);
+  }
+  to {
+    transform: translateY(110vh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field-hud::after {
+    animation: none;
+    display: none;
+  }
+}
+
+.field-hud .text-fg {
+  color: var(--holo);
+}
+
+.field-hud .text-fg-2 {
+  color: var(--holo-2);
+}
+
+.field-hud .text-warn {
+  color: var(--warn);
+}
+
+.field-hud .text-crit {
+  color: var(--crit);
+}
+
+.field-hud .text-fg-3,
+.field-hud .hud-label {
+  color: var(--holo-3);
+}
+
+.field-hud .hud-panel,
+.field-hud .hud-banner,
+.field-hud .hud-hint,
+.field-hud .hud-message {
+  background: var(--holo-fill);
+  border: 1px solid var(--holo-line);
+  border-radius: 4px;
+}
+
+.field-hud .hud-banner {
+  color: var(--holo);
+  letter-spacing: 0.02em;
+}
+
+.field-hud .hud-banner-crit {
+  border-color: var(--crit);
+  color: var(--crit);
+}
+
+.field-hud .meter-track {
+  background: rgba(100, 215, 255, 0.14);
+}
+
+.field-hud .meter-fill {
+  background: var(--holo-2);
+}
+
+.field-hud .meter-fill[data-status='heat'] {
+  background: #f2b24a;
+}
+
+.field-hud .meter-fill[data-status='warn'] {
+  background: var(--warn);
+}
+
+.field-hud .meter-fill[data-status='crit'] {
+  background: var(--crit);
+}
+
+.field-hud .hud-weapon-selected {
+  border-left-color: var(--holo);
+}
+
+.field-hud .hud-svg-bg {
+  fill: var(--holo-fill);
+  stroke: var(--holo-line);
+}
+
+.field-hud .hud-svg-line,
+.field-hud .hud-reticle line {
+  stroke: var(--holo);
+}
+
+.field-hud .hud-svg-text {
+  fill: var(--holo-3);
+  paint-order: stroke;
+  stroke: rgba(0, 18, 26, 0.8);
+  stroke-width: 2px;
+}
+
+.field-hud .hud-svg-text-strong {
+  fill: var(--holo);
+}
+
+.hud-svg-objective {
+  fill: #ff8a3d;
+}
+
+.field-hud .hud-svg-ring {
+  stroke: var(--holo-line);
+}
+
+.field-hud .hud-reticle-dot {
+  fill: var(--holo);
+}
+
+.hud-visor {
+  pointer-events: none;
+}
+
+.hud-visor path {
+  fill: none;
+  stroke: rgba(120, 220, 255, 0.45);
+  stroke-width: 1.5;
+}
+
+.hud-alert {
+  animation: hud-alert-in 220ms var(--ease) both;
+}
+
+/* Bordo del casco: gli angoli del campo visivo li chiude la calotta, con il filo della visiera. */
+.helmet-rim {
+  position: absolute;
+  inset: 4% -5% -9%;
+  border-radius: 44% 44% 38% 38% / 56% 56% 40% 40%;
+  box-shadow:
+    0 0 0 60vw rgba(5, 7, 8, 0.97),
+    inset 0 0 0 2px rgba(150, 225, 250, 0.16),
+    inset 0 0 70px 18px rgba(3, 8, 11, 0.62);
+}
+
+.field-hud[data-inside='true'] .hud-objective {
+  left: 9%;
+  top: 170px;
+}
+
+.field-hud[data-inside='true'] .hud-side {
+  right: 9%;
+  top: 170px;
+  width: 196px;
+}
+
+.visor-readout {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--holo);
+}
+
+.visor-readout p.num {
+  font-size: 19px;
+  line-height: 25px;
+}
+
+.visor-readout span {
+  font-size: 12px;
+  color: var(--holo-3);
+}
+
+/* Accensione della visiera: tre lampi e poi resta. Una volta sola, all'atterraggio. */
+.visor-boot {
+  animation: visor-boot 900ms steps(1, end) both;
+}
+
+@keyframes visor-boot {
+  0%,
+  22%,
+  44% {
+    opacity: 0;
+  }
+  10%,
+  30% {
+    opacity: 0.55;
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visor-boot {
+    animation: none;
+  }
+}
+
+@keyframes hud-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Schema 2D del mech: il colore di ogni parte è la sua salute. */
+.mech-schematic path,
+.mech-schematic rect,
+.mech-schematic circle {
+  stroke-width: 1.2;
+  transition:
+    fill 160ms var(--ease),
+    stroke 160ms var(--ease);
+}
+
+.mech-schematic .schematic-ok {
+  fill: rgba(110, 215, 255, 0.18);
+  stroke: var(--holo);
+}
+
+.mech-schematic .schematic-warn {
+  fill: rgba(217, 130, 43, 0.3);
+  stroke: var(--warn);
+}
+
+.mech-schematic .schematic-crit,
+.mech-schematic .schematic-hot {
+  fill: rgba(229, 72, 77, 0.35);
+  stroke: var(--crit);
+}
+
+.mech-schematic .schematic-lost {
+  fill: rgba(229, 72, 77, 0.12);
+  stroke: var(--crit);
+  stroke-dasharray: 3 2;
+}
+
+.mech-schematic .schematic-gone,
+.mech-schematic .schematic-empty {
+  fill: none;
+  stroke: rgba(120, 210, 240, 0.3);
+  stroke-dasharray: 2 3;
+}
+
+.mech-schematic .schematic-hit {
+  fill: rgba(235, 250, 255, 0.85);
+  stroke: #ffffff;
+}
+
+.mech-schematic .schematic-detail {
+  fill: rgba(140, 225, 255, 0.35);
+  stroke: none;
+}
+
+/* La barra di missione prende lo stesso azzurro della visiera. */
+.mission-bar dd[data-status='neutral'] {
+  color: #a8ecff;
+}
+
+.mission-bar .mission-gauge > span:not([data-status='warn']):not([data-status='crit']) {
+  background: #7fd8f5;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Movimento                                                                  */
+/* Entrate brevi e una volta sola, risposte immediate al tocco. Nessun ciclo  */
+/* senza motivo. Chi chiede meno movimento al sistema non ne vede nessuno.    */
+/* -------------------------------------------------------------------------- */
+
+.panel-enter {
+  animation: rise-in 260ms var(--ease) both;
+}
+
+.dossier-enter {
+  animation: dossier-in 240ms var(--ease) both;
+}
+
+@keyframes dossier-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Le schede dell'arsenale entrano una dopo l'altra. */
+.part-card {
+  animation: rise-in 240ms var(--ease) both;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease),
+    transform 120ms var(--ease);
+}
+
+.part-card:nth-child(2) {
+  animation-delay: 30ms;
+}
+
+.part-card:nth-child(3) {
+  animation-delay: 60ms;
+}
+
+.part-card:nth-child(4) {
+  animation-delay: 90ms;
+}
+
+.part-card:nth-child(n + 5) {
+  animation-delay: 120ms;
+}
+
+.part-card:active {
+  transform: scale(0.99);
+}
+
+/* La foto arriva quando lo studio l'ha scattata: entra sfumando. */
+.thumb img {
+  animation: thumb-in 320ms var(--ease) both;
+}
+
+@keyframes thumb-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.seg-item {
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease);
+}
+
+.field-hud .hud-message {
+  animation: hud-message-in 200ms var(--ease) both;
+}
+
+@keyframes hud-message-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+.field-hud .hud-banner {
+  animation: hud-alert-in 220ms var(--ease) both;
+}
+
+.meter-fill,
+.mission-gauge > span {
+  transition: transform 240ms var(--ease);
+}
+
+.job-row {
+  animation: rise-in 220ms var(--ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-enter,
+  .dossier-enter,
+  .part-card,
+  .thumb img,
+  .field-hud .hud-message,
+  .field-hud .hud-banner,
+  .job-row,
+  .hud-alert {
+    animation: none;
+  }
 }
