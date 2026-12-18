@@ -41,6 +41,13 @@ const MISSILE_TURN_RATE = 1.4
 const MISSILE_ARM_TIME = 0.12
 /** Intervallo fra due sbuffi della scia di fumo, secondi. */
 const TRAIL_EVERY = 0.025
+/** Intervallo fra due fiammate lungo il getto di un lanciafiamme, secondi. */
+const FLAME_EVERY = 0.03
+/** Una granata a grappolo si apre quando, in discesa, il suolo è più vicino di così. */
+const CLUSTER_OPEN_HEIGHT = 24
+/** Le bombette cadono più svelte della granata: arrivano a terra in pochi istanti. */
+const BOMBLET_DROP_SPEED = 26
+const DOWN = { x: 0, y: -1, z: 0 }
 /** I frame molto lunghi vengono spezzati: l'integrazione resta stabile anche a 10 FPS. */
 const MAX_STEP = 1 / 30
 const MAX_FRAME_TIME = 0.12
@@ -185,6 +192,16 @@ function steerMissile(projectile: Projectile, dt: number): void {
   }
 }
 
+/** Getto di fiamme: lingue di fuoco che si allargano e si spengono mentre avanzano. */
+function burnFlame(projectile: Projectile): void {
+  if (projectile.age < projectile.trailAt) return
+  projectile.trailAt = projectile.age + FLAME_EVERY
+  const life = projectile.life ?? 1
+  const grown = Math.min(1, projectile.age / life)
+  spawnFlames(projectile.position, 1, { radius: 0.15 + grown * 0.9, size: 0.7 + grown * 2.2, rise: 0.6, life: 0.22 + grown * 0.2 })
+  if (grown > 0.6 && Math.random() < 0.3) spawnPuffs('smoke', projectile.position, 1, { radius: 0.4, size: 1.6, rise: 1.4, life: 1.6, alpha: 0.25, shade: 0.35 })
+}
+
 const Tracer = memo(function Tracer({ projectile }: { projectile: Projectile }) {
   const energy = projectile.kind === 'energy'
   const length = energy ? 2.8 : projectile.kind === 'missile' ? 0.5 : 1.1
@@ -196,6 +213,8 @@ const Tracer = memo(function Tracer({ projectile }: { projectile: Projectile }) 
     [projectile]
   )
 
+  // Il getto di fiamme si disegna con le fiamme lungo la strada, senza tracciante.
+  if (projectile.flame) return <group ref={attach} position={projectile.position} />
   return (
     <group ref={attach} position={projectile.position}>
       <mesh rotation={[Math.PI / 2, 0, 0]}>
@@ -289,9 +308,57 @@ export function ProjectileSystem() {
     setImpacts((current) => current.filter((entry) => entry.id !== id))
   }, [])
 
+  /**
+   * Granata a grappolo: in discesa, quando il suolo è vicino, si apre in bombette
+   * che si spargono attorno al punto in cui sarebbe caduta. Restituisce true se si è aperta.
+   */
+  const openCluster = (projectile: Projectile): boolean => {
+    const cluster = projectile.cluster
+    if (!cluster || projectile.motion.y >= 0 || projectile.age < 0.3) return false
+    const { ray } = scratch
+    ray.origin.x = projectile.position.x
+    ray.origin.y = projectile.position.y
+    ray.origin.z = projectile.position.z
+    ray.dir.x = DOWN.x
+    ray.dir.y = DOWN.y
+    ray.dir.z = DOWN.z
+    const ground = world.castRay(ray, CLUSTER_OPEN_HEIGHT, true, undefined, projectile.owner === 'enemy' ? ENEMY_PROJECTILE_QUERY : PROJECTILE_QUERY)
+    if (!ground) return false
+    // Tempo di caduta delle bombette: da lì la velocità laterale che le porta entro `spread`.
+    const fall = Math.max(0.4, ground.timeOfImpact / BOMBLET_DROP_SPEED)
+    for (let k = 0; k < cluster.count; k += 1) {
+      const angle = (k / cluster.count) * Math.PI * 2 + Math.random() * 0.8
+      const reach = (cluster.spread * (0.35 + Math.random() * 0.65)) / fall
+      fireBus.emit({
+        bayId: projectile.bayId,
+        origin: projectile.position.toArray() as Vec3,
+        velocity: [projectile.motion.x * 0.15 + Math.cos(angle) * reach, -BOMBLET_DROP_SPEED, projectile.motion.z * 0.15 + Math.sin(angle) * reach],
+        gravityScale: 1,
+        damage: projectile.damage,
+        momentum: projectile.momentum / cluster.count,
+        color: projectile.color,
+        size: projectile.size * 0.5,
+        kind: 'ballistic',
+        owner: projectile.owner,
+        blast: projectile.blast,
+        shieldBonus: projectile.shieldBonus,
+        support: projectile.support,
+        splashPlayer: projectile.splashPlayer,
+        life: 4,
+        bomblet: true
+      })
+    }
+    spawnPuffs('smoke', projectile.position, 3, { radius: 0.6, size: 1.8, rise: 0.4, life: 1.8, alpha: 0.45, shade: 0.55 })
+    spawnFlames(projectile.position, 2, { radius: 0.3, size: 1.2, rise: 0, life: 0.15 })
+    sound.pop(projectile.position.toArray() as Vec3)
+    return true
+  }
+
   /** Avanza il colpo di `dt` secondi; restituisce true se ha finito la corsa. */
   const advance = (projectile: Projectile, dt: number): boolean => {
     const { ray, step, direction } = scratch
+    if (projectile.cluster && openCluster(projectile)) return true
+    if (projectile.flame) burnFlame(projectile)
     if (projectile.kind === 'missile') steerMissile(projectile, dt)
     projectile.motion.y -= GRAVITY * projectile.gravityScale * dt
     // Il vento spinge il colpo verso la sua velocità: deriva che cresce con il tempo di volo.
@@ -336,6 +403,11 @@ export function ProjectileSystem() {
       if (blast > 0 && projectile.owner === 'player') splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id)
       if (blast > 0 && projectile.splashPlayer && surface !== 'mech') splashPlayer(projectile.position, projectile.damage, blast, projectile.origin)
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
+      // Le fiamme lambiscono quello che toccano: niente scintille, solo fuoco.
+      if (projectile.flame) {
+        spawnFlames(projectile.position, 2, { radius: 0.5, size: 1.6, rise: 1.2, life: 0.4 })
+        return true
+      }
       impactBus.emit({
         position: projectile.position.toArray() as Vec3,
         color: projectile.color,

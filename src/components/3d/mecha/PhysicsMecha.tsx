@@ -34,9 +34,9 @@ interface PhysicsMechaProps {
 }
 
 /** Velocità massima di marcia per tipo di gambe, m/s. */
-const MAX_SPEED = { biped: 8, quad: 5, tracks: 6 } as const
+const MAX_SPEED = { biped: 8, reverse: 9.5, quad: 5, tracks: 6 } as const
 /** Velocità massima di rotazione dello scafo, rad/s: il busto va dove guarda il pilota quasi subito. */
-const MAX_TURN = { biped: 3, quad: 2.2, tracks: 2.4 } as const
+const MAX_TURN = { biped: 3, reverse: 3.2, quad: 2.2, tracks: 2.4 } as const
 /** Quanto la virata insegue lo sguardo: a 0,2 rad di scarto il mech gira alla massima velocità. */
 const LOOK_FOLLOW = 5
 /** Velocità di lato, in quota di quella in avanti. */

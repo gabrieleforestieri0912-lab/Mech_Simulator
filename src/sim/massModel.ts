@@ -96,7 +96,8 @@ function legElements(resolved: ResolvedLoadout, rig: MechRig, travel: number): M
     const footX = quad ? pad.x : leg.hip[0]
     const footZ = quad ? pad.z : (rig.support.minZ + rig.support.maxZ) / 2
     const strutX = quad ? pad.x * 0.93 : leg.hip[0]
-    const strutZ = quad ? pad.z * 0.93 : 0.12
+    // Zampa inversa: il ginocchio sporge dietro l'anca, e la massa della gamba con lui.
+    const strutZ = quad ? pad.z * 0.93 : legs.legType === 'reverse' ? -0.08 : 0.12
     elements.push(
       {
         id: `leg-${leg.index}`,

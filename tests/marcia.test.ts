@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
+import { MECH_CATALOG } from '@/data/mechCatalog'
 import { getWeapon, partsFor, resolveLoadout } from '@/data/partsCatalog'
 import { FUEL_CAPACITY, SPARE_KIT, ammoMassOf, loadoutWeapons } from '@/field/fieldState'
 import { createGait, stepGait } from '@/sim/gait'
@@ -56,8 +57,7 @@ function march(bayId: BayId, drop?: MountId, loadout: Loadout = DEFAULT_LOADOUTS
  * Guida diretta di un mech di fabbrica: marcia a 5 m/s per quattro secondi, rilascio,
  * virata da fermo, poi un salto. Misura quanto ci mette ad andare e a fermarsi.
  */
-function drive(bayId: BayId): { fallen: boolean; reach: number; cruise: number; stop: number; yaw: number; jump: number; aside: number; ahead: number } {
-  const loadout = DEFAULT_LOADOUTS[bayId]
+function drive(bayId: BayId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { fallen: boolean; reach: number; cruise: number; stop: number; yaw: number; jump: number; aside: number; ahead: number } {
   const resolved = resolveLoadout(loadout)
   const rig = computeMechRig(loadout, resolved)
   const elements = buildMassModel(resolved, rig)
@@ -127,8 +127,7 @@ function drive(bayId: BayId): { fallen: boolean; reach: number; cruise: number; 
  * Maltrattamenti in guida diretta: una spinta di lato in cima allo scafo da 8 m/s, poi
  * quattro secondi di marcia contro un muro. Misura l'inclinazione massima e quella finale.
  */
-function abuse(bayId: BayId): { fallen: boolean; worst: number; settled: number } {
-  const loadout = DEFAULT_LOADOUTS[bayId]
+function abuse(bayId: BayId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { fallen: boolean; worst: number; settled: number } {
   const resolved = resolveLoadout(loadout)
   const rig = computeMechRig(loadout, resolved)
   const elements = buildMassModel(resolved, rig)
@@ -169,8 +168,7 @@ function abuse(bayId: BayId): { fallen: boolean; worst: number; settled: number 
  * Un mech rovesciato a forza (fuori dalla guida diretta, come nel collaudo in hangar):
  * deve dichiararsi a terra e poi rimettersi in piedi da solo.
  */
-function knockdown(bayId: BayId): { fell: boolean; standing: boolean; seconds: number; tilt: number } {
-  const loadout = DEFAULT_LOADOUTS[bayId]
+function knockdown(bayId: BayId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { fell: boolean; standing: boolean; seconds: number; tilt: number } {
   const resolved = resolveLoadout(loadout)
   const rig = computeMechRig(loadout, resolved)
   const elements = buildMassModel(resolved, rig)
@@ -208,11 +206,19 @@ function knockdown(bayId: BayId): { fell: boolean; standing: boolean; seconds: n
   return { fell, standing: !solver.fallen, seconds, tilt }
 }
 
+/** I mech da provare: quelli di fabbrica delle sei baie e quelli nuovi del catalogo, ciascuno con la baia della sua classe. */
+const NEW_OFFERS = ['meridian-sr3', 'ferrum-bordata', 'korvax-cuneo']
+const FLEET: { bay: BayId; loadout: Loadout }[] = [
+  ...([1, 2, 3, 4, 5, 6] as BayId[]).map((bay) => ({ bay, loadout: DEFAULT_LOADOUTS[bay] })),
+  ...MECH_CATALOG.filter((offer) => NEW_OFFERS.includes(offer.id)).map((offer) => ({ bay: 1 as BayId, loadout: offer.loadout }))
+]
+
 async function main(): Promise<void> {
   await RAPIER.init()
-  for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
-    const run = march(id)
-    const report = `${DEFAULT_LOADOUTS[id].callsign}: ${run.speed.toFixed(1)} m/s${run.fallen ? ', caduto' : ''}`
+  assert.equal(FLEET.length, 6 + NEW_OFFERS.length, 'un mech nuovo manca dal catalogo')
+  for (const { bay, loadout } of FLEET) {
+    const run = march(bay, undefined, loadout)
+    const report = `${loadout.callsign}: ${run.speed.toFixed(1)} m/s${run.fallen ? ', caduto' : ''}`
     assert.ok(!run.fallen && run.speed > 1, report)
     console.log(`ok  marcia ${report}`)
   }
@@ -236,9 +242,9 @@ async function main(): Promise<void> {
   console.log('ok  ogni scafo su ogni paio di gambe cammina, anche sovraccarico o con il reattore in deficit')
 
   // Guida diretta, come in missione: velocità costante subito, ferma al rilascio, e un salto.
-  for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
-    const run = drive(id)
-    const where = DEFAULT_LOADOUTS[id].callsign
+  for (const { bay, loadout } of FLEET) {
+    const run = drive(bay, loadout)
+    const where = loadout.callsign
     assert.ok(!run.fallen, `${where}: caduto in guida diretta`)
     assert.ok(run.reach < 0.35, `${where}: ci mette ${run.reach.toFixed(2)} s ad arrivare alla velocità`)
     assert.ok(run.cruise < 0.1, `${where}: in marcia la velocità oscilla del ${(run.cruise * 100).toFixed(0)}%`)
@@ -249,27 +255,27 @@ async function main(): Promise<void> {
     console.log(`ok  guida ${where}: a regime in ${run.reach.toFixed(2)} s, fermo in ${run.stop.toFixed(2)} s, virata ${run.yaw.toFixed(2)} rad/s, salto ${run.jump.toFixed(2)}, di lato ${run.aside.toFixed(1)} in un secondo`)
   }
   console.log('ok  guida diretta: velocità costante subito, ferma al rilascio, virata rapida, salto e passo laterale senza cadere')
-  for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
-    const run = abuse(id)
-    const where = DEFAULT_LOADOUTS[id].callsign
+  for (const { bay, loadout } of FLEET) {
+    const run = abuse(bay, loadout)
+    const where = loadout.callsign
     assert.ok(!run.fallen, `${where}: caduto fra spinta e muro`)
     assert.ok(run.worst < 0.6, `${where}: si inclina di ${run.worst.toFixed(2)} rad`)
     assert.ok(run.settled < 0.06, `${where}: resta storto di ${run.settled.toFixed(2)} rad`)
     console.log(`ok  urti ${where}: inclinazione massima ${((run.worst * 180) / Math.PI).toFixed(0)}°, alla fine ${((run.settled * 180) / Math.PI).toFixed(1)}°`)
   }
 
-  for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
-    const run = knockdown(id)
-    const where = DEFAULT_LOADOUTS[id].callsign
+  for (const { bay, loadout } of FLEET) {
+    const run = knockdown(bay, loadout)
+    const where = loadout.callsign
     assert.ok(run.fell, `${where}: la spinta non lo ha rovesciato, la prova non vale`)
     assert.ok(run.standing && run.tilt < 0.15, `${where}: non si è rialzato (inclinazione ${run.tilt.toFixed(2)} rad)`)
     console.log(`ok  rialzo ${where}: in piedi ${run.seconds.toFixed(1)} s dopo la caduta, inclinazione finale ${((run.tilt * 180) / Math.PI).toFixed(1)}°`)
   }
 
   // Il piede in appoggio sta fermo nel mondo, e la gamba ci arriva, comunque si muova lo scafo.
-  for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
-    const rig = computeMechRig(DEFAULT_LOADOUTS[id])
-    const { callsign } = DEFAULT_LOADOUTS[id]
+  for (const { loadout } of FLEET) {
+    const rig = computeMechRig(loadout)
+    const { callsign } = loadout
     for (const [name, forward, aside, turn] of [
       ['avanti', 6, 0, 0],
       ['indietro', -2, 0, 0],

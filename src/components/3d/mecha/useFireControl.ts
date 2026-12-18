@@ -58,6 +58,24 @@ interface QueuedShot {
   weapon: WeaponPart
   /** Colpi che partono insieme: la salva di razzi o missili. */
   count?: number
+  /** Quota della carica di un'arma a carica, 0-1; assente = piena. */
+  charge?: number
+}
+
+/** Quando ha sparato l'ultima volta ciascuna arma a carica, sull'orologio della missione. */
+const lastCharged = new WeakMap<WeaponState, number>()
+
+/**
+ * Quota di carica di un'arma a carica: piena dopo `time` secondi dall'ultimo colpo,
+ * in proporzione prima, mai sotto `min`. Il primo colpo della missione parte carico.
+ */
+function chargeOf(state: WeaponState, now: number): number {
+  const charge = state.weapon.charge
+  if (!charge) return 1
+  const last = lastCharged.get(state)
+  lastCharged.set(state, now)
+  if (last === undefined || now < last) return 1
+  return Math.max(charge.min, Math.min(1, (now - last) / charge.time))
 }
 
 export interface FireControl {
@@ -126,7 +144,7 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
     }
   }, [bay.fireTick, resolved, rig])
 
-  const fire = ({ mount, weapon, count = 1 }: QueuedShot): void => {
+  const fire = ({ mount, weapon, count = 1, charge = 1 }: QueuedShot): void => {
     const name = muzzleName(bay.id, mount)
     const muzzle = findShown(scene, name)
     if (!muzzle) return
@@ -182,6 +200,9 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
     const homingId = mission && weapon.homing ? field.player.lock?.id : undefined
     // Una salva di razzi o missili, e per ogni colpo i pallettoni: ognuno con la sua dispersione.
     const projectiles = count * (weapon.pellets ?? 1)
+    // Il getto di fiamme vive solo fino alla gittata; la carica ingrandisce il colpo con il danno.
+    const flameLife = weapon.flame ? weapon.range / Math.max(1, weapon.projectileSpeed) : undefined
+    const glow = weapon.charge ? 0.55 + 0.75 * charge : 1
     for (let k = 0; k < projectiles; k += 1) {
       spread.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * sigma)
       direction.copy(aimDirection).add(spread).normalize()
@@ -191,10 +212,10 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
         velocity: direction.clone().multiplyScalar(speed * (weapon.arc ? 1 + (Math.random() - 0.5) * 0.012 : 1)).toArray() as Vec3,
         target: missile && aimed ? (target.toArray() as Vec3) : undefined,
         gravityScale: gravityScale(weapon),
-        damage: weapon.damage,
+        damage: weapon.damage * charge,
         momentum,
         color: weapon.tracerColor,
-        size: (weapon.arc ? TRACER_SIZE.missile : TRACER_SIZE[weapon.weaponClass]) * rig.scale * (weapon.pellets ? 0.6 : 1),
+        size: (weapon.arc ? TRACER_SIZE.missile : TRACER_SIZE[weapon.weaponClass]) * rig.scale * (weapon.pellets ? 0.6 : 1) * glow,
         kind: weapon.arc ? 'ballistic' : weapon.weaponClass,
         owner: mission ? 'player' : undefined,
         blast: weapon.blastRadius,
@@ -202,7 +223,9 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
         falloff: weapon.falloff,
         longRange: weapon.longRange,
         shieldBonus: weapon.shieldBonus,
-        life: weapon.arc ? LOB_LIFE : undefined
+        life: weapon.arc ? LOB_LIFE : flameLife,
+        flame: weapon.flame,
+        cluster: weapon.cluster
       })
     }
 
@@ -264,7 +287,7 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
     const count = spendRounds(state, weapon.salvo ?? 1, now)
     // Una salva occupa il tempo dei colpi che contiene.
     state.nextShot = now + count / Math.max(0.1, rate)
-    fire({ at: now, mount: state.mount, weapon, count })
+    fire({ at: now, mount: state.mount, weapon, count, charge: chargeOf(state, now) })
     if (weapon.weaponClass !== 'melee') field.stats.shots += count
     const origin = scratch.origin.toArray() as Vec3
     // Calore: oltre il surriscaldamento ogni colpo deforma la canna, e a salute zero l'arma è fusa.

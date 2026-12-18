@@ -11,7 +11,7 @@ Tutto è definito in `src/types/mecha.ts`.
 | `Vec3` | tupla `[x, y, z]` in metri |
 | `PartCategory` | `chassis` \| `legs` \| `arms` \| `weapon` \| `reactor` |
 | `PartTier` | `I` \| `II` \| `III` \| `IV` |
-| `LegType` | `biped` \| `quad` \| `tracks` |
+| `LegType` | `biped` \| `reverse` \| `quad` \| `tracks` |
 | `WeaponClass` | `ballistic` \| `missile` \| `melee` \| `energy` |
 | `MountId` | `leftShoulder` \| `rightShoulder` \| `leftHand` \| `rightHand` |
 | `EquipSlot` | `MountId` + `chassis` \| `legs` \| `arms` \| `reactor` |
@@ -47,13 +47,13 @@ Campi specifici:
 - **Weapon**: `weaponClass`, `visual`, `damage`, `rateOfFire`, `projectileSpeed`, `range`, `projectileMass` (kg), `muzzleVelocity` (m/s), `barrelLength`, `tracerColor`, `blastRadius`.
 - **Reactor**: `heat`, `coreColor`, `spinUp`.
 
-## 2. Catalogo completo (45 moduli)
+## 2. Catalogo completo (55 moduli)
 
-25 moduli di classe standard e 14 di classe Titan. Le tabelle sono generate dal catalogo (`src/data/partsCatalog.ts`).
+39 moduli di classe standard e 16 di classe Titan. Le tabelle sono generate dal catalogo (`src/data/partsCatalog.ts`).
 
 **Classi.** Un modulo si monta solo nelle baie della sua classe: `equipPart` rifiuta gli altri e l'arsenale mostra solo quelli compatibili (`partsFor(category, mechClass)`). Le misure dei moduli Titan sono alla scala di progetto: il modello, i collider e la balistica le moltiplicano per `MECH_CLASS_SCALE.titan = 1.6`.
 
-### Telai — 6 (4 standard, 2 Titan)
+### Telai — 9 (7 standard, 2 Titan)
 
 | ID | Nome | Classe | Tier | Massa | Potenza | Corazza | Scafo L×A×P (m) | Testa | Piloni |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
@@ -61,12 +61,15 @@ Campi specifici:
 | `chassis-viper-9` | VIPER-9 STILETTO | standard | II | 5.400 kg | −0,8 MW | 1.900 | 1,50×1,50×0,95 | sensor | 2 medium |
 | `chassis-titan-3` | KODIAK-3 COLOSSUS | standard | IV | 12.800 kg | −2,2 MW | 5.200 | 2,50×2,00×1,40 | command | 2 heavy |
 | `chassis-nomad-4` | NOMAD-4 WARDEN | standard | II | 6.800 kg | −1,0 MW | 2.600 | 1,75×1,62×1,05 | visor | 2 medium |
+| `chassis-shrike-6` | SHRIKE-6 HARRIER | standard | II | 4.600 kg | −0,7 MW | 1.600 | 1,30×1,30×1,00 | sensor | 2 light |
+| `chassis-corvus-8` | CORVUS-8 BROADSIDE | standard | III | 7.600 kg | −1,2 MW | 2.900 | 2,60×1,20×1,55 | visor | 2 medium |
+| `chassis-taurus-6` | TAURUS-6 BREACHER | standard | IV | 11.200 kg | −1,9 MW | 4.800 | 2,30×1,75×1,70 | command | 2 heavy |
 | `chassis-titan-citadel` | CITADEL-1 | Titan | IV | 34.000 kg | −5,5 MW | 14.500 | 2,35×1,95×1,50 | command | 2 heavy |
 
-Lo **stile** del telaio (`style`) decide la sagoma dello scafo in `ChassisModel.tsx`: `bastion` scatola corazzata smussata con piastre imbullonate (AEGIS-7, WARLORD-2), `stiletto` guscio a goccia con tettuccio a bolla (VIPER-9), `colossus` carapace a cupola su base larga (KODIAK-3), `warden` torretta a tamburo (NOMAD-4), `citadel` cittadella a due piani con plancia vetrata (CITADEL-1). Le misure dello scafo restano quelle della tabella, quindi fisica e attacchi non cambiano con lo stile.
+Lo **stile** del telaio (`style`) decide la sagoma dello scafo in `ChassisModel.tsx`: `bastion` scatola corazzata smussata con piastre imbullonate (AEGIS-7, WARLORD-2), `stiletto` guscio a goccia con tettuccio a bolla (VIPER-9), `colossus` carapace a cupola su base larga (KODIAK-3), `warden` torretta a tamburo (NOMAD-4), `citadel` cittadella a due piani con plancia vetrata (CITADEL-1), `harrier` cuneo stretto proteso in avanti con la trave di coda e due oblò a fessura (SHRIKE-6, ridotto a 0,72 come il VIPER-9), `broadside` scafo basso a T con i piloni dorsali sulle ali e la cabina incassata (CORVUS-8), `breacher` gobba corazzata con lo sperone d'acciaio sul muso e l'elmo a feritoie (TAURUS-6). Le misure dello scafo restano quelle della tabella, quindi fisica e attacchi non cambiano con lo stile.
 | `chassis-titan-warlord` | WARLORD-2 | Titan | III | 28.000 kg | −4,6 MW | 11.500 | 2,05×1,85×1,30 | visor | 2 heavy |
 
-### Gambe — 7 (5 standard, 2 Titan)
+### Gambe — 8 (6 standard, 2 Titan)
 
 | ID | Nome | Classe | Tier | Massa | Potenza | Corazza | Tipo | Portata | Stabilità | Altezza anca | Appoggio L×P (m) |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | --- |
@@ -75,10 +78,11 @@ Lo **stile** del telaio (`style`) decide la sagoma dello scafo in `ChassisModel.
 | `legs-bastion-biped` | BASTION SIEGE BIPED | standard | IV | 6.400 kg | −2,6 MW | 2.500 | biped | 36.000 kg | 92 | 2,20 m | 2,60×1,90 |
 | `legs-mk4-strider` | MK-4 STRIDER | standard | III | 6.200 kg | −2,4 MW | 2.800 | biped | 34.000 kg | 94 | 1,95 m | 2,50×1,85 |
 | `legs-ghost-biped` | GHOST V-BIPED | standard | II | 3.600 kg | −1,4 MW | 1.400 | biped | 20.000 kg | 80 | 2,45 m | 1,85×1,40 |
+| `legs-heron-reverse` | HERON R-BIPED | standard | II | 2.400 kg | −1,1 MW | 950 | reverse | 14.000 kg | 66 | 2,40 m | 1,60×1,45 |
 | `legs-titan-biped` | COLOSSUS T-BIPED | Titan | IV | 19.500 kg | −6,8 MW | 7.200 | biped | 115.000 kg | 90 | 2,40 m | 2,35×1,65 |
 | `legs-titan-strider` | MAMMOTH T-STRIDER | Titan | IV | 26.000 kg | −8,0 MW | 9.400 | biped | 140.000 kg | 95 | 2,10 m | 2,90×2,00 |
 
-Tutte le gambe sono bipedi. I salvataggi precedenti con il quadrupede, i cingoli o il quadrupede Titan ricevono il bipede che li sostituisce (`RETIRED_LEGS` e `normalizeLoadout` in `partsCatalog.ts`): nelle baie, nelle build salvate, nel magazzino e nei mech in officina.
+Tutte le gambe sono bipedi. L'HERON è a **zampa inversa** (`legType: 'reverse'`): il ginocchio piega all'indietro (`bend: -1` nella cinematica di `rig.ts`), corre più degli altri (9,5 invece di 8 nel limite di velocità, accelerazione 2,9 invece di 2,4) ma scarta meno di lato (1,8 invece di 2,2) e regge poco carico. I salvataggi precedenti con il quadrupede, i cingoli o il quadrupede Titan ricevono il bipede che li sostituisce (`RETIRED_LEGS` e `normalizeLoadout` in `partsCatalog.ts`): nelle baie, nelle build salvate, nel magazzino e nei mech in officina.
 
 ### Braccia — 6 (4 standard, 2 Titan)
 
@@ -91,7 +95,7 @@ Tutte le gambe sono bipedi. I salvataggi precedenti con il quadrupede, i cingoli
 | `arms-titan-rampart` | RAMPART T-ARMS | Titan | IV | 11.500 kg | −3,4 MW | 4.600 | heavy | 1,95 m | 0,88 |
 | `arms-titan-reaver` | REAVER T-ARMS | Titan | III | 8.800 kg | −2,6 MW | 3.900 | brawler | 2,00 m | 0,66 |
 
-### Armi — 16 (10 standard, 6 Titan)
+### Armi — 20 (14 standard, 6 Titan)
 
 Le armi standard hanno una **taglia** (leggera, media, pesante) e si montano solo su attacchi della stessa taglia o più grandi: le spalle prendono la taglia dal telaio, le mani dalle braccia (pesanti → pesante, leggere → leggera, le altre → media). Ogni arma ha un **caricatore** e un tempo di **ricarica**: svuotato il caricatore l'arma tace per la ricarica, poi riparte. Le gittate sono in scala ai mech: 250 unità = 12,5 km.
 
@@ -107,6 +111,16 @@ Le armi standard hanno una **taglia** (leggera, media, pesante) e si montano sol
 | `wpn-falco-m40` | FALCO M-40 | media | cinetico | 8/s | 80 | 10 s | 792 m | oltre 400 m danno ×1,25 |
 | `wpn-maglio-p8` | MAGLIO P-8 | pesante | cinetico | 2,6/s | 10 | 10 s | 495 m | 10 pallettoni; danno pieno fino a 200 m, nullo oltre 495 |
 | `wpn-dardo-c11` | DARDO C-11 | pesante | cinetico | 1,4/s | 6 | 9 s | 1,1 km | proiettile unico, velocissimo e pesante |
+| `wpn-vampa-f6` | VAMPA F-6 | leggera | energia | 14/s | 140 | 9 s | 198 m | lanciafiamme: getto continuo senza tracciante; danno pieno fino a 99 m, nullo oltre 198 |
+| `wpn-folgore-e5` | FOLGORE E-5 | media | energia | 2/s | 10 | 8 s | 726 m | plasma a carica dalla batteria: pieno danno dopo 1,5 s dall'ultimo colpo, mai sotto il 30% |
+| `wpn-sciame-g12` | SCIAME G-12 | media | esplosivo | 1,2/s | 8 | 14 s | 990 m | granata a parabola che in discesa si apre in 6 bombette entro 30 m; non sotto 264 m |
+| `wpn-ariete-h1` | ARIETE H-1 | pesante | esplosivo | 0,8/s | 4 | 12 s | 858 m | un razzo grosso e lento, esplosione di 30 m |
+
+Tre meccaniche hanno un campo loro in `WeaponPart`, letto da `useFireControl.ts` e `ProjectileSystem.tsx`:
+
+- `flame`: il colpo vive solo fino alla gittata (`range / projectileSpeed`) e si disegna con le fiamme lungo la strada (`spawnFlames`), non con il tracciante; il suono è un rombo fatto di fiotti corti (`sound.flame`).
+- `charge: { time, min }`: in missione la quota di danno è il tempo passato dall'ultimo colpo diviso `time`, mai sotto `min`; il primo colpo e i colpi in collaudo e degli ostili sono pieni. Il colpo carico è anche più grosso.
+- `cluster: { count, spread }`: la granata, in discesa e con il suolo a meno di 24 unità, emette `count` bombette (`bomblet: true`, senza suono di sparo) che cadono entro `spread` unità dal punto e scoppiano ciascuna con il danno e il raggio dell'arma.
 
 I Titan tengono le loro armi, tutte di taglia pesante, con caricatore e ricarica ricavati dalla cadenza:
 
@@ -312,7 +326,8 @@ Orologio simulato (`clock`, minuti dal 7 aprile 2031 alle 7), velocità, crediti
 4. **Verifica il renderer**:
    - una nuova arma con `visual` già supportato funziona subito;
    - un nuovo `visual` richiede un caso in `src/components/3d/parts/WeaponModel.tsx`;
-   - un nuovo `legType` richiede un ramo in `LegsModel.tsx`, uno in `rig.ts` (geometria e pad) e uno in `massModel.ts` (masse e collider).
+   - un nuovo `legType` richiede un ramo in `LegsModel.tsx`, uno in `rig.ts` (geometria e pad) e uno in `massModel.ts` (masse e collider), più una voce nelle tabelle per tipo di locomozione (`suspension.ts`, `suspensionSolver.ts`, `PhysicsMecha.tsx`, `lib/combat.ts`, `labels.ts`): TypeScript le segnala tutte;
+   - un nuovo `style` di telaio richiede la sua voce in `TRAITS`, `HULL_SIDE` e `SENSOR_RAISE`, uno scafo in `HullBody` e una cabina in `Cockpit` (`ChassisModel.tsx`), più `PROW_LENGTH` e `COCKPIT_SEAT` in `rig.ts`.
 5. **Verifica la UI**: il modulo compare nell'Arsenale, nella ricerca e nei conteggi.
 6. **Esegui**:
 
@@ -425,10 +440,13 @@ Il riciclo di un rottame rende il 30% della sua distinta, e i materiali entrano 
 
 | Modello | Produttore | Base | Livello | Consegna | Prezzo |
 | --- | --- | --- | ---: | ---: | ---: |
-| MD-7 Presidio | Meridian Dynamics | bipede da presidio | 2 | 5 giorni | 723.000 cr |
-| MD-9 Spettro | Meridian Dynamics | bipede da ricognizione | 2 | 4 giorni | 703.000 cr |
-| Lancia FA-2 | Ferrum Atlas | bipede d'assalto | 3 | 6 giorni | 1.034.000 cr |
-| Bastione KX-4 | Korvax Heavy Industries | bipede d'assedio | 4 | 8 giorni | 1.285.000 cr |
+| MD-7 Presidio | Meridian Dynamics | bipede da presidio | 2 | 5 giorni | 722.000 cr |
+| MD-9 Spettro | Meridian Dynamics | bipede da ricognizione | 2 | 4 giorni | 630.000 cr |
+| Lancia FA-2 | Ferrum Atlas | bipede d'assalto | 3 | 6 giorni | 1.059.000 cr |
+| Bastione KX-4 | Korvax Heavy Industries | bipede d'assedio | 4 | 8 giorni | 1.267.000 cr |
+| SR-3 Scorridore | Meridian Dynamics | incursore leggero a zampa inversa (SHRIKE-6, HERON), VAMPA e Raffica L-12, 11,4 m | 2 | 4 giorni | 635.000 cr |
+| Bordata FB-5 | Ferrum Atlas | supporto a scafo largo (CORVUS-8, ATLAS), SCIAME, Raffica M-24 e FOLGORE, 15,2 m | 3 | 6 giorni | 1.025.000 cr |
+| Cuneo KX-6 | Korvax Heavy Industries | sfondatore pesante (TAURUS-6, BASTION SIEGE), ARIETE, Raffica M-24, VAMPA e Falco M-40, 16,7 m | 3 | 8 giorni | 1.307.000 cr |
 | Cittadella KX-T | Korvax Heavy Industries | Titan d'assedio | 4 | 14 giorni | 2.859.000 cr |
 
 Il prezzo è (valore della distinta + ore di produzione × 85 cr) × 1,35, arrotondato al migliaio. Non servono materiali né livelli d'accesso; il Titan chiede la licenza Titan e va solo nella baia Titan. Il mech arriva montato nella baia scelta; quello che c'era, se intero, torna smontato in magazzino.

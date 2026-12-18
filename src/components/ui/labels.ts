@@ -20,7 +20,17 @@ export const WEAPON_CLASS_LABEL: Record<WeaponClass, string> = {
 export function weaponSummary(part: WeaponPart): string {
   const size = WEAPON_SIZE_LABEL[weaponSize(part)]
   if (part.weaponClass === 'shield') return `scudo ${size} · ${formatNumber(part.shield ?? 0)} punti`
-  const salvo = part.salvo ? ` · salve da ${part.salvo}` : part.pellets ? ` · ${part.pellets} pallettoni` : ''
+  const salvo = part.salvo
+    ? ` · salve da ${part.salvo}`
+    : part.pellets
+      ? ` · ${part.pellets} pallettoni`
+      : part.cluster
+        ? ` · grappolo da ${part.cluster.count}`
+        : part.flame
+          ? ' · getto di fiamme'
+          : part.charge
+            ? ` · carica ${formatDecimal(part.charge.time)} s`
+            : ''
   return `${WEAPON_CLASS_LABEL[part.weaponClass]} ${size} · ${formatDecimal(part.rateOfFire)}/s${salvo} · caricatore ${magazineOf(part)}, ricarica ${formatDecimal(reloadOf(part))} s · ${formatLength(part.range)}`
 }
 
@@ -28,6 +38,7 @@ const WEAPON_SIZE_LABEL = { light: 'leggera', medium: 'media', heavy: 'pesante' 
 
 export const LEG_TYPE_LABEL: Record<LegType, string> = {
   biped: 'bipede',
+  reverse: 'bipede a zampa inversa',
   quad: 'quadrupede',
   tracks: 'cingoli'
 }

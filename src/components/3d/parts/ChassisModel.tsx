@@ -43,7 +43,10 @@ const TRAITS: Record<ChassisStyle, HullTraits> = {
   stiletto: { skirts: 0, stacks: false, fins: true, mast: false, pylonSink: 0.12 },
   colossus: { skirts: 0.6, stacks: true, fins: false, mast: false, pylonSink: 0.32 },
   warden: { skirts: 0, stacks: false, fins: false, mast: true, pylonSink: 0.2 },
-  citadel: { skirts: 0.7, stacks: true, fins: false, mast: false, pylonSink: 0 }
+  citadel: { skirts: 0.7, stacks: true, fins: false, mast: false, pylonSink: 0 },
+  harrier: { skirts: 0, stacks: false, fins: false, mast: false, pylonSink: 0.1 },
+  broadside: { skirts: 0.3, stacks: true, fins: false, mast: false, pylonSink: 0.05 },
+  breacher: { skirts: 0.55, stacks: true, fins: false, mast: false, pylonSink: 0 }
 }
 
 /**
@@ -51,7 +54,9 @@ const TRAITS: Record<ChassisStyle, HullTraits> = {
  * una scatola corazzata con gli spigoli smussati e piastre imbullonate, lo
  * stiletto un guscio a goccia con il tettuccio da caccia, il colossus un carapace
  * a cupola su una base larga, il warden una torretta a tamburo, la citadel una
- * cittadella a due piani con la plancia vetrata.
+ * cittadella a due piani con la plancia vetrata. L'harrier è un cuneo stretto
+ * proteso in avanti con la trave di coda, il broadside uno scafo basso a T con
+ * le armi sulle ali, il breacher una gobba corazzata con lo sperone sul muso.
  */
 export function ChassisModel({ chassis, rig, palette, callsign, pose }: ChassisModelProps) {
   const materials = useMechaMaterials(palette)
@@ -218,6 +223,9 @@ function Cockpit({ rig, style, materials }: { rig: MechRig; style: ChassisStyle;
       {style === 'colossus' && <CageDome {...size} materials={materials} />}
       {style === 'warden' && <VisorTurret {...size} materials={materials} />}
       {style === 'citadel' && <CommandBridge {...size} materials={materials} />}
+      {style === 'harrier' && <SplitVisor {...size} materials={materials} />}
+      {style === 'broadside' && <SlotBunker {...size} materials={materials} />}
+      {style === 'breacher' && <RamHelm {...size} materials={materials} />}
       <SparkAnchor position={[span * 0.4, rise * 0.1, -length * 0.2]} />
     </group>
   )
@@ -381,6 +389,81 @@ function CommandBridge({ span, length, rise, materials }: CockpitShape) {
   )
 }
 
+/** Harrier: muso a cuneo con due oblò a fessura separati da una costola, come una maschera. */
+function SplitVisor({ span, length, rise, materials }: CockpitShape) {
+  const width = span * 0.9
+  return (
+    <group>
+      <Prism axis="z" bottom={[width, rise * 0.9]} top={[width * 0.5, rise * 0.4]} topShift={[0, -rise * 0.12]} height={length} position={[0, rise * 0.45, 0]} material={materials.primary} />
+      {[-1, 1].map((side) => (
+        <group key={side} position={[side * width * 0.2, rise * 0.62, length * 0.08]} rotation={[-0.55, side * 0.22, 0]}>
+          <mesh material={materials.canopy}>
+            <boxGeometry args={[width * 0.28, rise * 0.16, length * 0.6]} />
+          </mesh>
+        </group>
+      ))}
+      {/* Costola centrale e sonda sul mento */}
+      <mesh position={[0, rise * 0.66, length * 0.05]} rotation={[-0.55, 0, 0]} material={materials.dark}>
+        <boxGeometry args={[0.05, rise * 0.22, length * 0.66]} />
+      </mesh>
+      <mesh position={[0, rise * 0.2, length * 0.62]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel}>
+        <cylinderGeometry args={[0.014, 0.022, length * 0.4, 6]} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Broadside: casamatta bassa e larga, una sola feritoia orizzontale e due periscopi sul tetto. */
+function SlotBunker({ span, length, rise, materials }: CockpitShape) {
+  const width = span * 1.35
+  return (
+    <group>
+      <Prism bottom={[width, length]} top={[width * 0.9, length * 0.7]} topShift={[0, -length * 0.1]} height={rise * 0.7} position={[0, rise * 0.35, 0]} material={materials.secondary} />
+      <mesh position={[0, rise * 0.42, length * 0.39]} rotation={[-0.25, 0, 0]} material={materials.canopy}>
+        <boxGeometry args={[width * 0.82, rise * 0.12, 0.05]} />
+      </mesh>
+      <Prism bottom={[width * 0.9, 0.06]} top={[width * 0.9, 0.24]} topShift={[0, 0.08]} height={0.05} position={[0, rise * 0.52, length * 0.38]} material={materials.dark} />
+      {[-1, 1].map((side) => (
+        <group key={side} position={[side * width * 0.28, rise * 0.7, -length * 0.08]}>
+          <mesh material={materials.dark}>
+            <boxGeometry args={[0.1, 0.18, 0.1]} />
+          </mesh>
+          <mesh position={[0, 0.06, 0.052]} material={materials.lens}>
+            <boxGeometry args={[0.07, 0.04, 0.01]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+/** Breacher: elmo corazzato arretrato dietro lo sperone, con tre feritoie verticali. */
+function RamHelm({ span, length, rise, materials }: CockpitShape) {
+  const width = span * 1.05
+  return (
+    <group>
+      <Loft
+        roundness={4}
+        position={[0, rise * 0.02, 0]}
+        axis="y"
+        stations={[
+          { at: 0, width, height: length },
+          { at: rise * 0.7, width: width * 0.92, height: length * 0.86 },
+          { at: rise * 1.02, width: width * 0.6, height: length * 0.5 }
+        ]}
+        material={materials.primary}
+      />
+      {[-1, 0, 1].map((k) => (
+        <mesh key={k} position={[k * width * 0.22, rise * 0.62, length * 0.44]} rotation={[-0.2, k * 0.35, 0]} material={materials.canopy}>
+          <boxGeometry args={[width * 0.07, rise * 0.34, 0.04]} />
+        </mesh>
+      ))}
+      {/* Cresta di rinforzo sopra l'elmo */}
+      <Prism axis="z" bottom={[0.12, 0.14]} top={[0.04, 0.06]} height={length * 0.9} position={[0, rise * 1.02, -length * 0.05]} material={materials.secondary} />
+    </group>
+  )
+}
+
 /**
  * Dettagli di servizio comuni a tutti gli scafi: portelli d'ispezione sui
  * fianchi, file di rivetti lungo le giunzioni, fasci di tubi idraulici che
@@ -435,9 +518,9 @@ function HullDetails({ rig, style, materials }: { rig: MechRig; style: ChassisSt
 }
 
 /** Semilarghezza dello scafo all'altezza della sigla, in frazioni di `w / 2`. */
-const HULL_SIDE: Record<ChassisStyle, number> = { bastion: 1, stiletto: 0.98, colossus: 1, warden: 0.97, citadel: 0.98 }
+const HULL_SIDE: Record<ChassisStyle, number> = { bastion: 1, stiletto: 0.98, colossus: 1, warden: 0.97, citadel: 0.98, harrier: 0.9, broadside: 0.7, breacher: 1 }
 /** Di quanto la torretta sensori sta sopra il ponte, in frazioni dell'altezza dello scafo. */
-const SENSOR_RAISE: Record<ChassisStyle, number> = { bastion: 0, stiletto: -0.06, colossus: 0, warden: 0.02, citadel: 0.12 }
+const SENSOR_RAISE: Record<ChassisStyle, number> = { bastion: 0, stiletto: -0.06, colossus: 0, warden: 0.02, citadel: 0.12, harrier: -0.1, broadside: -0.12, breacher: 0.16 }
 
 /** Tamburo della spalla, dal fianco verso l'esterno. */
 function shoulderDrum(depth: number): LoftStation[] {
@@ -461,6 +544,9 @@ function HullBody({ style, rig, materials, chassis }: HullBodyProps) {
   if (style === 'colossus') return <ColossusHull rig={rig} materials={materials} chassis={chassis} />
   if (style === 'warden') return <WardenHull rig={rig} materials={materials} />
   if (style === 'citadel') return <CitadelHull rig={rig} materials={materials} chassis={chassis} />
+  if (style === 'harrier') return <HarrierHull rig={rig} materials={materials} chassis={chassis} />
+  if (style === 'broadside') return <BroadsideHull rig={rig} materials={materials} chassis={chassis} />
+  if (style === 'breacher') return <BreacherHull rig={rig} materials={materials} chassis={chassis} />
   return <BastionHull rig={rig} materials={materials} chassis={chassis} />
 }
 
@@ -754,6 +840,138 @@ function CitadelHull({ rig, materials, chassis }: HullProps) {
         shadow={false}
       />
       <NoseLights head={chassis.silhouette.head} width={w} position={[0, bottomY + h * 0.54, front + length - 0.1]} materials={materials} />
+    </group>
+  )
+}
+
+/** Harrier: cuneo stretto e alto dietro, che si protende in un muso lungo; trave di coda con il contrappeso. */
+function HarrierHull({ rig, materials, chassis }: HullProps) {
+  const { width: w, height: h, depth: d, bottomY, prowLength: length } = rig.hull
+  const front = d / 2
+  const cy = bottomY + h / 2
+  return (
+    <group>
+      <Loft
+        roundness={4}
+        position={[0, cy, 0]}
+        stations={[
+          { at: -front, width: w * 0.7, height: h * 0.86, lift: h * 0.08 },
+          { at: -d * 0.2, width: w * 0.9, height: h, lift: h * 0.04 },
+          { at: d * 0.2, width: w * 0.82, height: h * 0.86 },
+          { at: front, width: w * 0.64, height: h * 0.62, lift: -h * 0.1 },
+          { at: front + length * 0.6, width: w * 0.36, height: h * 0.34, lift: -h * 0.18 },
+          { at: front + length, width: w * 0.1, height: h * 0.1, lift: -h * 0.24 }
+        ]}
+        material={materials.primary}
+      />
+      <Belt y={bottomY + h * 0.3} width={w * 0.9} depth={d * 1.0} roundness={4} materials={materials} />
+      {/* Guance a lama ai lati del muso */}
+      {([-1, 1] as const).map((side) => (
+        <group key={side} position={[side * w * 0.36, cy - h * 0.1, front + length * 0.18]} rotation={[0, side * 0.32, 0]}>
+          <Prism axis="z" bottom={[0.06, h * 0.42]} top={[0.04, h * 0.08]} topShift={[0, -h * 0.12]} height={length * 0.7} material={materials.secondary} />
+        </group>
+      ))}
+      {/* Trave di coda con il contrappeso: bilancia il muso lungo */}
+      <group position={[0, cy + h * 0.12, -front]}>
+        <Loft
+          roundness={2.4}
+          stations={[
+            { at: 0, width: w * 0.2, height: h * 0.22 },
+            { at: -d * 0.55, width: w * 0.12, height: h * 0.14, lift: h * 0.06 }
+          ]}
+          material={materials.dark}
+        />
+        <Prism bottom={[w * 0.26, h * 0.24]} top={[w * 0.22, h * 0.2]} height={h * 0.3} position={[0, h * 0.02, -d * 0.6]} material={materials.secondary} />
+        <Prism axis="z" bottom={[0.04, h * 0.36]} top={[0.03, h * 0.1]} topShift={[0, h * 0.14]} height={d * 0.24} position={[0, h * 0.3, -d * 0.58]} material={materials.primary} />
+      </group>
+      <NoseLights head={chassis.silhouette.head} width={w} position={[0, cy - h * 0.22, front + length * 0.62]} materials={materials} />
+    </group>
+  )
+}
+
+/** Broadside: corpo basso e largo a T, ali laterali che reggono le armi dorsali, prua corta. */
+function BroadsideHull({ rig, materials, chassis }: HullProps) {
+  const { width: w, height: h, depth: d, bottomY, prowLength: length } = rig.hull
+  const front = d / 2
+  return (
+    <group>
+      {/* Corpo centrale: stretto e profondo, la gamba della T */}
+      <Loft
+        roundness={6}
+        position={[0, bottomY + h * 0.4, 0]}
+        stations={[
+          { at: -front - 0.04, width: w * 0.42, height: h * 0.66 },
+          { at: -front + 0.1, width: w * 0.52, height: h * 0.8 },
+          { at: front - 0.08, width: w * 0.52, height: h * 0.8 },
+          { at: front + 0.04, width: w * 0.44, height: h * 0.66, lift: -h * 0.04 }
+        ]}
+        material={materials.secondary}
+      />
+      {/* Traversa della T: ali basse e larghe con il bordo smussato */}
+      <Loft
+        roundness={7}
+        position={[0, bottomY + h * 0.78, -d * 0.06]}
+        stations={[
+          { at: -front * 0.86, width: w * 0.9, height: h * 0.3 },
+          { at: -front * 0.7, width: w, height: h * 0.44 },
+          { at: front * 0.5, width: w, height: h * 0.44 },
+          { at: front * 0.72, width: w * 0.88, height: h * 0.3, lift: -h * 0.04 }
+        ]}
+        material={materials.primary}
+      />
+      <Belt y={bottomY + h * 0.6} width={w * 1.01} depth={d * 0.9} roundness={7} materials={materials} />
+      {/* Contenitori delle munizioni sotto le ali */}
+      {([-1, 1] as const).map((side) => (
+        <group key={side} position={[side * w * 0.38, bottomY + h * 0.48, -d * 0.08]}>
+          <Prism bottom={[w * 0.18, d * 0.5]} top={[w * 0.22, d * 0.62]} height={h * 0.22} material={materials.dark} />
+          <VentSlats position={[side * w * 0.11, 0, 0]} rotation={[0, side * (Math.PI / 2), 0]} count={3} width={d * 0.3} material={materials.steel} />
+        </group>
+      ))}
+      {/* Prua corta e ottusa */}
+      <Prism axis="z" bottom={[w * 0.42, h * 0.5]} top={[w * 0.3, h * 0.3]} topShift={[0, -h * 0.04]} height={length} position={[0, bottomY + h * 0.36, front + length / 2 - 0.04]} material={materials.primary} />
+      <NoseLights head={chassis.silhouette.head} width={w * 0.6} position={[0, bottomY + h * 0.3, front + length - 0.02]} materials={materials} />
+    </group>
+  )
+}
+
+/** Breacher: gobba corazzata alta sul retro, petto inclinato e sperone d'acciaio basso sul muso. */
+function BreacherHull({ rig, materials, chassis }: HullProps) {
+  const { width: w, height: h, depth: d, bottomY, prowLength: length } = rig.hull
+  const front = d / 2
+  const cy = bottomY + h / 2
+  return (
+    <group>
+      <Loft
+        roundness={5}
+        position={[0, cy, 0]}
+        stations={[
+          { at: -front - 0.06, width: w * 0.8, height: h * 0.8, lift: h * 0.06 },
+          { at: -d * 0.24, width: w, height: h * 1.06, lift: h * 0.06 },
+          { at: d * 0.12, width: w * 0.98, height: h * 0.92 },
+          { at: front, width: w * 0.86, height: h * 0.66, lift: -h * 0.12 }
+        ]}
+        material={materials.primary}
+      />
+      {/* Gobba: la corazza della schiena che sale sopra il ponte */}
+      <mesh position={[0, bottomY + h * 0.86, -d * 0.18]} scale={[w * 0.4, h * 0.3, d * 0.34]} material={materials.secondary} castShadow receiveShadow>
+        <sphereGeometry args={[1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      </mesh>
+      <Belt y={bottomY + h * 0.34} width={w * 1.03} depth={d * 1.02} roundness={5} materials={materials} />
+      {/* Petto inclinato a piastre */}
+      {([-1, 1] as const).map((side) => (
+        <group key={side} position={[side * w * 0.24, bottomY + h * 0.5, front - 0.02]} rotation={[-0.5, side * 0.18, 0]}>
+          <Prism bottom={[w * 0.4, 0.12]} top={[w * 0.34, 0.1]} height={h * 0.5} material={materials.secondary} />
+          <Bolt position={[0, h * 0.18, 0.07]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel} scale={0.035} />
+        </group>
+      ))}
+      {/* Sperone: cuneo d'acciaio basso, con le guide laterali */}
+      <Prism axis="z" bottom={[w * 0.7, h * 0.36]} top={[w * 0.1, h * 0.08]} topShift={[0, -h * 0.08]} height={length} position={[0, bottomY + h * 0.22, front + length / 2 - 0.06]} material={materials.steel} />
+      {([-1, 1] as const).map((side) => (
+        <mesh key={side} position={[side * w * 0.3, bottomY + h * 0.26, front + length * 0.3]} rotation={[0, side * -0.5, 0]} material={materials.dark} castShadow>
+          <boxGeometry args={[0.06, h * 0.26, length * 0.6]} />
+        </mesh>
+      ))}
+      <NoseLights head={chassis.silhouette.head} width={w} position={[0, bottomY + h * 0.58, front + 0.06]} materials={materials} />
     </group>
   )
 }

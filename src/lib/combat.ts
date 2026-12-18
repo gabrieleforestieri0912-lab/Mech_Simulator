@@ -19,7 +19,8 @@ export interface CombatRating {
 const clamp = (value: number) => Math.round(Math.min(100, Math.max(0, value)))
 const log = (value: number, full: number) => (100 * Math.log10(1 + value)) / Math.log10(1 + full)
 
-const MOBILITY_BASE = { biped: 72, quad: 52, tracks: 38 } as const
+const MOBILITY_BASE = { biped: 72, reverse: 84, quad: 52, tracks: 38 } as const
+const LOCOMOTION = { biped: 'bipede', reverse: 'zampa inversa', quad: 'quadrupede', tracks: 'cingolato' } as const
 
 export interface MountedWeapon {
   mount: MountId
@@ -55,7 +56,7 @@ export function combatRatings(loadout: Loadout, stats: BuildStats): CombatRating
     { id: 'protection', label: 'Protezione', value: clamp(stats.totalArmor / 120), basis: `${stats.totalArmor.toLocaleString('it-IT')} punti di corazza` },
     { id: 'stability', label: 'Tenuta', value: clamp(stats.stability), basis: `si ribalta oltre ${Math.round(stats.tipAngle)}° di inclinazione` },
     { id: 'recoil', label: 'Controllo del rinculo', value: clamp(100 * (1 - stats.recoilTipRatio)), basis: `una salva vale il ${Math.round(stats.recoilTipRatio * 100)}% dell'impulso che lo ribalta` },
-    { id: 'mobility', label: 'Mobilità', value: clamp(mobility), basis: `${legType === 'biped' ? 'bipede' : legType === 'quad' ? 'quadrupede' : 'cingolato'}, carico al ${Math.round(stats.loadRatio * 100)}%` },
+    { id: 'mobility', label: 'Mobilità', value: clamp(mobility), basis: `${LOCOMOTION[legType]}, carico al ${Math.round(stats.loadRatio * 100)}%` },
     { id: 'endurance', label: 'Autonomia', value: clamp(supply * 70 + (stats.powerDeficit ? 0 : 15)), basis: `${stats.powerOutput.toLocaleString('it-IT', { maximumFractionDigits: 1 })} GW prodotti per ${stats.powerDraw.toLocaleString('it-IT', { maximumFractionDigits: 1 })} assorbiti` }
   ]
 }

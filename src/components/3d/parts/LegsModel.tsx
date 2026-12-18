@@ -25,7 +25,8 @@ interface LegsModelProps {
 /* Gamba articolata                                                           */
 /* -------------------------------------------------------------------------- */
 
-type LegVariant = 'digitigrade' | 'crab'
+/** `reverse`: zampa inversa, col ginocchio che sporge dietro e tre artigli. */
+type LegVariant = 'digitigrade' | 'crab' | 'reverse'
 
 interface LegProportions {
   thigh: [number, number]
@@ -47,6 +48,15 @@ const PROPORTIONS: Record<LegVariant, LegProportions> = {
     hipRadius: 0.33,
     thighShield: true,
     toes: [-0.2, 0.2],
+    spur: true
+  },
+  reverse: {
+    thigh: [0.44, 0.56],
+    shin: [0.32, 0.4],
+    meta: [0.28, 0.3],
+    hipRadius: 0.28,
+    thighShield: false,
+    toes: [-0.38, 0, 0.38],
     spur: true
   },
   crab: {
@@ -87,7 +97,8 @@ const LEG_LOOKS: Record<string, LegLook> = {
   'legs-ghost-biped': { bulk: 0.94, roundness: 3.4, plates: true, kneeDome: true, dampers: true },
   'legs-bastion-biped': { bulk: 1.12, roundness: 4, plates: true, kneeDome: true, dampers: true },
   'legs-mk4-strider': { bulk: 1.08, roundness: 3, plates: true, kneeDome: false, dampers: true },
-  'legs-titan-strider': { bulk: 1.24, roundness: 4, plates: true, kneeDome: true, dampers: true }
+  'legs-titan-strider': { bulk: 1.24, roundness: 4, plates: true, kneeDome: true, dampers: true },
+  'legs-heron-reverse': { bulk: 0.86, roundness: 2.8, plates: false, kneeDome: true, dampers: true }
 }
 
 function lookOf(legs: LegsPart): LegLook {
@@ -220,16 +231,19 @@ function WalkerLeg({ leg, foot, variant, look, materials, pose }: WalkerLegProps
   const [shinW, shinD] = shape.shin.map((value) => value * look.bulk)
   const [metaW, metaD] = shape.meta.map((value) => value * look.bulk)
   const round = look.roundness
+  // Da che parte sporge il ginocchio: davanti nelle gambe normali, dietro nella zampa inversa.
+  const knee = variant === 'reverse' ? -1 : 1
 
   // La corsa dei martinetti si misura una volta, con la gamba a riposo.
   const jacks = useMemo(() => {
-    const knee: ActuatorAnchors = { from: [-kin.thigh * 0.2, -thighD * 0.5 - 0.06], to: [-kin.shin * 0.52, -shinD * 0.5 - 0.05] }
-    const hock: ActuatorAnchors = { from: [-kin.shin * 0.4, shinD * 0.5 + 0.07], to: [-kin.meta * 0.66, metaD * 0.5 + 0.06] }
+    // I martinetti stanno dentro l'angolo del giunto: nella zampa inversa i lati si scambiano.
+    const kneeJack: ActuatorAnchors = { from: [-kin.thigh * 0.2, -knee * (thighD * 0.5 + 0.06)], to: [-kin.shin * 0.52, -knee * (shinD * 0.5 + 0.05)] }
+    const hockJack: ActuatorAnchors = { from: [-kin.shin * 0.4, knee * (shinD * 0.5 + 0.07)], to: [-kin.meta * 0.66, knee * (metaD * 0.5 + 0.06)] }
     return {
-      knee: { anchors: knee, rest: restLength(kin, leg.hip[1], leg.reach, knee, 'knee') },
-      hock: { anchors: hock, rest: restLength(kin, leg.hip[1], leg.reach, hock, 'hock') }
+      knee: { anchors: kneeJack, rest: restLength(kin, leg.hip[1], leg.reach, kneeJack, 'knee') },
+      hock: { anchors: hockJack, rest: restLength(kin, leg.hip[1], leg.reach, hockJack, 'hock') }
     }
-  }, [kin, leg.hip, leg.reach, thighD, shinD, metaD])
+  }, [kin, leg.hip, leg.reach, thighD, shinD, metaD, knee])
 
   const drive = () => {
     const compression = pose.compression[leg.index] ?? 0
@@ -349,11 +363,13 @@ function WalkerLeg({ leg, foot, variant, look, materials, pose }: WalkerLegProps
         <Segment>
           <Joint radius={shape.hipRadius * 0.86} width={shinW + 0.16} housing={materials.dark} ring={materials.steel} />
           {/* Ginocchiera a tre facce, con il bordo che copre il perno */}
-          <Prism bottom={[shinW * 0.72, 0.16]} top={[shinW * 1.08, 0.26]} height={0.36} position={[0, -0.06, shape.hipRadius * 0.92]} rotation={[-0.12, 0, 0]} material={materials.primary} />
-          <Prism bottom={[shinW * 1.08, 0.24]} top={[shinW * 0.66, 0.1]} topShift={[0, -0.1]} height={0.2} position={[0, 0.23, shape.hipRadius * 0.86]} rotation={[-0.2, 0, 0]} material={look.kneeDome ? materials.secondary : materials.primary} />
-          {[-1, 1].map((end) => (
-            <Bolt key={end} position={[end * shinW * 0.36, 0, shape.hipRadius * 0.92 + 0.14]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel} scale={0.028} />
-          ))}
+          <group rotation={[0, knee < 0 ? Math.PI : 0, 0]}>
+            <Prism bottom={[shinW * 0.72, 0.16]} top={[shinW * 1.08, 0.26]} height={0.36} position={[0, -0.06, shape.hipRadius * 0.92]} rotation={[-0.12, 0, 0]} material={materials.primary} />
+            <Prism bottom={[shinW * 1.08, 0.24]} top={[shinW * 0.66, 0.1]} topShift={[0, -0.1]} height={0.2} position={[0, 0.23, shape.hipRadius * 0.86]} rotation={[-0.2, 0, 0]} material={look.kneeDome ? materials.secondary : materials.primary} />
+            {[-1, 1].map((end) => (
+              <Bolt key={end} position={[end * shinW * 0.36, 0, shape.hipRadius * 0.92 + 0.14]} rotation={[Math.PI / 2, 0, 0]} material={materials.steel} scale={0.028} />
+            ))}
+          </group>
           <Loft axis="y" roundness={round} stations={shell(kin.shin, [shinW * 0.8, shinD * 0.74], [shinW, shinD], 0.1)} position={[0, -kin.shin, 0]} material={materials.secondary} />
           {/* Schiniere laterale e polpaccio: le piastre lasciano scoperti i martinetti */}
           {[-1, 1].map((flank) => (
@@ -625,12 +641,13 @@ export function LegsModel({ legs, rig, palette, pose }: LegsModelProps) {
   }
 
   const quad = legs.legType === 'quad'
+  const variant: LegVariant = quad ? 'crab' : legs.legType === 'reverse' ? 'reverse' : 'digitigrade'
   const look = lookOf(legs)
   return (
     <group name={`legs-${legs.id}`}>
       {quad ? <QuadCarriage legs={legs} rig={rig} materials={materials} /> : <BipedPelvis legs={legs} rig={rig} materials={materials} />}
       {rig.legs.map((leg) => (
-        <WalkerLeg key={leg.index} leg={leg} foot={rig.foot} variant={quad ? 'crab' : 'digitigrade'} look={look} materials={materials} pose={pose} />
+        <WalkerLeg key={leg.index} leg={leg} foot={rig.foot} variant={variant} look={look} materials={materials} pose={pose} />
       ))}
     </group>
   )

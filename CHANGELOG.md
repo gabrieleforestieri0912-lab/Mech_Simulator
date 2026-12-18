@@ -2,6 +2,15 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [Non pubblicato]
+
+### Aggiunto
+- **Tre telai nuovi**, disegnati in codice come gli altri (`ChassisModel.tsx`, `rig.ts`): SHRIKE-6 HARRIER, leggero, un cuneo stretto proteso in avanti con la trave di coda e due oblò a fessura; CORVUS-8 BROADSIDE, medio, scafo basso a T con le armi dorsali sulle ali e la cabina incassata; TAURUS-6 BREACHER, pesante, gobba corazzata e sperone d'acciaio sul muso.
+- **Gambe a zampa inversa** HERON R-BIPED (`legType: 'reverse'`): il ginocchio piega all'indietro, la cinematica ha un verso del ginocchio (`bend`), martinetti e ginocchiera stanno dalla parte giusta. Corrono più delle altre, scartano meno di lato e reggono poco carico.
+- **Quattro armi nuove**: VAMPA F-6, lanciafiamme con un getto di fiamme al posto del tracciante e il suo rombo; FOLGORE E-5, plasma a carica che fa pieno danno solo se si aspetta un secondo e mezzo fra un colpo e l'altro; SCIAME G-12, mortaio a grappolo la cui granata si apre in sei bombette sopra il bersaglio; ARIETE H-1, un razzo pesante, lento, con un'esplosione larghissima. Hanno modelli loro (`flamer`, `hive`, `ram`; il FOLGORE usa `plasma`).
+- **Tre mech nel catalogo**: SR-3 Scorridore (Meridian Dynamics, 11,4 m), Bordata FB-5 (Ferrum Atlas, 15,2 m) e Cuneo KX-6 (Korvax, 16,7 m). Si comprano dal Catalogo mech; i loro pezzi si producono e si potenziano come gli altri.
+- I test di marcia fanno camminare, spingere, rovesciare e rialzare anche i tre mech nuovi.
+
 ## [1.8.0] — 2026-12-18
 
 ### Aggiunto

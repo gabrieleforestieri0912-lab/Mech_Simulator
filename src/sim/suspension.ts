@@ -10,10 +10,10 @@ import type { LegType, LegsPart } from '@/types/mecha'
 export const GRAVITY = 9.81
 
 /** Numero di pad per tipo di locomozione (2 per piede bipede, 3 per cingolo). */
-export const PAD_COUNT: Record<LegType, number> = { biped: 4, quad: 4, tracks: 6 }
+export const PAD_COUNT: Record<LegType, number> = { biped: 4, reverse: 4, quad: 4, tracks: 6 }
 
 /** Schiacciamento della sospensione al carico nominale `maxLoad`, metri. */
-const RATED_DEFLECTION: Record<LegType, number> = { biped: 0.22, quad: 0.18, tracks: 0.1 }
+const RATED_DEFLECTION: Record<LegType, number> = { biped: 0.22, reverse: 0.24, quad: 0.18, tracks: 0.1 }
 
 /** Corsa disponibile oltre la quale il telaio poggia sui fine corsa rigidi. */
 const TRAVEL_FACTOR = 1.4

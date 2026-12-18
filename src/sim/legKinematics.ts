@@ -18,6 +18,8 @@ export interface LegKinematics {
   metaPitch: number
   /** Altezza della caviglia sopra il punto di contatto col suolo. */
   ankleHeight: number
+  /** Verso del ginocchio: 1 (o assente) in avanti, -1 all'indietro (zampa inversa). */
+  bend?: 1 | -1
 }
 
 export interface LegSolution {
@@ -54,7 +56,7 @@ export function solveLeg(kin: LegKinematics, ankleY: number, ankleZ: number, out
   const reach = Math.min(kin.thigh + kin.shin - EPSILON, Math.max(Math.abs(kin.thigh - kin.shin) + EPSILON, distance))
   const toward = Math.atan2(targetHockZ, -targetHockY)
   const cosHip = (kin.thigh * kin.thigh + reach * reach - kin.shin * kin.shin) / (2 * kin.thigh * reach)
-  const thighAngle = toward + Math.acos(Math.min(1, Math.max(-1, cosHip)))
+  const thighAngle = toward + (kin.bend ?? 1) * Math.acos(Math.min(1, Math.max(-1, cosHip)))
 
   const kneeY = -kin.thigh * Math.cos(thighAngle)
   const kneeZ = kin.thigh * Math.sin(thighAngle)

@@ -98,6 +98,63 @@ export const MECH_CATALOG: MechOffer[] = [
     }
   },
   {
+    id: 'meridian-sr3',
+    model: 'SR-3 Scorridore',
+    maker: 'Meridian Dynamics',
+    description: 'Incursore leggero a zampa inversa: corre più di tutti e brucia da vicino con il lanciafiamme',
+    mechClass: 'standard',
+    leadDays: 4,
+    loadout: {
+      chassisId: 'chassis-shrike-6',
+      legsId: 'legs-heron-reverse',
+      armsId: 'arms-seraph',
+      reactorId: 'reactor-viper-cold',
+      electronicsId: 'elx-kestrel-r2',
+      weapons: { rightHand: 'wpn-vampa-f6', leftShoulder: 'wpn-raffica-l12' },
+      paint: 'crimson',
+      callsign: 'SCORRIDORE',
+      role: 'Incursione'
+    }
+  },
+  {
+    id: 'ferrum-bordata',
+    model: 'Bordata FB-5',
+    maker: 'Ferrum Atlas',
+    description: 'Fuoco di supporto: mortaio a grappolo e mitragliatrice rotante sulle ali, plasma a carica in mano',
+    mechClass: 'standard',
+    leadDays: 6,
+    loadout: {
+      chassisId: 'chassis-corvus-8',
+      legsId: 'legs-atlas-biped',
+      armsId: 'arms-raptor',
+      reactorId: 'reactor-atlas-fusion',
+      electronicsId: 'elx-aegis-fc3',
+      weapons: { leftShoulder: 'wpn-sciame-g12', rightShoulder: 'wpn-raffica-m24', rightHand: 'wpn-folgore-e5' },
+      paint: 'olive',
+      callsign: 'BORDATA',
+      role: 'Supporto'
+    }
+  },
+  {
+    id: 'korvax-cuneo',
+    model: 'Cuneo KX-6',
+    maker: 'Korvax Heavy Industries',
+    description: 'Sfondatore pesante con lo sperone sul muso: razzo pesante, mitragliatrice rotante e lanciafiamme',
+    mechClass: 'standard',
+    leadDays: 8,
+    loadout: {
+      chassisId: 'chassis-taurus-6',
+      legsId: 'legs-bastion-biped',
+      armsId: 'arms-hydra',
+      reactorId: 'reactor-helios-antimatter',
+      electronicsId: 'elx-aegis-fc3',
+      weapons: { rightShoulder: 'wpn-ariete-h1', leftShoulder: 'wpn-raffica-m24', rightHand: 'wpn-vampa-f6', leftHand: 'wpn-falco-m40' },
+      paint: 'void',
+      callsign: 'CUNEO',
+      role: 'Sfondamento'
+    }
+  },
+  {
     id: 'korvax-cittadella',
     model: 'Cittadella KX-T',
     maker: 'Korvax Heavy Industries',

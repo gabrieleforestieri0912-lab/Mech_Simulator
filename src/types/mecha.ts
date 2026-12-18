@@ -9,14 +9,19 @@ export type Vec3 = [number, number, number]
 export type PartCategory = 'chassis' | 'legs' | 'arms' | 'weapon' | 'reactor' | 'electronics'
 export type PartTier = 'I' | 'II' | 'III' | 'IV'
 
-export type LegType = 'biped' | 'quad' | 'tracks'
+/** `reverse`: bipede a zampa inversa, col ginocchio che piega all'indietro. */
+export type LegType = 'biped' | 'reverse' | 'quad' | 'tracks'
 export type WeaponClass = 'ballistic' | 'missile' | 'melee' | 'energy' | 'shield'
-export type WeaponVisual = 'rail' | 'gatling' | 'missile' | 'plasma' | 'blade' | 'cannon' | 'laser' | 'mortar' | 'shield'
+export type WeaponVisual =
+  | 'rail' | 'gatling' | 'missile' | 'plasma' | 'blade' | 'cannon' | 'laser' | 'mortar' | 'shield'
+  | 'flamer' | 'hive' | 'ram'
 /** Taglia di un'arma e di un attacco: un attacco regge armi della sua taglia o più piccole. */
 export type WeaponSize = 'light' | 'medium' | 'heavy'
 export type DamageType = 'kinetic' | 'explosive' | 'energy'
 export type ArmStyle = 'heavy' | 'medium' | 'light' | 'brawler'
-export type ChassisStyle = 'bastion' | 'stiletto' | 'colossus' | 'warden' | 'citadel'
+export type ChassisStyle =
+  | 'bastion' | 'stiletto' | 'colossus' | 'warden' | 'citadel'
+  | 'harrier' | 'broadside' | 'breacher'
 
 export type PaintScheme = 'gunmetal' | 'arctic' | 'crimson' | 'olive' | 'void' | 'desert'
 
@@ -156,6 +161,15 @@ export interface WeaponPart extends BasePart {
   longRange?: { from: number; factor: number }
   /** Punti dello scudo: assorbe i colpi cinetici ed esplosivi che arrivano dal davanti. */
   shield?: number
+  /** Getto di fiamme: niente tracciante, il colpo vive solo fino alla gittata. */
+  flame?: boolean
+  /**
+   * Colpo a carica: fa pieno danno se dall'ultimo sono passati almeno `time` secondi,
+   * altrimenti in proporzione, mai sotto la quota `min`.
+   */
+  charge?: { time: number; min: number }
+  /** Granata a grappolo: in discesa si apre in `count` bombette sparse entro `spread` unità. */
+  cluster?: { count: number; spread: number }
 }
 
 export interface ReactorPart extends BasePart {
@@ -362,6 +376,12 @@ export interface ProjectileEvent {
   support?: boolean
   /** L'esplosione di questo colpo ostile investe anche il pilota, se è nel suo raggio. */
   splashPlayer?: boolean
+  /** Lingua di fuoco: si disegna con le fiamme, non con il tracciante. */
+  flame?: boolean
+  /** Granata a grappolo: si apre in bombette quando ricade. */
+  cluster?: { count: number; spread: number }
+  /** Bombetta uscita da una granata a grappolo: non è un colpo sparato, non fa il rumore dello sparo. */
+  bomblet?: boolean
 }
 
 export interface ImpactEvent {

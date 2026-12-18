@@ -38,7 +38,11 @@ export function SoundBridge() {
 
   useEffect(() => {
     const off = [
-      fireBus.on((shot) => sound.shot(shot.kind, shot.origin, shot.momentum / FULL_POWER_MOMENTUM)),
+      fireBus.on((shot) => {
+        if (shot.bomblet) return
+        if (shot.flame) sound.flame(shot.origin)
+        else sound.shot(shot.kind, shot.origin, shot.momentum / FULL_POWER_MOMENTUM)
+      }),
       impactBus.on((impact) => {
         const surface = impact.surface ?? 'floor'
         if (surface === 'blade') sound.swing(impact.position)

@@ -134,6 +134,7 @@ const SHOULDER_OUTSET = 0.34
 /** I piloni dorsali alzano le armi sopra gli spallacci. */
 const PYLON_HEIGHT = 0.42
 const PYLON_INSET = 0.33
+const PYLON_INSET_WIDE = 0.43
 const ARM_UPPER_ANGLE = -0.17
 const ARM_FORE_ANGLE = 1.36
 /** L'arma del braccio è appesa sotto l'avambraccio. */
@@ -145,7 +146,11 @@ const PROW_LENGTH: Record<ChassisPart['style'], number> = {
   colossus: 0.45,
   warden: 0.6,
   // Stessa sporgenza del colossus: la cittadella cambia la sagoma, non le misure.
-  citadel: 0.45
+  citadel: 0.45,
+  // Muso lungo e affilato del predone, prua corta della bordata, sperone dello sfondatore.
+  harrier: 1.1,
+  broadside: 0.4,
+  breacher: 0.85
 }
 
 const BIPED_HIP_SPREAD = 0.36
@@ -178,7 +183,11 @@ function bipedUndercarriage(part: LegsPart): Undercarriage {
   const { hipHeight: h, supportWidth: sw, supportDepth: sd } = part
   const hipX = sw * BIPED_HIP_SPREAD
   const ankleZ = BIPED_FOOT_CENTER_Z - sd * BIPED_ANKLE_SETBACK
-  const kinematics: LegKinematics = { thigh: h * 0.44, shin: h * 0.44, meta: h * 0.3, metaPitch: 1.08, ankleHeight: 0.22 }
+  // Zampa inversa: coscia che scende all'indietro, stinco lungo in avanti, garretto quasi dritto.
+  const kinematics: LegKinematics =
+    part.legType === 'reverse'
+      ? { thigh: h * 0.42, shin: h * 0.52, meta: h * 0.2, metaPitch: 1.3, ankleHeight: 0.2, bend: -1 }
+      : { thigh: h * 0.44, shin: h * 0.44, meta: h * 0.3, metaPitch: 1.08, ankleHeight: 0.22 }
   const toeZ = BIPED_FOOT_CENTER_Z + sd / 2
   const heelZ = BIPED_FOOT_CENTER_Z - sd / 2
 
@@ -347,7 +356,9 @@ function designGeometry(resolved: ResolvedLoadout): Geometry {
   }
 
   const armRigs = arms ? ([-1, 1] as Side[]).map((side) => buildArm(side, arms, hull)) : []
-  const pylon = (side: Side): Vec3 => [side * width * PYLON_INSET, hull.deckY + PYLON_HEIGHT, -depth * 0.1]
+  // La bordata porta le armi dorsali sulle ali dello scafo, larghe sui fianchi.
+  const inset = chassis?.style === 'broadside' ? PYLON_INSET_WIDE : PYLON_INSET
+  const pylon = (side: Side): Vec3 => [side * width * inset, hull.deckY + PYLON_HEIGHT, -depth * 0.1]
   const hand = (side: Side): Vec3 => {
     const arm = armRigs.find((entry) => entry.side === side)
     return arm ? add(arm.pivot, arm.weaponPivot) : [side * (width / 2 + SHOULDER_OUTSET), hull.centerY, 0.4]
@@ -521,7 +532,10 @@ const COCKPIT_SEAT: Record<ChassisPart['style'], { forward: number; up: number }
   stiletto: { forward: 0.3, up: 0.5 },
   colossus: { forward: 0.38, up: 0.5 },
   warden: { forward: 0.12, up: 0.42 },
-  citadel: { forward: 0.32, up: 0.5 }
+  citadel: { forward: 0.32, up: 0.5 },
+  harrier: { forward: 0.26, up: 0.52 },
+  broadside: { forward: 0.3, up: 0.38 },
+  breacher: { forward: 0.1, up: 0.56 }
 }
 
 /**

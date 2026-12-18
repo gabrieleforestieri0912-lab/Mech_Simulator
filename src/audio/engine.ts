@@ -746,6 +746,28 @@ class SoundEngine {
     }
   }
 
+  /**
+   * Un fiotto del lanciafiamme. Il getto ne spara molti al secondo: i fiotti, corti
+   * e sovrapposti, fanno il rombo continuo, con lo scoppiettio del combustibile sopra.
+   */
+  flame(position: Vec3): void {
+    const out = this.voice(position, 0.35)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    this.noiseBurst(out, at, { type: 'lowpass', freq: 520 * jitter(0.15), gain: 0.22, attack: 0.02, decay: 0.16 })
+    this.noiseBurst(out, at, { type: 'bandpass', freq: 1300 * jitter(0.2), q: 0.8, gain: 0.08, attack: 0.03, decay: 0.12 })
+    if (Math.random() < 0.35) this.noiseBurst(out, at + Math.random() * 0.06, { type: 'highpass', freq: 4200, gain: 0.07, decay: 0.015 })
+  }
+
+  /** La carica di espulsione di una granata a grappolo che si apre in aria. */
+  pop(position: Vec3): void {
+    const out = this.voice(position, 0.4)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    this.drop(out, at, 240, 90, 0.35, 0.12)
+    this.noiseBurst(out, at, { type: 'bandpass', freq: 1700, q: 0.9, gain: 0.3, decay: 0.08 })
+  }
+
   /** Un colpo che manca di poco: lo schiocco dell'aria e il sibilo che scende. */
   whiz(position: Vec3): void {
     const out = this.voice(position, 0.2)

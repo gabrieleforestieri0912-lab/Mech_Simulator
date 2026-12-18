@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import type { PaintDefinition, WeaponPart } from '@/types/mecha'
 import { useMechaMaterials } from '../materials'
 import { Segment } from '../StaticBatch'
-import { Bolt, Cable, Fins, PanelSeam, RivetRow, VentSlats } from './Greebles'
+import { Bolt, Cable, Decal, Fins, PanelSeam, RivetRow, VentSlats } from './Greebles'
 import { HEAT_COOLING, heatPerShot } from '@/field/fieldState'
 import { shotBus } from '@/lib/events'
 import { getGlowTexture, getStencilTexture } from '@/lib/textures'
@@ -142,6 +142,8 @@ function GunModel({ weapon, palette, muzzleName }: WeaponModelProps) {
   })
 
   const barrel = weapon.barrelLength
+  // Armi a parabola: la volata sta sul supporto brandeggiabile, non in fondo alla canna.
+  const lobbed = weapon.visual === 'mortar' || weapon.visual === 'hive'
 
   return (
     <group name={`weapon-${weapon.id}`}>
@@ -449,17 +451,128 @@ function GunModel({ weapon, palette, muzzleName }: WeaponModelProps) {
             </group>
           )}
 
+          {weapon.visual === 'flamer' && (
+            <group>
+              <mesh position={[0, 0.04, 0.5]} material={materials.primary} castShadow>
+                <boxGeometry args={[0.34, 0.3, 0.56]} />
+              </mesh>
+              {/* Due serbatoi del combustibile sotto il corpo, con le fascette */}
+              {[-0.13, 0.13].map((x) => (
+                <group key={x} position={[x, -0.2, 0.32]}>
+                  <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.accent} castShadow>
+                    <capsuleGeometry args={[0.1, 0.5, 4, 12]} />
+                  </mesh>
+                  {[-0.15, 0.15].map((z) => (
+                    <mesh key={z} position={[0, 0, z]} rotation={[Math.PI / 2, 0, 0]} material={materials.dark} castShadow={false}>
+                      <torusGeometry args={[0.104, 0.014, 4, 14]} />
+                    </mesh>
+                  ))}
+                </group>
+              ))}
+              {/* Lancia sottile, schermo termico a lamelle e ugello svasato */}
+              <mesh position={[0, 0.06, 0.78 + (barrel - 0.78) * 0.5]} rotation={[Math.PI / 2, 0, 0]} material={materials.dark} castShadow>
+                <cylinderGeometry args={[0.06, 0.07, barrel - 0.78, 10]} />
+              </mesh>
+              <Fins position={[0, 0.06, 0.78 + (barrel - 0.78) * 0.45]} count={5} pitch={(barrel - 0.78) * 0.14} size={[0.2, 0.2]} material={materials.secondary} />
+              <mesh position={[0, 0.06, barrel - 0.06]} rotation={[-Math.PI / 2, 0, 0]} material={materials.steel} castShadow>
+                <cylinderGeometry args={[0.11, 0.065, 0.14, 12, 1, true]} />
+              </mesh>
+              {/* Fiammella pilota: sempre accesa sotto l'ugello */}
+              <mesh position={[0, -0.05, barrel - 0.08]} rotation={[Math.PI / 2, 0, 0]} material={materials.dark} castShadow={false}>
+                <cylinderGeometry args={[0.022, 0.022, 0.16, 6]} />
+              </mesh>
+              <mesh position={[0, -0.05, barrel + 0.01]}>
+                <sphereGeometry args={[0.03, 8, 6]} />
+                <meshBasicMaterial color="#60a5fa" toneMapped={false} />
+              </mesh>
+              <Cable points={[[0.13, -0.12, 0.6], [0.18, -0.02, 0.72], [0.06, 0.04, 0.86]]} material={materials.rubber} radius={0.025} segments={10} />
+              <Cable points={[[-0.13, -0.12, 0.6], [-0.18, -0.02, 0.72], [-0.06, 0.04, 0.86]]} material={materials.rubber} radius={0.025} segments={10} />
+            </group>
+          )}
+
+          {weapon.visual === 'hive' && (
+            <group>
+              <mesh position={[0, 0.0, 0.34]} material={materials.primary} castShadow>
+                <boxGeometry args={[0.58, 0.4, 0.66]} />
+              </mesh>
+              {/* Il supporto punta il fascio di tubi sulla soluzione di tiro. */}
+              <group position={[0, 0.16, 0.52]}>
+                <mesh position={[0, 0, barrel * 0.42]} rotation={[Math.PI / 2, 0, 0]} material={materials.secondary} castShadow>
+                  <cylinderGeometry args={[0.3, 0.3, barrel * 0.84, 6]} />
+                </mesh>
+                {/* Sette tubi a nido d'ape, uno al centro e sei attorno */}
+                {Array.from({ length: 7 }, (_, index) => {
+                  const angle = (index / 6) * Math.PI * 2
+                  const r = index === 6 ? 0 : 0.17
+                  return (
+                    <group key={index} position={[Math.cos(angle) * r, Math.sin(angle) * r, barrel * 0.86]}>
+                      <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.dark}>
+                        <cylinderGeometry args={[0.075, 0.075, 0.1, 10]} />
+                      </mesh>
+                      <mesh position={[0, 0, 0.052]} rotation={[Math.PI / 2, 0, 0]} material={materials.accent}>
+                        <cylinderGeometry args={[0.05, 0.05, 0.01, 10]} />
+                      </mesh>
+                    </group>
+                  )
+                })}
+                <mesh position={[0, 0, barrel * 0.2]} rotation={[Math.PI / 2, 0, 0]} material={materials.dark}>
+                  <torusGeometry args={[0.305, 0.025, 4, 6]} />
+                </mesh>
+                <group name={muzzleName} position={[0, 0, barrel * 0.95]} />
+              </group>
+              {[-0.28, 0.28].map((x) => (
+                <mesh key={x} position={[x, 0.12, 0.52]} rotation={[0, 0, Math.PI / 2]} material={materials.steel} castShadow={false}>
+                  <cylinderGeometry args={[0.07, 0.07, 0.08, 10]} />
+                </mesh>
+              ))}
+              <VentSlats position={[0, -0.22, 0.3]} count={3} width={0.36} material={materials.dark} />
+              <RivetRow from={[-0.27, 0.205, 0.05]} to={[0.27, 0.205, 0.05]} count={5} normal="y" material={materials.dark} size={0.014} />
+            </group>
+          )}
+
+          {weapon.visual === 'ram' && (
+            <group>
+              {/* Un solo tubo di lancio, grosso, con la bocca posteriore svasata */}
+              <mesh position={[0, 0.1, barrel * 0.45]} rotation={[Math.PI / 2, 0, 0]} material={materials.primary} castShadow>
+                <cylinderGeometry args={[0.3, 0.3, barrel * 1.1, 18]} />
+              </mesh>
+              <mesh position={[0, 0.1, -0.2]} rotation={[-Math.PI / 2, 0, 0]} material={materials.dark} castShadow>
+                <cylinderGeometry args={[0.36, 0.3, 0.2, 18, 1, true]} />
+              </mesh>
+              {[0.15, 0.5, 0.85].map((k) => (
+                <mesh key={k} position={[0, 0.1, barrel * k]} rotation={[Math.PI / 2, 0, 0]} material={materials.dark} castShadow={false}>
+                  <torusGeometry args={[0.305, 0.03, 5, 20]} />
+                </mesh>
+              ))}
+              {/* La testata si vede in fondo al tubo */}
+              <mesh position={[0, 0.1, barrel * 0.98]} rotation={[Math.PI / 2, 0, 0]} material={materials.dark}>
+                <cylinderGeometry args={[0.26, 0.26, 0.04, 18]} />
+              </mesh>
+              <mesh position={[0, 0.1, barrel * 0.93]} rotation={[Math.PI / 2, 0, 0]} material={materials.accent}>
+                <coneGeometry args={[0.2, 0.22, 14]} />
+              </mesh>
+              {/* Gondola di puntamento sopra il tubo, con l'ottica */}
+              <mesh position={[0.2, 0.46, barrel * 0.5]} material={materials.secondary} castShadow>
+                <boxGeometry args={[0.16, 0.14, 0.5]} />
+              </mesh>
+              <mesh position={[0.2, 0.46, barrel * 0.5 + 0.26]} rotation={[Math.PI / 2, 0, 0]} material={materials.lens} castShadow={false}>
+                <cylinderGeometry args={[0.045, 0.045, 0.02, 12]} />
+              </mesh>
+              <Decal mark="warning" position={[-0.305, 0.1, barrel * 0.5]} facing="-x" width={0.3} material={materials.decal} />
+            </group>
+          )}
+
           {/* Decal e luci comuni */}
           <mesh position={[0.18, 0.08, 0.2]} rotation={[0, Math.PI / 2, 0]} castShadow={false}>
             <planeGeometry args={[0.32, 0.08]} />
             <meshLambertMaterial map={marking} transparent depthWrite={false} />
           </mesh>
 
-          {weapon.visual !== 'mortar' && <group name={muzzleName} position={[0, 0, barrel]} />}
+          {!lobbed && <group name={muzzleName} position={[0, 0, barrel]} />}
         </Segment>
         {/* Ultimo tratto di canna che si arroventa. Nasce nascosto: la fusione lo lascia stare. */}
         {weapon.weaponClass === 'ballistic' || weapon.weaponClass === 'energy' ? (
-          <mesh ref={hotRef} visible={false} position={[0, weapon.visual === 'mortar' ? 0.12 : 0.05, barrel * 0.8]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh ref={hotRef} visible={false} position={[0, lobbed ? 0.12 : 0.05, barrel * 0.8]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.155, 0.14, barrel * 0.42, 14, 1, true]} />
             <meshBasicMaterial color="#ff4a14" transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
           </mesh>
@@ -467,7 +580,7 @@ function GunModel({ weapon, palette, muzzleName }: WeaponModelProps) {
       </group>
 
       {/* Flash di volata (sprite sempre frontale) */}
-      <group position={[0, weapon.visual === 'mortar' ? 0.15 : 0, weapon.visual === 'mortar' ? 0.55 + barrel * 1.06 : barrel + 0.06]}>
+      <group position={[0, lobbed ? 0.15 : 0, lobbed ? 0.55 + barrel * 1.06 : barrel + 0.06]}>
         <sprite ref={flashRef} visible={false}>
           <spriteMaterial
             map={glow}

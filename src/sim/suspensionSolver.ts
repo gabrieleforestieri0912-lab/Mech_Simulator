@@ -25,7 +25,7 @@ const FRICTION_GAIN = 0.5
  * scatta: la spinta dei piedi sta sotto un baricentro alto e, se arriva tutta in
  * un passo, ribalta lo scafo all'indietro (e in avanti in frenata).
  */
-const DRIVE_ACCEL = { biped: 2.4, quad: 2, tracks: 2.2 } as const
+const DRIVE_ACCEL = { biped: 2.4, reverse: 2.9, quad: 2, tracks: 2.2 } as const
 const TURN_ACCEL = 1.4
 /** La frenata può essere più decisa dell'accelerazione. */
 const BRAKE_FACTOR = 1.2
@@ -33,7 +33,7 @@ const BRAKE_FACTOR = 1.2
  * Accelerazione laterale ammessa in curva, m/s²: oltre, la spinta dei piedi sotto il
  * baricentro rovescia lo scafo sul fianco. In curva la virata scende a a/v.
  */
-const LATERAL_ACCEL = { biped: 2.2, quad: 2.4, tracks: 3 } as const
+const LATERAL_ACCEL = { biped: 2.2, reverse: 1.8, quad: 2.4, tracks: 3 } as const
 /** Quota dell'errore di imbardata corretta a ogni passo dalla coppia di virata. */
 const YAW_GAIN = 0.15
 /**

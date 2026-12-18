@@ -352,7 +352,9 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
           falloff: weapon.falloff,
           longRange: weapon.longRange,
           shieldBonus: weapon.shieldBonus,
-          life: weapon.arc ? 14 : undefined
+          life: weapon.arc ? 14 : weapon.flame ? weapon.range / Math.max(1, weapon.projectileSpeed) : undefined,
+          flame: weapon.flame,
+          cluster: weapon.cluster
         })
       }
     }
