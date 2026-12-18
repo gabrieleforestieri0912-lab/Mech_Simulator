@@ -28,7 +28,7 @@ Electron 45 · React 18 · Three.js 0.170 · React Three Fiber 8 · Rapier 1.5 �
 > an overloaded build can actually tip over, in the hangar and in the field.
 > Download it above, or run it from source with `npm install` and `npm run dev`.
 
-Mech Simulator è un'applicazione desktop 3D in cui si monta, si controlla e si porta in missione un mech bipede costruito dentro un'officina militare. Sei baie indipendenti (cinque camminatori standard in prima fila e un **Titan** al centro, dietro di loro), 55 moduli, sei livree e una simulazione fisica reale: ogni modifica a telaio, gambe, braccia, reattore, elettronica e armamento cambia massa, potenza, baricentro, stabilità e comportamento in collaudo.
+Mech Simulator è un'applicazione desktop 3D in cui si monta, si controlla e si porta in missione un mech bipede costruito dentro un'officina militare. Sei baie indipendenti (cinque camminatori standard in prima fila e un **Titan** al centro, dietro di loro), 58 moduli, sei livree e una simulazione fisica reale: ogni modifica a telaio, gambe, braccia, reattore, elettronica e armamento cambia massa, potenza, baricentro, stabilità e comportamento in collaudo.
 
 L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica: una build sovraccarica o sbilanciata può davvero ribaltarsi, in hangar come in missione.
 
@@ -56,6 +56,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Solo bipedi**: tutti i mech camminano su due gambe; i più pesanti hanno piedi larghi a quattro artigli e doppi ammortizzatori. L'HERON è a **zampa inversa**, col ginocchio che piega all'indietro: corre più di tutti ma scarta male di lato.
 - **Una faccia per ogni scafo**: la cabina sta sul muso, sotto le armi dorsali, ed è diversa per telaio. Il bastion ha una testa corazzata con la feritoia vetrata e il mento a cuneo, lo stiletto un tettuccio da caccia dietro un muso a punta, il colossus una cupola a gabbia, il warden una torretta con la fascia vetrata e due fari, la citadel un ponte di comando panoramico, l'harrier due oblò a fessura su un muso a cuneo, il broadside una casamatta bassa con una sola feritoia, il breacher un elmo a feritoie dietro lo sperone. È lì che sta la camera in prima persona.
 - **Macchine da lavoro, non giocattoli**: la vernice si scrosta a scaglie sugli spigoli fino all'acciaio, gli snodi sono unti, le gambe infangate. Scritte di servizio, numero di reparto, taniche e telo arrotolato, diversi sui due lati. I materiali e le animazioni sono spiegati nella [guida ai mech](docs/guida-mech.md).
+- **Un mech da un modello 3D vero**: l'Ironclad GR-1 viene da «Mech gameready» di Dmitriev Nikita (CC BY 4.0), tagliato nei pezzi del rig: le sue gambe camminano con la stessa cinematica degli altri, le mitragliatrici rotanti e il lanciatore sulla spalla si puntano e sparano.
 - **Peso vero**: aperta una baia il mech si accende, cede sulle gambe e si rialza; respira, calibra le armi, sfiata vapore. Quando gira, il busto parte dopo il bacino e si assesta con un rimbalzo.
 - **Mech alti come palazzi**: i leggeri 11–12 metri, medi e pesanti 15–18, il Titan quasi 29. Attorno ai piedi lavorano operai a grandezza vera, con tute e caschi di sei colori, fra ponteggi, autotreni e piazzali di container: un uomo arriva alla caviglia di un mech.
 - **Idraulica che lavora**: i martinetti delle gambe si allungano e si accorciano a ogni passo. Ogni piede resta piantato nel suo punto finché non fa un passo vero: avanti, indietro, di lato o girando sul posto. Gira prima il busto, poi le gambe lo raggiungono e le armi puntano.
@@ -75,7 +76,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 ![La baia Titan](docs/assets/titan.jpg)
 
 ### Assemblaggio
-- **55 moduli**: 39 di classe standard (7 telai, 6 gambe bipedi, 4 braccia, 14 armi, 4 reattori, 4 elettroniche) e 16 di classe Titan (2 telai, 2 gambe, 2 braccia, 6 armi, 2 reattori, 2 elettroniche). L'arsenale mostra solo i moduli della classe della baia.
+- **58 moduli**: 42 di classe standard (8 telai, 7 gambe bipedi, 5 braccia, 14 armi, 4 reattori, 4 elettroniche) e 16 di classe Titan (2 telai, 2 gambe, 2 braccia, 6 armi, 2 reattori, 2 elettroniche). L'arsenale mostra solo i moduli della classe della baia.
 - **Anteprime 3D**: ogni scheda dell'arsenale, del montaggio, della scheda del mech, del catalogo e dell'officina mostra il pezzo o il mech veri, fotografati dal modello 3D. Anche i cinque materiali hanno la loro immagine (lamiere e trave, lingotti, scheda elettronica, cilindro idraulico, celle).
 - **Elettronica di bordo**: sesto modulo, con radar, telemetro laser, stabilizzazione delle armi, guerra elettronica e collegamento dati. In missione decide fin dove vedi gli ostili, quanto è esatta la distanza letta, quanto disperdono i colpi in marcia e quanto sbagliano la mira gli ostili.
 - **6 livree** opache: grigio canna di fucile, bianco artico, rosso ossido, verde oliva, nero opaco, sabbia.
@@ -144,7 +145,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Accesso ai moduli**: all'inizio solo tier I e II. Il livello 3 si ottiene certificando in collaudo due mecha di livello 2 in baie diverse, il livello 4 tre mecha di livello 3; i moduli Titan chiedono anche reputazione 60.
 - Un collaudo è **certificato** se la missione si chiude con successo, senza espulsione e senza avvisi critici nella build: paga crediti, materiali e reputazione.
 - Dopo un'espulsione la **squadra di recupero** riporta in officina i pezzi salvabili in 8 ore simulate; un mech solo danneggiato rientra in elicottero in 2. L'officina fa la **perizia pezzo per pezzo**: ripara quello che si può riparare con materiali e ore proporzionali al danno, ricicla e sostituisce quello che è distrutto. In alternativa il mech si **rottama e ricicla** e la baia resta vuota finché non lo si ricostruisce.
-- **Catalogo mech**: otto modelli completi venduti da altre aziende, con la foto di ognuno, pagati all'ordine e consegnati nella baia scelta dopo 4–14 giorni.
+- **Catalogo mech**: nove modelli completi venduti da altre aziende, con la foto di ognuno, pagati all'ordine e consegnati nella baia scelta dopo 4–14 giorni.
 - **Mercato** con fornitori e tempi di consegna, **prestiti** di materiali da tre aziende con sovrapprezzo e scadenza: un insoluto costa reputazione e chiude il credito per un mese.
 
 ### Suoni
@@ -268,7 +269,7 @@ Mech_Simulator/
 │  │                          # MechDossier, CompanyPanel, Registro, Toast, Boot, Guida, primitives
 │  ├─ audio/engine.ts         # suoni sintetizzati, riverbero, motore del mecha, ambiente
 │  ├─ data/
-│  │  ├─ partsCatalog.ts      # 55 moduli + mount + resolver
+│  │  ├─ partsCatalog.ts      # 58 moduli + mount + resolver
 │  │  ├─ defaultBays.ts       # loadout di fabbrica delle 6 baie
 │  │  ├─ mechProfiles.ts      # profili dei sei mecha di fabbrica
 │  │  └─ bays.ts              # layout, classi, bersagli

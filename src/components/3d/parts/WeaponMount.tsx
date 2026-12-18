@@ -48,6 +48,8 @@ interface WeaponMountProps {
   slotName?: string
   /** Velocità alla volata di un colpo che cade: l'alzo compensa la caduta. Zero per fasci e missili. */
   muzzleSpeed?: number
+  /** Senza interfaccia d'attacco: l'arma è un pezzo del modello importato. */
+  bare?: boolean
 }
 
 /**
@@ -57,7 +59,7 @@ interface WeaponMountProps {
  * verso il punto mirato, alla loro velocità e nei loro limiti, e il colpo
  * parte lungo la canna così com'è.
  */
-export function WeaponMount({ position, aim, aimAt, limits = DORSAL_LIMITS, cradle = false, palette, size, children, slotName, muzzleSpeed = 0 }: WeaponMountProps) {
+export function WeaponMount({ position, aim, aimAt, limits = DORSAL_LIMITS, cradle = false, palette, size, children, slotName, muzzleSpeed = 0, bare = false }: WeaponMountProps) {
   const materials = useMechaMaterials(palette)
   const base = useRef<THREE.Group>(null)
   const yawGroup = useRef<THREE.Group>(null)
@@ -101,7 +103,7 @@ export function WeaponMount({ position, aim, aimAt, limits = DORSAL_LIMITS, crad
           )}
           <group ref={pitchGroup} rotation={[-aim.elevation, 0, 0]} name={slotName}>
             <Segment>
-              <MountInterface palette={palette} size={size} loaded={Boolean(children)} />
+              {!bare && <MountInterface palette={palette} size={size} loaded={Boolean(children)} />}
               {children}
             </Segment>
           </group>

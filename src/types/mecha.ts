@@ -22,6 +22,11 @@ export type ArmStyle = 'heavy' | 'medium' | 'light' | 'brawler'
 export type ChassisStyle =
   | 'bastion' | 'stiletto' | 'colossus' | 'warden' | 'citadel'
   | 'harrier' | 'broadside' | 'breacher'
+  /** Scafo che viene da un modello 3D importato (vedi `skin`). */
+  | 'model'
+
+/** Mech importato da un modello 3D, tagliato nei pezzi rigidi del rig (`data/skins.ts`). */
+export type SkinId = 'ironclad'
 
 export type PaintScheme = 'gunmetal' | 'arctic' | 'crimson' | 'olive' | 'void' | 'desert'
 
@@ -94,6 +99,8 @@ export interface ChassisPart extends BasePart {
   hardpoints: HardpointDef[]
   silhouette: ChassisSilhouette
   style: ChassisStyle
+  /** Lo scafo, le spalle e le armi dorsali vengono da questo modello importato. */
+  skin?: SkinId
 }
 
 export interface LegsPart extends BasePart {
@@ -108,6 +115,8 @@ export interface LegsPart extends BasePart {
   /** Footprint of the contact pads (outer edge to outer edge), metres. */
   supportWidth: number
   supportDepth: number
+  /** Cosce, stinchi e piedi vengono da questo modello importato, con le sue articolazioni. */
+  skin?: SkinId
 }
 
 export interface ArmsPart extends BasePart {
@@ -117,6 +126,8 @@ export interface ArmsPart extends BasePart {
   length: number
   /** 0-1, damping ratio of the shoulder servo: how quickly a recoil kick dies out. */
   recoilAbsorb: number
+  /** Braccia e armi da braccio vengono da questo modello importato. */
+  skin?: SkinId
 }
 
 export interface WeaponPart extends BasePart {

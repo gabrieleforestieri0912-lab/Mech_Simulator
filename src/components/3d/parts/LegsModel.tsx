@@ -2,7 +2,9 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import type { LegsPart, PaintDefinition } from '@/types/mecha'
+import type { LegsPart, PaintDefinition, SkinId } from '@/types/mecha'
+import { skinSide } from '@/data/skins'
+import { SkinPiece } from './SkinParts'
 import { createLegSolution, solveLeg, type LegPose, type LegSolution } from '@/sim/legKinematics'
 import type { FootRig, LegRig, MechRig } from '@/sim/rig'
 import { getHazardTexture } from '@/lib/textures'
@@ -197,6 +199,8 @@ function Actuator({ solution, anchors, joint, rest, xs, radius, materials }: { s
 }
 
 interface WalkerLegProps {
+  /** Gambe di un modello importato: si appendono i suoi pezzi al posto di quelli disegnati qui. */
+  skin?: SkinId
   leg: LegRig
   foot: FootRig
   variant: LegVariant
@@ -211,7 +215,7 @@ interface WalkerLegProps {
  * garretto si piegano davvero sotto il carico. Alla spinta il tallone si
  * stacca e le dita restano giù; i martinetti seguono tutto.
  */
-function WalkerLeg({ leg, foot, variant, look, materials, pose }: WalkerLegProps) {
+function WalkerLeg({ skin, leg, foot, variant, look, materials, pose }: WalkerLegProps) {
   const hipRef = useRef<THREE.Group>(null)
   const swingRef = useRef<THREE.Group>(null)
   const thighRef = useRef<THREE.Group>(null)
@@ -302,6 +306,29 @@ function WalkerLeg({ leg, foot, variant, look, materials, pose }: WalkerLegProps
     }
     // A terra le dita restano piatte mentre il piede si alza; in volo si rilassano.
     toesRef.current?.rotation.set(-Math.max(0, pitch) * (lift > 0.02 ? 0.35 : 1), 0, 0)
+  }
+
+  if (skin) {
+    const s = skinSide(side)
+    return (
+      <group ref={hipRef} position={leg.hip} rotation={[0, leg.yaw, 0]}>
+        <OnFrame run={drive} />
+        <group ref={swingRef}>
+          <group ref={thighRef}>
+            <SkinPiece skin={skin} piece={`thigh-${s}`} />
+          </group>
+          <group ref={shinRef}>
+            <SkinPiece skin={skin} piece={`shin-${s}`} />
+          </group>
+          <group ref={metaRef}>
+            <SkinPiece skin={skin} piece={`meta-${s}`} />
+          </group>
+          <group ref={footRef} name={`foot-${leg.index}`}>
+            <SkinPiece skin={skin} piece={`foot-${s}`} />
+          </group>
+        </group>
+      </group>
+    )
   }
 
   return (
@@ -645,9 +672,10 @@ export function LegsModel({ legs, rig, palette, pose }: LegsModelProps) {
   const look = lookOf(legs)
   return (
     <group name={`legs-${legs.id}`}>
-      {quad ? <QuadCarriage legs={legs} rig={rig} materials={materials} /> : <BipedPelvis legs={legs} rig={rig} materials={materials} />}
+      {/* Le gambe importate non hanno un bacino loro: sta nello scafo del modello. */}
+      {quad ? <QuadCarriage legs={legs} rig={rig} materials={materials} /> : legs.skin ? null : <BipedPelvis legs={legs} rig={rig} materials={materials} />}
       {rig.legs.map((leg) => (
-        <WalkerLeg key={leg.index} leg={leg} foot={rig.foot} variant={variant} look={look} materials={materials} pose={pose} />
+        <WalkerLeg key={leg.index} skin={legs.skin} leg={leg} foot={rig.foot} variant={variant} look={look} materials={materials} pose={pose} />
       ))}
     </group>
   )

@@ -47,13 +47,13 @@ Campi specifici:
 - **Weapon**: `weaponClass`, `visual`, `damage`, `rateOfFire`, `projectileSpeed`, `range`, `projectileMass` (kg), `muzzleVelocity` (m/s), `barrelLength`, `tracerColor`, `blastRadius`.
 - **Reactor**: `heat`, `coreColor`, `spinUp`.
 
-## 2. Catalogo completo (55 moduli)
+## 2. Catalogo completo (58 moduli)
 
-39 moduli di classe standard e 16 di classe Titan. Le tabelle sono generate dal catalogo (`src/data/partsCatalog.ts`).
+42 moduli di classe standard e 16 di classe Titan. Le tabelle sono generate dal catalogo (`src/data/partsCatalog.ts`).
 
 **Classi.** Un modulo si monta solo nelle baie della sua classe: `equipPart` rifiuta gli altri e l'arsenale mostra solo quelli compatibili (`partsFor(category, mechClass)`). Le misure dei moduli Titan sono alla scala di progetto: il modello, i collider e la balistica le moltiplicano per `MECH_CLASS_SCALE.titan = 1.6`.
 
-### Telai — 9 (7 standard, 2 Titan)
+### Telai — 10 (8 standard, 2 Titan)
 
 | ID | Nome | Classe | Tier | Massa | Potenza | Corazza | Scafo L×A×P (m) | Testa | Piloni |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
@@ -64,12 +64,13 @@ Campi specifici:
 | `chassis-shrike-6` | SHRIKE-6 HARRIER | standard | II | 4.600 kg | −0,7 MW | 1.600 | 1,30×1,30×1,00 | sensor | 2 light |
 | `chassis-corvus-8` | CORVUS-8 BROADSIDE | standard | III | 7.600 kg | −1,2 MW | 2.900 | 2,60×1,20×1,55 | visor | 2 medium |
 | `chassis-taurus-6` | TAURUS-6 BREACHER | standard | IV | 11.200 kg | −1,9 MW | 4.800 | 2,30×1,75×1,70 | command | 2 heavy |
+| `chassis-ironclad-gr1` | IRONCLAD GR-1 | standard | III | 8.400 kg | −1,3 MW | 3.300 | 1,60×1,40×1,50 | visor | 2 medium |
 | `chassis-titan-citadel` | CITADEL-1 | Titan | IV | 34.000 kg | −5,5 MW | 14.500 | 2,35×1,95×1,50 | command | 2 heavy |
 
 Lo **stile** del telaio (`style`) decide la sagoma dello scafo in `ChassisModel.tsx`: `bastion` scatola corazzata smussata con piastre imbullonate (AEGIS-7, WARLORD-2), `stiletto` guscio a goccia con tettuccio a bolla (VIPER-9), `colossus` carapace a cupola su base larga (KODIAK-3), `warden` torretta a tamburo (NOMAD-4), `citadel` cittadella a due piani con plancia vetrata (CITADEL-1), `harrier` cuneo stretto proteso in avanti con la trave di coda e due oblò a fessura (SHRIKE-6, ridotto a 0,72 come il VIPER-9), `broadside` scafo basso a T con i piloni dorsali sulle ali e la cabina incassata (CORVUS-8), `breacher` gobba corazzata con lo sperone d'acciaio sul muso e l'elmo a feritoie (TAURUS-6). Le misure dello scafo restano quelle della tabella, quindi fisica e attacchi non cambiano con lo stile.
 | `chassis-titan-warlord` | WARLORD-2 | Titan | III | 28.000 kg | −4,6 MW | 11.500 | 2,05×1,85×1,30 | visor | 2 heavy |
 
-### Gambe — 8 (6 standard, 2 Titan)
+### Gambe — 9 (7 standard, 2 Titan)
 
 | ID | Nome | Classe | Tier | Massa | Potenza | Corazza | Tipo | Portata | Stabilità | Altezza anca | Appoggio L×P (m) |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | --- |
@@ -79,12 +80,13 @@ Lo **stile** del telaio (`style`) decide la sagoma dello scafo in `ChassisModel.
 | `legs-mk4-strider` | MK-4 STRIDER | standard | III | 6.200 kg | −2,4 MW | 2.800 | biped | 34.000 kg | 94 | 1,95 m | 2,50×1,85 |
 | `legs-ghost-biped` | GHOST V-BIPED | standard | II | 3.600 kg | −1,4 MW | 1.400 | biped | 20.000 kg | 80 | 2,45 m | 1,85×1,40 |
 | `legs-heron-reverse` | HERON R-BIPED | standard | II | 2.400 kg | −1,1 MW | 950 | reverse | 14.000 kg | 66 | 2,40 m | 1,60×1,45 |
+| `legs-ironclad-gr1` | IRONCLAD GR-1 LEGS | standard | III | 4.800 kg | −1,9 MW | 1.900 | biped | 28.000 kg | 86 | 2,25 m | 3,10×1,63 |
 | `legs-titan-biped` | COLOSSUS T-BIPED | Titan | IV | 19.500 kg | −6,8 MW | 7.200 | biped | 115.000 kg | 90 | 2,40 m | 2,35×1,65 |
 | `legs-titan-strider` | MAMMOTH T-STRIDER | Titan | IV | 26.000 kg | −8,0 MW | 9.400 | biped | 140.000 kg | 95 | 2,10 m | 2,90×2,00 |
 
 Tutte le gambe sono bipedi. L'HERON è a **zampa inversa** (`legType: 'reverse'`): il ginocchio piega all'indietro (`bend: -1` nella cinematica di `rig.ts`), corre più degli altri (9,5 invece di 8 nel limite di velocità, accelerazione 2,9 invece di 2,4) ma scarta meno di lato (1,8 invece di 2,2) e regge poco carico. I salvataggi precedenti con il quadrupede, i cingoli o il quadrupede Titan ricevono il bipede che li sostituisce (`RETIRED_LEGS` e `normalizeLoadout` in `partsCatalog.ts`): nelle baie, nelle build salvate, nel magazzino e nei mech in officina.
 
-### Braccia — 6 (4 standard, 2 Titan)
+### Braccia — 7 (5 standard, 2 Titan)
 
 | ID | Nome | Classe | Tier | Massa | Potenza | Corazza | Stile | Lunghezza | Smorzamento servo |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- | ---: | ---: |
@@ -92,6 +94,9 @@ Tutte le gambe sono bipedi. L'HERON è a **zampa inversa** (`legType: 'reverse'`
 | `arms-raptor` | RAPTOR MEDIUM ARMS | standard | II | 2.100 kg | −0,6 MW | 700 | medium | 1,75 m | 0,64 |
 | `arms-seraph` | SERAPH LIGHT ARMS | standard | I | 1.400 kg | −0,4 MW | 500 | light | 1,65 m | 0,52 |
 | `arms-hydra` | HYDRA BRAWLER ARMS | standard | IV | 2.800 kg | −0,9 MW | 1.500 | brawler | 1,85 m | 0,70 |
+| `arms-ironclad-gr1` | IRONCLAD ROTARY ARMS | standard | III | 2.900 kg | −0,9 MW | 1.300 | heavy | 1,50 m | 0,78 |
+
+**Mech importati** (`skin`, `data/skins.ts`, `parts/SkinParts.tsx`). Telaio, gambe e braccia IRONCLAD vengono da un modello 3D intero, «Mech gameready» di Dmitriev Nikita (CC BY 4.0, vedi `assets/models/CREDITS.md`), tagliato in pezzi rigidi con l'origine nelle articolazioni: scafo; coscia, stinco, garretto e piede per gamba; spalla, arma da braccio e lanciatore dorsale per lato. Il rig prende dal modello la cinematica delle gambe, la posizione della spalla e i perni delle armi; i pezzi si appendono ai gruppi che la cinematica muove e restano fuori dal batch statico (`UNBATCHED`), con le loro texture. Le armi montate sugli attacchi IRONCLAD si disegnano con le canne del modello (`WeaponMount` con `bare`) e sparano dalla loro volata (`SkinMuzzle`). Con gambe o scafo di altri moduli i pezzi si spostano in quota insieme allo scafo.
 | `arms-titan-rampart` | RAMPART T-ARMS | Titan | IV | 11.500 kg | −3,4 MW | 4.600 | heavy | 1,95 m | 0,88 |
 | `arms-titan-reaver` | REAVER T-ARMS | Titan | III | 8.800 kg | −2,6 MW | 3.900 | brawler | 2,00 m | 0,66 |
 
@@ -446,6 +451,7 @@ Il riciclo di un rottame rende il 30% della sua distinta, e i materiali entrano 
 | Bastione KX-4 | Korvax Heavy Industries | bipede d'assedio | 4 | 8 giorni | 1.267.000 cr |
 | SR-3 Scorridore | Meridian Dynamics | incursore leggero a zampa inversa (SHRIKE-6, HERON), VAMPA e Raffica L-12, 11,4 m | 2 | 4 giorni | 635.000 cr |
 | Bordata FB-5 | Ferrum Atlas | supporto a scafo largo (CORVUS-8, ATLAS), SCIAME, Raffica M-24 e FOLGORE, 15,2 m | 3 | 6 giorni | 1.025.000 cr |
+| Ironclad GR-1 | Ferrum Atlas | mech da linea importato (IRONCLAD), due Raffica M-24 sulle braccia e Grandine A-9 sulla spalla, 15,7 m | 3 | 6 giorni | 997.000 cr |
 | Cuneo KX-6 | Korvax Heavy Industries | sfondatore pesante (TAURUS-6, BASTION SIEGE), ARIETE, Raffica M-24, VAMPA e Falco M-40, 16,7 m | 3 | 8 giorni | 1.307.000 cr |
 | Cittadella KX-T | Korvax Heavy Industries | Titan d'assedio | 4 | 14 giorni | 2.859.000 cr |
 

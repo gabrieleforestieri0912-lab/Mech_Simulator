@@ -10,6 +10,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - **Quattro armi nuove**: VAMPA F-6, lanciafiamme con un getto di fiamme al posto del tracciante e il suo rombo; FOLGORE E-5, plasma a carica che fa pieno danno solo se si aspetta un secondo e mezzo fra un colpo e l'altro; SCIAME G-12, mortaio a grappolo la cui granata si apre in sei bombette sopra il bersaglio; ARIETE H-1, un razzo pesante, lento, con un'esplosione larghissima. Hanno modelli loro (`flamer`, `hive`, `ram`; il FOLGORE usa `plasma`).
 - **Tre mech nel catalogo**: SR-3 Scorridore (Meridian Dynamics, 11,4 m), Bordata FB-5 (Ferrum Atlas, 15,2 m) e Cuneo KX-6 (Korvax, 16,7 m). Si comprano dal Catalogo mech; i loro pezzi si producono e si potenziano come gli altri.
 - I test di marcia fanno camminare, spingere, rovesciare e rialzare anche i tre mech nuovi.
+- **Ironclad GR-1, il primo mech da un modello 3D importato**: «Mech gameready» di Dmitriev Nikita (CC BY 4.0) tagliato nei pezzi del rig (`data/skins.ts`, `parts/SkinParts.tsx`, `assets/models/ironclad.glb`). Telaio, gambe e braccia IRONCLAD: le gambe camminano con le articolazioni del modello, le mitragliatrici rotanti delle braccia e il lanciatore sopra la spalla si puntano e sparano dalle loro canne. Ridotto da 48 a 4 MB. Si compra dal Catalogo mech (Ferrum Atlas, 997.000 cr) ed è nei test di marcia.
 
 ## [1.8.0] — 2026-12-18
 

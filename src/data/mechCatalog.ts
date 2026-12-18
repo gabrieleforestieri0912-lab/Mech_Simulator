@@ -155,6 +155,25 @@ export const MECH_CATALOG: MechOffer[] = [
     }
   },
   {
+    id: 'ferrum-ironclad',
+    model: 'Ironclad GR-1',
+    maker: 'Ferrum Atlas',
+    description: 'Mech da linea con due mitragliatrici rotanti sulle braccia e un lanciarazzi a parabola sulla spalla (modello di Dmitriev Nikita)',
+    mechClass: 'standard',
+    leadDays: 6,
+    loadout: {
+      chassisId: 'chassis-ironclad-gr1',
+      legsId: 'legs-ironclad-gr1',
+      armsId: 'arms-ironclad-gr1',
+      reactorId: 'reactor-atlas-fusion',
+      electronicsId: 'elx-aegis-fc3',
+      weapons: { rightShoulder: 'wpn-grandine-a9', leftHand: 'wpn-raffica-m24', rightHand: 'wpn-raffica-m24' },
+      paint: 'gunmetal',
+      callsign: 'IRONCLAD',
+      role: 'Linea'
+    }
+  },
+  {
     id: 'korvax-cittadella',
     model: 'Cittadella KX-T',
     maker: 'Korvax Heavy Industries',

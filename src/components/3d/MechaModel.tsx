@@ -16,6 +16,8 @@ import { useTorsoInertia } from './parts/motion'
 import { Segment } from './StaticBatch'
 import { WeaponModel } from './parts/WeaponModel'
 import { HAND_LIMITS, WeaponMount } from './parts/WeaponMount'
+import { SkinMuzzle, SkinPiece } from './parts/SkinParts'
+import { SKINS, skinSide } from '@/data/skins'
 
 const DORSAL_MOUNTS: MountId[] = ['leftShoulder', 'rightShoulder']
 
@@ -60,12 +62,22 @@ export const MechaModel = memo(function MechaModel({ loadout, bayId, rig, pose, 
       <UpperBody pose={pose} pivot={design.hipHeight}>
         {/* Il reattore è dentro lo scafo: non si disegna. */}
         <ChassisModel chassis={chassis} rig={design} palette={palette} callsign={loadout.callsign} pose={pose} />
-        {electronics && <ElectronicsModel electronics={electronics} rig={design} palette={palette} />}
+        {electronics && !chassis.skin && <ElectronicsModel electronics={electronics} rig={design} palette={palette} />}
 
         {DORSAL_MOUNTS.map((mount) => {
           const hardpoint = chassis.hardpoints.find((entry) => entry.id === mount)
           if (!hardpoint) return null
           const weapon = getWeapon(loadout.weapons[mount])
+          // Scafo importato: l'arma dorsale è il lanciatore del modello, che brandeggia e spara da sé.
+          if (chassis.skin) {
+            const side = mount === 'leftShoulder' ? -1 : 1
+            return (
+              <WeaponMount key={mount} bare position={design.mounts[mount].position} aim={design.mounts[mount].aim} palette={palette} aimAt={aimAt} slotName={weaponSlotName(bayId, mount)} muzzleSpeed={fallingSpeed(weapon)}>
+                <SkinPiece skin={chassis.skin} piece={`pod-${skinSide(side)}`} />
+                {weapon ? <SkinMuzzle name={muzzleName(bayId, mount)} position={SKINS[chassis.skin].podMuzzle} color={weapon.tracerColor} /> : null}
+              </WeaponMount>
+            )
+          }
           return (
             <WeaponMount key={mount} position={design.mounts[mount].position} aim={design.mounts[mount].aim} cradle palette={palette} size={hardpoint.size} aimAt={aimAt} slotName={weaponSlotName(bayId, mount)} muzzleSpeed={fallingSpeed(weapon)}>
               {weapon ? <WeaponModel weapon={weapon} palette={weaponFinish(weapon.id)} muzzleName={muzzleName(bayId, mount)} /> : null}
@@ -130,6 +142,20 @@ export const MechaArm = memo(function MechaArm({ loadout, bayId, rig, arm, aimAt
   const weapon = getWeapon(loadout.weapons[mount])
 
   const drawn = rig.design.arms.find((entry) => entry.side === arm.side) ?? arm
+
+  if (arms.skin) {
+    // L'arma da braccio è quella del modello: si punta con il servo e spara dalla sua canna.
+    return (
+      <Segment scale={rig.scale}>
+        <ArmModel arms={arms} rig={drawn} palette={palette}>
+          <WeaponMount bare aim={rig.mounts[mount].aim} palette={palette} aimAt={aimAt} limits={HAND_LIMITS} slotName={weaponSlotName(bayId, mount)} muzzleSpeed={fallingSpeed(weapon)}>
+            <SkinPiece skin={arms.skin} piece={`gun-${skinSide(arm.side)}`} />
+            {weapon ? <SkinMuzzle name={muzzleName(bayId, mount)} position={[0, 0, SKINS[arms.skin].gunMuzzle]} color={weapon.tracerColor} /> : null}
+          </WeaponMount>
+        </ArmModel>
+      </Segment>
+    )
+  }
 
   return (
     <Segment scale={rig.scale}>

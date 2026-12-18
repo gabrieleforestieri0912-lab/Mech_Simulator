@@ -29,6 +29,8 @@ const BATCH_ROOT = 'batchRoot'
 const BATCH_OUTPUT = 'batchOutput'
 
 const OUTPUT_DATA = { [BATCH_OUTPUT]: true }
+/** Le mesh con questo segno restano fuori dal batch: i modelli importati, con le loro texture e UV. */
+export const UNBATCHED = 'unbatched'
 
 interface Batch {
   geometry: THREE.BufferGeometry
@@ -161,7 +163,7 @@ function absorbable(root: THREE.Group): THREE.Mesh[] {
   const visit = (object: THREE.Object3D): void => {
     if (!object.visible && !withheld.has(object)) return
     // Un batch annidato si fonde da solo, e il suo risultato non va rifuso.
-    if (object.userData[BATCH_OUTPUT] || (object !== root && object.userData[BATCH_ROOT])) return
+    if (object.userData[BATCH_OUTPUT] || object.userData[UNBATCHED] || (object !== root && object.userData[BATCH_ROOT])) return
     const mesh = object as THREE.Mesh
     if (mesh.isMesh && !(mesh as unknown as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(mesh.material)) found.push(mesh)
     for (const child of object.children) visit(child)

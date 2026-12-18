@@ -3,6 +3,7 @@ import { DEFAULT_TARGET_DISTANCE, MECH_CLASS_SCALE, PLATFORM_TOP, TARGET_CENTER_
 import type { ArmsPart, ChassisPart, LegType, LegsPart, Loadout, MountId, ResolvedLoadout, Vec3 } from '@/types/mecha'
 import { solveAim, type AimAngles } from './ballistics'
 import type { LegKinematics } from './legKinematics'
+import { SKINS, onSide } from '@/data/skins'
 import { actuatorAuthority, computeSuspension, type SuspensionSpec } from './suspension'
 
 /* ============================================================================
@@ -150,7 +151,9 @@ const PROW_LENGTH: Record<ChassisPart['style'], number> = {
   // Muso lungo e affilato del predone, prua corta della bordata, sperone dello sfondatore.
   harrier: 1.1,
   broadside: 0.4,
-  breacher: 0.85
+  breacher: 0.85,
+  // Lo scafo importato ha il suo muso: la prua serve solo a mettere la cabina sul davanti.
+  model: 0.5
 }
 
 const BIPED_HIP_SPREAD = 0.36
@@ -181,15 +184,18 @@ interface Undercarriage {
 
 function bipedUndercarriage(part: LegsPart): Undercarriage {
   const { hipHeight: h, supportWidth: sw, supportDepth: sd } = part
-  const hipX = sw * BIPED_HIP_SPREAD
-  const ankleZ = BIPED_FOOT_CENTER_Z - sd * BIPED_ANKLE_SETBACK
+  const skin = part.skin ? SKINS[part.skin].legs : undefined
+  const hipX = skin?.hipX ?? sw * BIPED_HIP_SPREAD
+  const ankleZ = skin?.ankleZ ?? BIPED_FOOT_CENTER_Z - sd * BIPED_ANKLE_SETBACK
   // Zampa inversa: coscia che scende all'indietro, stinco lungo in avanti, garretto quasi dritto.
-  const kinematics: LegKinematics =
-    part.legType === 'reverse'
+  // Gambe importate: le articolazioni del modello.
+  const kinematics: LegKinematics = skin
+    ? skin.kinematics
+    : part.legType === 'reverse'
       ? { thigh: h * 0.42, shin: h * 0.52, meta: h * 0.2, metaPitch: 1.3, ankleHeight: 0.2, bend: -1 }
       : { thigh: h * 0.44, shin: h * 0.44, meta: h * 0.3, metaPitch: 1.08, ankleHeight: 0.22 }
-  const toeZ = BIPED_FOOT_CENTER_Z + sd / 2
-  const heelZ = BIPED_FOOT_CENTER_Z - sd / 2
+  const toeZ = skin?.toeZ ?? BIPED_FOOT_CENTER_Z + sd / 2
+  const heelZ = skin?.heelZ ?? BIPED_FOOT_CENTER_Z - sd / 2
 
   const legs: LegRig[] = []
   const pads: PadRig[] = []
@@ -292,20 +298,27 @@ function buildUndercarriage(part: LegsPart | undefined): Undercarriage {
 /* Scafo, braccia, armi                                                       */
 /* -------------------------------------------------------------------------- */
 
-function buildArm(side: Side, arms: ArmsPart, hull: HullRig): ArmRig {
+function buildArm(side: Side, arms: ArmsPart, hull: HullRig, chassis: ChassisPart | undefined): ArmRig {
   const upperLength = arms.length * 0.46
   const foreLength = arms.length * 0.46
   const elbow = direction(ARM_UPPER_ANGLE, upperLength)
   const alongForearm = direction(ARM_FORE_ANGLE, foreLength * 0.3)
+  // Scafo importato: la spalla sta dove la mette il modello, alzata o abbassata con lo scafo.
+  const skinHull = chassis?.skin ? SKINS[chassis.skin] : undefined
+  const pivot: Vec3 = skinHull
+    ? add(onSide(skinHull.shoulder, side), [0, hull.bottomY - skinHull.bottomY, 0])
+    : [side * (hull.width / 2 + SHOULDER_OUTSET), hull.bottomY + hull.height * SHOULDER_LEVEL, 0]
+  // Braccia importate: l'arma è appesa al perno del modello, non sotto un avambraccio.
+  const gun = arms.skin ? onSide(SKINS[arms.skin].gun, side) : undefined
   return {
     side,
-    pivot: [side * (hull.width / 2 + SHOULDER_OUTSET), hull.bottomY + hull.height * SHOULDER_LEVEL, 0],
+    pivot,
     upperLength,
     foreLength,
     upperAngle: ARM_UPPER_ANGLE,
     foreAngle: ARM_FORE_ANGLE,
-    elbow,
-    weaponPivot: add(add(elbow, alongForearm), [0, -ARM_WEAPON_DROP, 0])
+    elbow: gun ? [gun[0] / 2, gun[1] / 2, gun[2] / 2] : elbow,
+    weaponPivot: gun ?? add(add(elbow, alongForearm), [0, -ARM_WEAPON_DROP, 0])
   }
 }
 
@@ -355,10 +368,13 @@ function designGeometry(resolved: ResolvedLoadout): Geometry {
     style: chassis?.style ?? 'bastion'
   }
 
-  const armRigs = arms ? ([-1, 1] as Side[]).map((side) => buildArm(side, arms, hull)) : []
+  const armRigs = arms ? ([-1, 1] as Side[]).map((side) => buildArm(side, arms, hull, chassis)) : []
   // La bordata porta le armi dorsali sulle ali dello scafo, larghe sui fianchi.
   const inset = chassis?.style === 'broadside' ? PYLON_INSET_WIDE : PYLON_INSET
-  const pylon = (side: Side): Vec3 => [side * width * inset, hull.deckY + PYLON_HEIGHT, -depth * 0.1]
+  // Lo scafo importato ha le sue armi dorsali: il perno è quello del modello.
+  const skinHull = chassis?.skin ? SKINS[chassis.skin] : undefined
+  const pylon = (side: Side): Vec3 =>
+    skinHull ? add(onSide(skinHull.pod, side), [0, bottomY - skinHull.bottomY, 0]) : [side * width * inset, hull.deckY + PYLON_HEIGHT, -depth * 0.1]
   const hand = (side: Side): Vec3 => {
     const arm = armRigs.find((entry) => entry.side === side)
     return arm ? add(arm.pivot, arm.weaponPivot) : [side * (width / 2 + SHOULDER_OUTSET), hull.centerY, 0.4]
@@ -535,7 +551,8 @@ const COCKPIT_SEAT: Record<ChassisPart['style'], { forward: number; up: number }
   citadel: { forward: 0.32, up: 0.5 },
   harrier: { forward: 0.26, up: 0.52 },
   broadside: { forward: 0.3, up: 0.38 },
-  breacher: { forward: 0.1, up: 0.56 }
+  breacher: { forward: 0.1, up: 0.56 },
+  model: { forward: 0.9, up: 0.55 }
 }
 
 /**

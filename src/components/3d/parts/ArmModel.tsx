@@ -4,6 +4,8 @@ import type { ArmRig } from '@/sim/rig'
 import { useMechaMaterials } from '../materials'
 import { Joint, Loft, Prism, shell } from './Armor'
 import { Bolt, Cable, Decal, Piston, VentSlats } from './Greebles'
+import { skinSide } from '@/data/skins'
+import { SkinPiece } from './SkinParts'
 
 interface ArmModelProps {
   arms: ArmsPart
@@ -26,6 +28,16 @@ export function ArmModel({ arms, rig, palette, children }: ArmModelProps) {
   const { side, upperLength: upper, foreLength: fore } = rig
   const scale = PAULDRON_SCALE[arms.style]
   const shieldHeight = upper * 0.95
+
+  // Braccio importato: la spalla del modello, e l'arma appesa al suo perno.
+  if (arms.skin) {
+    return (
+      <group name={`arm-${side === -1 ? 'left' : 'right'}-${arms.id}`}>
+        <SkinPiece skin={arms.skin} piece={`arm-${skinSide(side)}`} />
+        {children ? <group position={rig.weaponPivot}>{children}</group> : null}
+      </group>
+    )
+  }
 
   return (
     <group name={`arm-${side === -1 ? 'left' : 'right'}-${arms.id}`}>

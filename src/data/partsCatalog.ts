@@ -150,6 +150,23 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     style: 'breacher',
     silhouette: { torso: [2.3, 1.75, 1.7], head: 'command' },
     hardpoints: shoulderHardpoints('heavy')
+  },
+  {
+    id: 'chassis-ironclad-gr1',
+    name: 'IRONCLAD GR-1',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'chassis',
+    tier: 'III',
+    description:
+      'Telaio da linea con i lanciatori dorsali incorporati sopra le spalle. Viene da un modello 3D intero («Mech gameready» di Dmitriev Nikita, CC BY 4.0): le armi dorsali sono le sue.',
+    weight: 8400,
+    power: -1.3,
+    armor: 3300,
+    cost: 236000,
+    style: 'model',
+    skin: 'ironclad',
+    silhouette: { torso: [1.6, 1.4, 1.5], head: 'visor' },
+    hardpoints: shoulderHardpoints('medium')
   }
 ]
 
@@ -271,6 +288,27 @@ export const LEGS_PARTS: LegsPart[] = [
     hipHeight: 2.4,
     supportWidth: 1.6,
     supportDepth: 1.45
+  },
+  {
+    id: 'legs-ironclad-gr1',
+    name: 'IRONCLAD GR-1 LEGS',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'legs',
+    tier: 'III',
+    description:
+      'Bipede a tre snodi con piedi larghi ad artigli, dal modello «Mech gameready». Garretto lungo e appoggio ampio: stabile anche sotto un carico pesante.',
+    weight: 4800,
+    power: -1.9,
+    armor: 1900,
+    cost: 138000,
+    legType: 'biped',
+    maxLoad: 28000,
+    stability: 86,
+    // Un po' più basso che nel modello (2,40): ginocchia più piegate, e il margine per il passo lungo.
+    hipHeight: 2.25,
+    supportWidth: 3.1,
+    supportDepth: 1.63,
+    skin: 'ironclad'
   }
 ]
 
@@ -294,6 +332,23 @@ export const ARMS_PARTS: ArmsPart[] = [
     style: 'heavy',
     length: 1.9,
     recoilAbsorb: 0.82
+  },
+  {
+    id: 'arms-ironclad-gr1',
+    name: 'IRONCLAD ROTARY ARMS',
+    manufacturer: 'ORBITAL FOUNDRIES',
+    category: 'arms',
+    tier: 'III',
+    description:
+      'Spalle corazzate con l\'arma appesa direttamente al perno, senza avambraccio: dal modello «Mech gameready». L\'arma montata spara dalla canna rotante del modello.',
+    weight: 2900,
+    power: -0.9,
+    armor: 1300,
+    cost: 104000,
+    style: 'heavy',
+    length: 1.5,
+    recoilAbsorb: 0.78,
+    skin: 'ironclad'
   },
   {
     id: 'arms-raptor',

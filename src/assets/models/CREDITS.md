@@ -32,3 +32,17 @@ Modifiche rispetto all'originale: una sola figura, ridotta a circa 4.400
 triangoli e messa in otto pose (in piedi, al lavoro, china, in cammino, seduta).
 Le texture sono sostituite da un indice per parte del corpo: il gioco colora tute,
 caschi e guanti, e dalla stessa figura ricava il pilota seduto in cabina.
+
+## ironclad.glb
+
+«Mech gameready» di Dmitriev Nikita (<https://sketchfab.com/dmitriev_nd>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/mech-gameready-220d9957eaa84cc2a3cfc3f659a22ee8>
+
+Modifiche rispetto all'originale: il modello è tagliato nei pezzi rigidi del rig
+del gioco (scafo, coscia, stinco, garretto e piede per gamba, spalla, arma da
+braccio e lanciatore dorsale per lato), ognuno con l'origine nella sua
+articolazione, così le gambe camminano e le armi si puntano. Le texture sono
+ridotte a 1024 px (colore) e 512 px (normali, metallo e ruvidezza) in JPEG, le
+normali sono quantizzate a 8 bit e le tangenti tolte. Da 48 MB a 4 MB.
+Nel gioco è l'Ironclad GR-1 (telaio, gambe e braccia).

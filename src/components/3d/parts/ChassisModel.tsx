@@ -11,6 +11,8 @@ import { Segment } from '../StaticBatch'
 import { Joint, Loft, Prism, shell, type LoftStation } from './Armor'
 import { Antenna, Beacon, Bolt, Cable, Decal, Hatch, PanelSeam, RivetRow, VentSlats } from './Greebles'
 import { SparkAnchor } from '../CircuitSparks'
+import { SKINS } from '@/data/skins'
+import { SkinPiece } from './SkinParts'
 
 /** Nome del guscio esterno della cabina: dal posto di guida si nasconde, lì dentro c'è l'abitacolo. */
 export const COCKPIT_SHELL = 'cockpit-shell'
@@ -46,7 +48,8 @@ const TRAITS: Record<ChassisStyle, HullTraits> = {
   citadel: { skirts: 0.7, stacks: true, fins: false, mast: false, pylonSink: 0 },
   harrier: { skirts: 0, stacks: false, fins: false, mast: false, pylonSink: 0.1 },
   broadside: { skirts: 0.3, stacks: true, fins: false, mast: false, pylonSink: 0.05 },
-  breacher: { skirts: 0.55, stacks: true, fins: false, mast: false, pylonSink: 0 }
+  breacher: { skirts: 0.55, stacks: true, fins: false, mast: false, pylonSink: 0 },
+  model: { skirts: 0, stacks: false, fins: false, mast: false, pylonSink: 0 }
 }
 
 /**
@@ -72,6 +75,15 @@ export function ChassisModel({ chassis, rig, palette, callsign, pose }: ChassisM
     const t = state.clock.elapsedTime
     if (sensorRef.current) sensorRef.current.rotation.y = Math.sin(t * 0.42 + chassis.id.length) * 0.5
   })
+
+  // Scafo importato: il modello ha già spalle, cabina, sensori e dettagli.
+  if (chassis.skin) {
+    return (
+      <group name={`chassis-${chassis.id}`}>
+        <SkinPiece skin={chassis.skin} piece="hull" position={[0, bottomY - SKINS[chassis.skin].bottomY, 0]} />
+      </group>
+    )
+  }
 
   return (
     <group name={`chassis-${chassis.id}`}>
@@ -518,9 +530,9 @@ function HullDetails({ rig, style, materials }: { rig: MechRig; style: ChassisSt
 }
 
 /** Semilarghezza dello scafo all'altezza della sigla, in frazioni di `w / 2`. */
-const HULL_SIDE: Record<ChassisStyle, number> = { bastion: 1, stiletto: 0.98, colossus: 1, warden: 0.97, citadel: 0.98, harrier: 0.9, broadside: 0.7, breacher: 1 }
+const HULL_SIDE: Record<ChassisStyle, number> = { bastion: 1, stiletto: 0.98, colossus: 1, warden: 0.97, citadel: 0.98, harrier: 0.9, broadside: 0.7, breacher: 1, model: 1 }
 /** Di quanto la torretta sensori sta sopra il ponte, in frazioni dell'altezza dello scafo. */
-const SENSOR_RAISE: Record<ChassisStyle, number> = { bastion: 0, stiletto: -0.06, colossus: 0, warden: 0.02, citadel: 0.12, harrier: -0.1, broadside: -0.12, breacher: 0.16 }
+const SENSOR_RAISE: Record<ChassisStyle, number> = { bastion: 0, stiletto: -0.06, colossus: 0, warden: 0.02, citadel: 0.12, harrier: -0.1, broadside: -0.12, breacher: 0.16, model: 0 }
 
 /** Tamburo della spalla, dal fianco verso l'esterno. */
 function shoulderDrum(depth: number): LoftStation[] {

@@ -207,7 +207,7 @@ function knockdown(bayId: BayId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { 
 }
 
 /** I mech da provare: quelli di fabbrica delle sei baie e quelli nuovi del catalogo, ciascuno con la baia della sua classe. */
-const NEW_OFFERS = ['meridian-sr3', 'ferrum-bordata', 'korvax-cuneo']
+const NEW_OFFERS = ['meridian-sr3', 'ferrum-bordata', 'korvax-cuneo', 'ferrum-ironclad']
 const FLEET: { bay: BayId; loadout: Loadout }[] = [
   ...([1, 2, 3, 4, 5, 6] as BayId[]).map((bay) => ({ bay, loadout: DEFAULT_LOADOUTS[bay] })),
   ...MECH_CATALOG.filter((offer) => NEW_OFFERS.includes(offer.id)).map((offer) => ({ bay: 1 as BayId, loadout: offer.loadout }))
