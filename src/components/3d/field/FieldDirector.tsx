@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { armAir, stepAir } from '@/field/airstrike'
+import { armEscort, stepEscort } from '@/field/support'
 import { getBayLayout } from '@/data/bays'
 import { playerIntegrity } from '@/field/damage'
-import { getElectronics } from '@/data/partsCatalog'
+import { resolveLoadout } from '@/data/partsCatalog'
 import { MAX_LEAK, ZONE_SHARE } from '@/field/damage'
 import { WAVES, WAVE_BREAK, enemyCount, missionOf, pickObjectives } from '@/field/missions'
 import { crushAt, destruction, resetDestruction } from '@/field/destruction'
@@ -32,16 +34,15 @@ import {
   type FieldResult
 } from '@/field/fieldState'
 import { computeBuildStats } from '@/lib/stats'
-import { computeMechRig } from '@/sim/rig'
+import { cockpitFrame, computeMechRig } from '@/sim/rig'
+import { EJECTION, ejectionPose } from '@/field/ejection'
 import { useHangarStore } from '@/store/useHangarStore'
 import { spawnEnemies } from './enemyRoster'
 
 /** Secondi fermi su un deposito per completare il rifornimento. */
 const RESUPPLY_SECONDS = 3
 /** Secondi a terra prima che il telaio caduto dichiari la resa e il pilota si espella. */
-const FALLEN_GRACE = 4
 /** Secondi fra l'allarme e l'espulsione. */
-const EJECT_DELAY = 2.5
 /** Secondi fra la fine della missione e il ritorno in hangar. */
 const DEBRIEF_SECONDS = 5
 
@@ -85,7 +86,8 @@ export function FieldDirector() {
     field.player.bolts = store.spareKits * SPARE_KIT.bolts
     field.player.repair = 0
     field.player.cargoMass = store.fuelLoad * field.player.fuelCapacity + store.spareKits * SPARE_KIT.mass
-    const electronics = getElectronics(bay.loadout.electronicsId)
+    // Il modulo com'è montato: al livello dell'officina e con il pilota che lo usa.
+    const electronics = resolveLoadout(bay.loadout).electronics
     field.player.sensors = electronics
       ? { range: electronics.sensorRange, rangingError: electronics.rangingError, stabilization: electronics.stabilization, ecm: electronics.ecm }
       : { ...BARE_SENSORS }
@@ -105,6 +107,8 @@ export function FieldDirector() {
       pushMessage(store.mode === 'raid' ? `Incursione: ${field.objectives.length} edifici da demolire, bandiera arancio sul tetto` : `${missionOf(store.mode).label}: ${field.enemies.length} mech ostili in arrivo`)
     }
     field.resupply.current = { depot: -1, held: 0 }
+    armEscort(activeBay)
+    armAir()
     resetDestruction()
     resetEffects()
     startingFires()
@@ -146,6 +150,8 @@ export function FieldDirector() {
     if (!testing || store.phase === 'idle') return
     const delta = Math.min(rawDelta, 0.1)
     field.time += delta
+    stepEscort(delta)
+    stepAir()
 
     if (store.phase === 'drop') {
       field.drop.progress = Math.min(1, field.time / DROP_SECONDS)
@@ -158,6 +164,8 @@ export function FieldDirector() {
     }
 
     if (store.phase === 'over') {
+      // Il pilota espulso continua il volo sotto l'elicottero fino al rientro.
+      if (field.eject.active) ejectionPose(field.time - field.eject.at, field.eject)
       if (finishedAt.current >= 0 && field.time - finishedAt.current > DEBRIEF_SECONDS) {
         finishedAt.current = -1
         const hangar = useHangarStore.getState()
@@ -182,22 +190,33 @@ export function FieldDirector() {
     if (player.leak > 0 && player.hp > 0) player.hp = Math.max(0, player.hp - player.leak * player.maxHp * delta)
 
     if (store.phase === 'ejecting') {
-      if (field.time - field.ejectAt > EJECT_DELAY) {
-        pushMessage('Pilota espulso. Squadra di recupero in arrivo', 'critical')
-        report('ejected')
+      const eject = field.eject
+      const before = eject.stage
+      const t = field.time - eject.at
+      ejectionPose(t, eject)
+      // Il razzo del seggiolino lascia una scia sotto il pilota.
+      if (eject.stage === 'rocket') spawnPuffs('smoke', scratchPoint.copy(eject.pilot).setY(eject.pilot.y - 1.6), 1, { radius: 0.3, size: 1.4, rise: -0.6, life: 2.2, alpha: 0.4, shade: 0.75 })
+      if (eject.stage !== before) {
+        if (eject.stage === 'chute') pushMessage('Paracadute aperto. Elicottero di recupero in arrivo')
+        if (eject.stage === 'winch') pushMessage('Agganciato al verricello')
+        if (eject.stage === 'carried') pushMessage('Pilota a bordo: si torna in hangar')
       }
+      if (t > EJECTION.done) report('ejected')
       return
     }
 
-    // Espulsione: integrità sotto soglia o telaio a terra troppo a lungo.
+    // Un telaio a terra si rialza da solo (vedi il risolutore delle gambe): si avvisa soltanto.
     if (player.fallen) {
-      if (fallenSince.current < 0) fallenSince.current = field.time
+      if (fallenSince.current < 0) {
+        fallenSince.current = field.time
+        pushMessage('Telaio a terra: il mech si rialza da solo', 'warning')
+      }
     } else fallenSince.current = -1
-    const down = fallenSince.current >= 0 && field.time - fallenSince.current > FALLEN_GRACE
-    if (playerIntegrity() <= EJECT_THRESHOLD || down) {
-      field.ejectAt = field.time
+    // Espulsione: solo con l'integrità sotto soglia.
+    if (playerIntegrity() <= EJECT_THRESHOLD) {
+      startEjection()
       store.setPhase('ejecting')
-      pushMessage(down ? 'Telaio a terra, impossibile rialzarsi. Espulsione' : 'Integrità al 15%: il mech non può più combattere. Espulsione', 'critical')
+      pushMessage('Integrità al 15%: il mech non può più combattere. Espulsione', 'critical')
       return
     }
 
@@ -260,7 +279,8 @@ export function FieldDirector() {
         pushMessage(`Ondata ${wave + 1} di ${WAVES.length}: ${field.enemies.length} mech ostili`, 'warning')
       }
     }
-  })
+    // Priorità −3: l'orologio della missione avanza prima che qualunque altro lo legga in questo fotogramma.
+  }, -3)
 
   return null
 }
@@ -336,6 +356,30 @@ function startingFires(): void {
     const at = new THREE.Vector3(field.centre.x + print.x + side * print.w * 0.3, print.h * (0.3 + Math.random() * 0.4), field.centre.z + print.z + print.d / 2)
     addFire(at, 600, 0.8 + Math.random() * 0.6)
   }
+}
+
+const scratchPoint = new THREE.Vector3()
+
+/**
+ * Parte l'espulsione: il seggiolino lascia il mech dal posto di guida, nella direzione
+ * in cui guardava lo scafo. Lo sguardo del pilota torna dritto, libero di girarsi.
+ */
+function startEjection(): void {
+  const { player, eject } = field
+  const rig = field.playerRig
+  field.ejectAt = field.time
+  eject.active = true
+  eject.at = field.time
+  eject.heading = player.heading
+  eject.origin.copy(player.position)
+  if (rig) {
+    const seat = cockpitFrame(rig.hull)
+    eject.origin.add(scratchPoint.set(seat.position[0], seat.position[1] + seat.rise * 0.62, seat.position[2]).applyAxisAngle(THREE.Object3D.DEFAULT_UP, player.heading))
+  } else eject.origin.y += 4
+  ejectionPose(0, eject)
+  field.look.yaw = 0
+  field.look.pitch = 0.15
+  blastBus.emit({ position: eject.origin.toArray() as [number, number, number], power: 0.5, rubble: false, sound: 'explosion' })
 }
 
 let lastCrush = -1

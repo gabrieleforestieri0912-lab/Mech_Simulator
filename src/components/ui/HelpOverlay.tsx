@@ -7,7 +7,7 @@ import { KeyHint } from './primitives'
 /** `keys` con due voci indica un intervallo (da… a…). */
 const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['1', '6'], label: 'Seleziona una baia (6 è la Titan)' },
-  { keys: ['O'], label: 'Vista della baia o panoramica' },
+  { keys: ['O'], label: 'Schermata del mech o vista dell\'hangar' },
   { keys: ['D'], label: 'Scheda del mecha selezionato' },
   { keys: ['T'], label: 'Parte in missione o rientra' },
   { keys: ['Q'], label: 'Qualità grafica: auto, alta, bassa' },
@@ -30,14 +30,23 @@ const pilotKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; la
   { keys: [key.fireAll], label: 'Fuoco con tutte le armi' },
   { keys: [key.view], label: 'Prima o terza persona' },
   { keys: [key.smoke], label: 'Fumogeni: nessuno vede attraverso la cortina' },
+  { keys: [key.strike], label: "Salva della nave appoggio sull'ostile agganciato, a barra piena" },
   { keys: [key.eject], label: "Sgancia l'arma selezionata" },
   { keys: [key.repair], label: 'Tenuto, da fermi: riparazione in campo' }
 ]
 
 const STEPS: Array<{ title: string; body: string }> = [
   {
+    title: 'Scegli un mech',
+    body: "Dall'hangar un clic su un mech, o sulla sua targhetta in basso, apre la sua schermata: lui da solo, il pilota accanto, a sinistra i valori, a destra armi, build, potenziamenti e missione. «Hangar» riporta alla vista d'insieme."
+  },
+  {
     title: 'Monta il mecha',
-    body: "Fai clic su un modulo dell'arsenale per installarlo, oppure trascina un'arma su uno dei quattro hardpoint. Telaio, gambe, braccia e reattore determinano massa, potenza e stabilità."
+    body: "Apri l'Arsenale e fai clic su un modulo per installarlo, oppure trascina un'arma su uno dei quattro hardpoint. Telaio, gambe, braccia e reattore determinano massa, potenza e stabilità."
+  },
+  {
+    title: 'Fai crescere la squadra',
+    body: 'Ogni mech ha un pilota: fa esperienza in missione e migliora danno, corazza, sensori e ricarica. I pezzi si potenziano fino al livello 6 in officina. Un drone di scorta ripara, spara o ricarica gli scudi, e la nave appoggio tira una salva quando hai messo a segno abbastanza colpi.'
   },
   {
     title: 'Controlla gli avvisi',
@@ -45,11 +54,15 @@ const STEPS: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Parti in missione',
-    body: "Scegli poligono o scontro e quante munizioni caricare, poi premi T: l'elicottero sgancia il mech nel quartiere. Le munizioni pesano e si ricaricano solo ai depositi."
+    body: "Scegli poligono o scontro e quante munizioni caricare, poi premi T: gli elicotteri sganciano il mech nel quartiere. Le munizioni pesano e si ricaricano solo ai depositi."
   },
   {
     title: 'Mira da solo',
     body: 'Le armi puntano dove guardi, non sul nemico: il calcolatore di tiro corregge l\'alzo e il colpo va sul mirino se la linea è libera. I missili si dirigono sul punto mirato. Sotto il 15% di integrità il pilota viene espulso.'
+  },
+  {
+    title: 'Guarda il cielo',
+    body: 'Ogni tanto passa una pattuglia di tre caccia in fila. Se è alleata lascia i razzi sugli ostili; se è ostile la plancia ti avvisa e i razzi cadono dove sei in quel momento: muoviti.'
   }
 ]
 
@@ -138,6 +151,14 @@ export function HelpOverlay() {
           <p className="mt-2 text-body text-fg-2">
             In panoramica la camera sta ferma davanti alla fila: trascina per girarti e vedere tutti e sei i mech. In una baia
             trascina per girare attorno al mech scelto. Niente zoom. In missione la guida il pilota.
+          </p>
+
+          <div className="divider my-4" />
+
+          <h3 className="label">Crediti</h3>
+          <p className="mt-2 text-body text-fg-2">
+            Modelli 3D da Sketchfab, licenza CC BY 4.0, ridotti per il gioco: l'elicottero «Boeing CH-47 Chinook Military Transport Aircraft» e il
+            caccia «Grumman F-14 Tomcat Fighter Jet» di Muhamad Mirza Arrafi; operai e piloti da «Workmen» di Dakta.Grower.Nzl.
           </p>
         </div>
       </section>

@@ -6,6 +6,7 @@ import type { Loadout, MountId, WeaponPart } from '@/types/mecha'
 import { buildFieldLayout, type FieldLayout } from './fieldMap'
 import type { Difficulty, FieldMode, MapId } from './missions'
 import { SMOKE_CHARGES, type SmokeCloud } from './smoke'
+import { createEjection, type EjectionState } from './ejection'
 
 /* ============================================================================
  * Stato della missione sul campo
@@ -178,7 +179,11 @@ export interface FieldRuntime {
   /** Rig del mecha del pilota, alla scala reale: serve a localizzare i colpi. */
   playerRig: MechRig | null
   enemyRigs: Map<number, MechRig>
-  drop: { progress: number; released: boolean }
+  /**
+   * Sgancio. `hoist` è la posa nel mondo del mech appeso sotto l'elicottero, oscillazioni
+   * comprese: la scrive il modello appeso, la leggono i cavi per agganciarsi ai suoi golfari.
+   */
+  drop: { progress: number; released: boolean; hoist: THREE.Matrix4 }
   enemies: EnemyState[]
   /** Ostili abbattuti nelle ondate precedenti, già tolti dalla scena. */
   downed: number
@@ -193,6 +198,11 @@ export interface FieldRuntime {
   stats: MissionStats
   messages: Array<{ id: number; at: number; text: string; level: 'info' | 'warning' | 'critical' }>
   ejectAt: number
+  /** Espulsione del pilota in corso: traiettoria sua e dell'elicottero di recupero. */
+  eject: EjectionState
+  /** Drone di scorta e nave appoggio: vedi `support.ts`. */
+  escort: EscortState
+  air: AirState
 }
 
 /** Ciò che si conta durante una missione, nelle unità della scena. */
@@ -237,6 +247,46 @@ const layoutCache: Partial<Record<MapId, FieldLayout>> = {}
 export function fieldLayout(): FieldLayout {
   const { map } = useFieldStore.getState()
   return (layoutCache[map] ??= buildFieldLayout(map))
+}
+
+/** Stato di missione del drone di scorta e della nave appoggio. */
+export interface EscortState {
+  drone: 'repair' | 'gun' | 'shield' | null
+  dronePosition: THREE.Vector3
+  droneShot: number
+  /** Livello della nave, e danno già speso in salve: la carica è il danno fatto da allora. */
+  ship: { shells: number; damage: number; charge: number }
+  spent: number
+  /** Granate in arrivo: quando, e su quale ostile o punto. */
+  incoming: Array<{ at: number; enemyId: number; x: number; z: number }>
+  calledAt: number
+}
+
+/** Una pattuglia di caccia che attraversa il campo in fila, da un bordo all'altro. */
+export interface AirFlight {
+  side: 'ally' | 'hostile'
+  /** Punto da cui parte il capofila e direzione di volo, in pianta. */
+  origin: THREE.Vector3
+  direction: THREE.Vector3
+  startedAt: number
+  /** Razzi già lasciati da ogni caccia, e gli ostili a cui sono destinati. */
+  released: number[]
+  targets: number[]
+  /** Metri di scia già lasciati da ogni caccia. */
+  trail: number[]
+}
+
+export interface AirState {
+  nextAt: number
+  flight: AirFlight | null
+}
+
+function createAir(): AirState {
+  return { nextAt: Infinity, flight: null }
+}
+
+function createEscort(): EscortState {
+  return { drone: null, dronePosition: new THREE.Vector3(), droneShot: 0, ship: { shells: 3, damage: 400, charge: 2600 }, spent: 0, incoming: [], calledAt: -100 }
 }
 
 export const field: FieldRuntime = {
@@ -288,7 +338,7 @@ export const field: FieldRuntime = {
   wind: { direction: 0, speed: 4, drift: 0 },
   playerRig: null,
   enemyRigs: new Map(),
-  drop: { progress: 0, released: false },
+  drop: { progress: 0, released: false, hoist: new THREE.Matrix4() },
   enemies: [],
   downed: 0,
   nextWaveAt: -1,
@@ -298,7 +348,10 @@ export const field: FieldRuntime = {
   resupply: { current: { depot: -1, held: 0 } },
   stats: noStats(),
   messages: [],
-  ejectAt: 0
+  ejectAt: 0,
+  eject: createEjection(),
+  escort: createEscort(),
+  air: createAir()
 }
 
 /* -------------------------------------------------------------------------- */
@@ -560,8 +613,11 @@ export function resetRuntime(): void {
   field.messages = []
   field.stats = noStats()
   field.depotUses = fieldLayout().depots.map(() => DEPOT_USES)
-  field.drop = { progress: 0, released: false }
+  field.drop = { progress: 0, released: false, hoist: field.drop.hoist.identity() }
   field.ejectAt = 0
+  field.eject.active = false
+  field.escort = createEscort()
+  field.air = createAir()
   field.cabin.active = false
   field.wind = { direction: Math.random() * Math.PI * 2, speed: 3 + Math.random() * 6, drift: (Math.random() - 0.5) * 0.02 }
 }

@@ -1,26 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { HangarScene } from './components/3d/HangarScene'
 import { BootScreen } from './components/ui/BootScreen'
-import { BuildPanel } from './components/ui/BuildPanel'
+import { HangarHub } from './components/ui/HangarHub'
 import { HelpOverlay } from './components/ui/HelpOverlay'
-import { InventoryPanel } from './components/ui/InventoryPanel'
-import { LoadoutPanel } from './components/ui/LoadoutPanel'
-import { LogPanel } from './components/ui/LogPanel'
 import { CompanyPanel } from './components/ui/CompanyPanel'
 import { ThumbnailStudio } from './components/thumbs/ThumbnailStudio'
 import { EmptyBayCard } from './components/ui/EmptyBayCard'
 import { FieldHud } from './components/ui/FieldHud'
 import { MissionDebrief } from './components/ui/MissionDebrief'
 import { MechDossier } from './components/ui/MechDossier'
+import { MechScreen } from './components/ui/MechScreen'
 import { ResourceBar, useCompanyClock } from './components/ui/ResourceBar'
 import { OptionsPanel, useStartupBackup } from './components/ui/OptionsPanel'
-import { PerfMeter } from './components/ui/PerfMeter'
-import { TestPanel } from './components/ui/TestPanel'
 import { Toast } from './components/ui/Toast'
 import { TopBar } from './components/ui/TopBar'
-import { Dot, KeyHint } from './components/ui/primitives'
-import { getBayLayout, isBayId } from './data/bays'
-import { useActiveBay, useHangarStore } from './store/useHangarStore'
+import { isBayId } from './data/bays'
+import { useHangarStore } from './store/useHangarStore'
 import { useAudioStore } from './store/useAudioStore'
 import { useCompanyStore } from './store/useCompanyStore'
 import { nextQualityPreference, useQualityStore } from './store/useQualityStore'
@@ -108,81 +103,10 @@ function useKeyboardShortcuts() {
 }
 
 /**
- * Dock di destra: tre schede (build, montaggio, collaudo) al posto di una
- * colonna da scorrere. Cambiare scheda non perde nulla: ogni pannello legge
- * lo store.
- */
-type DockTab = 'build' | 'loadout' | 'test'
-
-const DOCK_TABS: Array<{ id: DockTab; label: string }> = [
-  { id: 'build', label: 'Build' },
-  { id: 'loadout', label: 'Montaggio' },
-  { id: 'test', label: 'Collaudo' }
-]
-
-function RightDock() {
-  const [tab, setTab] = useState<DockTab>('build')
-  const testMode = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
-
-  // Avviando il collaudo (anche da tastiera) si apre la scheda giusta.
-  useEffect(() => {
-    if (testMode) setTab('test')
-  }, [testMode])
-
-  return (
-    <aside className="pointer-events-auto flex h-full min-h-0 w-[360px] shrink-0 flex-col gap-2">
-      <div className="seg shrink-0" role="tablist" aria-label="Pannelli">
-        {DOCK_TABS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === entry.id}
-            className="seg-item"
-            data-active={tab === entry.id}
-            onClick={() => setTab(entry.id)}
-          >
-            {entry.label}
-            {entry.id === 'test' && testMode ? <Dot status="crit" /> : null}
-          </button>
-        ))}
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {tab === 'build' ? <BuildPanel /> : null}
-        {tab === 'loadout' ? <LoadoutPanel /> : null}
-        {tab === 'test' ? <TestPanel /> : null}
-      </div>
-    </aside>
-  )
-}
-
-/** Striscia in basso, nello spazio libero fra le due colonne: baia, stato, fps. */
-function ViewportHud() {
-  const bay = useActiveBay()
-  const layout = getBayLayout(bay.id)
-
-  return (
-    <div className="pointer-events-none absolute bottom-3 left-[344px] right-[384px] z-10 hidden justify-center md:flex">
-      <div className="flex h-10 items-center gap-4 whitespace-nowrap rounded-control border border-line bg-surface-card pl-4 pr-2 text-label text-fg-2">
-        <span>
-          <span className="font-medium text-fg">{layout.name}</span>
-          {bay.testMode ? ', in collaudo' : ', in montaggio'}
-        </span>
-        <span className="flex items-center gap-2 text-fg-3">
-          <KeyHint>1–6</KeyHint>
-          baia
-        </span>
-        <PerfMeter />
-      </div>
-    </div>
-  )
-}
-
-/**
  * Dissolvenza dal nero al cambio di luogo, hangar o campo di prova: copre il
  * salto della camera e il primo fotogramma del nuovo ambiente.
  */
-function PlaceFade({ testing }: { testing: boolean }) {
+function PlaceFade({ place }: { place: string }) {
   const [cut, setCut] = useState(0)
   const first = useRef(true)
   useEffect(() => {
@@ -191,7 +115,7 @@ function PlaceFade({ testing }: { testing: boolean }) {
       return
     }
     setCut((value) => value + 1)
-  }, [testing])
+  }, [place])
   if (cut === 0) return null
   return <div key={cut} className="place-fade pointer-events-none absolute inset-0 z-10 bg-black" aria-hidden />
 }
@@ -213,7 +137,7 @@ export function App() {
       <div className="absolute inset-0">
         <HangarScene />
       </div>
-      <PlaceFade testing={testing} />
+      <PlaceFade place={testing ? 'campo' : overview ? 'hangar' : 'mech'} />
 
       <TopBar />
       <ResourceBar />
@@ -223,19 +147,10 @@ export function App() {
 
       {!overview && empty && !testing ? <EmptyBayCard /> : null}
 
-      {!overview && !testing && !empty && (
-        <main className="pointer-events-none absolute inset-x-3 bottom-3 top-[112px] z-20 flex items-start justify-between gap-3">
-          <aside className="pointer-events-auto flex h-full min-h-0 w-[320px] shrink-0 flex-col justify-end gap-3">
-            {!testing && <InventoryPanel />}
-            <LogPanel />
-          </aside>
-
-          <RightDock />
-        </main>
-      )}
+      {overview && !testing ? <HangarHub /> : null}
+      {!overview && !testing && !empty ? <MechScreen /> : null}
 
       <MechDossier />
-      {testing ? null : <ViewportHud />}
       <Toast />
       <MissionDebrief />
       <HelpOverlay />

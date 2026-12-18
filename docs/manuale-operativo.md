@@ -25,40 +25,63 @@ Le baie sono indipendenti: ognuna ha il suo loadout, il suo nominativo e il suo 
 
 ## 2. Interfaccia
 
+Il gioco ha due schermate, oltre alla missione.
+
+**Vista dell'hangar**: i sei mech al centro, e attorno tutto quello che serve a mandarli avanti.
+
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ Barra in alto: Mech Simulator · baie · Panoramica · Scheda · Guida · finestra │
-│ Seconda barra: data · velocità · crediti · materiali · Mercato · Officina …  │
+│ Barra in alto: Mech Simulator · baie · Apri il mech · Scheda · Guida      │
+│ Seconda barra: data · velocità · crediti · materiali                         │
 ├───────────────┬──────────────────────────────────────────┬───────────────────┤
-│ ARSENALE      │                                          │ Build │ Montaggio │
-│ (categorie,   │               SCENA 3D                   │       │ Collaudo  │
-│  ricerca,     │                                          │                   │
-│  moduli)      │                                          │ (una scheda       │
-├───────────────┤                                          │  alla volta)      │
-│ REGISTRO      │                                          │                   │
-└───────────────┴──────────────────────────────────────────┴───────────────────┘
-                    Striscia in basso: baia e stato · 1–6 · fps · Qualità · Opzioni
+│ Officina      │                                          │ Piloti            │
+│ Potenziamenti │            HANGAR CON I SEI MECH         │ Droni             │
+│ Mercato       │                                          │ Nave appoggio     │
+│ Catalogo mech │                                          │ Missioni          │
+├───────────────┴──────────────────────────────────────────┴───────────────────┤
+│ fps · Qualità · Opzioni │ targhette dei sei mech │ Al combattimento (T)      │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
+
+Ogni voce ai lati dice in una riga come stanno le cose (lavori in officina, piloti ingaggiati, livello della nave) e apre il suo pannello; `Esc` lo chiude. Le targhette in basso mostrano livello, altezza e pilota di ogni mech: un clic su una targhetta, o sul mech nella scena, apre la sua schermata. **Al combattimento** parte con il mech selezionato.
+
+**Schermata del mech**: l'hangar si spegne e resta il mech sulla sua piattaforma, con il pilota in piedi accanto.
+
+```text
+┌───────────────┬──────────────────────────────────────────┬───────────────────┐
+│ Nome e classe │                                          │ Armi │ Build      │
+│ Valori        │                 IL MECH                  │ Potenzia │ Missione│
+│ Pilota        │                                          │                   │
+│ Drone         │                                          │ (una scheda       │
+│ (o Arsenale)  │                                          │  alla volta)      │
+├───────────────┴──────────────────────────────────────────┴───────────────────┤
+│ Hangar (O) · ‹ mech › · Arsenale · Scheda tecnica (D) · Al combattimento     │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **A sinistra**: corazza, danno al secondo, massa, riserva d'energia, stabilità, numero di armi e il primo avviso critico; sotto, il pilota assegnato con le sue abilità e il drone di scorta, entrambi da cambiare lì. Con **Arsenale** la colonna diventa l'elenco dei moduli da montare.
+- **A destra**: **Armi** (i quattro attacchi), **Build** (nome, livrea, avvisi, salva e carica), **Potenzia** (i pezzi montati e il loro livello) e **Missione** (tipo, mappa, difficoltà, munizioni).
+- **In basso**: **Hangar** torna alla vista d'insieme, le frecce passano al mech prima e dopo (anche `←` e `→`).
 
 ### Barra in alto
 - **Schede delle baie**: `01`–`05` e `T`, con il nominativo del mecha. Un punto rosso segna la baia in collaudo. Cambiare baia interrompe il collaudo in corso.
-- **Panoramica / baia** (tasto `O`).
+- **Apri il mech / Hangar** (tasto `O`): passa dalla vista dell'hangar alla schermata del mech selezionato.
 - **Scheda** del mecha selezionato (tasto `D`).
 - **Guida** (tasto `H`).
 
-### Arsenale (sinistra)
+### Arsenale (schermata del mech, a sinistra)
 - Sei categorie: **Armi**, **Gambe**, **Telaio**, **Braccia**, **Reattore**, **Elettronica**.
 - Mostra solo i moduli della **classe della baia**: standard nelle baie 01–05, Titan nella baia T.
 - **Ricerca** per nome, costruttore, descrizione o id.
 - Ogni modulo mostra peso, potenza e corazza. Quelli già montati sono marcati `In uso`.
 - **Clic** su un modulo: lo installa (le armi nel primo attacco libero).
-- **Trascinamento** di un'arma su una riga della scheda *Montaggio*: la installa in quell'attacco.
+- **Trascinamento** di un'arma su una riga della scheda *Armi*: la installa in quell'attacco.
 - Durante il collaudo l'arsenale è nascosto: il mecha non si può modificare.
 
-### Registro (sinistra, in basso)
+### Registro
 Cronologia delle operazioni: installazioni, cambi di baia, avvio e fine dei collaudi, fuoco, stress test, bersaglio abbattuto, salvataggi. Tiene le ultime 48 voci, le più recenti in alto.
 
-### Dock di destra
+### Schede di destra
 
 **Build**
 - Nominativo modificabile.
@@ -68,17 +91,20 @@ Cronologia delle operazioni: installazioni, cambi di baia, avvio e fine dei coll
 - **Avvisi**: quello che la build ha fuori dai limiti, con un punto colorato per la gravità.
 - Azioni: **Salva**, **Carica**, **Reset**.
 
-**Montaggio**
+**Armi**
 - Moduli primari: telaio, gambe, braccia, reattore. Clic su una riga apre la categoria nell'arsenale.
 - Le braccia si possono smontare; senza braccia i due attacchi sugli avambracci non esistono.
 - Quattro attacchi per le armi: pilone dorsale sinistro e destro, braccio sinistro e destro. Trascina un'arma su un attacco per installarla, clic su un'arma montata per smontarla: torna in magazzino. Sul mecha l'attacco vuoto resta visibile, con i tappi gialli sugli innesti.
 
-**Collaudo**
+**Potenzia**
+- I pezzi montati sul mech, ognuno con il suo livello da 1 a 6 e il prezzo del prossimo. Vedi *Potenziamenti* più sotto.
+
+**Missione**
 - Prima di partire: stabilità, carico, numero di armi e un avviso se la build è instabile.
 - In missione i pannelli lasciano il posto alla plancia; `T` fa rientrare il mech. La scena passa dall'hangar al **campo di prova** in città, con una breve dissolvenza; terminando si torna in hangar.
 
 ### Striscia in basso
-Nome della baia e stato (in montaggio o in collaudo), promemoria dei tasti `1`–`6`, **fps** reali e i pulsanti **Qualità** e **Opzioni**. Il numero degli fps prende colore solo quando scende sotto 50.
+**fps** reali e i pulsanti **Qualità** e **Opzioni**, nella vista dell'hangar accanto alle targhette dei mech, nella schermata del mech accanto alla partenza. Il numero degli fps prende colore solo quando scende sotto 50.
 
 ![Scheda Build con arsenale e registro](assets/build.jpg)
 
@@ -86,13 +112,13 @@ Nome della baia e stato (in montaggio o in collaudo), promemoria dei tasti `1`�
 
 ## 3. Flusso di lavoro consigliato
 
-1. **Apri la baia** (`1`–`6`).
-2. **Parti dalla struttura**: nella scheda *Montaggio* cambia telaio, gambe, braccia o reattore se vuoi un altro profilo.
+1. **Apri il mech** (`1`–`6`, o un clic su di lui).
+2. **Parti dalla struttura**: nella scheda *Armi* cambia telaio, gambe, braccia o reattore se vuoi un altro profilo.
 3. **Installa le armi**: clic nell'arsenale, oppure trascinale su un attacco preciso.
 4. **Leggi gli avvisi** nella scheda *Build*: carico sotto il 100%, energia non in deficit, equilibrio e stabilità non critici.
 5. **Salva** la build se vuoi poterla richiamare.
-6. **Prepara la missione** nella scheda *Collaudo*: **Poligono** (17 bersagli piccoli, fissi e su rotaia), **Scontro** (mech ostili da eliminare), **Resistenza** (tre ondate) o **Incursione** (tre edifici con la bandiera arancio da demolire); poi la **mappa**, la **difficoltà** e il **carico di munizioni** dal 25 al 100%. Il pannello mostra colpi e peso per arma e la massa in missione.
-7. **Parti** (`T`): un elicottero a due rotori porta il mech appeso a quattro bretelle e lo sgancia sulla piazzola. L'arrivo si vede da fuori, la discesa dal posto di guida: guarda in alto per vedere la macchina. Dopo nove secondi hai i comandi.
+6. **Prepara la missione** nella scheda *Missione*: **Poligono** (17 bersagli piccoli, fissi e su rotaia), **Scontro** (mech ostili da eliminare), **Resistenza** (tre ondate) o **Incursione** (tre edifici con la bandiera arancio da demolire); poi la **mappa**, la **difficoltà** e il **carico di munizioni** dal 25 al 100%. Il pannello mostra colpi e peso per arma e la massa in missione.
+7. **Parti** (`T`): quattro elicotteri a due rotori portano il mech appeso, un cavo ciascuno, e lo sganciano sulla piazzola. L'arrivo si vede da fuori, la discesa dal posto di guida: guarda in alto per vedere la macchina. Dopo nove secondi hai i comandi.
 8. **Guida e mira** (vedi sotto), poi **rientra** con `T` o aspetta la fine della missione: dopo cinque secondi si torna in hangar.
 
 ### Mirare e colpire
@@ -159,13 +185,15 @@ Consuma decine di kW, non MW: sul bilancio energetico pesa poco, sulla distinta 
 | `W` / `S` | Avanti e indietro a velocità costante (indietro più piano): al rilascio il mech si ferma |
 | `A` / `D` | Di lato, a sinistra e a destra, a poco più di metà della velocità in avanti |
 | `←` / `→` | Virata a mano (lo scafo segue già lo sguardo) |
+| Clic su un mech (in hangar) | Apre la sua baia per modificarlo |
 | `Spazio` | Salto, circa un terzo dell'altezza del mech; un poco di carburante, uno ogni 1,6 secondi |
-| `E` o clic destro | Aggancia l'ostile più vicino al centro del mirino (entro 12° e 35 km), o rilascia l'aggancio: le armi lo seguono con l'anticipo anche se guardi altrove, il telemetro legge la distanza vera |
+| `E` o clic destro | Aggancia l'ostile più vicino al centro del mirino (entro 12° e 2,3 km), o rilascia l'aggancio: le armi lo seguono con l'anticipo anche se guardi altrove, il telemetro legge la distanza vera |
 | Clic sinistro | Fuoco con l'arma selezionata |
 | `1`–`4`, `0` | Seleziona un'arma, `0` tutte |
 | `F` (tenuto) | Fuoco con tutte le armi |
 | `V` | Prima o terza persona, come il pulsante in alto |
 | `C` | Fumogeni: tre salve, si ricaricano ai depositi |
+| `B` | Salva della nave appoggio sull'ostile agganciato, quando la barra «Nave appoggio» è piena |
 | `X` | Sgancia l'arma selezionata (prima scegline una con `1`–`4`) |
 | `R` (tenuto, da fermi) | Ripara la zona più colpita: una lamiera e otto bulloni, quattro secondi |
 
@@ -178,7 +206,8 @@ Nella vista esterna la **plancia** ha in alto la bussola con rotta, depositi e o
 - **Nessun aggancio automatico**: si colpisce solo dove si mira. A distanza bisogna alzare il tiro per la caduta e correggere per il vento, i missili più dei proiettili; le armi a energia non risentono del vento.
 - **Munizioni**: finite, l'arma tace. Ci si ricarica fermandosi qualche secondo su un **deposito** (riquadri gialli in minimappa), due volte per deposito. Le munizioni pesano: un carico pieno rende il mech più lento e meno stabile.
 - **Danni**: un colpo allo **scafo** consuma la struttura, ai portelli posteriori il nucleo (le armi a energia sparano più piano), dietro in basso il **serbatoio** (perde integrità da solo), alle **gambe** rallenta, alle **braccia** rovina le armi a mano. Le armi danneggiate si inceppano più spesso; a zero sono distrutte.
-- **Espulsione**: al 15% d'integrità, o con il telaio a terra per più di quattro secondi, il pilota viene espulso e la missione è persa.
+- **Espulsione**: al 15% d'integrità il pilota viene espulso e la missione è persa. La vedi dai suoi occhi: il seggiolino parte a razzo sopra il mech, si apre il paracadute, scendi guardandoti attorno con il mouse, poi l'elicottero di recupero ti aggancia con il verricello e ti riporta in hangar.
+- **Telaio a terra**: un mech rovesciato si rialza da solo dopo un paio di secondi.
 ![Missione di scontro in cabina](assets/test.jpg)
 
 *Scontro dalla cabina del GOLIATH: visiera del casco, schermi della plancia, mani sulle cloche.*
@@ -263,7 +292,31 @@ La seconda barra in alto mostra la **data simulata** (un giorno ogni due minuti;
 
 *La perizia di un mech espulso: pezzi da riparare e pezzi da riciclare e sostituire, con i due preventivi.*
 
-Finché il mech è in recupero, in perizia o in riparazione non parte in missione e non cambia pezzi; il pannello *Collaudo* dice perché e porta all'officina.
+Finché il mech è in recupero, in perizia o in riparazione non parte in missione e non cambia pezzi; la scheda *Missione* dice perché e porta all'officina.
+
+### Piloti
+
+Ogni mech ha un pilota. **Elio Maran «Brace»** è della casa: guida ogni mech a cui non ne hai assegnato un altro, e non costa niente. Gli altri cinque si ingaggiano dal pannello **Piloti** e si assegnano lì o dalla schermata del mech; un pilota guida un mech solo.
+
+- Ogni pilota migliora **danno, corazza, sensori e ricarica** del mech che guida, un punto e mezzo per cento a livello. La **specialità** raddoppia una voce: assalto il danno, difesa la corazza, ricognizione i sensori, tecnico la ricarica.
+- Dal livello 3 rende di più gli scudi, dal 5 il reattore, dal 7 i caricatori; al livello 10 è un asso, con un quarto in più su tutto.
+- L'**esperienza** si fa in missione: conta chi vince, chi abbatte e chi rientra. Un turno al **simulatore** costa 45.000 cr e porta fino al livello 6; oltre serve il campo.
+
+### Potenziamenti
+
+Dal pannello **Potenziamenti**, o dalla scheda *Potenzia* del mech, ogni modello di pezzo sale dal livello 1 al 6. Un livello costa crediti, materiali e ore d'officina, sempre di più; a lavoro finito vale per tutti gli esemplari di quel modello, montati o in magazzino. Le armi guadagnano danno a ogni livello (gli scudi punti), telai e braccia corazza, le gambe portata, i reattori potenza, l'elettronica portata dei sensori. Gli ostili restano di serie.
+
+### Droni di scorta
+
+Tre modelli, uno per mech, dal pannello **Droni**: **Picchio** ripara la struttura quando nessuno ti colpisce da qualche secondo, **Vespa** spara da solo sull'ostile agganciato o appena colpito, **Scudiero** ricarica gli scudi montati. Il drone vola accanto al mech per tutta la missione.
+
+### Nave appoggio
+
+La **Meridiana** resta in quota sopra il quartiere. Ogni colpo che metti a segno riempie la barra «Nave appoggio» in alto sulla plancia; a barra piena aggancia un ostile e premi `B`: dopo tre secondi arriva una salva di granate nel raggio di una ventina di metri. Le granate non distinguono: se sei addosso al bersaglio le prendi anche tu. Dal pannello **Nave appoggio** si porta fino al livello 4: più granate, più danno, carica più corta.
+
+### Caccia
+
+Negli scontri, ogni minuto o poco più, tre caccia attraversano il campo in fila a bassa quota: li senti arrivare e lasciano una scia scura. Se la pattuglia è **alleata** sgancia razzi a ricerca sugli ostili vicini. Se è **ostile**, più spesso alle difficoltà alte, la plancia avvisa in rosso e i razzi cadono sul punto in cui ti trovi quando sganciano: hai qualche secondo per spostarti. Al poligono non passano.
 
 ### Catalogo mech
 
@@ -305,7 +358,7 @@ Pulsanti della scheda *Build*:
 | Immagine 3D sgranata | la risoluzione adattiva è scesa: vedi sopra |
 | Il mecha si ribalta subito | È una build instabile: controlla carico, equilibrio e stabilità |
 | I colpi non arrivano | Mira più in alto per la caduta e controvento; guarda le tacche del reticolo |
-| `T` non parte | Il mech è in officina o la baia è vuota: il pannello *Collaudo* dice perché |
+| `T` non parte | Il mech è in officina o la baia è vuota: la scheda *Missione* dice perché |
 | Il mouse non muove lo sguardo | Fai clic sulla scena per prenderlo |
 | I tasti non rispondono | Il cursore è in un campo di testo: clic fuori o `Esc` |
 | Non carica la build | Serve prima un salvataggio per quella baia |

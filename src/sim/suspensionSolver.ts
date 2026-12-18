@@ -70,6 +70,14 @@ const LANDING_SPEED = 1.2
  */
 const UPRIGHT_RATE = 4.5
 const UPRIGHT_GRIP = 0.18
+/**
+ * Un telaio caduto si rialza da solo: resta a terra questi secondi, poi gli attuatori
+ * lo raddrizzano a questa velocità (rad/s) sollevandolo, finché non è entro pochi gradi.
+ */
+const RECOVER_DELAY = 2.5
+const RISE_SPEED = 0.9
+const RISE_LIFT = 0.7
+const RISEN_COSINE = Math.cos((7 * Math.PI) / 180)
 /** Velocità persa per ogni unità di sovraccarico oltre la targa delle gambe, e il minimo che resta. */
 const OVERLOAD_SPEED_LOSS = 0.9
 const OVERLOAD_SPEED_FLOOR = 0.35
@@ -105,6 +113,11 @@ export interface SuspensionSolver {
   gait: Gait
   /** Il mecha è a terra: gambe e braccia non spingono più. */
   fallen: boolean
+  /** Secondi passati a terra, e se si sta rialzando. */
+  downFor: number
+  rising: boolean
+  /** Si è appena rimesso in piedi; chi lo legge lo azzera. */
+  rose: boolean
   /** Guida diretta: velocità e virata comandate si impongono allo scafo, senza rampe. */
   direct: boolean
   /** Richiesta di salto: la si consuma al passo dopo, se i piedi toccano terra. */
@@ -174,6 +187,9 @@ export function createSuspensionSolver(rig: MechRig, ray: Ray, comHeight: number
     time: 0,
     gait: createGait(rig.legs.length),
     fallen: false,
+    downFor: 0,
+    rising: false,
+    rose: false,
     direct: false,
     jump: false,
     airborne: false,
@@ -278,7 +294,8 @@ export function stepSuspension(
   s.angular.set(angular.x, angular.y, angular.z)
 
   // I cali di potenza tolgono spinta ai passi, non sostegno: un mech sottoalimentato arranca ma non crolla.
-  const authority = s.fallen ? 0 : spec.authority
+  // A terra gli attuatori sono in protezione; quando si rialza tornano a spingere.
+  const authority = s.fallen && !s.rising ? 0 : spec.authority
   const thrust = s.fallen ? 0 : brownout(spec.authority, s.time)
   const { gain, damping, trimRate, trimLimit } = s.levelling
 
@@ -390,6 +407,32 @@ export function stepSuspension(
     s.angular.x += (-s.up.z * UPRIGHT_RATE - s.angular.x) * UPRIGHT_GRIP
     s.angular.z += (s.up.x * UPRIGHT_RATE - s.angular.z) * UPRIGHT_GRIP
     hull.setAngvel({ x: s.angular.x, y: s.angular.y, z: s.angular.z }, true)
+  }
+
+  /* ------------------------------ Rialzarsi da solo ------------------------------ */
+  if (s.fallen) {
+    s.downFor += dt
+    if (!s.rising && s.downFor > RECOVER_DELAY) s.rising = true
+    if (s.rising) {
+      // Ruota attorno all'asse che riporta la verticale dello scafo su quella del mondo, a velocità costante.
+      const lean = Math.hypot(s.up.x, s.up.z) || 1
+      const speed = Math.min(RISE_SPEED, Math.acos(Math.max(-1, Math.min(1, s.up.y))) * 3)
+      s.angular.x += ((-s.up.z / lean) * speed - s.angular.x) * 0.25
+      s.angular.z += ((s.up.x / lean) * speed - s.angular.z) * 0.25
+      s.angular.y *= 0.9
+      hull.setAngvel({ x: s.angular.x, y: s.angular.y, z: s.angular.z }, true)
+      // Finché è coricato si solleva piano, così non striscia sul terreno mentre gira.
+      s.linear.x *= 0.9
+      s.linear.z *= 0.9
+      if (s.up.y < 0.94) s.linear.y = Math.max(s.linear.y, RISE_LIFT)
+      hull.setLinvel({ x: s.linear.x, y: s.linear.y, z: s.linear.z }, true)
+      if (s.up.y > RISEN_COSINE) {
+        s.fallen = false
+        s.rising = false
+        s.downFor = 0
+        s.rose = true
+      }
+    }
   }
 
   /* ------------------ Guida diretta: velocità imposta allo scafo ------------------ */

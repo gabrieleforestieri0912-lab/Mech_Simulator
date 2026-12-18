@@ -44,7 +44,7 @@ export function TestPanel() {
   if (bay.testMode) return null
 
   return (
-    <Panel title="Collaudo sul campo" subtitle="Area di 24 × 24 km" className="shrink-0">
+    <Panel title="Collaudo sul campo" subtitle="Area di 1,6 × 1,6 km" className="shrink-0">
       <p className="label">Missione</p>
       <div className="seg mt-2 grid grid-cols-2" role="radiogroup" aria-label="Tipo di missione">
         {MISSIONS.map((entry) => (
@@ -90,7 +90,7 @@ export function TestPanel() {
         {weapons.map((state) => (
           <li key={state.mount} className="flex items-baseline justify-between gap-2 text-label">
             <span className="truncate text-fg-2">{state.weapon.name}</span>
-            <span className="num text-fg-3">{Number.isFinite(state.ammo) ? `${state.ammo} colpi · ${formatNumber(Math.round(state.ammo * roundMass(state.weapon)))} t` : 'lama'}</span>
+            <span className="num text-fg-3">{Number.isFinite(state.ammo) ? `${state.ammo} colpi · ${formatNumber(Math.round(state.ammo * roundMass(state.weapon)))} kg` : 'lama'}</span>
           </li>
         ))}
       </ul>
@@ -120,7 +120,7 @@ export function TestPanel() {
       </p>
 
       <div className="mt-4 grid grid-cols-3 gap-4">
-        <Stat label="Massa in missione" value={formatNumber(total)} unit="t" />
+        <Stat label="Massa in missione" value={formatDecimal(total / 1000)} unit="t" />
         <Stat label="Carico" value={String(Math.round((total / Math.max(1, stats.maxLoad)) * 100))} unit="%" status={total > stats.maxLoad ? 'crit' : 'neutral'} />
         <Stat label="Stabilità" value={String(Math.round(stats.stability))} unit="%" status={stats.stability < 58 ? 'crit' : 'neutral'} />
       </div>

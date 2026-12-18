@@ -9,7 +9,7 @@ import type { MechaMaterials } from '../materials'
 import { useMechaMaterials } from '../materials'
 import { Segment } from '../StaticBatch'
 import { Joint, Loft, Prism, shell, type LoftStation } from './Armor'
-import { Antenna, Beacon, Bolt, Cable, Decal, Hatch, PanelSeam, Portholes, RivetRow, VentSlats } from './Greebles'
+import { Antenna, Beacon, Bolt, Cable, Decal, Hatch, PanelSeam, RivetRow, VentSlats } from './Greebles'
 import { SparkAnchor } from '../CircuitSparks'
 
 /** Nome del guscio esterno della cabina: dal posto di guida si nasconde, lì dentro c'è l'abitacolo. */
@@ -171,8 +171,6 @@ function Equipment({ rig, style, materials }: { rig: MechRig; style: ChassisStyl
           </group>
           {/* Di lato e dietro: +X è la sinistra del pilota, quindi rossa. */}
           <Beacon position={[side * (w / 2 + 0.36), shoulderY - 0.2, 0]} color={side > 0 ? '#ff2a1c' : '#19e06a'} size={0.045} material={materials.beacon} />
-          <Portholes position={[side * ((w / 2) * HULL_SIDE[style] + 0.02), bottomY + h * 0.68, d * 0.02]} facing={side > 0 ? 'x' : '-x'} size={[d * 0.62, h * 0.17]} material={materials.portholes} />
-          <Portholes position={[side * w * 0.2, bottomY + h * 0.86, back - 0.02]} facing="-z" size={[w * 0.26, h * 0.1]} material={materials.portholes} />
           <Decal mark={side > 0 ? 'lift' : 'warning'} position={[side * ((w / 2) * HULL_SIDE[style] + 0.03), bottomY + h * 0.24, -d * 0.16]} facing={side > 0 ? 'x' : '-x'} width={d * 0.24} material={materials.decal} />
         </group>
       ))}

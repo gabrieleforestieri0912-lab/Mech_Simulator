@@ -174,8 +174,8 @@ export function buildPlan(loadout: Loadout): BuildPlan {
 }
 
 export function formatMaterial(id: MaterialId, amount: number): string {
-  // Le quantità sono quelle del modello, mille volte più piccole: acciaio in migliaia di tonnellate, titanio in tonnellate.
-  if (id === 'steel') return `${Math.round(amount * 1000).toLocaleString('it-IT')} t`
-  if (id === 'titanium') return `${Math.round(amount).toLocaleString('it-IT')} t`
+  // Acciaio in tonnellate, titanio in chilogrammi: le quantità di una macchina alta una quindicina di metri.
+  if (id === 'steel') return `${Math.round(amount).toLocaleString('it-IT')} t`
+  if (id === 'titanium') return `${Math.round(amount).toLocaleString('it-IT')} kg`
   return `${Math.round(amount).toLocaleString('it-IT')} ${MATERIALS[id].unit}`
 }

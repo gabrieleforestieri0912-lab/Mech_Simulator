@@ -34,7 +34,7 @@ export function spawnEnemies(player: Loadout, count = 3): EnemyState[] {
   field.enemyRigs.clear()
   return Array.from({ length: count }, (_, id) => {
     const source = pool[id % pool.length]
-    const loadout: Loadout = { ...source, weapons: { ...source.weapons }, paint: ENEMY_PAINTS[id % ENEMY_PAINTS.length], callsign: ENEMY_NAMES[id] }
+    const loadout: Loadout = { ...source, weapons: { ...source.weapons }, paint: ENEMY_PAINTS[id % ENEMY_PAINTS.length], callsign: ENEMY_NAMES[id], pilotId: undefined, stock: true }
     const rig = computeMechRig(loadout, resolveLoadout(loadout))
     field.enemyRigs.set(id, rig)
     const hp = computeBuildStats(loadout).totalArmor * armor

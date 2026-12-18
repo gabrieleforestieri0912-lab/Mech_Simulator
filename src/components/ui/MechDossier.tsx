@@ -50,7 +50,7 @@ function describeBuild(bayId: BayId, loadout: Loadout, resolved: ResolvedLoadout
     designation: `${loadout.role || 'Configurazione libera'}, ${LEG_TYPE[legs?.legType ?? 'biped']}`,
     doctrine: `${chassis?.description ?? ''} ${legs?.description ?? ''}`.trim(),
     strengths: [
-      stats.powerDeficit ? null : `Riserva di potenza di ${formatDecimal(stats.powerBalance)} GW`,
+      stats.powerDeficit ? null : `Riserva di potenza di ${formatDecimal(stats.powerBalance)} MW`,
       stats.stability >= 80 ? `Stabilità ${Math.round(stats.stability)}%` : null,
       weapons.length >= 3 ? `${weapons.length} armi montate` : null
     ].filter((line): line is string => Boolean(line)),
@@ -147,9 +147,9 @@ function DossierPage() {
               <Spec label="Scafo" value={`${resolved.chassis?.name ?? '—'}, ${HEAD[resolved.chassis?.silhouette.head ?? 'visor']}`} />
               <Spec label="Locomozione" value={`${resolved.legs?.name ?? '—'}, ${LEG_TYPE[resolved.legs?.legType ?? 'biped']}`} />
               <Spec label="Braccia" value={resolved.arms?.name ?? 'nessuna'} />
-              <Spec label="Reattore" value={`${resolved.reactor?.name ?? '—'}, ${formatDecimal(stats.powerOutput)} GW`} />
+              <Spec label="Reattore" value={`${resolved.reactor?.name ?? '—'}, ${formatDecimal(stats.powerOutput)} MW`} />
               <Spec label="Elettronica" value={resolved.electronics?.name ?? 'nessuna'} />
-              <Spec label="Assorbimento" value={`${formatDecimal(stats.powerDraw)} GW (${stats.powerDeficit ? 'deficit' : 'riserva'} ${formatDecimal(Math.abs(stats.powerBalance))})`} />
+              <Spec label="Assorbimento" value={`${formatDecimal(stats.powerDraw)} MW (${stats.powerDeficit ? 'deficit' : 'riserva'} ${formatDecimal(Math.abs(stats.powerBalance))})`} />
               <Spec label="Corazza totale" value={`${formatNumber(stats.totalArmor)} punti`} />
               <Spec label="Baricentro" value={`X ${formatLength(stats.com[0])} · Y ${formatLength(stats.com[1])} · Z ${formatLength(stats.com[2])}`} />
               <Spec label="Angolo di ribaltamento" value={`${Math.round(stats.tipAngle)}°`} />

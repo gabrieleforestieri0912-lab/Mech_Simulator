@@ -438,7 +438,7 @@ export function computeMechRig(
   resolved: ResolvedLoadout = resolveLoadout(loadout),
   { targetDistance = DEFAULT_TARGET_DISTANCE }: RigOptions = {}
 ): MechRig {
-  const scale = MECH_CLASS_SCALE[loadoutClass(resolved)]
+  const scale = MECH_CLASS_SCALE[loadoutClass(resolved)] * (resolved.chassis?.frameScale ?? 1)
   const drawn = designGeometry(resolved)
   const built = scaleGeometry(drawn, scale)
 

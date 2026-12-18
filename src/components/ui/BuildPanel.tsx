@@ -110,12 +110,12 @@ export function BuildPanel() {
           label="Energia assorbita"
           value={stats.powerDraw}
           max={Math.max(0.1, stats.powerOutput)}
-          display={`${formatDecimal(stats.powerDraw)} / ${formatDecimal(stats.powerOutput)} GW`}
+          display={`${formatDecimal(stats.powerDraw)} / ${formatDecimal(stats.powerOutput)} MW`}
           status={stats.powerDeficit ? 'crit' : 'neutral'}
           hint={
             stats.powerDeficit
-              ? `Deficit ${formatDecimal(Math.abs(stats.powerBalance))} GW`
-              : `Riserva ${formatDecimal(stats.powerBalance)} GW`
+              ? `Deficit ${formatDecimal(Math.abs(stats.powerBalance))} MW`
+              : `Riserva ${formatDecimal(stats.powerBalance)} MW`
           }
         />
       </div>
@@ -124,7 +124,7 @@ export function BuildPanel() {
         <Stat label="Stabilità" value={String(Math.round(stats.stability))} unit="%" status={stabilityStatus} />
         <Stat label="Equilibrio" value={String(Math.round(stats.balance))} unit="%" status={balanceStatus} />
         <Stat label="Corazza" value={formatNumber(stats.totalArmor)} />
-        <Stat label="Rinculo" value={formatDecimal(stats.totalRecoil / 1000)} unit="MN·s" />
+        <Stat label="Rinculo" value={formatDecimal(stats.totalRecoil / 1000)} unit="kN·s" />
         <Stat label="Altezza" value={formatNumber(stats.height * WORLD_SCALE)} unit="m" />
         <Stat label="Moduli" value={String(moduleCount)} />
       </div>

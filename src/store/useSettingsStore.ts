@@ -6,7 +6,7 @@ import { persist } from 'zustand/middleware'
  * parte della partita: restano le stesse cambiando salvataggio.
  * ========================================================================== */
 
-export type PilotAction = 'forward' | 'back' | 'strafeLeft' | 'strafeRight' | 'left' | 'right' | 'jump' | 'lock' | 'fireAll' | 'repair' | 'view' | 'eject' | 'smoke'
+export type PilotAction = 'forward' | 'back' | 'strafeLeft' | 'strafeRight' | 'left' | 'right' | 'jump' | 'lock' | 'fireAll' | 'repair' | 'view' | 'eject' | 'smoke' | 'strike'
 
 export const ACTION_LABEL: Record<PilotAction, string> = {
   forward: 'Avanti',
@@ -21,7 +21,8 @@ export const ACTION_LABEL: Record<PilotAction, string> = {
   repair: 'Riparazione in campo',
   view: 'Prima o terza persona',
   eject: "Sgancia l'arma selezionata",
-  smoke: 'Lancia i fumogeni'
+  smoke: 'Lancia i fumogeni',
+  strike: "Salva della nave appoggio sull'ostile agganciato"
 }
 
 export const DEFAULT_BINDINGS: Record<PilotAction, string> = {
@@ -38,7 +39,8 @@ export const DEFAULT_BINDINGS: Record<PilotAction, string> = {
   repair: 'KeyR',
   view: 'KeyV',
   eject: 'KeyX',
-  smoke: 'KeyC'
+  smoke: 'KeyC',
+  strike: 'KeyB'
 }
 
 /** Tasti con un altro compito in missione: rientro, guida, qualità, opzioni, armi, frecce. */

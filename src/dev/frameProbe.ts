@@ -6,6 +6,7 @@ import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { damagePlayer } from '@/field/damage'
 import { damageAt, destruction, useDestruction } from '@/field/destruction'
+import { jetPosition } from '@/field/airstrike'
 import { effects } from '@/field/effects'
 
 /* ============================================================================
@@ -101,6 +102,7 @@ export function installFrameProbe(state: RootState): void {
     damageAt,
     useDestruction,
     effects,
+    jetPosition,
     measure: (width?: number, height?: number, frames?: number) => measure(state, width, height, frames)
   }
 }

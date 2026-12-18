@@ -8,9 +8,10 @@ import { drawArmament, drawCautions, drawClock, drawCondition, drawNavigation, d
 import { worldKmh } from '@/lib/scale'
 import { sound } from '@/audio/engine'
 import { useHangarStore } from '@/store/useHangarStore'
+import { useFigures } from '../figures'
 import { COCKPIT_SHELL } from '../parts/ChassisModel'
 import { useWhip } from '../parts/motion'
-import { CAUTION_FRAME, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getCabin, getCabinGlow, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame } from './cabinGeometry'
+import { CAUTION_FRAME, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getCabin, getCabinGlow, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame, getPilotBody } from './cabinGeometry'
 
 /* ============================================================================
  * Cabina in prima persona
@@ -58,7 +59,7 @@ const DIAL_VALUE: Record<(typeof DIALS)[number]['id'], () => number> = {
   fuel: () => field.player.fuel,
   battery: () => field.player.battery,
   heat: () => Math.max(0, ...field.player.weapons.filter((state) => !state.ejected).map((state) => state.heat)),
-  speed: () => worldKmh(field.player.speed) / 200
+  speed: () => worldKmh(field.player.speed) / 100
 }
 
 /** Dove il vetro si crepa, e sotto quale integrità. */
@@ -83,6 +84,7 @@ function Cabin() {
   const cabinScene = useMemo(() => new THREE.Scene(), [])
   const bayId = useHangarStore((state) => state.activeBay)
   const style = useHangarStore((state) => getChassis(state.bays[state.activeBay - 1]?.loadout.chassisId)?.style ?? 'bastion')
+  const figures = useFigures()
   const root = useRef<THREE.Group>(null)
   const left = useRef<THREE.Mesh>(null)
   const right = useRef<THREE.Mesh>(null)
@@ -215,6 +217,7 @@ function Cabin() {
     <group ref={root} visible={false} name="cabin">
       <mesh geometry={getCabin(style)} material={shell} frustumCulled={false} />
       <mesh geometry={getCabinGlow()} material={glow} frustumCulled={false} />
+      <mesh geometry={getPilotBody(figures.seduto)} material={shell} frustumCulled={false} />
       <mesh ref={left} geometry={getStick(1)} material={shell} position={STICK_BASE} frustumCulled={false} />
       <mesh ref={right} geometry={getStick(-1)} material={shell} position={[-STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]]} frustumCulled={false} />
 

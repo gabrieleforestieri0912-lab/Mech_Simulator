@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { sound } from '@/audio/engine'
-import { BAY_LAYOUTS, PLATFORM_TOP } from '@/data/bays'
+import { BAY_LAYOUTS, PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { sparkBus } from '@/lib/events'
 import { PERSON } from '@/lib/scale'
 import { getGlowTexture } from '@/lib/textures'
@@ -10,27 +10,28 @@ import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { BayId, Vec3 } from '@/types/mecha'
 import { GANTRY_DECKS, gantryLayout } from './BayPlatform'
+import { FIGURE_SCALE, WORKER_PALETTES, mergeFigures, paintFigure, useFigures, type FigurePose, type Placed } from './figures'
 import { box, cylinder, mergeSolids } from './staticGeometry'
 import { bayYaw, blocksView } from './turntable'
 
 /* ============================================================================
  * Maestranze e mezzi
- * Accanto a un mech di 260 metri una persona è un puntino arancione: la scala
- * la dà il numero. Qualche centinaio di operai sulle piattaforme, sui ponteggi
- * e lungo le corsie, e gli autotreni che girano fra le baie. Persone e camion
- * sono una mesh istanziata per tipo: due draw call, quanti che siano.
+ * Accanto a un mech di quindici metri una persona arriva alla caviglia: la scala
+ * la dà il confronto. Una squadra per baia sulla piattaforma e sui ponteggi,
+ * gruppi fermi e gente che va e viene lungo le corsie, e gli autotreni che
+ * girano fra le baie. Chi sta fermo è fuso in una geometria per baia; chi
+ * cammina è una mesh istanziata per posa del passo.
  * ========================================================================== */
 
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const PER_BAY = { deck: 84, gantry: 34 }
-const ON_FLOOR = 260
-/** Disegnate una volta e mezza il vero: a grandezza esatta sarebbero un pixel. */
-const DRAWN = 1.5
-const TRUCKS = 34
-const WALK = 1.4 * (PERSON / 1.8) * 4
-/** I camion vanno più piano di quanto vorrebbe la scala: a quella vera sembrerebbero insetti. */
-const DRIVE = 0.42
+const TRUCKS = 6
+/** Passo d'uomo, in unità al secondo. */
+const WALK = 1.4 * (PERSON / 1.8)
+/** Durata di un passo: a ogni mezzo ciclo la figura cambia gamba. */
+const STRIDE = 0.52
+/** Passo d'uomo veloce: dentro l'hangar non si corre. */
+const DRIVE = 1.1
 /** Corsie dei mezzi: rettangoli [x0, z0, x1, z1] percorsi in senso antiorario. */
 const LOOPS: Array<[number, number, number, number]> = [
   [-27.5, 10.5, 27.5, 24],
@@ -47,45 +48,74 @@ function seeded(seed: number): () => number {
   }
 }
 
+/** Squadra di una baia, nel sistema della piattaforma: chi guarda il mech, chi ci lavora ai piedi, chi sta sui ponteggi. */
+function bayCrew(id: BayId, random: () => number): Placed[] {
+  const { platformRadius, mechClass } = getBayLayout(id)
+  const people: Placed[] = []
+  const toward = (x: number, z: number) => Math.atan2(-x, -z)
+  const deck = mechClass === 'titan' ? 9 : 6
+  const poses: FigurePose[] = ['lavora', 'indica', 'chino', 'fermo', 'inalto', 'fermo', 'lavora', 'chino', 'indica']
+  for (let k = 0; k < deck; k += 1) {
+    // Ai piedi del mech chi lavora chino, sul bordo chi guarda e dà indicazioni.
+    const pose = poses[(k + id) % poses.length]
+    const angle = (k / deck) * Math.PI * 2 + random() * 0.7
+    const radius = platformRadius * (pose === 'chino' || pose === 'inalto' ? 0.3 + random() * 0.1 : 0.62 + random() * 0.28)
+    const [x, z] = [Math.sin(angle) * radius, Math.cos(angle) * radius]
+    people.push({ pose, palette: Math.floor(random() * 6), position: [x, PLATFORM_TOP, z], yaw: toward(x, z) + (random() - 0.5) * 0.5, build: 0.95 + random() * 0.1 })
+    // Di rado si lavora da soli: un compagno a un passo.
+    if (k % 3 === 0) people.push({ pose: 'fermo', palette: Math.floor(random() * 6), position: [x + Math.cos(angle) * 0.34, PLATFORM_TOP, z - Math.sin(angle) * 0.34], yaw: toward(x, z) + 0.5, build: 0.95 + random() * 0.1 })
+  }
+  const { x, z, half, height } = gantryLayout(mechClass)
+  const decks = Math.round((GANTRY_DECKS * height) / 3.7)
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < (mechClass === 'titan' ? 3 : 2); k += 1) {
+      const level = 1 + Math.floor(random() * decks)
+      const px = side * x - side * half * 0.55
+      const pz = z + (random() - 0.5) * half * 1.1
+      people.push({ pose: k === 0 ? 'lavora' : random() < 0.5 ? 'inalto' : 'indica', palette: Math.floor(random() * 6), position: [px, PLATFORM_TOP + (level * height) / decks + 0.015, pz], yaw: -side * Math.PI / 2 + (random() - 0.5) * 0.4, build: 0.95 + random() * 0.1 })
+    }
+  }
+  return people
+}
+
+/** Gruppi fermi sul pavimento: capannelli davanti alle baie e lungo le pareti. */
+function floorCrew(random: () => number): Placed[] {
+  const people: Placed[] = []
+  const spots: Array<[number, number]> = [[-6, 12.5], [7.5, 14], [-14.5, 9.5], [15, 8.5], [-22, 4], [22.5, 2], [-3, 19], [11, 20.5], [-21.5, -14], [21, -15], [-11, -9], [11.5, -8]]
+  for (const [cx, cz] of spots) {
+    const size = 2 + Math.floor(random() * 3)
+    for (let k = 0; k < size; k += 1) {
+      const angle = (k / size) * Math.PI * 2 + random()
+      const [x, z] = [cx + Math.sin(angle) * 0.36, cz + Math.cos(angle) * 0.36]
+      people.push({ pose: k === 0 ? 'indica' : random() < 0.3 ? 'lavora' : 'fermo', palette: Math.floor(random() * 6), position: [x, 0, z], yaw: Math.atan2(cx - x, cz - z) + (random() - 0.5) * 0.4, build: 0.95 + random() * 0.1 })
+    }
+  }
+  return people
+}
+
 interface Walker {
-  bay?: BayId
   at: Vec3
   /** Ampiezza e direzione del va e vieni, e quanto dura. */
   reach: number
   heading: number
   period: number
   phase: number
+  palette: number
 }
 
-function crew(): Walker[] {
+const WALKER_PALETTES = 3
+
+function walkers(): Walker[] {
   const random = seeded(421)
-  const walkers: Walker[] = []
-  const add = (at: Vec3, reach: number, heading: number, bay?: BayId) =>
-    walkers.push({ bay, at, reach, heading, period: Math.max(6, (reach * 4) / WALK), phase: random() * 100 })
-  for (const { id, platformRadius, mechClass } of BAY_LAYOUTS) {
-    let angle = 0
-    let radius = 0
-    for (let k = 0; k < PER_BAY.deck; k += 1) {
-      // A squadre di sette, attorno ai piedi e lungo il bordo.
-      if (k % 7 === 0) {
-        angle = random() * Math.PI * 2
-        radius = platformRadius * (0.36 + random() * 0.5)
-      }
-      add([Math.sin(angle) * radius + (random() - 0.5) * 0.45, PLATFORM_TOP, Math.cos(angle) * radius + (random() - 0.5) * 0.45], random() < 0.45 ? 0 : 0.1 + random() * 0.5, random() * Math.PI * 2, id)
-    }
-    const { x, z, half, height } = gantryLayout(mechClass)
-    for (let k = 0; k < PER_BAY.gantry; k += 1) {
-      const side = k % 2 ? 1 : -1
-      const deck = 1 + Math.floor(random() * (GANTRY_DECKS - 1))
-      add([side * x + (random() - 0.5) * half, PLATFORM_TOP + (deck * height) / GANTRY_DECKS, z + (random() - 0.5) * half], 0.08, 0, id)
-    }
-  }
-  for (let k = 0; k < ON_FLOOR; k += 1) {
+  return Array.from({ length: 16 }, (_, k) => {
     const side = random() < 0.5 ? -1 : 1
-    const near = random() < 0.4
-    add(near ? [(random() - 0.5) * 50, 0, 8 + random() * 22] : [side * (22 + random() * 7), 0, -20 + random() * 44], 0.2 + random() * 1.6, random() * Math.PI * 2)
-  }
-  return walkers
+    const near = random() < 0.45
+    const at: Vec3 = near ? [(random() - 0.5) * 46, 0, 10 + random() * 14] : [side * (23 + random() * 5), 0, -18 + random() * 38]
+    const reach = 2.5 + random() * 6
+    // Lungo le corsie: davanti alle baie di traverso, ai lati per il lungo.
+    const heading = (near ? Math.PI / 2 : 0) + (random() - 0.5) * 0.3
+    return { at, reach, heading, period: (reach * 4) / WALK + 6, phase: random() * 100, palette: k % WALKER_PALETTES }
+  })
 }
 
 /** Punto e direzione a distanza `s` lungo il rettangolo. */
@@ -120,70 +150,79 @@ const JOB_BEAT = { weld: 0.4, hammer: 1.3, ratchet: 0.7 }
 
 export function HangarCrew() {
   const testing = useHangarStore((state) => state.bays.some((bay) => bay.testMode))
-  const people = useRef<THREE.InstancedMesh>(null)
+  const poses = useFigures()
   const trucks = useRef<THREE.InstancedMesh>(null)
+  const bays = useRef<Array<THREE.Mesh | null>>([])
+  const strides = useRef<Array<THREE.InstancedMesh | null>>([])
   const arcs = useRef<Array<THREE.Sprite | null>>([])
   const beats = useRef(JOBS.map(() => -1))
-  const walkers = useMemo(crew, [])
+  const moving = useMemo(walkers, [])
+  const crews = useMemo(() => {
+    const random = seeded(977)
+    return {
+      bays: BAY_LAYOUTS.map(({ id }) => mergeFigures(poses, bayCrew(id, random))),
+      floor: mergeFigures(poses, floorCrew(random)),
+      // Chi cammina: tre pose (due del passo e la sosta) per ciascuna delle tre tute.
+      strides: (['passoA', 'passoB', 'fermo'] as FigurePose[]).flatMap((pose) => Array.from({ length: WALKER_PALETTES }, (_, k) => paintFigure(poses[pose], WORKER_PALETTES[k])))
+    }
+  }, [poses])
   const assets = useMemo(() => {
     const u = PERSON / 1.8
-    const p = u * DRAWN
     return {
-      // Un corpo in quattro pezzi: a questa grandezza contano solo il giubbotto e l'elmetto.
-      person: mergeSolids([
-        box([0.34 * p, 0.86 * p, 0.26 * p], [0, 0.43 * p, 0], '#26313b'),
-        box([0.5 * p, 0.62 * p, 0.3 * p], [0, 1.16 * p, 0], '#f07a1e'),
-        box([0.24 * p, 0.26 * p, 0.24 * p], [0, 1.6 * p, 0], '#b08a6c'),
-        box([0.3 * p, 0.12 * p, 0.32 * p], [0, 1.74 * p, 0], '#ffd23a')
-      ]),
       truck: mergeSolids([
         box([2.5 * u, 2.7 * u, 2.4 * u], [0, 1.9 * u, 7 * u], '#c9ccc9'),
         box([2.5 * u, 2.8 * u, 12 * u], [0, 2.4 * u, -0.6 * u], '#9a5a2c'),
         box([2.3 * u, 0.6 * u, 15 * u], [0, 0.7 * u, 0.4 * u], '#17191a'),
         ...[-4.6, -3.2, 3.6, 6.6].map((z) => cylinder(0.55 * u, 2.6 * u, [0, 0.55 * u, z * u], '#0c0d0d', 8, [0, 0, Math.PI / 2]))
       ]),
-      // Giubbotti catarifrangenti: brillano anche nell'ombra dei mech.
-      vest: new THREE.MeshBasicMaterial({ vertexColors: true }),
       material: new THREE.MeshLambertMaterial({ vertexColors: true })
     }
   }, [])
-  const scratch = useMemo(() => ({ matrix: new THREE.Matrix4(), position: new THREE.Vector3(), euler: new THREE.Euler(), quaternion: new THREE.Quaternion(), one: new THREE.Vector3(1, 1, 1), hue: new THREE.Color() }), [])
+  const scratch = useMemo(() => ({ matrix: new THREE.Matrix4(), position: new THREE.Vector3(), euler: new THREE.Euler(), quaternion: new THREE.Quaternion(), size: new THREE.Vector3(), hue: new THREE.Color() }), [])
   const painted = useRef(false)
 
   useFrame(({ clock, camera }) => {
-    if (testing || !people.current || !trucks.current) return
-    const { matrix, position, euler, quaternion, one, hue } = scratch
+    // Con la sala di un mech aperta l'hangar è spento: niente saldature né rumori di lavoro.
+    if (testing || !trucks.current || useHangarStore.getState().cameraMode === 'bay') return
+    const { matrix, position, euler, quaternion, size, hue } = scratch
     const now = REDUCED_MOTION ? 0 : clock.elapsedTime
     const { wear } = useCompanyStore.getState()
     const place = new Map(BAY_LAYOUTS.map(({ id, position: [x, , z] }) => [id, { x, z, yaw: bayYaw(id), hidden: blocksView(id, camera) }]))
 
-    let shown = 0
-    for (const walker of walkers) {
-      const base = walker.bay ? place.get(walker.bay) : undefined
-      if (base?.hidden) continue
-      let [x, y, z] = walker.at
+    // Le squadre girano con la piattaforma e spariscono quando la baia copre la vista.
+    BAY_LAYOUTS.forEach(({ id }, index) => {
+      const mesh = bays.current[index]
+      const base = place.get(id)
+      if (!mesh || !base) return
+      mesh.visible = !base.hidden && wear[id]?.status !== 'empty'
+      mesh.rotation.y = base.yaw
+    })
+
+    const used = strides.current.map(() => 0)
+    for (const walker of moving) {
       // Va e viene con una sosta a ogni capo.
       const t = ((now + walker.phase) / walker.period) % 1
       const swing = THREE.MathUtils.clamp(Math.sin(t * Math.PI * 2) * 1.5, -1, 1)
+      const still = Math.abs(swing) === 1
       const forward = Math.cos(t * Math.PI * 2) > 0 ? 0 : Math.PI
-      x += Math.sin(walker.heading) * swing * walker.reach
-      z += Math.cos(walker.heading) * swing * walker.reach
-      let yaw = walker.heading + forward
-      if (base) {
-        const c = Math.cos(base.yaw)
-        const s = Math.sin(base.yaw)
-        ;[x, z] = [base.x + x * c + z * s, base.z - x * s + z * c]
-        yaw += base.yaw
-      }
-      people.current.setMatrixAt(shown, matrix.compose(position.set(x, y, z), quaternion.setFromEuler(euler.set(0, yaw, 0)), one))
-      shown += 1
+      const x = walker.at[0] + Math.sin(walker.heading) * swing * walker.reach
+      const z = walker.at[2] + Math.cos(walker.heading) * swing * walker.reach
+      const pose = still ? 2 : Math.floor((now + walker.phase) / STRIDE) % 2
+      const slot = pose * WALKER_PALETTES + walker.palette
+      const mesh = strides.current[slot]
+      if (!mesh) continue
+      mesh.setMatrixAt(used[slot], matrix.compose(position.set(x, 0, z), quaternion.setFromEuler(euler.set(0, walker.heading + forward, 0)), size.setScalar(FIGURE_SCALE)))
+      used[slot] += 1
     }
-    people.current.count = shown
-    people.current.instanceMatrix.needsUpdate = true
+    strides.current.forEach((mesh, slot) => {
+      if (!mesh) return
+      mesh.count = used[slot]
+      mesh.instanceMatrix.needsUpdate = true
+    })
 
     for (let k = 0; k < TRUCKS; k += 1) {
-      const [x, z, yaw] = along(LOOPS[k % LOOPS.length], now * DRIVE * (k % LOOPS.length === 1 ? 1.15 : 1) + k * 7.3)
-      trucks.current.setMatrixAt(k, matrix.compose(position.set(x, 0, z), quaternion.setFromEuler(euler.set(0, yaw, 0)), one))
+      const [x, z, yaw] = along(LOOPS[k % LOOPS.length], now * DRIVE * (k % LOOPS.length === 1 ? 1.15 : 1) + k * 23.3)
+      trucks.current.setMatrixAt(k, matrix.compose(position.set(x, 0, z), quaternion.setFromEuler(euler.set(0, yaw, 0)), size.setScalar(1)))
       // Cassoni di colori diversi: il colore dell'istanza moltiplica quello dei vertici.
       if (!painted.current) trucks.current.setColorAt(k, hue.setHSL((k * 0.137) % 1, 0.22, 0.72))
     }
@@ -215,7 +254,13 @@ export function HangarCrew() {
 
   return (
     <group name="crew">
-      <instancedMesh ref={people} args={[assets.person, assets.vest, walkers.length]} frustumCulled={false} renderOrder={1} />
+      {BAY_LAYOUTS.map(({ id, position: [x, , z] }, index) => (
+        <mesh key={id} ref={(node) => (bays.current[index] = node)} geometry={crews.bays[index]} material={assets.material} position={[x, 0, z]} castShadow renderOrder={1} />
+      ))}
+      <mesh geometry={crews.floor} material={assets.material} castShadow renderOrder={1} />
+      {crews.strides.map((geometry, slot) => (
+        <instancedMesh key={slot} ref={(node) => (strides.current[slot] = node)} args={[geometry, assets.material, moving.length]} frustumCulled={false} castShadow renderOrder={1} />
+      ))}
       <instancedMesh ref={trucks} args={[assets.truck, assets.material, TRUCKS]} frustumCulled={false} receiveShadow renderOrder={1} />
       {JOBS.map((job, index) =>
         job.kind === 'weld' ? (

@@ -7,5 +7,6 @@ export default defineConfig({
   root: resolve('src'),
   resolve: { alias: { '@': resolve('src') } },
   plugins: [react()],
+  assetsInclude: ['**/*.glb'],
   server: { port: 5199, strictPort: true }
 })

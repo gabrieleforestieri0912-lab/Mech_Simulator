@@ -132,7 +132,7 @@ export function computeBuildStats(loadout: Loadout): BuildStats {
     warnings.push({
       id: 'power-deficit',
       severity: 'critical',
-      message: `Deficit di ${formatDecimal(Math.abs(powerBalance))} GW, gambe sottoalimentate`
+      message: `Deficit di ${formatDecimal(Math.abs(powerBalance))} MW, gambe sottoalimentate`
     })
   }
   if (tipAngle < MIN_SAFE_TIP_ANGLE) {

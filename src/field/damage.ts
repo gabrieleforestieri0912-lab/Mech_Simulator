@@ -138,6 +138,16 @@ export function damagePlayer(location: HitLocation, damage: number, from?: reado
   }
 }
 
+/** Onda d'urto di un razzo d'aereo sul pilota: piena al centro, un terzo al bordo. */
+export function splashPlayer(point: THREE.Vector3, damage: number, radius: number, from?: readonly [number, number, number]): void {
+  const player = field.player
+  const rig = field.playerRig
+  const gap = Math.max(0, Math.hypot(point.x - player.position.x, point.z - player.position.z) - (rig?.hull.width ?? 2) / 2)
+  if (gap >= radius) return
+  const low = point.y < player.position.y + (rig?.hull.bottomY ?? 1)
+  damagePlayer({ zone: low ? 'legs' : 'structure', mount: null }, damage * (1 - (gap / radius) * 0.7), from)
+}
+
 /** Integrità del pilota, 0-1. */
 export function playerIntegrity(): number {
   return field.player.maxHp > 0 ? field.player.hp / field.player.maxHp : 0

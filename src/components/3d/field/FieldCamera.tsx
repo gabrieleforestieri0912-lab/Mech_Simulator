@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
+import { callStrike } from '@/field/support'
 import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { DROP_ALTITUDE, DROP_INSIDE_FROM, ammoMassOf, dropPose, field, pushMessage, useFieldStore } from '@/field/fieldState'
 import { launchSmoke } from '@/field/smoke'
+import { EJECTION } from '@/field/ejection'
 import { sound } from '@/audio/engine'
 import { ejectBus, shakeBus, stepBus } from '@/lib/events'
 import type { BayId } from '@/types/mecha'
@@ -38,6 +40,8 @@ const LOCK_RANGE = 700
 /** Oltre questa distanza l'aggancio si perde. */
 const LOCK_LOST = LOCK_RANGE * 1.3
 const MISSION_FAR = 900
+/** Durante l'espulsione si guarda quasi in verticale, in su e in giù. */
+const EJECT_PITCH = 1.4
 
 /** Le frecce valgono sempre, oltre ai tasti scelti nelle opzioni. */
 const ARROWS: Partial<Record<PilotAction, string>> = { forward: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
@@ -54,6 +58,12 @@ function stick(value = 0): number {
 }
 
 function turnLook(yaw: number, pitch: number): void {
+  if (field.eject.active) {
+    // Appeso al paracadute il pilota si guarda attorno liberamente: giù il mech, su la calotta.
+    field.look.yaw = Math.atan2(Math.sin(field.look.yaw - yaw), Math.cos(field.look.yaw - yaw))
+    field.look.pitch = THREE.MathUtils.clamp(field.look.pitch - pitch, -EJECT_PITCH, EJECT_PITCH)
+    return
+  }
   field.look.yaw = THREE.MathUtils.clamp(field.look.yaw - yaw, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
   field.look.pitch = THREE.MathUtils.clamp(field.look.pitch - pitch, LOOK_PITCH[0], LOOK_PITCH[1])
 }
@@ -218,6 +228,7 @@ export function FieldCamera() {
       if (event.code === bindings.eject && !event.repeat) ejectSelected(scene, activeBay)
       if (event.code === bindings.jump && !event.repeat) field.input.jump = true
       if (event.code === bindings.lock && !event.repeat) toggleLock(camera)
+      if (event.code === bindings.strike && !event.repeat) callStrike()
       // Solo i tasti numerici: la barra spaziatrice varrebbe 0 con Number(' ').
       const digit = event.code.startsWith('Digit') ? Number(event.code.slice(5)) : -1
       if (digit >= 0 && digit <= 4) {
@@ -313,6 +324,23 @@ export function FieldCamera() {
 
     const dropping = phase === 'drop'
     field.cabin.active = false
+    if (field.eject.active) {
+      // Espulsione: gli occhi sono quelli del pilota, sul seggiolino, sotto il paracadute, al verricello.
+      const { eject } = field
+      camera.position.copy(eject.pilot)
+      euler.set(field.look.pitch, eject.heading + field.look.yaw + Math.PI, 0)
+      camera.quaternion.setFromEuler(euler)
+      const t = field.time - eject.at
+      // Il razzo scuote forte, il paracadute dondola, il verricello tira a strappi.
+      const rattle = eject.stage === 'rocket' ? 0.05 * (1 - t / EJECTION.rocket) + 0.012 : eject.stage === 'winch' ? 0.006 : 0
+      if (rattle > 0) {
+        camera.rotateX((Math.random() - 0.5) * rattle)
+        camera.rotateZ((Math.random() - 0.5) * rattle)
+      }
+      if (eject.stage === 'chute') camera.rotateZ(Math.sin(t * 0.9) * 0.05)
+      out.current = 1
+      return
+    }
     if (!rig || (dropping && (field.view !== 'cockpit' || field.drop.progress < DROP_INSIDE_FROM))) {
       // Sgancio: inquadratura esterna, di lato, sul mecha appeso e sull'elicottero.
       const pose = dropPose(field.drop.progress, layout.yaw, scratch.drop)

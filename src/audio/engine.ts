@@ -61,6 +61,7 @@ class SoundEngine {
   /** Tutto ciò che viene da fuori passa da qui: in cabina il vetro blindato toglie gli acuti. */
   private cabin!: BiquadFilterNode
   private inside = false
+  private jets: { gain: GainNode; distance: GainNode; panner: StereoPannerNode; roar: BiquadFilterNode; tear: BiquadFilterNode; whine: OscillatorNode; sources: AudioScheduledSourceNode[] } | null = null
   private rotor: { gain: GainNode; distance: GainNode; panner: StereoPannerNode; sources: AudioScheduledSourceNode[] } | null = null
   private reverbReturn!: GainNode
   private noise!: AudioBuffer
@@ -539,6 +540,83 @@ class SoundEngine {
     if (!this.ready) return
     this.rotor ??= this.createRotor()
     this.place(this.rotor.panner, this.rotor.distance, position, 0.08)
+  }
+
+  /**
+   * Pattuglia di caccia in volo in `position`; `null` quando è uscita dal campo. `closing` va da −1
+   * (si allontana) a 1 (viene addosso) e sposta il tono come fa l'effetto Doppler.
+   */
+  setJets(position: Vec3 | null, closing = 0): void {
+    const ctx = this.ctx
+    if (!ctx) return
+    if (!position) {
+      const jets = this.jets
+      if (!jets) return
+      this.jets = null
+      jets.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.5)
+      window.setTimeout(() => {
+        for (const source of jets.sources) source.stop()
+        jets.panner.disconnect()
+      }, 3000)
+      return
+    }
+    if (!this.ready) return
+    this.jets ??= this.createJets()
+    this.place(this.jets.panner, this.jets.distance, position, 0.06)
+    const shift = 1 + clamp(closing, -1, 1) * 0.22
+    this.jets.roar.frequency.setTargetAtTime(640 * shift, ctx.currentTime, 0.08)
+    this.jets.tear.frequency.setTargetAtTime(2500 * shift, ctx.currentTime, 0.08)
+    this.jets.whine.frequency.setTargetAtTime(3300 * shift, ctx.currentTime, 0.08)
+  }
+
+  /** Rombo dei postbruciatori (rumore grave), lo strappo dell'aria e il sibilo dei compressori. */
+  private createJets(): NonNullable<SoundEngine['jets']> {
+    const ctx = this.ctx!
+    const gain = ctx.createGain()
+    gain.gain.value = 0.0001
+    gain.gain.setTargetAtTime(3.2, ctx.currentTime, 0.8)
+    const distance = ctx.createGain()
+    const panner = ctx.createStereoPanner()
+    gain.connect(distance)
+    distance.connect(panner)
+    panner.connect(this.dry)
+    const send = ctx.createGain()
+    send.gain.value = 0.5
+    panner.connect(send)
+    send.connect(this.reverbSend)
+
+    const low = ctx.createBufferSource()
+    low.buffer = this.brown
+    low.loop = true
+    const roar = ctx.createBiquadFilter()
+    roar.type = 'lowpass'
+    roar.frequency.value = 640
+    low.connect(roar)
+    roar.connect(gain)
+
+    const high = ctx.createBufferSource()
+    high.buffer = this.noise
+    high.loop = true
+    const tear = ctx.createBiquadFilter()
+    tear.type = 'bandpass'
+    tear.frequency.value = 2500
+    tear.Q.value = 0.7
+    const tearGain = ctx.createGain()
+    tearGain.gain.value = 0.16
+    high.connect(tear)
+    tear.connect(tearGain)
+    tearGain.connect(gain)
+
+    const whine = ctx.createOscillator()
+    whine.frequency.value = 3300
+    const whineGain = ctx.createGain()
+    whineGain.gain.value = 0.006
+    whine.connect(whineGain)
+    whineGain.connect(gain)
+
+    const sources: AudioScheduledSourceNode[] = [low, high, whine]
+    for (const source of sources) source.start()
+    return { gain, distance, panner, roar, tear, whine, sources }
   }
 
   /** Battito delle pale (rumore grave tagliato a ogni passaggio) e sibilo delle due turbine. */

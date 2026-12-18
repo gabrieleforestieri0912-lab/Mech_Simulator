@@ -84,6 +84,8 @@ export interface ChassisSilhouette {
 
 export interface ChassisPart extends BasePart {
   category: 'chassis'
+  /** Grandezza di tutta la macchina rispetto alla sua classe; assente = 1. */
+  frameScale?: number
   hardpoints: HardpointDef[]
   silhouette: ChassisSilhouette
   style: ChassisStyle
@@ -205,6 +207,12 @@ export interface Loadout {
   paint: PaintScheme
   callsign: string
   role: string
+  /** Chi lo pilota. Lo tiene allineato lo store dell'equipaggio; assente = nessun bonus. */
+  pilotId?: string
+  /** Cambia quando cambiano i livelli dei pezzi o del pilota: fa ricalcolare la scheda. */
+  tune?: number
+  /** Mech di serie: i potenziamenti dell'officina non lo riguardano (gli ostili). */
+  stock?: boolean
 }
 
 export interface LastEquip {
@@ -350,6 +358,10 @@ export interface ProjectileEvent {
   shieldBonus?: number
   /** Secondi di volo massimi; assente = quelli della sua classe. */
   life?: number
+  /** Colpo di un appoggio alleato: fa danno come quelli del pilota ma non entra nella sua mira. */
+  support?: boolean
+  /** L'esplosione di questo colpo ostile investe anche il pilota, se è nel suo raggio. */
+  splashPlayer?: boolean
 }
 
 export interface ImpactEvent {

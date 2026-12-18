@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { ChassisStyle, Vec3 } from '@/types/mecha'
 import { getPrismGeometry, type PrismSpec } from '../parts/Armor'
+import { PILOT_PALETTE, paintFigure } from '../figures'
 import { box, cylinder, mergeSolids, rod, type Solid } from '../staticGeometry'
 
 /* ============================================================================
@@ -19,7 +20,7 @@ const RUBBER = '#0d0f10'
 const METAL = '#8d949a'
 const YELLOW = '#b8923a'
 const RED = '#9c3128'
-const SUIT = '#4c4d3d'
+const SUIT = '#3b4238'
 const GLOVE = '#23241f'
 const STRAP = '#6b6348'
 
@@ -407,34 +408,76 @@ function rack(origin: Vec3, along: Vec3, up: Vec3, frame: Pick<ScreenFrame, 'yaw
   }
 }
 
+/** Braccio articolato del telaio: tubi con lo snodo a ogni gomito e un martinetto accanto al primo tratto. */
+function strut(points: Vec3[], radius: number): Solid[] {
+  const solids: Solid[] = []
+  for (let k = 1; k < points.length; k += 1) solids.push(rod(points[k - 1], points[k], radius * (1 - (k - 1) * 0.12), SHELL, 10))
+  for (const [k, point] of points.entries()) {
+    if (k === 0 || k === points.length - 1) continue
+    solids.push({ geometry: new THREE.SphereGeometry(radius * 1.7, 12, 8), position: point, color: DARK }, cylinder(radius * 1.15, radius * 4.2, point, METAL, 10, [0, 0, Math.PI / 2]))
+  }
+  const [a, b] = points
+  const lift: Vec3 = [0, -radius * 2.6, 0]
+  solids.push(rod([a[0] + lift[0], a[1] + lift[1] + 0.06, a[2]], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + lift[1], (a[2] + b[2]) / 2], radius * 0.62, METAL, 8), rod([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + lift[1], (a[2] + b[2]) / 2], [b[0], b[1] + lift[1] * 0.5, b[2]], radius * 0.36, '#c9ced2', 8))
+  return solids
+}
+
+/** Schermo acceso su un pannello: cornice scura e, davanti, il rettangolo che brilla. */
+function lit(frame: ScreenFrame, color: string, out: Wiring): void {
+  out.solids.push(...mounted(frame, [box([frame.size[0] + 0.03, frame.size[1] + 0.03, 0.04], [0, 0, -0.022], DARK), box([frame.size[0] + 0.05, 0.014, 0.05], [0, frame.size[1] / 2 + 0.02, -0.02], SHELL)]))
+  const pane = new THREE.PlaneGeometry(frame.size[0], frame.size[1]).toNonIndexed()
+  out.glow.push(...mounted(frame, [{ geometry: pane, position: [0, 0, 0.001], color }]))
+  // Righe di testo più chiare, come su un quadro di stato.
+  for (let k = 0; k < 4; k += 1) {
+    const row = new THREE.PlaneGeometry(frame.size[0] * (0.35 + ((k * 37) % 50) / 100), frame.size[1] * 0.07).toNonIndexed()
+    out.glow.push(...mounted(frame, [{ geometry: row, position: [-frame.size[0] * 0.12, frame.size[1] * (0.3 - k * 0.2), 0.002], color: '#f08a7a' }]))
+  }
+}
+
 /**
- * La cabina è chiusa: si guarda fuori solo dal parabrezza. Ai fianchi, sul tetto e
- * dietro, pareti fitte di strumenti, con un fascio di cavi rosso e bianco che
- * corre ad arco sopra la testa del pilota.
+ * Cabina a telaio aperto: niente pareti alte né tetto pieno. Ai lati del sedile due
+ * colonne con lo schermo rosso dei sistemi, da dietro le spalle due bracci articolati
+ * per parte che salgono, si piegano e vanno a prendere la traversa del parabrezza, e
+ * fra un braccio e l'altro si vede fuori. In basso restano le rastrelliere di strumenti
+ * e le luci azzurre del pavimento.
  */
 function instrumentWalls(): Wiring {
   const out: Wiring = { solids: [], glow: [] }
   const random = seeded(41)
   for (const s of [-1, 1]) {
-    // Parete inclinata fra il davanzale e il tetto, dal montante posteriore a quello del parabrezza.
-    out.solids.push(prism({ bottom: [0.04, 1.1], top: [0.04, 0.78], height: 0.82, topShift: [-s * 0.25, -0.16] }, [s * 0.9, 0.15, 0.43], PANEL))
-    rack([s * 0.855, -0.22, -0.1], [0, 0, 0.74], [-s * 0.24, 0.76, 0], { yaw: s * (Math.PI / 2), tilt: -0.3 }, random, out)
-    // Moduli bassi davanti, dove la parete si allarga verso il parabrezza.
+    // Braccio esterno e braccio interno, dal montante dietro la spalla alla traversa.
+    out.solids.push(
+      ...strut([[s * 0.86, -0.2, -0.78], [s * 0.98, 0.5, -0.42], [s * 0.86, 0.72, 0.22], [s * 0.62, 0.54, 0.67]], 0.034),
+      ...strut([[s * 0.5, -0.1, -0.84], [s * 0.56, 0.68, -0.5], [s * 0.4, 0.8, 0.16], [s * 0.3, 0.54, 0.68]], 0.026),
+      // Traversine fra i due bracci, e i cavi che li seguono.
+      rod([s * 0.98, 0.5, -0.42], [s * 0.56, 0.68, -0.5], 0.014, METAL, 6),
+      rod([s * 0.86, 0.72, 0.22], [s * 0.4, 0.8, 0.16], 0.014, METAL, 6),
+      rod([s * 0.9, -0.16, -0.76], [s * 1.0, 0.46, -0.4], 0.008, RUBBER, 5),
+      rod([s * 1.0, 0.46, -0.4], [s * 0.89, 0.68, 0.2], 0.008, RUBBER, 5)
+    )
+    // Colonna accanto al sedile, con lo schermo rosso girato verso il pilota.
+    out.solids.push(
+      prism({ bottom: [0.13, 0.16], top: [0.09, 0.11], height: 0.52 }, [s * 0.41, -0.95, 0.3], PANEL),
+      cylinder(0.05, 0.14, [s * 0.41, -0.69, 0.3], DARK, 12, [0, 0, Math.PI / 2]),
+      rod([s * 0.41, -0.69, 0.3], [s * 0.42, -0.6, 0.36], 0.03, SHELL, 8),
+      rod([s * 0.47, -1.2, 0.26], [s * 0.46, -0.72, 0.3], 0.012, RUBBER, 5)
+    )
+    lit({ position: [s * 0.43, -0.53, 0.4], yaw: s * 0.35, tilt: 0.7, size: [0.16, 0.17] }, '#9c261f', out)
+    // Luci azzurre basse, ai lati dei piedi.
+    const pad = new THREE.CylinderGeometry(0.06, 0.06, 0.012, 18).toNonIndexed()
+    out.glow.push({ geometry: pad, position: [s * 0.5, -1.02, 0.98], rotation: [1.1, 0, 0], color: '#46d8e6' })
+    out.solids.push(cylinder(0.075, 0.03, [s * 0.5, -1.03, 0.99], DARK, 18, [1.1, 0, 0]))
+    // Moduli bassi davanti, sotto il davanzale, e dietro la spalla.
     rack([s * 0.86, -0.22, 0.66], [0, 0, 0.24], [-s * 0.06, 0.22, 0], { yaw: s * (Math.PI / 2), tilt: -0.3 }, random, out)
-    // Dietro la spalla: il pannello cieco diventa una rastrelliera.
-    rack([s * 0.84, -0.2, -0.84], [0, 0, 0.66], [-s * 0.17, 0.74, 0], { yaw: s * (Math.PI / 2), tilt: -0.21 }, random, out)
+    rack([s * 0.855, -0.62, -0.1], [0, 0, 0.74], [0, 0.34, 0], { yaw: s * (Math.PI / 2), tilt: 0 }, random, out)
   }
-  // Tetto chiuso fra la traversa del parabrezza e il pannello a soffitto, con moduli rivolti in basso.
-  out.solids.push(box([1.3, 0.04, 0.62], [0, 0.6, 0.38], PANEL))
-  rack([0.56, 0.575, 0.12], [-1.12, 0, 0], [0, 0, 0.5], { yaw: 0, tilt: -Math.PI / 2 + 0.25 }, random, out)
   // Paratia dietro la testa: due file di moduli ai lati del poggiatesta.
   for (const s of [-1, 1]) rack([s * 0.22, -0.3, -0.84], [s * 0.56, 0, 0], [0, 0.7, 0], { yaw: Math.PI, tilt: 0 }, random, out)
-  // Fascio di cavi ad arco sul tetto, con le fascette.
+  // Fascio di cavi ad arco fra i due bracci interni, con le fascette.
   for (const [dx, color] of [[-0.012, RED], [0.012, '#d9d6c8']] as const) {
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.64, 0.2, 0.62 + dx), new THREE.Vector3(-0.4, 0.5, 0.6 + dx), new THREE.Vector3(0, 0.56, 0.6 + dx), new THREE.Vector3(0.4, 0.5, 0.6 + dx), new THREE.Vector3(0.64, 0.2, 0.62 + dx)])
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.4, 0.8, 0.16 + dx), new THREE.Vector3(-0.2, 0.7, 0.2 + dx), new THREE.Vector3(0, 0.63, 0.22 + dx), new THREE.Vector3(0.2, 0.7, 0.2 + dx), new THREE.Vector3(0.4, 0.8, 0.16 + dx)])
     out.solids.push({ geometry: new THREE.TubeGeometry(curve, 30, 0.009, 6), position: [0, 0, 0], color })
   }
-  for (const x of [-0.5, -0.2, 0.2, 0.5]) out.solids.push(box([0.03, 0.03, 0.05], [x, x * x * -0.9 + 0.55, 0.6], DARK))
   return out
 }
 
@@ -459,8 +502,6 @@ function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
       prism({ bottom: [0.07, 1.9], top: [0.06, 1.95], height: 0.92 }, [s * 0.9, -0.72, 0.1], PANEL),
       beam([s * 0.87, -0.25, 1.0], [s * 0.87, -0.25, -0.85], 0.07, 0.05, SHELL),
       beam([s * 0.87, -0.22, -0.12], [s * 0.7, 0.58, -0.12], 0.07, 0.09, SHELL),
-      prism({ bottom: [0.05, 0.74], top: [0.05, 0.74], height: 0.84 }, [s * 0.79, 0.17, -0.49], PANEL, [0, 0, s * 0.21]),
-      beam([s * 0.62, 0.56, 0.68], [s * 0.62, 0.6, -0.85], 0.08, 0.07, SHELL),
       // Console laterale con manopole e leve
       prism({ bottom: [0.3, 0.8], top: [0.26, 0.74], height: 0.2 }, [s * 0.7, -0.68, 0.2], PANEL),
       box([0.22, 0.006, 0.6], [s * 0.7, -0.577, 0.2], DARK),
@@ -475,21 +516,15 @@ function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
       beam([s * 0.735, 0.13, -0.12], [s * 0.695, 0.32, -0.12], 0.022, 0.022, YELLOW),
       box([0.07, 0.02, 0.026], [s * 0.765, 0.15, -0.12], METAL, [0, 0, s * 0.21]),
       box([0.07, 0.02, 0.026], [s * 0.725, 0.3, -0.12], METAL, [0, 0, s * 0.21]),
-      // Gambe del pilota in tuta e pedali
-      rod([s * 0.12, -0.74, 0.02], [s * 0.18, -0.7, 0.52], 0.088, SUIT, 20),
-      { geometry: new THREE.SphereGeometry(0.095, 20, 14), position: [s * 0.18, -0.7, 0.53], color: SUIT },
-      rod([s * 0.18, -0.72, 0.55], [s * 0.17, -1.12, 0.8], 0.07, SUIT, 18),
-      box([0.11, 0.1, 0.22], [s * 0.17, -1.16, 0.88], RUBBER),
-      box([0.15, 0.02, 0.2], [s * 0.17, -1.13, 1.0], METAL, [-0.7, 0, 0]),
-      // Cinghie sulle cosce e tasca portacarte
-      box([0.19, 0.02, 0.05], [s * 0.145, -0.632, 0.24], STRAP)
+      // Pedali: le gambe sono quelle del pilota (vedi `getPilotBody`).
+      box([0.15, 0.02, 0.22], [s * 0.13, -1.13, 0.66], METAL, [-0.6, 0, 0]),
+      rod([s * 0.13, -1.14, 0.7], [s * 0.13, -1.2, 0.95], 0.012, METAL, 6)
     )
   }
 
   // Tetto con il vetro superiore fra la traversa e il pannello: da lì si vede l'elicottero.
   add(
-    prism({ bottom: [1.3, 0.95], top: [1.26, 0.95], height: 0.05 }, [0, 0.62, -0.38], SHELL),
-    beam([0, 0.56, 0.68], [0, 0.6, 0.08], 0.04, 0.05, SHELL),
+    beam([0, 0.56, 0.68], [0, 0.62, -0.86], 0.05, 0.06, SHELL),
     // Pannello a soffitto: interruttori, protezioni rosse, maniglia d'espulsione
     prism({ bottom: [0.52, 0.34], top: [0.58, 0.4], height: 0.06 }, [0, 0.565, -0.08], PANEL),
     ...toggles(-0.2, 0.53, -0.18, 10, false),
@@ -500,11 +535,26 @@ function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
     // Paratia dietro, poggiatesta, pavimento
     box([1.8, 2, 0.06], [0, -0.35, -0.88], PANEL),
     prism({ bottom: [0.36, 0.12], top: [0.3, 0.1], height: 0.3 }, [0, 0.06, -0.72], RUBBER),
-    box([1.8, 0.05, 2.3], [0, -1.22, 0.1], DARK)
+    box([1.8, 0.05, 2.3], [0, -1.22, 0.1], DARK),
+    // Sedile: seduta, schienale e i due fianchi che tengono il pilota.
+    prism({ bottom: [0.5, 0.52], top: [0.46, 0.5], height: 0.1 }, [0, -0.89, 0.02], RUBBER),
+    prism({ bottom: [0.46, 0.1], top: [0.4, 0.08], height: 0.8 }, [0, -0.46, -0.3], RUBBER, [-0.1, 0, 0]),
+    box([0.44, 0.28, 0.4], [0, -1.07, -0.02], DARK),
+    ...[-1, 1].flatMap((s) => [box([0.05, 0.14, 0.44], [s * 0.27, -0.84, 0.02], PANEL), box([0.05, 0.4, 0.1], [s * 0.25, -0.46, -0.27], PANEL, [-0.1, 0, 0])])
   )
   for (let k = 0; k < 6; k += 1) add(box([0.5, 0.012, 0.02], [0, -0.2 - k * 0.1, -0.845], DARK))
   add(...furnishings())
   return light(merge(solids))
+}
+
+let body: THREE.BufferGeometry | null = null
+/**
+ * Busto e gambe del pilota al posto di guida, visti dai suoi occhi: la figura seduta
+ * ha l'origine proprio lì. Le braccia non ci sono: sono quelle delle cloche, che si muovono.
+ */
+export function getPilotBody(seated: THREE.BufferGeometry): THREE.BufferGeometry {
+  body ??= light(paintFigure(seated, PILOT_PALETTE, true).toNonIndexed())
+  return body
 }
 
 let glow: THREE.BufferGeometry | null = null
@@ -634,7 +684,7 @@ function getPaper(): THREE.Texture {
     dial(0, 'carburante', ['0', '½', '1'], [0, 0.15])
     dial(256, 'batteria', ['0', '½', '1'], [0, 0.2])
     dial(512, 'calore armi', ['0', '½', '1'], [0.75, 1])
-    dial(768, 'km/h', ['0', '100', '200'], null)
+    dial(768, 'km/h', ['0', '50', '100'], null)
 
     // Lista dei controlli plastificata, spuntata a matita.
     const [lx, ly, lw, lh] = PAPER_BOXES.checklist

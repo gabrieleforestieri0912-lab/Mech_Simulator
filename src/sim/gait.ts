@@ -136,7 +136,8 @@ export function stepGait(gait: Gait, pose: LegPose, legs: readonly LegRig[], mot
   const quick = Math.min(1, demand / 2)
   gait.swing = SWING[0] + (SWING[1] - SWING[0]) * quick
   const stance = 1 - gait.swing
-  const period = Math.min(SLOW_PERIOD, Math.max(MIN_PERIOD, 1 / Math.max(1e-3, demand * stance)))
+  // Una gamba più corta oscilla più in fretta, come un pendolo: il telaio leggero fa passi più fitti.
+  const period = Math.min(SLOW_PERIOD, Math.max(MIN_PERIOD * Math.min(1, Math.sqrt(scale)), 1 / Math.max(1e-3, demand * stance)))
   if (needed) gait.cycle += dt / period
 
   const gaitPitch = forward < -0.05 ? PITCH.back : PITCH.forward

@@ -38,7 +38,7 @@ export function TopBar() {
             }
             title="Passa dalla vista della baia alla panoramica dell'hangar"
           >
-            {cameraMode === "bay" ? "Panoramica" : "Vista baia"}
+            {cameraMode === "bay" ? "Hangar" : "Apri il mech"}
             <KeyHint>O</KeyHint>
           </button>
         )}
@@ -134,7 +134,7 @@ function MissionTitle() {
   return (
     <div className="flex min-w-0 items-baseline gap-3 text-label">
       <span className="font-medium text-fg">{bay.loadout.callsign}</span>
-      <span className="text-fg-3">{label} · {MAPS[map].place}, 24 × 24 km</span>
+      <span className="text-fg-3">{label} · {MAPS[map].place}, 1,6 × 1,6 km</span>
     </div>
   );
 }

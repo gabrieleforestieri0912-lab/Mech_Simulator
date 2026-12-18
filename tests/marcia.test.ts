@@ -165,6 +165,49 @@ function abuse(bayId: BayId): { fallen: boolean; worst: number; settled: number 
   return { fallen: solver.fallen, worst, settled }
 }
 
+/**
+ * Un mech rovesciato a forza (fuori dalla guida diretta, come nel collaudo in hangar):
+ * deve dichiararsi a terra e poi rimettersi in piedi da solo.
+ */
+function knockdown(bayId: BayId): { fell: boolean; standing: boolean; seconds: number; tilt: number } {
+  const loadout = DEFAULT_LOADOUTS[bayId]
+  const resolved = resolveLoadout(loadout)
+  const rig = computeMechRig(loadout, resolved)
+  const elements = buildMassModel(resolved, rig)
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+  world.timestep = 1 / 60
+  world.createCollider(RAPIER.ColliderDesc.cuboid(300, 0.5, 300).setTranslation(0, -0.5, 0).setCollisionGroups(WORLD))
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, -(rig.suspension?.staticSag ?? 0), 0).setLinearDamping(0.05).setAngularDamping(0.25).setCanSleep(false))
+  for (const { shape, center, mass, friction } of elements) {
+    const desc = shape.kind === 'box' ? RAPIER.ColliderDesc.cuboid(...shape.half) : RAPIER.ColliderDesc.capsule(shape.halfHeight, shape.radius)
+    world.createCollider(desc.setTranslation(...center).setMass(mass).setFriction(friction).setCollisionGroups(MECH), body)
+  }
+  const solver = createSuspensionSolver(rig, new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), summarizeMass(elements).com[1])
+  const pose = createLegPose(rig.legs.length, 0)
+  let fell = false
+  let fellAt = 0
+  let seconds = Infinity
+  let tilt = 0
+  for (let step = 0; step < 60 * 25; step += 1) {
+    const t = step / 60
+    // Una spinta che lo rovescia di sicuro: in cima allo scafo, di lato.
+    if (step === 30) {
+      const at = body.translation()
+      body.applyImpulseAtPoint({ x: body.mass() * 14, y: 0, z: 0 }, { x: at.x, y: at.y + rig.hull.deckY, z: at.z }, true)
+    }
+    stepSuspension(world, body, rig, pose, solver, true, WORLD)
+    world.step()
+    if (solver.fallen && !fell) {
+      fell = true
+      fellAt = t
+    }
+    if (fell && !solver.fallen && seconds === Infinity) seconds = t - fellAt
+    const r = body.rotation()
+    tilt = Math.acos(Math.min(1, Math.max(-1, 1 - 2 * (r.x * r.x + r.z * r.z))))
+  }
+  return { fell, standing: !solver.fallen, seconds, tilt }
+}
+
 async function main(): Promise<void> {
   await RAPIER.init()
   for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
@@ -215,6 +258,14 @@ async function main(): Promise<void> {
     console.log(`ok  urti ${where}: inclinazione massima ${((run.worst * 180) / Math.PI).toFixed(0)}°, alla fine ${((run.settled * 180) / Math.PI).toFixed(1)}°`)
   }
 
+  for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
+    const run = knockdown(id)
+    const where = DEFAULT_LOADOUTS[id].callsign
+    assert.ok(run.fell, `${where}: la spinta non lo ha rovesciato, la prova non vale`)
+    assert.ok(run.standing && run.tilt < 0.15, `${where}: non si è rialzato (inclinazione ${run.tilt.toFixed(2)} rad)`)
+    console.log(`ok  rialzo ${where}: in piedi ${run.seconds.toFixed(1)} s dopo la caduta, inclinazione finale ${((run.tilt * 180) / Math.PI).toFixed(1)}°`)
+  }
+
   // Il piede in appoggio sta fermo nel mondo, e la gamba ci arriva, comunque si muova lo scafo.
   for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
     const rig = computeMechRig(DEFAULT_LOADOUTS[id])
@@ -229,6 +280,8 @@ async function main(): Promise<void> {
     ] as const) {
       const gait = createGait(2)
       const pose = createLegPose(2, 0)
+      // Il telaio leggero è più piccolo e va in proporzione: stessa andatura, gambe più corte.
+      const size = Math.min(1, Math.sqrt(rig.scale))
       const motion = { x: 5, z: -3, heading: 0.4, vx: 0, vz: 0, turn: 0 }
       const before = new Float32Array(6)
       let jump = 0
@@ -240,8 +293,8 @@ async function main(): Promise<void> {
         // Dieci secondi di moto, con partenza e arresto graduali, poi cinque da fermo.
         const k = Math.min(1, step / 90, Math.max(0, (1200 - step) / 90))
         const [sin, cos] = [Math.sin(motion.heading), Math.cos(motion.heading)]
-        motion.vx = (forward * sin + aside * cos) * k
-        motion.vz = (forward * cos - aside * sin) * k
+        motion.vx = (forward * sin + aside * cos) * k * size
+        motion.vz = (forward * cos - aside * sin) * k * size
         motion.turn = turn * k
         motion.x += motion.vx / 120
         motion.z += motion.vz / 120

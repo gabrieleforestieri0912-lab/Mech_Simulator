@@ -14,6 +14,7 @@ import type {
   ResolvedLoadout,
   WeaponPart
 } from '@/types/mecha'
+import { NO_PERKS, getTuning, tunePart } from './tuning'
 
 /* ============================================================================
  * ARSENALE AEGIS — catalogo tipizzato
@@ -63,6 +64,8 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     armor: 1900,
     cost: 168000,
     style: 'stiletto',
+    // Telaio leggero: tutta la macchina è più piccola, tre o quattro piani invece di cinque.
+    frameScale: 0.72,
     silhouette: { torso: [1.5, 1.5, 0.95], head: 'sensor' },
     hardpoints: shoulderHardpoints('medium')
   },
@@ -112,7 +115,7 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'III',
     description:
-      'Bipede pesante con attuatori idraulici gemelli e piedi ad alta aderenza. Il punto di riferimento per carichi fino a 26.000 tonnellate.',
+      'Bipede pesante con attuatori idraulici gemelli e piedi ad alta aderenza. Il punto di riferimento per carichi fino a 26 tonnellate.',
     weight: 4200,
     power: -1.8,
     armor: 1800,
@@ -150,7 +153,7 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'IV',
     description:
-      'Bipede da assedio con piedi larghi a quattro artigli e doppi ammortizzatori. Regge 36.000 tonnellate su due gambe, con un appoggio da piattaforma.',
+      'Bipede da assedio con piedi larghi a quattro artigli e doppi ammortizzatori. Regge 36 tonnellate su due gambe, con un appoggio da piattaforma.',
     weight: 6400,
     power: -2.6,
     armor: 2500,
@@ -295,7 +298,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     damage: 42,
     rateOfFire: 10,
     projectileSpeed: 300,
-    range: 250,
+    range: 150,
     projectileMass: 0.32,
     muzzleVelocity: 1050,
     barrelLength: 1.4,
@@ -325,7 +328,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     damage: 58,
     rateOfFire: 6.5,
     projectileSpeed: 380,
-    range: 400,
+    range: 240,
     projectileMass: 0.5,
     muzzleVelocity: 1250,
     barrelLength: 1.9,
@@ -353,7 +356,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     damage: 150,
     rateOfFire: 6,
     projectileSpeed: 170,
-    range: 300,
+    range: 180,
     projectileMass: 40,
     muzzleVelocity: 260,
     barrelLength: 1.1,
@@ -384,7 +387,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     damage: 135,
     rateOfFire: 8,
     projectileSpeed: 200,
-    range: 250,
+    range: 150,
     projectileMass: 36,
     muzzleVelocity: 240,
     barrelLength: 1.0,
@@ -403,7 +406,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     category: 'weapon',
     tier: 'III',
     description:
-      'Artiglieria a razzi. Spara verso l\'alto una pioggia di razzi che ricade sul punto mirato. Non colpisce sotto i 7,5 km.',
+      'Artiglieria a razzi. Spara verso l\'alto una pioggia di razzi che ricade sul punto mirato. Non colpisce sotto i 300 m.',
     weight: 1500,
     power: -0.8,
     armor: 240,
@@ -413,7 +416,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     damage: 120,
     rateOfFire: 6,
     projectileSpeed: 150,
-    range: 550,
+    range: 330,
     projectileMass: 30,
     muzzleVelocity: 180,
     barrelLength: 1.1,
@@ -425,7 +428,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     reload: 15,
     salvo: 4,
     arc: true,
-    minRange: 150,
+    minRange: 90,
   },
   {
     id: 'wpn-egida',
@@ -470,7 +473,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     damage: 42,
     rateOfFire: 16,
     projectileSpeed: 300,
-    range: 250,
+    range: 150,
     projectileMass: 0.32,
     muzzleVelocity: 1050,
     barrelLength: 1.6,
@@ -490,7 +493,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     category: 'weapon',
     tier: 'III',
     description:
-      'La Falco per attacchi medi: proiettili più pesanti che oltre i 10 km fanno un quarto di danno in più.',
+      'La Falco per attacchi medi: proiettili più pesanti che oltre i 400 m fanno un quarto di danno in più.',
     weight: 2100,
     power: -1.7,
     armor: 340,
@@ -500,7 +503,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     damage: 72,
     rateOfFire: 8,
     projectileSpeed: 400,
-    range: 400,
+    range: 240,
     projectileMass: 0.8,
     muzzleVelocity: 1300,
     barrelLength: 2.1,
@@ -510,7 +513,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     damageType: 'kinetic',
     magazine: 80,
     reload: 10,
-    longRange: { from: 200, factor: 1.25 },
+    longRange: { from: 120, factor: 1.25 },
   },
   {
     id: 'wpn-maglio-p8',
@@ -519,7 +522,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     category: 'weapon',
     tier: 'III',
     description:
-      'Fucile a pompa automatico. Rose di pallettoni devastanti sotto i 5 km, che si disperdono più lontano.',
+      'Fucile a pompa automatico. Rose di pallettoni devastanti sotto i 200 m, che si disperdono più lontano.',
     weight: 2600,
     power: -1.8,
     armor: 420,
@@ -529,7 +532,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     damage: 34,
     rateOfFire: 2.6,
     projectileSpeed: 320,
-    range: 250,
+    range: 150,
     projectileMass: 0.4,
     muzzleVelocity: 900,
     barrelLength: 1.5,
@@ -540,7 +543,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     magazine: 10,
     reload: 10,
     pellets: 10,
-    falloff: [100, 250],
+    falloff: [60, 150],
   },
   {
     id: 'wpn-dardo-c11',
@@ -559,7 +562,7 @@ export const WEAPON_PARTS: WeaponPart[] = [
     damage: 620,
     rateOfFire: 1.4,
     projectileSpeed: 700,
-    range: 550,
+    range: 330,
     projectileMass: 3.4,
     muzzleVelocity: 2400,
     barrelLength: 2.4,
@@ -584,7 +587,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     category: 'reactor',
     tier: 'III',
     description:
-      'Reattore a fusione compatta da 12 GW. Affidabile, schermato e con riserva di picco per armamenti pesanti. Il cuore della linea Aegis.',
+      'Reattore a fusione compatta da 12 MW. Affidabile, schermato e con riserva di picco per armamenti pesanti. Il cuore della linea Aegis.',
     weight: 2100,
     power: 12,
     armor: 500,
@@ -600,7 +603,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     category: 'reactor',
     tier: 'II',
     description:
-      'Reattore criogenico leggero da 7 GW. Bassa segnatura termica e peso minimo, ma margine energetico limitato per carichi pesanti.',
+      'Reattore criogenico leggero da 7 MW. Bassa segnatura termica e peso minimo, ma margine energetico limitato per carichi pesanti.',
     weight: 1200,
     power: 7,
     armor: 300,
@@ -616,7 +619,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     category: 'reactor',
     tier: 'IV',
     description:
-      'Annullamento materia-antimateria da 20 GW. Energia quasi illimitata, ma massa elevata, calore estremo e contenimento critico.',
+      'Annullamento materia-antimateria da 20 MW. Energia quasi illimitata, ma massa elevata, calore estremo e contenimento critico.',
     weight: 3200,
     power: 20,
     armor: 600,
@@ -632,7 +635,7 @@ export const REACTOR_PARTS: ReactorPart[] = [
     category: 'reactor',
     tier: 'II',
     description:
-      'Cella a idrogeno da 9 GW per pattugliamenti prolungati. Bassa manutenzione, avvio rapido, prestazioni di picco moderate.',
+      'Cella a idrogeno da 9 MW per pattugliamenti prolungati. Bassa manutenzione, avvio rapido, prestazioni di picco moderate.',
     weight: 1600,
     power: 9,
     armor: 380,
@@ -675,7 +678,7 @@ const TITAN_CHASSIS: ChassisPart[] = [
     tier: 'III',
     mechClass: 'titan',
     description:
-      'Scafo Titan più stretto e slanciato. Seimila tonnellate in meno della Citadel a prezzo di un quinto della corazza: lascia margine per armi più pesanti.',
+      'Scafo Titan più stretto e slanciato. Sei tonnellate in meno della Citadel a prezzo di un quinto della corazza: lascia margine per armi più pesanti.',
     weight: 28000,
     power: -4.6,
     armor: 11500,
@@ -695,7 +698,7 @@ const TITAN_LEGS: LegsPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Bipede Titan con doppio attuatore per coscia e piede a quattro artigli. Regge 115.000 tonnellate; l\'appoggio largo compensa il baricentro alto.',
+      'Bipede Titan con doppio attuatore per coscia e piede a quattro artigli. Regge 115 tonnellate; l\'appoggio largo compensa il baricentro alto.',
     weight: 19500,
     power: -6.8,
     armor: 7200,
@@ -715,7 +718,7 @@ const TITAN_LEGS: LegsPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Bipede Titan a passo corto, più basso e più largo del Colossus: regge 140.000 tonnellate e non si sbilancia nemmeno sotto la propria raffica.',
+      'Bipede Titan a passo corto, più basso e più largo del Colossus: regge 140 tonnellate e non si sbilancia nemmeno sotto la propria raffica.',
     weight: 26000,
     power: -8.0,
     armor: 9400,
@@ -775,7 +778,7 @@ const TITAN_WEAPONS: WeaponPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Cannone a rotaia da assedio. Un dardo da 24 tonnellate: 60 MN·s di rinculo per colpo, quanto otto railgun standard.',
+      'Cannone a rotaia da assedio. Un dardo da 24 kg: 60 kN·s di rinculo per colpo, quanto otto railgun standard.',
     weight: 7800,
     power: -9.5,
     armor: 1200,
@@ -800,7 +803,7 @@ const TITAN_WEAPONS: WeaponPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Obice a canna corta. Granata da 260 tonnellate in tiro curvo: danno ad area enorme, un colpo ogni sette secondi.',
+      'Obice a canna corta. Granata da 260 kg in tiro curvo: danno ad area enorme, un colpo ogni sette secondi.',
     weight: 9400,
     power: -3.8,
     armor: 1800,
@@ -875,7 +878,7 @@ const TITAN_WEAPONS: WeaponPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Fascio a stato solido da 14 GW. Nessun rinculo e precisione assoluta: il limite è solo quanta potenza avanza al reattore.',
+      'Fascio a stato solido da 14 MW. Nessun rinculo e precisione assoluta: il limite è solo quanta potenza avanza al reattore.',
     weight: 4600,
     power: -14,
     armor: 700,
@@ -928,7 +931,7 @@ const TITAN_REACTORS: ReactorPart[] = [
     tier: 'IV',
     mechClass: 'titan',
     description:
-      'Doppio nucleo a fusione da 62 GW. Alimenta qualunque configurazione Titan, comprese le armi a fascio, al prezzo di dodicimila tonnellate sulla schiena.',
+      'Doppio nucleo a fusione da 62 MW. Alimenta qualunque configurazione Titan, comprese le armi a fascio, al prezzo di dodici tonnellate sulla schiena.',
     weight: 12000,
     power: 62,
     armor: 2200,
@@ -945,7 +948,7 @@ const TITAN_REACTORS: ReactorPart[] = [
     tier: 'III',
     mechClass: 'titan',
     description:
-      'Pila a fissione da 44 GW. Quattromila tonnellate più leggera della Sunforge: basta per le armi balistiche, non per un fascio più un railgun.',
+      'Pila a fissione da 44 MW. Quattro tonnellate più leggera della Sunforge: basta per le armi balistiche, non per un fascio più un railgun.',
     weight: 8000,
     power: 44,
     armor: 1900,
@@ -994,7 +997,7 @@ export const ELECTRONICS_PARTS: ElectronicsPart[] = [
     tier: 'II',
     style: 'dome',
     description:
-      'Radar a scansione in una cupola dorsale: scopre un mech a quasi quindici chilometri, anche dietro i palazzi. Telemetro e stabilizzatore di classe media.',
+      'Radar a scansione in una cupola dorsale: scopre un mech a quasi un chilometro, anche dietro i palazzi. Telemetro e stabilizzatore di classe media.',
     weight: 260,
     power: -0.07,
     armor: 100,
@@ -1079,7 +1082,7 @@ const TITAN_ELECTRONICS: ElectronicsPart[] = [
     mechClass: 'titan',
     style: 'dome',
     description:
-      'Intercettazione e disturbo a largo spettro sotto una cupola rinforzata: vede a quasi mezzo chilometro e acceca i sistemi di mira vicini.',
+      'Intercettazione e disturbo a largo spettro sotto una cupola rinforzata: vede a un chilometro e mezzo e acceca i sistemi di mira vicini.',
     weight: 1900,
     power: -0.35,
     armor: 480,
@@ -1267,18 +1270,26 @@ export function getWeapon(id: string | null | undefined): WeaponPart | undefined
   return part?.category === 'weapon' ? part : undefined
 }
 
+/**
+ * I pezzi di un mech come sono davvero montati: al livello a cui l'officina ha portato
+ * ogni modello e con quello che ci aggiunge il pilota (vedi `tuning.ts`). Un mech di
+ * serie (`stock`) resta di fabbrica.
+ */
 export function resolveLoadout(loadout: Loadout): ResolvedLoadout {
+  const tuning = loadout.stock ? null : getTuning()
+  const perks = tuning ? tuning.perks(loadout.pilotId) : NO_PERKS
+  const tuned = <P extends Part>(part: P | undefined): P | undefined => (part && tuning ? tunePart(part, tuning.level(part.id), perks) : part)
   const weapons: Partial<Record<MountId, WeaponPart>> = {}
   for (const key of Object.keys(loadout.weapons) as MountId[]) {
-    const weapon = getWeapon(loadout.weapons[key] ?? null)
+    const weapon = tuned(getWeapon(loadout.weapons[key] ?? null))
     if (weapon) weapons[key] = weapon
   }
   return {
-    chassis: getChassis(loadout.chassisId),
-    legs: getLegs(loadout.legsId),
-    arms: getArms(loadout.armsId),
-    reactor: getReactor(loadout.reactorId),
-    electronics: getElectronics(loadout.electronicsId),
+    chassis: tuned(getChassis(loadout.chassisId)),
+    legs: tuned(getLegs(loadout.legsId)),
+    arms: tuned(getArms(loadout.armsId)),
+    reactor: tuned(getReactor(loadout.reactorId)),
+    electronics: tuned(getElectronics(loadout.electronicsId)),
     weapons
   }
 }

@@ -11,6 +11,7 @@ import { formatSimDate, formatSimSpan, useCompanyStore, type BayWear, type Compa
 import { useHangarStore } from '@/store/useHangarStore'
 import { Thumb } from '../thumbs/Thumb'
 import type { BayId, MountId } from '@/types/mecha'
+import { Drones, Pilots, SupportShip, Upgrades } from './CrewPanels'
 import { MissionHistory } from './MissionDebrief'
 import { KeyHint, SectionLabel } from './primitives'
 
@@ -23,9 +24,13 @@ import { KeyHint, SectionLabel } from './primitives'
 const TABS: Array<{ id: CompanyView; label: string }> = [
   { id: 'market', label: 'Mercato' },
   { id: 'workshop', label: 'Officina' },
+  { id: 'upgrades', label: 'Potenziamenti' },
   { id: 'catalog', label: 'Catalogo mech' },
+  { id: 'pilots', label: 'Piloti' },
+  { id: 'drones', label: 'Droni' },
+  { id: 'ship', label: 'Nave appoggio' },
   { id: 'loans', label: 'Prestiti' },
-  { id: 'licenses', label: 'Licenze e collaudi' },
+  { id: 'licenses', label: 'Licenze' },
   { id: 'missions', label: 'Missioni' }
 ]
 
@@ -37,8 +42,8 @@ export function CompanyPanel() {
   return (
     <div className="dossier dossier-enter pointer-events-auto absolute inset-x-0 bottom-0 top-[100px] z-30 overflow-y-auto" role="dialog" aria-label="Azienda">
       <div className="mx-auto max-w-[1200px] px-8 pb-12 pt-6">
-        <div className="flex items-center justify-between gap-4">
-          <div className="seg" role="tablist" aria-label="Schede dell'azienda">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="seg flex-wrap" role="tablist" aria-label="Schede dell'azienda">
             {TABS.map((tab) => (
               <button key={tab.id} type="button" role="tab" className="seg-item" aria-selected={view === tab.id} data-active={view === tab.id} onClick={() => setView(tab.id)}>
                 {tab.label}
@@ -57,6 +62,10 @@ export function CompanyPanel() {
           {view === 'loans' ? <Loans /> : null}
           {view === 'licenses' ? <Licenses /> : null}
           {view === 'missions' ? <MissionHistory /> : null}
+          {view === 'pilots' ? <Pilots /> : null}
+          {view === 'drones' ? <Drones /> : null}
+          {view === 'ship' ? <SupportShip /> : null}
+          {view === 'upgrades' ? <Upgrades /> : null}
         </div>
       </div>
     </div>
@@ -175,7 +184,8 @@ const JOB_KIND: Record<Job['kind'], string> = {
   recovery: 'Recupero',
   repair: 'Officina',
   purchase: 'Acquisto',
-  paint: 'Verniciatura'
+  paint: 'Verniciatura',
+  upgrade: 'Potenziamento'
 }
 
 /** Materiali di una distinta in una riga: "Acciaio 1,2 t · Elettronica 4". */

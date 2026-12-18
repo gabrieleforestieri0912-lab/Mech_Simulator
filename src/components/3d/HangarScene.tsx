@@ -8,6 +8,7 @@ import { readGlRenderer, useQualityTier, useQualityStore } from '@/store/useQual
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
+import { BayPicker } from './BayPicker'
 import { BayPlatform } from './BayPlatform'
 import { CameraRig } from './CameraRig'
 import { CockpitInterior } from './field/CockpitInterior'
@@ -18,13 +19,17 @@ import { MissionSky } from './field/MissionSky'
 import { FieldDirector } from './field/FieldDirector'
 import { FieldBackdrop } from './field/FieldBackdrop'
 import { FieldMap } from './field/FieldMap'
-import { Helicopter } from './field/Helicopter'
+import { PilotChute } from './field/Ejection'
+import { EscortDrone } from './field/Escort'
+import { Helicopter, RescueHelicopter } from './field/Helicopter'
+import { Jets } from './field/Jets'
 import { HangarCrew } from './HangarCrew'
 import { HangarEnvironment } from './HangarEnvironment'
 import { CircuitSparks } from './CircuitSparks'
 import { HangarLighting } from './Lighting'
 import { MechaAssembly } from './mecha/MechaAssembly'
 import { ProjectileSystem } from './ProjectileSystem'
+import { Showroom } from './Showroom'
 import { SoundBridge } from './SoundBridge'
 import { PhysicsStage } from './TestRange'
 
@@ -35,6 +40,8 @@ import { PhysicsStage } from './TestRange'
  * ========================================================================== */
 
 const BACKGROUND = '#1b1e21'
+/** Fondo della sala del mech: quasi nero, appena freddo. */
+const SHOWROOM = '#0e1012'
 /** Cielo coperto sopra la città: si vede solo dove il cielo a cupola non arriva. */
 const SKY = '#aeb1ad'
 const SCENE_CAMERA = { position: [0, 6, 28] as [number, number, number], fov: 32, near: 0.5, far: 260 }
@@ -83,17 +90,18 @@ export function HangarScene() {
   )
 }
 
-/** In un capannone di quattro chilometri l'aria si vede: velo di polvere fra un mech e la parete. */
-function HangarAir() {
+/** In un capannone lungo duecentosessanta metri l'aria si vede: velo di polvere fra un mech e la parete. */
+function HangarAir({ showroom }: { showroom: boolean }) {
   const scene = useThree((state) => state.scene)
   // In un effetto, come il cielo della missione: così chi esce ripulisce prima che l'altro entri.
   useEffect(() => {
-    scene.fog = new THREE.Fog('#414950', 24, 165)
+    // Nella sala del mech il buio comincia subito dietro la piattaforma.
+    scene.fog = showroom ? new THREE.Fog(SHOWROOM, 20, 62) : new THREE.Fog('#414950', 24, 165)
     return () => {
       scene.fog = null
     }
-  }, [scene])
-  return <color attach="background" args={[BACKGROUND]} />
+  }, [scene, showroom])
+  return <color attach="background" args={[showroom ? SHOWROOM : BACKGROUND]} />
 }
 
 function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; highQuality: boolean }) {
@@ -101,23 +109,30 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
   // che cambia a ogni colpo, qui non deve far ridisegnare nulla.
   const activeBay = useHangarStore((state) => state.activeBay)
   const testing = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
+  // Scelto un mech si entra nella sua sala: l'hangar e gli altri mech si spengono, senza smontarli.
+  const showroom = useHangarStore((state) => state.cameraMode === 'bay') && !testing
 
   return (
     <>
       {/* In missione il cielo fisico fa da sfondo, da mappa d'ambiente e da foschia. */}
       {testing ? <FieldBackdrop bayId={activeBay} /> : null}
-      {testing ? <MissionSky /> : <HangarAir />}
+      {testing ? <MissionSky /> : <HangarAir showroom={showroom} />}
 
       <HangarLighting live={testing} outdoor={testing} />
 
       {/* L'hangar resta montato durante il collaudo, nascosto: al ritorno non va ricaricato nulla. */}
-      <group visible={!testing}>
+      <group visible={!testing && !showroom}>
         <HangarEnvironment />
         <HangarCrew />
+      </group>
+      <group visible={!testing}>
         {BAY_LAYOUTS.map((layout) => (
-          <BayPlatform key={layout.id} bayId={layout.id} active={layout.id === activeBay} />
+          <group key={layout.id} visible={!showroom || layout.id === activeBay}>
+            <BayPlatform bayId={layout.id} active={layout.id === activeBay} bare={showroom} />
+          </group>
         ))}
       </group>
+      {showroom ? <Showroom bayId={activeBay} /> : null}
 
       {/*
        * Passo fisico fisso a 60 Hz con loop indipendente dal render: sospensioni
@@ -133,7 +148,7 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
           * nascosti ma montati, così al ritorno non vanno rimontati né rifusi.
           */}
         {BAY_LAYOUTS.map(({ id }) => (
-          <MechaAssembly key={`mecha-${id}`} bayId={id} active={id === activeBay} cleared={testing && id !== activeBay} />
+          <MechaAssembly key={`mecha-${id}`} bayId={id} active={id === activeBay} cleared={testing && id !== activeBay} veiled={showroom && id !== activeBay} />
         ))}
         <ProjectileSystem />
         <CircuitSparks />
@@ -144,7 +159,15 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
         <FieldEffects />
         <FieldDirector />
         <Helicopter />
+        <EscortDrone />
+        <Jets />
       </Physics>
+      {/* Espulsione del pilota: paracadute ed elicottero di recupero. */}
+      <PilotChute />
+      <RescueHelicopter />
+
+      {/* In hangar un clic su un mech apre la sua baia. In missione il puntatore è del pilota. */}
+      {testing || showroom ? null : BAY_LAYOUTS.map(({ id }) => <BayPicker key={`pick-${id}`} bayId={id} />)}
 
       <CameraRig />
       <SoundBridge />

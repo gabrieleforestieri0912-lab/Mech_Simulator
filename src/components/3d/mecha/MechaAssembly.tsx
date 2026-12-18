@@ -20,6 +20,8 @@ interface MechaAssemblyProps {
   active: boolean
   /** Tolto dalla scena perché sta sulla corsia di tiro di un'altra baia. */
   cleared?: boolean
+  /** Nascosto senza smontarlo: la sala di un altro mech è aperta. */
+  veiled?: boolean
 }
 
 /**
@@ -49,7 +51,7 @@ function sameMech(a: BayState, b: BayState): boolean {
  * ferma il rendering per un decimo di secondo, quindi entra come transizione
  * e React lo prepara a pezzi tra un fotogramma e l'altro.
  */
-export function MechaAssembly({ bayId, active, cleared = false }: MechaAssemblyProps) {
+export function MechaAssembly({ bayId, active, cleared = false, veiled = false }: MechaAssemblyProps) {
   const bay = useStoreWithEqualityFn(useHangarStore, (state) => state.bays[bayId - 1], sameMech)
   const resolved = useMemo(() => resolveLoadout(bay.loadout), [bay.loadout])
   const { targetDistance } = getBayLayout(bay.id)
@@ -104,12 +106,12 @@ export function MechaAssembly({ bayId, active, cleared = false }: MechaAssemblyP
 
   return (
     <>
-      {disarmed && !cleared && !testing && <DisarmedHologram position={hologram.position} size={hologram.size} />}
+      {disarmed && !cleared && !veiled && !testing && <DisarmedHologram position={hologram.position} size={hologram.size} />}
       {idling && <IdleMecha bay={bay} rig={rig} onReady={markIdleReady} />}
       {testing && simulated && <PhysicsMecha bay={bay} rig={rig} resolved={resolved} pose={pose} onReady={markSimulatedReady} mission />}
       {/* In missione i modelli fermi non servono: smontati, non solo nascosti, perché three.js
           ricalcola ogni frame le matrici anche degli oggetti invisibili (circa 900 per mech). */}
-      {cleared || (testing && simulatedReady) ? null : <StaticMecha bay={bay} rig={rig} pose={pose} active={active} hidden={idling && idleReady} hoist={testing && hanging} />}
+      {cleared || (testing && simulatedReady) ? null : <StaticMecha bay={bay} rig={rig} pose={pose} active={active} hidden={veiled || (idling && idleReady)} hoist={testing && hanging} />}
     </>
   )
 }

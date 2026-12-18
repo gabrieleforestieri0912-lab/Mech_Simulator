@@ -11,9 +11,11 @@ import { bakeLighting, bakedIrradiance, box, cone, cylinder, floorPatch, mergeSo
 
 /* ============================================================================
  * Hangar di manutenzione
- * Un capannone di 64 × 80 m, alto 17: pareti in lamiera grecata, capriate,
+ * Un capannone di 64 × 80 unità, alto 17: pareti in lamiera grecata, capriate,
  * un carroponte, piazzali di container e torri di servizio accanto alle baie.
- * Dentro non ci sono edifici: è un capannone, non un quartiere. Un'unità vale 50 metri: il capannone è lungo quattro chilometri. Tutto ciò che non si muove è descritto come elenco di solidi e
+ * Dentro non ci sono edifici: è un capannone, non un quartiere. Un'unità vale 3,3 metri:
+ * il capannone è lungo duecentosessanta metri e alto cinquantasei, quanto serve a un Titan
+ * di trenta. Tutto ciò che non si muove è descritto come elenco di solidi e
  * fuso in poche geometrie con il colore per vertice; una texture di sporco
  * per faccia (`getWeatheringTexture`) scurisce bordi e basi di ogni oggetto.
  * ========================================================================== */
@@ -201,10 +203,11 @@ function serviceTower(x: number, z: number): Solid[] {
   for (const y of [5, 10]) {
     solids.push(box([half * 2 + 1.2, 0.12, half * 2 + 1.2], [x, y + 0.1, z], STEEL_DARK))
     for (const d of [-1, 1]) {
-      solids.push(box([half * 2 + 1.2, 0.06, 0.06], [x, y + 1.15, z + d * (half + 0.56)], SAFETY))
-      solids.push(box([0.06, 0.06, half * 2 + 1.2], [x + d * (half + 0.56), y + 1.15, z], SAFETY))
-      for (const e of [-1, 1]) {
-        solids.push(box([0.06, 1.1, 0.06], [x + d * (half + 0.56), y + 0.65, z + e * (half + 0.56)], SAFETY))
+      solids.push(box([half * 2 + 1.2, 0.04, 0.04], [x, y + 0.5, z + d * (half + 0.56)], SAFETY))
+      solids.push(box([0.04, 0.04, half * 2 + 1.2], [x + d * (half + 0.56), y + 0.5, z], SAFETY))
+      for (const e of [-1, 0, 1]) {
+        solids.push(box([0.04, 0.36, 0.04], [x + d * (half + 0.56), y + 0.34, z + e * (half + 0.56)], SAFETY))
+        if (e === 0) solids.push(box([0.04, 0.36, 0.04], [x, y + 0.34, z + d * (half + 0.56)], SAFETY))
       }
     }
   }
@@ -312,18 +315,16 @@ function buildTowers(nearTitan: boolean): Solid[] {
 
 const CONTAINER_TINTS = ['#7a3b2a', '#2f4a63', '#4d5b3f', '#8a6a2c', '#5c6367', '#6b2f2a', '#39566a']
 
-/** Piazzale di container lungo una parete: pile di scatole da dodici metri, a centinaia. */
+/** Piazzale di container lungo una parete: scatole da dodici metri in due file, impilate fino a quattro. */
 function containerYard(side: number, zFrom: number, zTo: number, seed: number): Solid[] {
   const random = seeded(seed)
   const solids: Solid[] = []
-  const size: Vec3 = [0.052, 0.054, 0.25]
-  for (let z = zFrom; z < zTo; z += 0.3) {
-    // Ogni tanto un varco: è una corsia di carico.
-    if (Math.floor(z / 2.1) % 3 === 0) continue
-    for (let row = 0; row < 7; row += 1) {
-      const stack = Math.floor(random() * 6)
+  const size: Vec3 = [0.74, 0.78, 3.7]
+  for (let z = zFrom + size[2] / 2; z + size[2] / 2 <= zTo; z += size[2] + 0.25) {
+    for (let row = 0; row < 2; row += 1) {
+      const stack = Math.floor(random() * (row === 0 ? 5 : 3.2))
       for (let k = 0; k < stack; k += 1) {
-        solids.push(box(size, [side * (HALF_WIDTH - 1.1 - row * 0.075), 0.03 + k * 0.056, z], CONTAINER_TINTS[Math.floor(random() * CONTAINER_TINTS.length)]))
+        solids.push(box(size, [side * (HALF_WIDTH - 1.2 - row * 0.86), 0.02 + size[1] / 2 + k * (size[1] + 0.02), z + (random() - 0.5) * 0.1], CONTAINER_TINTS[Math.floor(random() * CONTAINER_TINTS.length)]))
       }
     }
   }
@@ -335,11 +336,11 @@ function buildFurniture(): Solid[] {
     ...serviceTower(-16.5, -19),
     ...serviceTower(16.5, -19),
     ...bridgeCrane(),
-    ...containerYard(-1, -8, 3, 3),
-    ...containerYard(-1, 16, 18, 8),
-    ...containerYard(1, -9.5, -4, 9),
-    ...containerYard(1, 2, 6, 12),
-    ...containerYard(1, 11, 14, 15)
+    ...containerYard(-1, -9, 3.5, 3),
+    ...containerYard(-1, 13, 21.5, 8),
+    ...containerYard(1, -12, -3.5, 9),
+    ...containerYard(1, 1, 9.5, 12),
+    ...containerYard(1, 13, 21.5, 15)
   ]
 }
 

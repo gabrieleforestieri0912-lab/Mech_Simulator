@@ -60,7 +60,11 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
   const weathering = getWeatheringTexture()
   const ground = useMemo(() => {
     const texture = getCityGround().clone()
-    texture.repeat.set((MAP_HALF * 2 + 80) / GROUND_TILE, (MAP_HALF * 2 + 80) / GROUND_TILE)
+    const span = MAP_HALF * 2 + 80
+    texture.repeat.set(span / GROUND_TILE, span / GROUND_TILE)
+    // Il disegno ha l'isolato al centro: lo si fa cadere sugli isolati veri, che hanno il centro sull'origine.
+    const shift = 1 - (((span / 2 - GROUND_TILE / 2) / GROUND_TILE) % 1)
+    texture.offset.set(shift, shift)
     texture.needsUpdate = true
     return texture
   }, [])

@@ -35,6 +35,8 @@ import { isWorn, partAt, planRepair, scrapYield, wearFromReport, type WearKey } 
 import { computeBuildLevel, computeBuildStats } from '@/lib/stats'
 import { PAINT_SCHEMES } from '@/lib/palette'
 import type { BayId, EquipSlot, Loadout, MountId, PaintScheme, Part } from '@/types/mecha'
+import { MAX_PART_LEVEL, upgradeQuote } from '@/data/crew'
+import { useCrewStore } from './useCrewStore'
 import { firstFreeMount, useHangarStore } from './useHangarStore'
 
 /* ============================================================================
@@ -49,7 +51,7 @@ export const SIM_EPOCH = new Date(2031, 3, 7, 7, 0).getTime()
 
 export interface Job {
   id: number
-  kind: 'production' | 'delivery' | 'recovery' | 'repair' | 'purchase' | 'paint'
+  kind: 'production' | 'delivery' | 'recovery' | 'repair' | 'purchase' | 'paint' | 'upgrade'
   label: string
   start: number
   end: number
@@ -98,7 +100,7 @@ export interface TestRecord {
   reason: string
 }
 
-export type CompanyView = 'market' | 'workshop' | 'catalog' | 'loans' | 'licenses' | 'missions'
+export type CompanyView = 'market' | 'workshop' | 'catalog' | 'loans' | 'licenses' | 'missions' | 'pilots' | 'drones' | 'ship' | 'upgrades'
 
 interface CompanyState {
   /** Pannello aziendale aperto, se c'è. Non viene salvato. */
@@ -146,6 +148,8 @@ interface CompanyState {
   orderMech: (offerId: string, bayId: BayId) => void
   /** Riverniciatura in officina: costa tempo e crediti, il mech resta fermo. */
   requestPaint: (bayId: BayId, paint: PaintScheme) => void
+  /** Porta un modello di pezzo al livello successivo: crediti, materiali e ore d'officina. */
+  requestUpgrade: (partId: string) => void
 }
 
 const notify = (level: 'info' | 'success' | 'warning' | 'critical', message: string) => useHangarStore.getState().notify(level, message)
@@ -284,6 +288,11 @@ export const useCompanyStore = create<CompanyState>()(
             return { wear }
           })
           notify('success', `${job.label}: il mech è di nuovo operativo in ${getBayLayout(bayId).name}`)
+          return
+        }
+        if (job.kind === 'upgrade' && job.partId) {
+          useCrewStore.getState().raisePart(job.partId)
+          notify('success', `${job.label}: fatto, vale per ogni esemplare montato o in magazzino`)
           return
         }
         if (job.kind === 'paint' && job.bayId && job.paint) {
@@ -670,6 +679,33 @@ export const useCompanyStore = create<CompanyState>()(
             jobs: [...state.jobs, { id: state.nextId, kind: 'paint', label: `${bay.loadout.callsign} in ${name.toLowerCase()}`, start: state.clock, end, bayId, paint }]
           })
           notify('info', `Verniciatura di ${bay.loadout.callsign} in ${name.toLowerCase()}: ${hours} ore, pronta il ${formatSimDate(end)}`)
+        },
+
+        requestUpgrade: (partId) => {
+          const part = getPart(partId)
+          if (!part) return
+          const state = get()
+          const level = useCrewStore.getState().partLevels[partId] ?? 1
+          if (level >= MAX_PART_LEVEL) return
+          if (state.jobs.some((job) => job.kind === 'upgrade' && job.partId === partId)) {
+            notify('info', `${part.name} è già sul banco per il livello ${level + 1}`)
+            return
+          }
+          const quote = upgradeQuote(part, level)
+          const missing = missingMaterials(state.materials, quote.materials)
+          if (state.credits < quote.credits || missing.length > 0) {
+            const lacks = [state.credits < quote.credits ? `${(quote.credits - state.credits).toLocaleString('it-IT')} cr` : '', ...missing].filter(Boolean)
+            notify('warning', `Per portare ${part.name} al livello ${level + 1} mancano: ${lacks.join(', ')}`)
+            return
+          }
+          const end = state.clock + productionMinutes(quote.hours)
+          set({
+            credits: state.credits - quote.credits,
+            materials: addMaterials(state.materials, quote.materials, -1),
+            nextId: state.nextId + 1,
+            jobs: [...state.jobs, { id: state.nextId, kind: 'upgrade', label: `${part.name} al livello ${level + 1}`, start: state.clock, end, partId }]
+          })
+          notify('info', `${part.name} al livello ${level + 1}: ${quote.hours} ore d'officina, pronto il ${formatSimDate(end)}`)
         },
 
         orderMech: (offerId, bayId) => {

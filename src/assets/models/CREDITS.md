@@ -1,0 +1,34 @@
+# Modelli 3D
+
+## chinook.glb
+
+«Boeing CH-47 Chinook Military Transport Aircraft» di Muhamad Mirza Arrafi
+(<https://sketchfab.com/nazidefenseforceofficial>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/boeing-ch-47-chinook-military-transport-aircraft-cdac73e931f6482e86960a326fef73bf>
+
+Modifiche rispetto all'originale: le due texture identiche da 2048 px sono una
+sola, ridotta a 1024 px; tutte le texture sono in JPEG. La geometria è intatta.
+Nel gioco il modello è rimpicciolito e le pale girano attorno ai loro mozzi.
+
+## jet.glb
+
+«Grumman F-14 Tomcat Fighter Jet» di Muhamad Mirza Arrafi
+(<https://sketchfab.com/MirzaArrafiERV_45>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/grumman-f-14-tomcat-fighter-jet-ea556e61aebf4153b9b34cdb3a64b559>
+
+Modifiche rispetto all'originale: resta solo l'esterno (via abitacolo, carrello e
+piloti), la geometria è ridotta da 276.000 a circa 10.000 triangoli e le texture
+sono sostituite dal loro colore, letto vertice per vertice. Da 34 MB a 340 KB.
+
+## figure.glb
+
+«Workmen» di Dakta.Grower.Nzl (<https://sketchfab.com/Dakta.Grower.Nzl>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/workmen-a4fd8a383df6490ab1b9e54a638b5076>
+
+Modifiche rispetto all'originale: una sola figura, ridotta a circa 4.400
+triangoli e messa in otto pose (in piedi, al lavoro, china, in cammino, seduta).
+Le texture sono sostituite da un indice per parte del corpo: il gioco colora tute,
+caschi e guanti, e dalla stessa figura ricava il pilota seduto in cabina.

@@ -5,8 +5,9 @@ import { box, cylinder, floorPatch, rod, type Solid } from '@/components/3d/stat
 
 /* ============================================================================
  * Mappa del campo di prova
- * Una città di 24 × 24 km (480 unità da 50 m) a quartieri, ridotto a macerie e trasformato in
- * campo d'addestramento. Tutto è descritto attorno al centro della mappa, che
+ * Un quartiere di città di un chilometro e mezzo di lato (480 unità da 3,3 m), a isolati
+ * divisi da viali larghi, ridotto a macerie e trasformato in campo d'addestramento. Un piano
+ * di palazzo è alto un'unità: un mech standard arriva al quinto o al sesto, un Titan al nono. Tutto è descritto attorno al centro della mappa, che
  * coincide con la piazzola di sgancio: la mappa si monta lì dove sta la baia
  * del mecha in collaudo.
  *
@@ -16,7 +17,7 @@ import { box, cylinder, floorPatch, rod, type Solid } from '@/components/3d/stat
  * ========================================================================== */
 
 export const MAP_HALF = 240
-/** Passo della griglia dei quartieri, in unità della scena (50 m l'una): 46 di quartiere e 14 di viale. */
+/** Passo della griglia degli isolati, in unità della scena (3,3 m l'una): 46 di isolato e 14 di viale, quanto basta a due mech affiancati. */
 export const BLOCK_PITCH = 60
 export const STREET_WIDTH = 14
 const BLOCK_SIZE = BLOCK_PITCH - STREET_WIDTH
@@ -24,8 +25,8 @@ const BLOCK_SIZE = BLOCK_PITCH - STREET_WIDTH
 export const BLOCK_CENTRES = [-180, -120, -60, 0, 60, 120, 180]
 /** Assi delle strade: ±30, ±90, ±150, ±210. */
 export const STREET_LINES = [-210, -150, -90, -30, 30, 90, 150, 210]
-/** Altezza di un settore di palazzo, quello che crolla in un colpo solo: ottanta metri, una ventina di piani. */
-export const FLOOR_HEIGHT = 1.6
+/** Altezza di un settore di palazzo, quello che crolla in un colpo solo: due piani, sei metri e mezzo. */
+export const FLOOR_HEIGHT = 2
 
 const CONCRETE = ['#8b8880', '#807d76', '#928e85', '#76736c', '#9a958a']
 /** Intonaci dei palazzi, sbiaditi: la texture della facciata è chiara e prende questo colore. */
@@ -111,7 +112,7 @@ function shell(x: number, z: number, w: number, d: number, floors: number, damag
     return Math.max(1, floors - lost) * FLOOR_HEIGHT - (random() < 0.35 ? random() * 0.9 : 0)
   }
   let lowest = full
-  // Muri lungo X (fronte e retro) e lungo Z (fianchi), a pannelli di circa 4 m.
+  // Muri lungo X (fronte e retro) e lungo Z (fianchi), a pannelli larghi una campata di quattro finestre.
   for (const [length, across, alongX] of [
     [w, d, true],
     [d, w, false]
@@ -156,44 +157,66 @@ function shell(x: number, z: number, w: number, d: number, floors: number, damag
 /** Marciapiedi attorno all'isolato: cordoli bassi che il mecha scavalca. */
 function kerbs(x: number, z: number, facades: Solid[]): void {
   const half = BLOCK_SIZE / 2
-  facades.push(box([BLOCK_SIZE, 0.16, 0.4], [x, 0.08, z - half], KERB))
-  facades.push(box([BLOCK_SIZE, 0.16, 0.4], [x, 0.08, z + half], KERB))
-  facades.push(box([0.4, 0.16, BLOCK_SIZE], [x - half, 0.08, z], KERB))
-  facades.push(box([0.4, 0.16, BLOCK_SIZE], [x + half, 0.08, z], KERB))
+  facades.push(box([BLOCK_SIZE, 0.06, 0.3], [x, 0.03, z - half], KERB))
+  facades.push(box([BLOCK_SIZE, 0.06, 0.3], [x, 0.03, z + half], KERB))
+  facades.push(box([0.3, 0.06, BLOCK_SIZE], [x - half, 0.03, z], KERB))
+  facades.push(box([0.3, 0.06, BLOCK_SIZE], [x + half, 0.03, z], KERB))
 }
 
-/** Traliccio dell'alta tensione, alto centocinquanta metri. */
-function pylon(x: number, z: number, height = 3): Solid[] {
+/** Traliccio della linea elettrica, alto una ventina di metri: poco più di un mech. */
+function pylon(x: number, z: number, height = 6): Solid[] {
   const foot = height * 0.1
   return [
-    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dz]) => rod([x + dx * foot, 0, z + dz * foot], [x, height, z], 0.022, STEEL, 4)),
-    ...[0.62, 0.76, 0.9].map((level, k) => box([0.9 - k * 0.2, 0.03, 0.03], [x, height * level, z], STEEL))
+    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dz]) => rod([x + dx * foot, 0, z + dz * foot], [x, height, z], 0.05, STEEL, 4)),
+    ...[0.62, 0.76, 0.9].map((level, k) => box([2 - k * 0.45, 0.07, 0.07], [x, height * level, z], STEEL))
   ]
 }
 
-/** Isolati bassi addossati che riempiono un'impronta: ciò che un mech calpesta o abbatte con un colpo. */
+/** Capannoni e rimesse addossati che riempiono un'impronta, a un piano o due: ciò che un mech abbatte con un calcio. */
 function lowrise(x: number, z: number, w: number, d: number, h: number, random: Random, facades: Solid[]): void {
-  const columns = Math.max(1, Math.round(w / 1.1))
-  const rows = Math.max(1, Math.round(d / 1.1))
+  const columns = Math.max(1, Math.round(w / 2.2))
+  const rows = Math.max(1, Math.round(d / 2.2))
   const tone = pick(random, PLASTER)
   for (let i = 0; i < columns; i += 1) {
     for (let k = 0; k < rows; k += 1) {
-      const height = h * (0.35 + random() * 0.65)
+      const height = h * (0.55 + random() * 0.45)
       facades.push(box([(w / columns) * 0.86, height, (d / rows) * 0.86], [x + ((i + 0.5) / columns - 0.5) * w, height / 2, z + ((k + 0.5) / rows - 0.5) * d], random() < 0.7 ? tone : pick(random, PLASTER)))
     }
   }
 }
 
-/** Case a tappeto negli spazi liberi del quartiere: solo da vedere, il mech ci passa sopra. */
+const CAR_PAINT = ['#b9b6ae', '#2c2f33', '#7a3128', '#3b4c5c', '#8f8a78', '#4d5547']
+
+/**
+ * Ciò che resta in strada e nei cortili, a misura d'uomo: auto e furgoni abbandonati,
+ * blocchi di macerie, chioschi e baracche. Solo da vedere: il mech ci passa sopra.
+ */
 function carpet(bx: number, bz: number, count: number, keep: number, footprints: Footprint[], random: Random, props: Solid[]): void {
   const taken = footprints.filter((print) => Math.abs(print.x - bx) < BLOCK_PITCH && Math.abs(print.z - bz) < BLOCK_PITCH)
   for (let k = 0; k < count; k += 1) {
-    const x = bx + (random() - 0.5) * (BLOCK_SIZE - 1)
-    const z = bz + (random() - 0.5) * (BLOCK_SIZE - 1)
+    const roll = random()
+    // Le auto stanno anche sui viali attorno all'isolato, il resto nei cortili.
+    const spread = roll < 0.45 ? BLOCK_PITCH - 1 : BLOCK_SIZE - 1
+    const x = bx + (random() - 0.5) * spread
+    const z = bz + (random() - 0.5) * spread
     if (Math.hypot(x - bx, z - bz) < keep) continue
-    if (taken.some((print) => Math.abs(x - print.x) < print.w / 2 + 0.5 && Math.abs(z - print.z) < print.d / 2 + 0.5)) continue
-    const height = 0.08 + random() * random() * 0.6
-    props.push(box([0.14 + random() * 0.42, height, 0.14 + random() * 0.42], [x, height / 2, z], random() < 0.12 ? '#8a5d48' : pick(random, PLASTER)))
+    if (taken.some((print) => Math.abs(x - print.x) < print.w / 2 + 0.9 && Math.abs(z - print.z) < print.d / 2 + 0.9)) continue
+    if (roll < 0.45) {
+      // Auto di quattro metri e mezzo, o furgone: quasi tutte in fila lungo la strada, qualcuna di traverso.
+      const van = random() < 0.2
+      const yaw = (random() < 0.5 ? 0 : Math.PI / 2) + (random() < 0.25 ? (random() - 0.5) * 1.4 : (random() - 0.5) * 0.12)
+      const paint = random() < 0.2 ? BURNT : pick(random, CAR_PAINT)
+      const [w, h, l] = van ? [0.62, 0.62, 1.7] : [0.55, 0.24, 1.36]
+      props.push(box([w, h, l], [x, 0.1 + h / 2, z], paint, [0, yaw, 0]))
+      if (!van) props.push(box([w * 0.9, 0.2, l * 0.5], [x - Math.sin(yaw) * l * 0.06, 0.44, z - Math.cos(yaw) * l * 0.06], '#1d2023', [0, yaw, 0]))
+    } else if (roll < 0.8) {
+      const size = 0.3 + random() * random() * 1.3
+      props.push(box([size, size * (0.3 + random() * 0.4), size * (0.6 + random() * 0.7)], [x, size * 0.15, z], random() < 0.25 ? BURNT : pick(random, CONCRETE), [random() * 0.5, random() * Math.PI, random() * 0.5]))
+    } else {
+      // Chiosco, garage o baracca: un piano scarso.
+      const height = 0.75 + random() * 0.35
+      props.push(box([1.2 + random() * 1.6, height, 1.2 + random() * 1.6], [x, height / 2, z], random() < 0.15 ? '#8a5d48' : pick(random, PLASTER), [0, random() < 0.5 ? 0 : Math.PI / 2, 0]))
+    }
   }
 }
 
@@ -220,7 +243,7 @@ function depotProps(x: number, z: number, random: Random, props: Solid[], facade
   facades.push(floorPatch([0.6, 4], [x, 0.013, z], PAINT_WHITE))
 }
 
-/** Bersaglio piccolo: piastra d'acciaio quadrata da 1,4 m su un cavalletto. */
+/** Bersaglio: piastra d'acciaio quadrata di quattro metri e mezzo su un cavalletto, all'altezza del petto di un mech. */
 export function targetSolids(): Solid[] {
   return [
     box([1.6, 0.2, 1.2], [0, 0.1, 0], '#2a2e31'),
@@ -351,7 +374,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
         footprints.push({ x: bx - 8, z: bz - 6, w: 6.3, d: 2.6, h: 1.5, yaw: 0 }, { x: bx - 8, z: bz + 6, w: 6.3, d: 2.6, h: 1.5, yaw: 0 })
       } else if (kind === 'range') {
         // Poligono: un'area sgomberata, con i tralicci ai lati e bersagli a più distanze.
-        props.push(...pylon(bx - 20, bz, 4), ...pylon(bx + 20, bz, 4))
+        props.push(...pylon(bx - 20, bz, 8), ...pylon(bx + 20, bz, 8))
         targets.push({ id: targets.length, x: bx - 10, z: bz + 4 }, { id: targets.length + 1, x: bx + 12, z: bz - 6 })
         targets.push({ id: targets.length, x: bx, z: bz + 8, rail: { axis: 'x', amplitude: 14, speed: 0.35 } })
       } else {
@@ -359,10 +382,10 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
         const f0 = facades.length
         lowrise(17, 2, 2.6, 6.3, 2.2, random, facades)
         const f1 = facades.length
-        // La torre di controllo della base: un grattacielo isolato, buono come riparo e per orientarsi.
+        // La torre di controllo della base: venti metri di cemento, buona come riparo e per orientarsi.
         facades.push(box([2.6, 6.2, 2.6], [-16, 3.1, -14], PLASTER[2]), box([3.4, 0.7, 3.4], [-16, 6.5, -14], PLASTER[4]))
         const f2 = facades.length
-        props.push(...pylon(16, -16, 4), ...pylon(-18, 16, 4))
+        props.push(...pylon(16, -16, 8), ...pylon(-18, 16, 8))
         footprints.push(
           { x: 17, z: 2, w: 2.6, d: 6.3, h: 2.2, yaw: 0, kind: 'prop', parts: { block: blocks.length, facades: [f0, f1] } },
           { x: -16, z: -14, w: 3.4, d: 3.4, h: 6.9, yaw: 0, kind: 'prop', parts: { block: blocks.length, facades: [f1, f2] } }
@@ -387,7 +410,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
         if (random() < 0.4) props.push(...crater(bx + BLOCK_PITCH / 2, bz + (random() - 0.5) * 30, 1 + random() * 2.5))
         if (random() < 0.25) props.push(floorPatch([STREET_WIDTH - 2, 6 + random() * 8], [bx + BLOCK_PITCH / 2, 0.011, bz + (random() - 0.5) * 20], ASPHALT_PATCH))
       }
-      carpet(bx, bz, isDrop ? 240 : 190, isDrop ? 11 : kind === 'depot' || kind === 'range' ? 8 : 0, footprints, random, props)
+      carpet(bx, bz, isDrop ? 80 : 70, isDrop ? 11 : kind === 'depot' || kind === 'range' ? 8 : 0, footprints, random, props)
       blocks.push({ x: bx, z: bz, kind, facades, props })
     }
   }
@@ -440,11 +463,15 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
 /* Terreno visto dall'alto                                                    */
 /* -------------------------------------------------------------------------- */
 
-/** Lato del terreno che una ripetizione copre, in unità: un chilometro di città. */
-export const GROUND_TILE = 20
+/** Lato del terreno che una ripetizione copre: un isolato con mezza strada per parte. */
+export const GROUND_TILE = BLOCK_PITCH
 let groundTexture: THREE.CanvasTexture | null = null
 
-/** Pianta di città: strade, lotti, tetti, qualche parco, polvere e cenere sopra tutto. */
+/**
+ * Suolo a misura d'uomo: l'isolato lastricato al centro, con il marciapiede e il cortile
+ * in terra battuta, e attorno metà dei viali, con le corsie, lo spartitraffico e le
+ * strisce pedonali agli incroci. Sopra, crepe, rattoppi, macchie d'olio e cenere.
+ */
 export function getCityGround(): THREE.CanvasTexture {
   if (groundTexture) return groundTexture
   const size = 2048
@@ -453,54 +480,126 @@ export function getCityGround(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')
   const random = seeded(313)
   if (ctx) {
-    const cells = 16
-    const cell = size / cells
-    const road = 9
-    ctx.fillStyle = '#57544d'
+    const unit = size / GROUND_TILE
+    const street = (STREET_WIDTH / 2) * unit
+    const block = size - street * 2
+
+    // Asfalto dei viali, con la grana.
+    ctx.fillStyle = '#4c4a46'
     ctx.fillRect(0, 0, size, size)
-    for (let i = 0; i < cells; i += 1) {
-      for (let k = 0; k < cells; k += 1) {
-        const x = i * cell + road / 2
-        const y = k * cell + road / 2
-        const side = cell - road
-        const park = random() < 0.1
-        ctx.fillStyle = park ? '#5f6148' : `rgb(${116 + random() * 16},${112 + random() * 15},${103 + random() * 14})`
-        ctx.fillRect(x, y, side, side)
-        const lots = park ? 12 : 30
-        for (let n = 0; n < lots; n += 1) {
-          const w = park ? 6 : 6 + random() * 22
-          const h = park ? 6 : 6 + random() * 22
-          const lx = x + random() * (side - w)
-          const ly = y + random() * (side - h)
-          const tone = 98 + random() * 46
-          ctx.fillStyle = 'rgba(20,18,16,0.45)'
-          ctx.fillRect(lx + 2, ly + 3, w, h)
-          ctx.fillStyle = park ? '#4a5038' : random() < 0.07 ? `rgb(${tone + 6},${tone * 0.84},${tone * 0.72})` : `rgb(${tone},${tone * 0.97},${tone * 0.9})`
-          ctx.fillRect(lx, ly, w, h)
+    for (let k = 0; k < 60000; k += 1) {
+      ctx.fillStyle = random() < 0.5 ? `rgba(20,19,18,${0.1 + random() * 0.2})` : `rgba(150,146,136,${0.06 + random() * 0.12})`
+      ctx.fillRect(random() * size, random() * size, 1 + random() * 1.6, 1 + random() * 1.6)
+    }
+    // Rattoppi rettangolari e tombini.
+    for (let k = 0; k < 70; k += 1) {
+      const along = random() * size
+      const across = (random() - 0.5) * street * 1.8
+      const vertical = random() < 0.5
+      const w = unit * (0.6 + random() * 2.4)
+      const h = unit * (0.5 + random() * 1.2)
+      ctx.fillStyle = `rgba(${28 + random() * 16},${27 + random() * 14},${26 + random() * 12},${0.35 + random() * 0.3})`
+      for (const shift of [0, size]) ctx.fillRect(vertical ? across + shift - w / 2 : along, vertical ? along : across + shift - h / 2, w, h)
+      if (k % 5 === 0) {
+        ctx.fillStyle = '#2b2a28'
+        for (const shift of [0, size]) {
+          ctx.beginPath()
+          ctx.arc(vertical ? across + shift : along, vertical ? along : across + shift, unit * 0.11, 0, Math.PI * 2)
+          ctx.fill()
         }
       }
     }
-    // Mezzeria delle strade e qualche mezzo fermo.
-    for (let i = 0; i < cells; i += 1) {
-      ctx.fillStyle = 'rgba(205,196,170,0.35)'
-      for (let t = 0; t < size; t += 14) {
-        ctx.fillRect(i * cell, t, 1, 6)
-        ctx.fillRect(t, i * cell, 6, 1)
+
+    // Segnaletica consumata: spartitraffico sull'asse, tre corsie per senso, strisce pedonali.
+    const paint = (alpha: number) => `rgba(206,200,182,${alpha})`
+    for (const vertical of [true, false]) {
+      const line = (across: number, from: number, length: number, width: number, alpha: number) => {
+        ctx.fillStyle = paint(alpha * (0.6 + random() * 0.4))
+        for (const shift of [0, size]) {
+          if (vertical) ctx.fillRect(across + shift - width / 2, from, width, length)
+          else ctx.fillRect(from, across + shift - width / 2, length, width)
+        }
+      }
+      // Fuori dagli incroci: il tratto lungo l'isolato.
+      for (const side of [-1, 1]) {
+        line(side * unit * 0.14, street, block, 2.5, 0.75)
+        line(side * (street - unit * 0.5), street, block, 2, 0.55)
+        for (const lane of [2.2, 4.3]) {
+          for (let t = street + unit; t < size - street - unit; t += unit * 3) line(side * unit * lane, t, unit * 1.2, 2, 0.6)
+        }
+        // Strisce pedonali ai due capi, larghe quattro metri.
+        for (const at of [street + unit * 0.4, size - street - unit * 1.6]) {
+          for (let across = unit * 0.5; across < street - unit * 0.3; across += unit * 0.34) line(side * across, at, unit * 1.2, unit * 0.16, 0.6)
+        }
       }
     }
-    for (let n = 0; n < 900; n += 1) {
-      const vertical = random() < 0.5
-      const lane = Math.floor(random() * cells) * cell + (random() < 0.5 ? -4 : 3)
-      const at = random() * size
-      ctx.fillStyle = ['#c8c5bc', '#2a2c2e', '#7a3128', '#3b4c5c'][Math.floor(random() * 4)]
-      ctx.fillRect(vertical ? lane : at, vertical ? at : lane, vertical ? 2 : 4, vertical ? 4 : 2)
+
+    // Isolato: marciapiede a lastre, poi il cortile in terra battuta e ghiaia.
+    ctx.fillStyle = '#8b877d'
+    ctx.fillRect(street, street, block, block)
+    const yard = unit * 2.4
+    ctx.fillStyle = '#6f6a5d'
+    ctx.fillRect(street + yard, street + yard, block - yard * 2, block - yard * 2)
+    for (let k = 0; k < 50000; k += 1) {
+      const x = street + random() * block
+      const y = street + random() * block
+      ctx.fillStyle = random() < 0.5 ? `rgba(40,37,32,${0.08 + random() * 0.16})` : `rgba(210,204,188,${0.06 + random() * 0.12})`
+      ctx.fillRect(x, y, 1 + random() * 2, 1 + random() * 2)
     }
-    for (let n = 0; n < 60; n += 1) {
+    // Giunti delle lastre del marciapiede, due metri l'una.
+    ctx.fillStyle = 'rgba(40,38,34,0.3)'
+    for (let t = street; t <= size - street; t += unit * 0.6) {
+      for (const edge of [street, size - street - yard]) {
+        ctx.fillRect(t, edge, 1, yard)
+        ctx.fillRect(edge, t, yard, 1)
+      }
+    }
+    for (const edge of [street + yard / 2, size - street - yard / 2]) {
+      ctx.fillRect(street, edge, block, 1)
+      ctx.fillRect(edge, street, 1, block)
+    }
+    // Cordolo chiaro verso la strada.
+    ctx.fillStyle = 'rgba(190,186,174,0.8)'
+    for (const edge of [street, size - street - 3]) {
+      ctx.fillRect(street, edge, block, 3)
+      ctx.fillRect(edge, street, 3, block)
+    }
+    // Vialetti e piazzali di cemento nel cortile.
+    for (let k = 0; k < 14; k += 1) {
+      const w = unit * (2 + random() * 7)
+      const h = unit * (2 + random() * 7)
+      const x = street + yard + random() * (block - yard * 2 - w)
+      const y = street + yard + random() * (block - yard * 2 - h)
+      ctx.fillStyle = `rgba(${132 + random() * 22},${128 + random() * 20},${118 + random() * 18},0.55)`
+      ctx.fillRect(x, y, w, h)
+      ctx.strokeStyle = 'rgba(40,38,34,0.25)'
+      ctx.strokeRect(x + 0.5, y + 0.5, w, h)
+    }
+
+    // Crepe: spezzate sottili che attraversano asfalto e lastre.
+    ctx.lineWidth = 1.2
+    for (let k = 0; k < 150; k += 1) {
+      let x = random() * size
+      let y = random() * size
+      let heading = random() * Math.PI * 2
+      ctx.strokeStyle = `rgba(22,20,18,${0.3 + random() * 0.35})`
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      for (let n = 0; n < 6 + random() * 10; n += 1) {
+        heading += (random() - 0.5) * 1.3
+        x += Math.cos(heading) * unit * (0.2 + random() * 0.5)
+        y += Math.sin(heading) * unit * (0.2 + random() * 0.5)
+        ctx.lineTo(x, y)
+      }
+      ctx.stroke()
+    }
+    // Macchie larghe di cenere, olio e polvere.
+    for (let n = 0; n < 70; n += 1) {
       const x = random() * size
       const y = random() * size
-      const r = 40 + random() * 190
+      const r = 30 + random() * 170
       const gradient = ctx.createRadialGradient(x, y, 0, x, y, r)
-      gradient.addColorStop(0, random() < 0.5 ? 'rgba(46,42,37,0.4)' : 'rgba(176,166,146,0.28)')
+      gradient.addColorStop(0, random() < 0.55 ? `rgba(30,27,24,${0.2 + random() * 0.25})` : `rgba(176,166,146,${0.12 + random() * 0.16})`)
       gradient.addColorStop(1, 'rgba(0,0,0,0)')
       ctx.fillStyle = gradient
       // Le macchie che escono da un lato rientrano dall'altro: la ripetizione non ha giunte.
@@ -514,7 +613,7 @@ export function getCityGround(): THREE.CanvasTexture {
   groundTexture = new THREE.CanvasTexture(canvas)
   groundTexture.wrapS = groundTexture.wrapT = THREE.RepeatWrapping
   groundTexture.colorSpace = THREE.SRGBColorSpace
-  groundTexture.anisotropy = 8
+  groundTexture.anisotropy = 16
   return groundTexture
 }
 
@@ -522,8 +621,8 @@ export function getCityGround(): THREE.CanvasTexture {
 /* Texture delle facciate                                                     */
 /* -------------------------------------------------------------------------- */
 
-/** Unità per ripetizione della texture: le sue quattro file di finestre sono fasce di quattro piani l'una. */
-export const FACADE_TILE: [number, number] = [2.2, 1.6]
+/** Unità per ripetizione della texture: quattro finestre per quattro piani, un piano per unità. */
+export const FACADE_TILE: [number, number] = [4, 4]
 /** Da lontano finestre e muri si mescolano in un grigio scuro: si schiarisce, come farebbe la luce riflessa dei vetri. */
 export const FACADE_LIGHT = new THREE.Color(1.45, 1.47, 1.52)
 /** Punto della texture con solo cemento liscio: lo usano tetti e solai. */

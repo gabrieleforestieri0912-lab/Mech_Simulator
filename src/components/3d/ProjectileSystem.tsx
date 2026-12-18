@@ -11,7 +11,7 @@ import { GRAVITY } from '@/sim/suspension'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { ImpactEvent, ProjectileEvent, Vec3 } from '@/types/mecha'
 import { FxShaderKeeper, SparkBurst } from './FX'
-import { damagePlayer, locateHullHit, splashEnemies, strikeEnemy } from '@/field/damage'
+import { damagePlayer, locateHullHit, splashEnemies, splashPlayer, strikeEnemy } from '@/field/damage'
 import { field, pushMessage } from '@/field/fieldState'
 import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/collision'
 
@@ -329,11 +329,12 @@ export function ProjectileSystem() {
     if (projectile.owner) {
       const body = hit.collider?.parent()
       const surface = fieldHit(body, projectile)
-      if (projectile.owner === 'player' && surface !== 'floor') field.stats.hits += 1
+      if (projectile.owner === 'player' && surface !== 'floor' && !projectile.support) field.stats.hits += 1
       // Muri, auto e container si danneggiano; un'esplosione colpisce tutto nel suo raggio.
       const blast = projectile.blast ?? 0
       if (surface === 'floor' || blast > 0) damageAt(projectile.position, projectile.damage, blast)
       if (blast > 0 && projectile.owner === 'player') splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id)
+      if (blast > 0 && projectile.splashPlayer && surface !== 'mech') splashPlayer(projectile.position, projectile.damage, blast, projectile.origin)
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
       impactBus.emit({
         position: projectile.position.toArray() as Vec3,

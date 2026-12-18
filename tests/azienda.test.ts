@@ -37,6 +37,84 @@ async function main(): Promise<void> {
     console.log(`ok  ${name}`)
   }
 
+  const { useCrewStore: crew } = await import('@/store/useCrewStore')
+  const { resolveLoadout, getPart } = await import('@/data/partsCatalog')
+  const { levelOf, upgradeQuote, xpForLevel } = await import('@/data/crew')
+  const damageOf = (id: BayId, mount: 'leftShoulder' | 'rightShoulder' | 'leftHand' | 'rightHand', stock = false) =>
+    resolveLoadout({ ...bay(id).loadout, stock }).weapons[mount]?.damage ?? 0
+
+  check('piloti: ingaggio, assegnazione, vantaggi ed esperienza', () => {
+    crew.setState(crew.getInitialState(), true)
+    assert.equal(bay(1).loadout.pilotId ?? 'maran', 'maran', 'ogni mech parte con il pilota della casa')
+    const mount = (Object.keys(bay(1).loadout.weapons) as Array<'leftShoulder'>).find((key) => (getPart(bay(1).loadout.weapons[key])?.category === 'weapon' && damageOf(1, key, true) > 0))!
+    const base = damageOf(1, mount, true)
+    const withMaran = damageOf(1, mount)
+    assert.ok(withMaran > base && withMaran < base * 1.05, `Brace al livello 1 dà poco: ${base} → ${withMaran}`)
+    const credits = company.getState().credits
+    crew.getState().hirePilot('conti')
+    assert.equal(company.getState().credits, credits - 380_000)
+    assert.equal(levelOf(crew.getState().pilots.conti.xp), 5)
+    crew.getState().assignPilot(1, 'conti')
+    assert.equal(bay(1).loadout.pilotId, 'conti')
+    const withConti = damageOf(1, mount)
+    assert.ok(withConti > base * 1.12, `un pilota d'assalto di livello 5 si sente: ${base} → ${withConti}`)
+    assert.equal(damageOf(1, mount, true), base, 'un mech di serie, come gli ostili, non cambia')
+    // Un pilota segue un mech solo: assegnato a un altro, il primo torna a Brace.
+    crew.getState().assignPilot(2, 'conti')
+    assert.equal(bay(2).loadout.pilotId, 'conti')
+    assert.equal(bay(1).loadout.pilotId ?? 'maran', 'maran')
+    // In missione si fa esperienza, anche se va male.
+    const before = crew.getState().pilots.conti.xp
+    eject(2)
+    assert.ok(crew.getState().pilots.conti.xp > before)
+    // Il simulatore si ferma al livello 6.
+    crew.setState({ pilots: { ...crew.getState().pilots, maran: { xp: xpForLevel(6) } } })
+    const paid = company.getState().credits
+    crew.getState().trainPilot('maran')
+    assert.equal(company.getState().credits, paid)
+  })
+  check('potenziamenti: preventivo, ore di officina e livello per tutto il modello', () => {
+    crew.setState(crew.getInitialState(), true)
+    company.setState({ materials: { steel: 500, titanium: 50_000, electronics: 500, actuators: 500, cells: 500 } })
+    const mount = (Object.keys(bay(1).loadout.weapons) as Array<'leftShoulder'>).find((key) => damageOf(1, key, true) > 0)!
+    const partId = bay(1).loadout.weapons[mount]!
+    const part = getPart(partId)!
+    const quote = upgradeQuote(part, 1)
+    assert.ok(quote.credits > 0 && quote.hours > 6)
+    assert.ok(upgradeQuote(part, 4).credits > quote.credits * 3, 'ogni livello costa di più')
+    const before = damageOf(1, mount)
+    const credits = company.getState().credits
+    company.getState().requestUpgrade(partId)
+    assert.equal(company.getState().credits, credits - quote.credits)
+    assert.equal(company.getState().jobs.filter((job) => job.kind === 'upgrade').length, 1)
+    company.getState().requestUpgrade(partId)
+    assert.equal(company.getState().jobs.filter((job) => job.kind === 'upgrade').length, 1, 'lo stesso pezzo non va due volte sul banco')
+    assert.equal(damageOf(1, mount), before, 'finché è sul banco non cambia niente')
+    skip(1)
+    assert.equal(crew.getState().partLevels[partId], 2)
+    const after = damageOf(1, mount)
+    assert.ok(Math.abs(after / before - 1.06) < 0.01, `un livello vale il 6%: ${before} → ${after}`)
+    // Il tetto è il livello 6.
+    crew.setState({ partLevels: { [partId]: 6 } })
+    company.getState().requestUpgrade(partId)
+    assert.equal(company.getState().jobs.filter((job) => job.kind === 'upgrade').length, 0)
+  })
+  check('droni: uno per mech, e tornano liberi quando si smontano', () => {
+    crew.setState(crew.getInitialState(), true)
+    crew.getState().setBayDrone(1, 'gun')
+    assert.equal(crew.getState().bayDrones[1], undefined, 'senza averlo comprato non si monta')
+    crew.getState().buyDrone('gun')
+    crew.getState().setBayDrone(1, 'gun')
+    assert.deepEqual([crew.getState().bayDrones[1], crew.getState().droneStock.gun], ['gun', 0])
+    crew.getState().setBayDrone(2, 'gun')
+    assert.equal(crew.getState().bayDrones[2], undefined, "l'unico è già montato")
+    crew.getState().setBayDrone(1, null)
+    assert.equal(crew.getState().droneStock.gun, 1)
+    const level = crew.getState().shipLevel
+    crew.getState().upgradeShip()
+    assert.equal(crew.getState().shipLevel, level + 1)
+  })
+
   check("un mech in recupero non cede le sue armi al magazzino", () => {
     eject(1)
     company.getState().requestUnequip(1, 'leftShoulder')

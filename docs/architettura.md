@@ -127,7 +127,7 @@ Nessun post-processing e nessuna nebbia: vedi [rendering-e-prestazioni.md](rende
 ### Stazione, cabine e scintille
 - `StationExterior.tsx`: la base fuori dal capannone, in quattro geometrie fuse con la luce cotta (`bakeOutdoor`, più contrastata di `BAKED_LIGHT`), un cielo a gradiente che segue la camera e due pezzi animati (radar, luci d'ostacolo). Disegnata dopo l'hangar (`renderOrder` 4 e 5) così dall'interno i pixel coperti dalle pareti vengono scartati. Le misure del capannone stanno in `hangarShell.ts`, condiviso con `HangarEnvironment`. Porta `camera.far` a 900 m.
 - `HangarCrew.tsx`: operai e autotreni, una mesh istanziata per tipo, e i lavori che si sentono.
-- `lib/scale.ts`: un'unità vale 50 m; converte ciò che si mostra. `lib/missionLog.ts`: storico delle missioni, tenuto da `useCompanyStore`.
+- `lib/scale.ts`: un'unità vale 3,3 m; converte ciò che si mostra. `lib/missionLog.ts`: storico delle missioni, tenuto da `useCompanyStore`.
 - `turntable.ts`: di quanto è girata ogni piattaforma, e quali mech coprono quello scelto (`blocksView`).
 - `cockpitFrame(hull)` in `sim/rig.ts`: posizione e misure della cabina, usate dal modello (`Cockpit` in `ChassisModel`) e dalla camera in prima persona (`FieldCamera`).
 - `CircuitSparks.tsx`: ogni 1–3 s sceglie un `SparkAnchor` visibile e lo fa scintillare (`sparkBus` → `SparkBurst` in `ProjectileSystem`), più spesso in missione con il mech danneggiato; anima anche le spie (`animateStatusLights` in `materials.ts`).

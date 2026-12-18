@@ -2,11 +2,16 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { stepTorso } from '@/components/3d/parts/motion'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
-import { damagePlayer, strikeEnemy } from '@/field/damage'
+import { damagePlayer, splashPlayer, strikeEnemy } from '@/field/damage'
 import { ammoCapacity, chambered, currentRate, field, loadoutWeapons, spendRounds, useFieldStore, type EnemyState } from '@/field/fieldState'
 import { fitsMount, getWeapon, normalizeLoadout } from '@/data/partsCatalog'
 import type { MountId } from '@/types/mecha'
 import { launchSmoke, smokeBlocks, type SmokeCloud } from '@/field/smoke'
+import { EJECTION, WINCH_DROP, createEjection, ejectionPose } from '@/field/ejection'
+import { armAir, jetPosition, stepAir } from '@/field/airstrike'
+import { effects } from '@/field/effects'
+import { fireBus } from '@/lib/events'
+import type { ProjectileEvent } from '@/types/mecha'
 
 /* Cortine fumogene, inerzia del busto, conferme di colpo, scelta della vista: `npm test`. */
 
@@ -133,4 +138,115 @@ test('le armi di prima diventano quelle nuove e stanno nei loro attacchi', () =>
       assert.ok(fitsMount(loadout, mount as MountId, weapon), `${loadout.callsign}: ${weapon.name} non ci sta su ${mount}`)
     }
   }
+})
+
+test("l'espulsione porta il pilota in alto, sotto il paracadute e poi a bordo dell'elicottero", () => {
+  const eject = createEjection()
+  eject.origin.set(10, 4, -20)
+  eject.heading = 0.7
+  const before = new THREE.Vector3()
+  let jump = 0
+  let top = 0
+  for (let step = 0; step <= 60 * 16; step += 1) {
+    const t = step / 60
+    before.copy(eject.pilot)
+    ejectionPose(t, eject)
+    // Nessuno scatto da un fotogramma all'altro, neanche al cambio di fase.
+    if (step > 0) jump = Math.max(jump, eject.pilot.distanceTo(before))
+    top = Math.max(top, eject.pilot.y)
+    if (Math.abs(t - EJECTION.rocket) < 1e-6) {
+      assert.equal(eject.stage, 'chute')
+      assert.ok(eject.pilot.y - eject.origin.y > 25, 'il razzo lo porta ben sopra il mech')
+    }
+    if (Math.abs(t - 5) < 1e-6) {
+      assert.equal(eject.chute, 1, 'a metà discesa il paracadute è aperto')
+      assert.ok(eject.pilot.y < top, 'sotto il paracadute si scende')
+    }
+    if (Math.abs(t - EJECTION.heliArrives) < 1e-6) {
+      assert.ok(Math.hypot(eject.heli.x - eject.pilot.x, eject.heli.z - eject.pilot.z) < 3, "l'elicottero si ferma sopra il pilota")
+      assert.ok(eject.heli.y > eject.pilot.y + 4)
+    }
+  }
+  assert.ok(jump < 0.9, `il pilota fa uno scatto di ${jump.toFixed(2)}`)
+  assert.equal(eject.stage, 'carried')
+  assert.equal(eject.chute, 0, 'a bordo il paracadute è sganciato')
+  assert.ok(Math.abs(eject.heli.y - WINCH_DROP - eject.pilot.y) < 1e-6, "il pilota è appeso sotto l'elicottero")
+  assert.ok(eject.heli.y > eject.origin.y + 40, "l'elicottero se ne va prendendo quota")
+})
+
+test('i caccia passano in fila, lasciano la scia e sganciano due razzi a testa', () => {
+  const shots: ProjectileEvent[] = []
+  const off = fireBus.on((event) => shots.push(event))
+  const random = Math.random
+  const smoke = (): number => effects.puffs.filter((puff) => puff.active).length
+  const pass = (side: 'ally' | 'hostile'): { shots: ProjectileEvent[]; warned: boolean; gap: number; puffs: number } => {
+    shots.length = 0
+    field.messages.length = 0
+    field.time = 100
+    field.player.position.set(0, 0, 0)
+    field.player.hp = field.player.maxHp = 8000
+    field.enemies = [
+      { id: 1, loadout: DEFAULT_LOADOUTS[1], position: at(40, 0, 20), hp: 1000, maxHp: 1000, zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0 } as EnemyState,
+      { id: 2, loadout: DEFAULT_LOADOUTS[2], position: at(60, 0, -10), hp: 1000, maxHp: 1000, zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0 } as EnemyState
+    ]
+    useFieldStore.setState({ phase: 'combat', mode: 'skirmish', difficulty: 'normal' })
+    armAir()
+    field.air.nextAt = field.time
+    // Il primo sorteggio decide da che parte sta la pattuglia.
+    let first = true
+    Math.random = () => {
+      if (!first) return random()
+      first = false
+      return side === 'hostile' ? 0 : 0.99
+    }
+    const before = smoke()
+    const a = at(0, 0, 0)
+    const b = at(0, 0, 0)
+    let gap = 0
+    for (let step = 0; step < 60 * 20 && (step === 0 || field.air.flight); step += 1) {
+      field.time += 1 / 60
+      stepAir()
+      const flight = field.air.flight
+      if (flight && step === 60 * 4) gap = jetPosition(flight, 0, field.time, a).distanceTo(jetPosition(flight, 1, field.time, b))
+    }
+    Math.random = random
+    assert.equal(field.air.flight, null, 'la pattuglia se ne va')
+    assert.ok(field.air.nextAt > field.time + 50, 'la prossima non arriva subito')
+    return { shots: [...shots], warned: field.messages.some((message) => message.level === 'critical'), gap, puffs: smoke() - before }
+  }
+
+  const ally = pass('ally')
+  assert.equal(ally.shots.length, 6, 'tre caccia, due razzi a testa')
+  assert.ok(ally.shots.every((shot) => shot.owner === 'player' && shot.support && shot.homingId !== undefined && !shot.splashPlayer), 'razzi alleati a ricerca, fuori dalle statistiche di tiro')
+  assert.ok(new Set(ally.shots.map((shot) => shot.homingId)).size === 2, 'si dividono fra gli ostili')
+  assert.equal(ally.warned, false)
+  assert.ok(ally.gap > 10 && ally.gap < 25, `in fila, a ${ally.gap.toFixed(1)} uno dall'altro`)
+  assert.ok(ally.puffs > 100, `la scia: ${ally.puffs} sbuffi`)
+
+  const hostile = pass('hostile')
+  assert.equal(hostile.shots.length, 6)
+  assert.ok(hostile.warned, 'la plancia avvisa')
+  assert.ok(hostile.shots.every((shot) => shot.owner === 'enemy' && shot.splashPlayer && shot.homingId === undefined), 'razzi ostili sul punto, non a ricerca')
+  assert.ok(hostile.shots.every((shot) => Math.hypot(shot.target![0], shot.target![2]) < 8), 'cadono attorno a dove stava il pilota')
+  assert.ok(hostile.shots.every((shot) => shot.damage > 300 && shot.damage < 600), 'ognuno toglie qualche punto percentuale, non mezza vita')
+
+  // Lo scoppio a terra di un razzo ostile arriva anche al pilota, meno forte al bordo.
+  field.player.hp = 8000
+  splashPlayer(at(1, 0, 0), 440, 5)
+  const near = 8000 - field.player.hp
+  field.player.hp = 8000
+  splashPlayer(at(4.5, 0, 0), 440, 5)
+  const far = 8000 - field.player.hp
+  field.player.hp = 8000
+  splashPlayer(at(9, 0, 0), 440, 5)
+  assert.ok(near > far && far > 0, `vicino ${near.toFixed(0)}, al bordo ${far.toFixed(0)}`)
+  assert.equal(field.player.hp, 8000, 'fuori dal raggio niente')
+
+  // Al poligono non passano.
+  useFieldStore.setState({ mode: 'range' })
+  armAir()
+  assert.equal(field.air.nextAt, Infinity)
+  useFieldStore.setState({ phase: 'idle', mode: 'skirmish' })
+  field.enemies = []
+  off()
 })

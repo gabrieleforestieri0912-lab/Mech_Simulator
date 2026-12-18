@@ -1,4 +1,5 @@
 import { useCompanyStore } from '@/store/useCompanyStore'
+import { useCrewStore } from '@/store/useCrewStore'
 import { useHangarStore } from '@/store/useHangarStore'
 
 /* ============================================================================
@@ -15,6 +16,8 @@ import { useHangarStore } from '@/store/useHangarStore'
 const HANGAR_KEY = 'aegis-hangar-state-v1'
 const COMPANY_KEY = 'aegis.mechbay.company.v1'
 const BUILDS_KEY = 'aegis.mechbay.builds.v1'
+/** Piloti, livelli dei pezzi, droni e nave appoggio: nei salvataggi più vecchi non c'è. */
+const CREW_KEY = 'aegis.mechbay.crew.v1'
 const APP = 'mech-simulator'
 /** Copie automatiche che si conservano: oltre, la più vecchia si elimina. */
 const AUTO_KEEP = 5
@@ -32,6 +35,7 @@ export interface SaveFile {
   hangar: string
   company: string
   builds: string | null
+  crew?: string | null
 }
 
 export interface SaveEntry {
@@ -44,7 +48,7 @@ export function snapshot(name: string): SaveFile | null {
   const hangar = localStorage.getItem(HANGAR_KEY)
   const company = localStorage.getItem(COMPANY_KEY)
   if (!hangar || !company) return null
-  return { app: APP, version: 1, name, savedAt: new Date().toISOString(), hangar, company, builds: localStorage.getItem(BUILDS_KEY) }
+  return { app: APP, version: 1, name, savedAt: new Date().toISOString(), hangar, company, builds: localStorage.getItem(BUILDS_KEY), crew: localStorage.getItem(CREW_KEY) }
 }
 
 /** Legge un file di partita; lancia un errore leggibile se non lo è. */
@@ -73,6 +77,11 @@ export function parseSave(text: string): SaveFile {
 
 /** Sostituisce la partita in corso. Gli store rileggono le chiavi e le convalidano come all'avvio. */
 export function applySave(file: SaveFile): void {
+  // L'equipaggio per primo: i mech che arrivano dopo si allineano ai suoi piloti. Una partita
+  // di prima dei piloti riparte con il solo primo pilota e i pezzi al livello di fabbrica.
+  if (file.crew) localStorage.setItem(CREW_KEY, file.crew)
+  else localStorage.setItem(CREW_KEY, JSON.stringify({ state: { pilots: {}, assignments: {}, partLevels: {}, droneStock: {}, bayDrones: {}, shipLevel: 1 }, version: 0 }))
+  void useCrewStore.persist.rehydrate()
   localStorage.setItem(HANGAR_KEY, file.hangar)
   void useHangarStore.persist.rehydrate()
   // L'azienda per ultima: il suo magazzino è quello del file, non quello ricavato dal cambio dei mech.

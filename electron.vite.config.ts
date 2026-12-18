@@ -34,6 +34,8 @@ export default defineConfig({
       }
     },
     plugins: [react()],
+    // I modelli 3D sono risorse: con `?inline` entrano nel pacchetto come dati.
+    assetsInclude: ['**/*.glb'],
     build: {
       rollupOptions: {
         input: { index: resolve('src/index.html') }

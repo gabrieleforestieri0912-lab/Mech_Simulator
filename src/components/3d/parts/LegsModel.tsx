@@ -11,7 +11,7 @@ import { useMechaMaterials } from '../materials'
 import { Segment } from '../StaticBatch'
 import { Joint, Loft, Prism, oiledCylinder, shell } from './Armor'
 import { OnFrame } from './motion'
-import { Bolt, Cable, Decal, Portholes, VentSlats } from './Greebles'
+import { Bolt, Cable, Decal, VentSlats } from './Greebles'
 
 interface LegsModelProps {
   legs: LegsPart
@@ -322,7 +322,6 @@ function WalkerLeg({ leg, foot, variant, look, materials, pose }: WalkerLegProps
                   <cylinderGeometry args={[0.045, 0.045, 0.1, 8]} />
                 </mesh>
               ))}
-              <Portholes position={[side * 0.058, kin.thigh * 0.16, 0]} facing={side > 0 ? 'x' : '-x'} size={[thighD * 0.6, kin.thigh * 0.2]} material={materials.portholes} />
               <Decal mark={side > 0 ? 'serial' : 'hydraulic'} position={[side * 0.056, -kin.thigh * 0.12, 0]} facing={side > 0 ? 'x' : '-x'} width={thighD * 0.62} material={materials.decal} />
               {[-1, 1].flatMap((y) => [-1, 1].map((z) => <Bolt key={`${y}${z}`} position={[side * 0.052, kin.thigh * 0.28 * y, thighD * 0.36 * z]} rotation={[0, 0, Math.PI / 2]} material={materials.steel} scale={0.026} />))}
             </group>

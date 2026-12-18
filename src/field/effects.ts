@@ -9,7 +9,8 @@ import * as THREE from 'three'
  * ========================================================================== */
 
 export const DEBRIS_POOL = 420
-export const PUFF_POOL = 720
+/** Le scie di una pattuglia di caccia ne tengono vive fino a 600 da sole. */
+export const PUFF_POOL = 1500
 export const FIRE_POOL = 160
 
 export interface Debris {
@@ -38,6 +39,8 @@ export interface Puff {
   life: number
   /** Opacità di partenza. */
   alpha: number
+  /** Quanto in fretta compare: 8 = in un ottavo della sua vita. */
+  fadeIn: number
   shade: number
   seed: number
 }
@@ -79,7 +82,7 @@ function makeDebris(): Debris {
 }
 
 function makePuff(): Puff {
-  return { active: false, kind: 'dust', position: new THREE.Vector3(), velocity: new THREE.Vector3(), size: 1, grow: 1, age: 0, life: 1, alpha: 1, shade: 1, seed: 0 }
+  return { active: false, kind: 'dust', position: new THREE.Vector3(), velocity: new THREE.Vector3(), size: 1, grow: 1, age: 0, life: 1, alpha: 1, fadeIn: 8, shade: 1, seed: 0 }
 }
 
 function makeFlame(): Flame {
@@ -142,7 +145,7 @@ export function spawnDebris(origin: THREE.Vector3, count: number, speed: number,
 }
 
 /** Nuvole di polvere o di fumo attorno a `origin`. */
-export function spawnPuffs(kind: PuffKind, origin: THREE.Vector3, count: number, options: { radius?: number; size?: number; rise?: number; life?: number; alpha?: number; shade?: number } = {}): void {
+export function spawnPuffs(kind: PuffKind, origin: THREE.Vector3, count: number, options: { radius?: number; size?: number; rise?: number; life?: number; alpha?: number; shade?: number; fadeIn?: number } = {}): void {
   const radius = options.radius ?? 1
   for (let k = 0; k < count; k += 1) {
     const puff = next(effects.puffs, 'puffs')
@@ -157,6 +160,7 @@ export function spawnPuffs(kind: PuffKind, origin: THREE.Vector3, count: number,
     puff.grow = kind === 'smoke' ? 0.9 : 1.6
     puff.life = (options.life ?? (kind === 'smoke' ? 12 : 6)) * (0.7 + Math.random() * 0.6)
     puff.alpha = options.alpha ?? (kind === 'smoke' ? 0.55 : 0.5)
+    puff.fadeIn = options.fadeIn ?? 8
     puff.shade = options.shade ?? (kind === 'smoke' ? 0.22 + Math.random() * 0.12 : 0.62 + Math.random() * 0.12)
   }
 }

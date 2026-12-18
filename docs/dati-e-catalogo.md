@@ -97,16 +97,16 @@ Le armi standard hanno una **taglia** (leggera, media, pesante) e si montano sol
 
 | ID | Nome | Taglia | Tipo di danno | Cadenza | Caricatore | Ricarica | Gittata | Meccanica |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| `wpn-raffica-l12` | RAFFICA L-12 | leggera | cinetico | 10/s | 90 | 10 s | 12,5 km | dopo 3 s di fuoco continuo cadenza ×1,5; ×1,6 contro gli scudi |
-| `wpn-falco-l20` | FALCO L-20 | leggera | cinetico | 6,5/s | 60 | 10 s | 20 km | più precisa a distanza |
-| `wpn-vortice-s3` | VORTICE S-3 | leggera | esplosivo | 6/s | 12 | 12 s | 15 km | salve da 3 missili a ricerca; serve l'aggancio |
-| `wpn-rovo-r4` | ROVO R-4 | leggera | esplosivo | 8/s | 16 | 12 s | 12,5 km | salve da 4 razzi, esplosione larga |
-| `wpn-grandine-a9` | GRANDINE A-9 | leggera | esplosivo | 6/s | 24 | 15 s | 27,5 km | salve da 4 razzi a parabola; non sotto 7,5 km |
+| `wpn-raffica-l12` | RAFFICA L-12 | leggera | cinetico | 10/s | 90 | 10 s | 495 m | dopo 3 s di fuoco continuo cadenza ×1,5; ×1,6 contro gli scudi |
+| `wpn-falco-l20` | FALCO L-20 | leggera | cinetico | 6,5/s | 60 | 10 s | 792 m | più precisa a distanza |
+| `wpn-vortice-s3` | VORTICE S-3 | leggera | esplosivo | 6/s | 12 | 12 s | 594 m | salve da 3 missili a ricerca; serve l'aggancio |
+| `wpn-rovo-r4` | ROVO R-4 | leggera | esplosivo | 8/s | 16 | 12 s | 495 m | salve da 4 razzi, esplosione larga |
+| `wpn-grandine-a9` | GRANDINE A-9 | leggera | esplosivo | 6/s | 24 | 15 s | 1,1 km | salve da 4 razzi a parabola; non sotto 300 m |
 | `wpn-egida` | EGIDA | leggera | — | — | — | — | — | scudo da 3.000 punti sui colpi dal davanti (±66°) |
-| `wpn-raffica-m24` | RAFFICA M-24 | media | cinetico | 16/s | 150 | 10 s | 12,5 km | doppia canna, come la Raffica L-12 |
-| `wpn-falco-m40` | FALCO M-40 | media | cinetico | 8/s | 80 | 10 s | 20 km | oltre 10 km danno ×1,25 |
-| `wpn-maglio-p8` | MAGLIO P-8 | pesante | cinetico | 2,6/s | 10 | 10 s | 12,5 km | 10 pallettoni; danno pieno fino a 5 km, nullo oltre 12,5 |
-| `wpn-dardo-c11` | DARDO C-11 | pesante | cinetico | 1,4/s | 6 | 9 s | 27,5 km | proiettile unico, velocissimo e pesante |
+| `wpn-raffica-m24` | RAFFICA M-24 | media | cinetico | 16/s | 150 | 10 s | 495 m | doppia canna, come la Raffica L-12 |
+| `wpn-falco-m40` | FALCO M-40 | media | cinetico | 8/s | 80 | 10 s | 792 m | oltre 400 m danno ×1,25 |
+| `wpn-maglio-p8` | MAGLIO P-8 | pesante | cinetico | 2,6/s | 10 | 10 s | 495 m | 10 pallettoni; danno pieno fino a 200 m, nullo oltre 495 |
+| `wpn-dardo-c11` | DARDO C-11 | pesante | cinetico | 1,4/s | 6 | 9 s | 1,1 km | proiettile unico, velocissimo e pesante |
 
 I Titan tengono le loro armi, tutte di taglia pesante, con caricatore e ricarica ricavati dalla cadenza:
 
@@ -140,12 +140,12 @@ Un missile esce dal tubo al 30% della crociera e accelera a 110 m/s². Gli ostil
 
 | ID | Nome | Classe | Tier | Massa | Consumo | Radar | Telemetro | Stabilizzazione | Disturbo | Canali | Cablaggio |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `elx-sentry-s1` | SENTRY S1 | standard | I | 180 kg | 40 kW | 160 m | ±8% | 20% | 0% | 1 | 2,4 km |
-| `elx-kestrel-r2` | LONGSIGHT R2 | standard | II | 260 kg | 70 kW | 280 m | ±4% | 35% | 10% | 2 | 3,6 km |
-| `elx-aegis-fc3` | TALON FC-3 | standard | III | 340 kg | 100 kW | 220 m | ±1% | 75% | 15% | 2 | 5,1 km |
-| `elx-orbital-ew4` | NIGHTVEIL EW-4 | standard | IV | 420 kg | 150 kW | 300 m | ±2% | 55% | 60% | 3 | 6,8 km |
-| `elx-titan-bastion` | BASTION C2 SUITE | Titan | III | 1.400 kg | 250 kW | 380 m | ±1,5% | 80% | 30% | 4 | 14 km |
-| `elx-titan-oracle` | ORACLE SIGINT CORE | Titan | IV | 1.900 kg | 350 kW | 460 m | ±0,8% | 90% | 55% | 6 | 19 km |
+| `elx-sentry-s1` | SENTRY S1 | standard | I | 180 kg | 40 kW | 528 m | ±8% | 20% | 0% | 1 | 2,4 km |
+| `elx-kestrel-r2` | LONGSIGHT R2 | standard | II | 260 kg | 70 kW | 924 m | ±4% | 35% | 10% | 2 | 3,6 km |
+| `elx-aegis-fc3` | TALON FC-3 | standard | III | 340 kg | 100 kW | 726 m | ±1% | 75% | 15% | 2 | 5,1 km |
+| `elx-orbital-ew4` | NIGHTVEIL EW-4 | standard | IV | 420 kg | 150 kW | 990 m | ±2% | 55% | 60% | 3 | 6,8 km |
+| `elx-titan-bastion` | BASTION C2 SUITE | Titan | III | 1.400 kg | 250 kW | 1,3 km | ±1,5% | 80% | 30% | 4 | 14 km |
+| `elx-titan-oracle` | ORACLE SIGINT CORE | Titan | IV | 1.900 kg | 350 kW | 1,5 km | ±0,8% | 90% | 55% | 6 | 19 km |
 
 Effetti in missione (`FieldDirector`, `FieldCamera`, `useFireControl`, `Enemies`): un ostile compare su bussola e minimappa se è entro il raggio del radar o se il pilota lo ha visto negli ultimi 6 secondi; la distanza letta è quella vera × (1 ± errore del telemetro), con l'errore che cambia ogni 0,4 s; la dispersione delle armi cresce fino a 1 + 1,6 × (1 − stabilizzazione) a 4 m/s; l'errore di mira degli ostili è moltiplicato per 1 + 0,9 × disturbo. Senza modulo valgono radar 90 m, telemetro ±15%, nessuna stabilizzazione. In distinta: elettronica 10 + 9 × tier + 2 × km di cavo, 120 ore di lavoro per tonnellata.
 

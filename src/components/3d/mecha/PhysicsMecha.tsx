@@ -95,7 +95,7 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
   const signature = useMemo(() => JSON.stringify(bay.loadout), [bay.loadout])
 
   const onFallen = useCallback(() => {
-    pushLog('critical', 'Telaio a terra, attuatori in protezione')
+    pushLog('critical', 'Telaio a terra: fra poco si rialza da solo')
     shakeBus.emit(0.9)
     const position = hull.current?.translation()
     if (position) fallBus.emit({ position: [position.x, position.y, position.z], tons: massSummary.mass / 1000 })
@@ -108,7 +108,8 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
   /* --------------------------- Guida in missione --------------------------- */
   const maxLoad = Math.max(1, resolved.legs?.maxLoad ?? 0)
   const legType = rig.legType ?? 'biped'
-  const titanFactor = rig.scale > 1 ? 1.25 : 1
+  // Il Titan allunga il passo; il telaio leggero ha gambe più corte e le muove più in fretta, ma non abbastanza da pareggiare.
+  const titanFactor = rig.scale > 1 ? 1.25 : Math.sqrt(rig.scale)
 
   useEffect(() => {
     if (!mission) return
@@ -181,6 +182,10 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
         fallBus.emit({ position: [t.x, t.y, t.z], tons: (massSummary.mass / 1000) * Math.min(1, suspension.landed / 8) })
         suspension.landed = 0
       }
+    }
+    if (suspension.rose) {
+      suspension.rose = false
+      pushLog('success', 'Telaio di nuovo in piedi')
     }
     if (!body || body.translation().y > OUT_OF_WORLD_Y) return
     body.setTranslation({ x: hullPosition[0], y: hullPosition[1] + 1, z: hullPosition[2] }, true)

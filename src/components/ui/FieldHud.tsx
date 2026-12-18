@@ -1,3 +1,5 @@
+import { DRONES } from '@/data/crew'
+import { shipCharge } from '@/field/support'
 import { useEffect, useRef, useState } from 'react'
 import { playerIntegrity } from '@/field/damage'
 import { destruction } from '@/field/destruction'
@@ -60,6 +62,8 @@ export function FieldHud() {
   const player = field.player
   // In cabina gli strumenti sono sugli schermi della plancia: sul casco resta l'essenziale.
   const inside = field.cabin.active
+  // Espulso, il pilota non ha più la plancia: restano la bussola, i messaggi e ciò che gli succede.
+  const ejected = field.eject.active
 
   return (
     <div className="field-hud pointer-events-none absolute inset-0 z-20 select-none" data-inside={inside}>
@@ -68,7 +72,7 @@ export function FieldHud() {
       <div key={phase === 'drop' ? 'attesa' : 'acceso'} className={phase === 'drop' ? undefined : 'visor-boot'}>
       <Compass heading={heading} />
 
-      {phase === 'combat' || phase === 'ejecting' ? <Reticle heading={heading} /> : null}
+      {phase === 'combat' ? <Reticle heading={heading} /> : null}
       {phase === 'combat' ? <MarkedEnemy /> : null}
       {phase === 'combat' ? <LockBracket /> : null}
       {inside && phase !== 'drop' ? <VisorReadouts integrity={integrity} /> : null}
@@ -100,12 +104,13 @@ export function FieldHud() {
 
       {/* Colonna destra: la minimappa e, sotto, il vento. Impilate in flusso, non a coordinate fisse. */}
       <div className="hud-side absolute right-4 top-[116px] flex w-[232px] flex-col gap-2">
-        {inside ? null : <Minimap />}
-        <Wind heading={heading} />
+        {inside || ejected ? null : <Minimap />}
+        {ejected ? null : <Wind heading={heading} />}
+        {ejected || phase !== 'combat' ? null : <Escort />}
       </div>
 
       {/* Integrità: schema del mech con le zone colpite, e i valori. */}
-      {inside ? null : <div className="hud-panel absolute bottom-4 left-4 w-[330px]">
+      {inside || ejected ? null : <div className="hud-panel absolute bottom-4 left-4 w-[330px]">
         <div className="flex items-baseline justify-between">
           <span className="hud-label">Integrità</span>
           <span className={`num text-[28px] leading-8 ${integrity < 0.3 ? 'text-crit' : integrity < 0.55 ? 'text-warn' : 'text-fg'}`}>{Math.round(integrity * 100)}%</span>
@@ -129,12 +134,12 @@ export function FieldHud() {
         {player.leak > 0 ? <p className="mt-2 text-label text-crit">Perdita dal serbatoio: −{formatDecimal(player.leak * 100, 2)}% al secondo · {repairKey} per tappare</p> : null}
         <div className="mt-3 grid grid-cols-3 gap-2">
           <Readout label="Velocità" value={`${worldKmh(player.speed)}`} unit="km/h" />
-          <Readout label="Massa" value={formatNumber(player.massKg + player.ammoMass + player.cargoMass)} unit="t" />
+          <Readout label="Massa" value={formatDecimal((player.massKg + player.ammoMass + player.cargoMass) / 1000)} unit="t" />
           <Readout label="Ricambi" value={`${player.plates}·${player.bolts}`} unit="" />
         </div>
       </div>}
 
-      {inside ? null : <Weapons weapons={player.weapons} />}
+      {inside || ejected ? null : <Weapons weapons={player.weapons} />}
 
       {/* Avvisi a centro schermo */}
       {phase === 'drop' ? (
@@ -142,7 +147,11 @@ export function FieldHud() {
           Sgancio in corso · {Math.max(0, Math.ceil(DROP_SECONDS - field.time))} s
         </div>
       ) : null}
-      {phase === 'ejecting' ? <div className="hud-banner hud-banner-crit absolute left-1/2 top-[30%] -translate-x-1/2">Integrità critica · Espulsione</div> : null}
+      {phase === 'ejecting' ? (
+        <div className={`hud-banner absolute left-1/2 top-[22%] -translate-x-1/2 ${field.eject.stage === 'rocket' ? 'hud-banner-crit' : ''}`}>
+          {field.eject.stage === 'rocket' ? 'Integrità critica · Espulsione' : field.eject.stage === 'chute' ? 'Paracadute aperto · elicottero di recupero in arrivo' : field.eject.stage === 'winch' ? 'Verricello agganciato' : 'A bordo: rientro in hangar'}
+        </div>
+      ) : null}
       {phase === 'over' ? (
         <div className="hud-panel absolute left-1/2 top-[28%] w-[420px] -translate-x-1/2 text-center">
           <p className={`text-[22px] font-medium ${result === 'won' ? 'text-fg' : 'text-crit'}`}>
@@ -236,6 +245,30 @@ function Compass({ heading }: { heading: number }) {
         <path d={`M ${COMPASS_WIDTH / 2 - 6} 44 L ${COMPASS_WIDTH / 2 + 6} 44 L ${COMPASS_WIDTH / 2} 36 Z`} className="hud-svg-accent" />
       </svg>
       <p className="num mt-1 text-center text-label text-fg">{String(Math.round(heading) % 360).padStart(3, '0')}°</p>
+    </div>
+  )
+}
+
+/** Nave appoggio e drone: quanto manca alla salva, e chi vola dietro la spalla. */
+function Escort() {
+  const strikeKey = useSettingsStore((state) => keyName(state.bindings.strike))
+  const charge = shipCharge()
+  const { incoming, drone } = field.escort
+  const arriving = incoming.length > 0
+  return (
+    <div className="hud-panel">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="hud-label">Nave appoggio</p>
+        <p className={`num text-label ${arriving ? 'text-warn' : charge >= 1 ? 'text-accent' : 'text-fg-3'}`}>{arriving ? `in arrivo ${Math.max(0, incoming[0].at - field.time).toFixed(1)} s` : charge >= 1 ? `pronta · ${strikeKey}` : `${Math.floor(charge * 100)}%`}</p>
+      </div>
+      <span className="meter-track mt-1.5 block">
+        <span className="meter-fill block" data-status={charge >= 1 ? 'accent' : 'neutral'} style={{ transform: `scaleX(${arriving ? 0 : charge})` }} />
+      </span>
+      {drone ? (
+        <p className="mt-2 text-label text-fg">
+          Drone {DRONES[drone].name} <span className="text-fg-3">{DRONES[drone].role.toLowerCase()}</span>
+        </p>
+      ) : null}
     </div>
   )
 }

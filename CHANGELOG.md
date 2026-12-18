@@ -2,6 +2,31 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [1.8.0] — 2026-12-18
+
+### Aggiunto
+- **Scala vera** (`lib/scale.ts`): un'unità di scena vale 3,3 m. I mech leggeri sono alti 11–12 m, medi e pesanti 15–18 m, il Titan quasi 29 m; persone, camion, container, ponteggi, palazzi, strade e distanze di tiro sono rifatti su quella misura.
+- **Vista dell'hangar** (`HangarHub.tsx`): attorno ai sei mech stanno Officina, Potenziamenti, Mercato e Catalogo a sinistra, Piloti, Droni, Nave appoggio e Missioni a destra, ognuno con il suo stato in una riga; in basso la fila dei mech e «Al combattimento».
+- **Schermata del mech** (`MechScreen.tsx`, `Showroom.tsx`): scelto un mech l'hangar si spegne e resta lui sulla sua piattaforma, con il pilota in piedi accanto. A sinistra valori, pilota e drone; a destra Armi, Build, Potenzia e Missione; in basso Hangar, mech precedente e successivo, Arsenale, Scheda tecnica e partenza.
+- **Piloti** (`data/crew.ts`, `useCrewStore.ts`): sei piloti di quattro specialità. Elio Maran «Brace» è della casa e pilota ogni mech che non ne ha uno suo; gli altri si ingaggiano. Fanno esperienza in missione o al simulatore e, fino al livello 10, migliorano danno, corazza, sensori, ricarica, scudi, reattore e caricatori.
+- **Potenziamento dei pezzi** (`data/tuning.ts`): ogni modello di pezzo sale fino al livello 6 con crediti, materiali e ore d'officina; il livello vale per tutti gli esemplari. Gli ostili restano di serie.
+- **Droni di scorta** (`field/support.ts`, `Escort.tsx`): Picchio ripara, Vespa spara sull'ostile agganciato, Scudiero ricarica gli scudi. Uno per mech.
+- **Nave appoggio Meridiana**: si carica con il danno inflitto; a barra piena `B` mette una salva sull'ostile agganciato. Quattro livelli.
+- **Caccia in passaggio** (`field/airstrike.ts`, `Jets.tsx`): ogni minuto o poco più tre F-14 attraversano il campo in fila a bassa quota, con la scia scura dei motori e il rombo che sale e cala. Alleati, lasciano razzi a ricerca sugli ostili; ostili, li lasciano dove sta il pilota quando sganciano, dopo un avviso sulla plancia. Al poligono non passano. Modello di Muhamad Mirza Arrafi (CC BY 4.0, `assets/models/jet.glb`), ridotto da 34 MB a 340 KB.
+- **Operai e pilota da un modello** (`figures.ts`, `assets/models/figure.glb`): le persone dell'hangar vengono da «Workmen» di Dakta.Grower.Nzl (CC BY 4.0), a grandezza vera, con tute e caschi di sei colori e in pose diverse. Dalla stessa figura, seduta e con la tuta di volo, viene il pilota che si vede in cabina guardando in basso.
+- **Clic sul mech**: in hangar un clic su un mech apre la sua schermata; al passaggio del puntatore un anello ne segna la piattaforma (`BayPicker.tsx`).
+- **Espulsione in prima persona** (`field/ejection.ts`, `Ejection.tsx`): il seggiolino parte a razzo sopra il mech, si apre il paracadute a spicchi, il pilota scende guardandosi attorno liberamente, l'elicottero di recupero arriva, lo aggancia con il verricello e lo riporta in hangar.
+- **Elicotteri con un modello vero**: il CH-47 di Muhamad Mirza Arrafi (CC BY 4.0, `assets/models/chinook.glb`) al posto di quello disegnato in codice. Sono più piccoli e ne servono quattro per portare un mech, uno per golfare; le pale sono pezzi del modello che girano attorno ai loro mozzi, in versi opposti. Lo stesso modello recupera il pilota espulso.
+- **Rialzo da solo**: un telaio caduto resta a terra due secondi e mezzo, poi gli attuatori lo raddrizzano. In missione una caduta non espelle più il pilota.
+
+### Modificato
+- **Cabina a telaio aperto** (`cabinGeometry.ts`): via i fianchi alti e il tetto pieno; restano i bracci articolati fino al parabrezza, il sedile, le colonne con gli schermi rossi e le pedane.
+- I pannelli di destra (Build, Montaggio, Collaudo) e l'arsenale stanno ora nella schermata del mech; la partita salvata comprende piloti, livelli dei pezzi, droni e nave.
+
+### Corretto
+- **Cavi dell'elicottero**: mech, elicottero e cavi si aggiornavano in momenti diversi dello stesso fotogramma e i cavi restavano indietro. Ora si agganciano ai golfari sul ponte del mech e lo seguono.
+- **Mech appeso**: è un pendolo sotto il gancio. Resta indietro quando l'elicottero parte, va avanti quando frena, oscilla e ruota piano sui cavi, e rimbalza appena quando la discesa cambia passo.
+
 ## [1.7.0] — 2026-12-18
 
 ### Aggiunto

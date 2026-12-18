@@ -252,7 +252,7 @@ function EffectMeshes() {
         const size = puff.size * (1 + puff.grow * Math.sqrt(t) * 2)
         matrix.compose(puff.position, cameraQuaternion, scale.set(size, size, size))
         puffs.setMatrixAt(count, matrix)
-        alpha.setX(count, puff.alpha * Math.min(1, t * 8) * (1 - t) * (1 - t))
+        alpha.setX(count, puff.alpha * Math.min(1, t * puff.fadeIn) * (1 - t) * (1 - t))
         seed.setX(count, puff.seed + t * 0.15)
         shade.setX(count, puff.shade)
         count += 1

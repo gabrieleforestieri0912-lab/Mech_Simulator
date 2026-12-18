@@ -1393,3 +1393,245 @@ polyline.elev-shape {
 [data-platform='darwin'] .topbar {
   padding: 0 16px 0 88px;
 }
+
+/* ------------------------------------------------------------------ vista dell'hangar e schermata del mech */
+.hub-rail {
+  position: absolute;
+  top: 8px;
+  display: flex;
+  width: 232px;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+/* Una voce dell'hangar: il nome del reparto e, sotto, come sta in questo momento. */
+.hub-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 14px 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(20, 20, 21, 0.82);
+  text-align: left;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease),
+    transform 140ms var(--ease);
+}
+
+.hub-tile::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  transition: background-color 140ms var(--ease);
+}
+
+.hub-tile:hover {
+  border-color: var(--line-strong);
+  background: rgba(35, 35, 37, 0.94);
+}
+
+.hub-tile:hover::before,
+.hub-tile[data-alert='true']::before {
+  background: var(--accent);
+}
+
+.hub-tile:active {
+  transform: scale(0.985);
+}
+
+.hub-tile-title {
+  color: var(--fg);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.hub-tile-fact {
+  color: var(--fg-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.hub-tile[data-alert='true'] .hub-tile-fact {
+  color: var(--warn);
+}
+
+.hub-row {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(20, 20, 21, 0.82);
+}
+
+/* Targhetta di un mech nella fila in basso: la sigla della baia come è verniciata a terra. */
+.hub-plate {
+  display: grid;
+  width: 148px;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 8px 10px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-align: left;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease);
+}
+
+.hub-plate:hover {
+  background: var(--surface-raised);
+}
+
+.hub-plate[data-active='true'] {
+  border-color: rgba(227, 168, 28, 0.55);
+  background: var(--surface-raised);
+}
+
+.hub-plate-bay {
+  grid-row: span 3;
+  align-self: start;
+  color: var(--fg-3);
+  font-family: 'Saira Stencil One', 'IBM Plex Sans', sans-serif;
+  font-size: 22px;
+  line-height: 24px;
+}
+
+.hub-plate[data-active='true'] .hub-plate-bay {
+  color: var(--accent);
+}
+
+.hub-plate-name {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hub-plate-line {
+  grid-column: 2;
+  overflow: hidden;
+  min-height: 16px;
+  color: var(--fg-3);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hub-plate[data-blocked='true'] .hub-plate-line:last-child {
+  color: var(--warn);
+}
+
+/* La partenza: l'unico pulsante pieno della schermata. */
+.fight {
+  position: relative;
+  display: grid;
+  min-width: 268px;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 13px 14px 13px 20px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--surface-page);
+  text-align: left;
+  transition:
+    background-color 140ms var(--ease),
+    transform 140ms var(--ease);
+}
+
+.fight:hover:not(:disabled) {
+  background: #eeb62d;
+}
+
+.fight:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.fight:disabled {
+  background: var(--surface-raised);
+  color: var(--fg-3);
+}
+
+.fight-title {
+  font-family: 'Saira Stencil One', 'IBM Plex Sans', sans-serif;
+  font-size: 23px;
+  line-height: 26px;
+  letter-spacing: 0.01em;
+}
+
+.fight-sub {
+  grid-column: 1;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  opacity: 0.78;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fight .kbd {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  border-color: rgba(20, 20, 21, 0.3);
+  background: rgba(20, 20, 21, 0.1);
+  color: inherit;
+}
+
+.fight-inline {
+  min-width: 300px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+
+.mech-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(20, 20, 21, 0.86);
+}
+
+.mech-bar .btn[data-active='true'] {
+  border-color: rgba(227, 168, 28, 0.55);
+  color: var(--accent);
+}
+
+/* Il nominativo come è stampato sullo scafo. */
+.mech-name {
+  overflow: hidden;
+  color: var(--fg);
+  font-family: 'Saira Stencil One', 'IBM Plex Sans', sans-serif;
+  font-size: 34px;
+  line-height: 36px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-tile,
+  .hub-plate,
+  .fight {
+    transition: none;
+  }
+}

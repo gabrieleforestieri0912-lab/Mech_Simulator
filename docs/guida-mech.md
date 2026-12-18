@@ -4,7 +4,7 @@ Come sono fatti i mech e dove mettere le mani per cambiarli. Il progetto è in T
 
 ## 0. La scala
 
-Un'unità della scena vale **50 metri** ([`scale.ts`](../src/lib/scale.ts)): un mech da 5,2 unità è alto 260 m. Fisica, collider e camera lavorano sul modello; solo ciò che si legge viene convertito. Cambiare `WORLD_SCALE` cambia le misure mostrate e la grandezza delle persone, non il gioco.
+Un'unità della scena vale **3,3 metri** ([`scale.ts`](../src/lib/scale.ts)): un mech da 5,2 unità è alto 17 m, uno leggero 11–12, il Titan quasi 29. Fisica, collider e camera lavorano sul modello; solo ciò che si legge viene convertito. Cambiare `WORLD_SCALE` cambia le misure mostrate e la grandezza delle persone, non il gioco.
 
 La grandezza non la fa il mech, la fanno le cose piccole attorno:
 
