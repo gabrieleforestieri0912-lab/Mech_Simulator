@@ -55,12 +55,19 @@ jobs:
       - run: npm ci
       - run: npm test
       # Il certificato è di Windows: senza, le due variabili sono vuote e gli eseguibili restano non firmati.
-      # Su macOS l'app prende una firma locale (ad hoc), senza cercare certificati nel portachiavi.
-      - run: npm run dist
+      - name: Costruisce i pacchetti (Windows)
+        if: matrix.name == 'windows'
+        run: npm run dist
         env:
-          CSC_LINK: ${{ matrix.name == 'windows' && secrets.CSC_LINK || '' }}
-          CSC_KEY_PASSWORD: ${{ matrix.name == 'windows' && secrets.CSC_KEY_PASSWORD || '' }}
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.name == 'windows' && 'true' || 'false' }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      # Su macOS l'app prende una firma locale (ad hoc), senza cercare certificati: una variabile
+      # del certificato vuota verrebbe presa per il percorso di un file.
+      - name: Costruisce i pacchetti (macOS e Linux)
+        if: matrix.name != 'windows'
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
 
       - name: Stato della firma di Windows
         if: matrix.name == 'windows'
