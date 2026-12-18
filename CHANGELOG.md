@@ -2,6 +2,15 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [1.6.1] — 2026-12-18
+
+### Modificato
+- **Crollo dei palazzi** (`FieldMap.tsx`): muri e solai cadono come pezzi rigidi, con la gravità. I muri si rovesciano verso dentro o verso fuori e sprofondano nel cumulo lasciando un moncone, i solai cadono quasi piatti, e il crollo attraversa il palazzo da un lato all'altro. Nei cedimenti i muri si spezzano a quote diverse e le finestre della parte rimasta non si schiacciano. Polvere dove ogni pezzo tocca terra, macerie che restano a lungo.
+- Flusso di pubblicazione su `actions/checkout@v7` e `actions/setup-node@v7`, che girano su Node 24; anche la costruzione usa Node 24.
+
+### Corretto
+- **Mech che cadevano in missione**: in guida diretta i giroscopi riportano lo scafo dritto dopo un urto, un rinculo o una marcia contro un palazzo (`UPRIGHT_RATE` in `sim/suspensionSolver.ts`). Test con spinta laterale e muro su tutti e sei i mech.
+
 ## [1.6.0] — 2026-12-17
 
 ### Aggiunto

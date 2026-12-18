@@ -110,6 +110,48 @@ function drive(bayId: BayId): { fallen: boolean; reach: number; cruise: number; 
   return { fallen: solver.fallen, reach, cruise: (high - low) / Math.max(0.1, cruise), stop, yaw, jump: jump / rig.scale }
 }
 
+/**
+ * Maltrattamenti in guida diretta: una spinta di lato in cima allo scafo da 8 m/s, poi
+ * quattro secondi di marcia contro un muro. Misura l'inclinazione massima e quella finale.
+ */
+function abuse(bayId: BayId): { fallen: boolean; worst: number; settled: number } {
+  const loadout = DEFAULT_LOADOUTS[bayId]
+  const resolved = resolveLoadout(loadout)
+  const rig = computeMechRig(loadout, resolved)
+  const elements = buildMassModel(resolved, rig)
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+  world.timestep = 1 / 60
+  world.createCollider(RAPIER.ColliderDesc.cuboid(300, 0.5, 300).setTranslation(0, -0.5, 0).setCollisionGroups(WORLD))
+  // Un palazzo davanti, a dodici metri di modello.
+  world.createCollider(RAPIER.ColliderDesc.cuboid(20, 15, 3).setTranslation(0, 15, 12 * rig.scale + 3).setCollisionGroups(WORLD))
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, -(rig.suspension?.staticSag ?? 0), 0).setLinearDamping(0.05).setAngularDamping(0.25).setCanSleep(false).setCcdEnabled(true))
+  for (const { shape, center, mass, friction } of elements) {
+    const desc = shape.kind === 'box' ? RAPIER.ColliderDesc.cuboid(...shape.half) : RAPIER.ColliderDesc.capsule(shape.halfHeight, shape.radius)
+    world.createCollider(desc.setTranslation(...center).setMass(mass).setFriction(friction).setCollisionGroups(MECH), body)
+  }
+  const solver = createSuspensionSolver(rig, new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), summarizeMass(elements).com[1])
+  solver.direct = true
+  const pose = createLegPose(rig.legs.length, 0)
+  let worst = 0
+  let settled = 0
+  for (let step = 0; step < 60 * 10; step += 1) {
+    const t = step / 60
+    if (step === 60) {
+      const at = body.translation()
+      body.applyImpulseAtPoint({ x: body.mass() * 8, y: 0, z: 0 }, { x: at.x, y: at.y + rig.hull.deckY, z: at.z }, true)
+    }
+    solver.drive.speed = t >= 4 && t < 8 ? 6 : 0
+    stepSuspension(world, body, rig, pose, solver, true, WORLD)
+    world.step()
+    const r = body.rotation()
+    // Coseno dell'inclinazione: la componente verticale dell'asse Y dello scafo.
+    const tilt = Math.acos(Math.min(1, 1 - 2 * (r.x * r.x + r.z * r.z)))
+    worst = Math.max(worst, tilt)
+    if (step === 60 * 10 - 1) settled = tilt
+  }
+  return { fallen: solver.fallen, worst, settled }
+}
+
 async function main(): Promise<void> {
   await RAPIER.init()
   for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
@@ -150,6 +192,14 @@ async function main(): Promise<void> {
     console.log(`ok  guida ${where}: a regime in ${run.reach.toFixed(2)} s, fermo in ${run.stop.toFixed(2)} s, virata ${run.yaw.toFixed(2)} rad/s, salto ${run.jump.toFixed(2)}`)
   }
   console.log('ok  guida diretta: velocità costante subito, ferma al rilascio, virata rapida, salto senza cadere')
+  for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
+    const run = abuse(id)
+    const where = DEFAULT_LOADOUTS[id].callsign
+    assert.ok(!run.fallen, `${where}: caduto fra spinta e muro`)
+    assert.ok(run.worst < 0.6, `${where}: si inclina di ${run.worst.toFixed(2)} rad`)
+    assert.ok(run.settled < 0.06, `${where}: resta storto di ${run.settled.toFixed(2)} rad`)
+    console.log(`ok  urti ${where}: inclinazione massima ${((run.worst * 180) / Math.PI).toFixed(0)}°, alla fine ${((run.settled * 180) / Math.PI).toFixed(1)}°`)
+  }
 
   // Il piede in appoggio sta fermo nel mondo, e la gamba ci arriva, comunque si muova lo scafo.
   for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {

@@ -63,8 +63,13 @@ const JUMP_SPEED = 5.6
 const JUMP_COOLDOWN = 1.6
 /** All'atterraggio gli attuatori assorbono la caduta fino a questa velocità, m/s. */
 const LANDING_SPEED = 1.2
-/** In aria lo scafo resta dritto: quota del rollio e del beccheggio smorzata a ogni passo. */
-const AIR_LEVELLING = 0.12
+/**
+ * Giroscopi della guida diretta: lo scafo torna dritto da solo, a questa velocità per
+ * radiante d'inclinazione, inseguita di questa quota a ogni passo. Un urto, un rinculo
+ * o un muro lo fanno ondeggiare, non cadere.
+ */
+const UPRIGHT_RATE = 4.5
+const UPRIGHT_GRIP = 0.18
 /** Velocità persa per ogni unità di sovraccarico oltre la targa delle gambe, e il minimo che resta. */
 const OVERLOAD_SPEED_LOSS = 0.9
 const OVERLOAD_SPEED_FLOOR = 0.35
@@ -257,7 +262,8 @@ export function stepSuspension(
   pose.up[1] = s.localUp.y
   pose.up[2] = s.localUp.z
 
-  const justFell = !s.fallen && s.up.y < FALL_COSINE
+  // In guida diretta i giroscopi tengono lo scafo dritto (vedi sotto): non cade.
+  const justFell = !s.fallen && !s.direct && s.up.y < FALL_COSINE
   if (justFell) s.fallen = true
 
   const translation = hull.translation()
@@ -374,10 +380,10 @@ export function stepSuspension(
       grounded = 0
     }
   }
-  if (s.airborne) {
-    // In volo nessuno spinge: lo scafo si tiene dritto con i giroscopi.
-    s.angular.x *= 1 - AIR_LEVELLING
-    s.angular.z *= 1 - AIR_LEVELLING
+  if (s.direct && !s.fallen) {
+    // L'asse che riporta la verticale dello scafo su quella del mondo è up × Y = (−up.z, 0, up.x).
+    s.angular.x += (-s.up.z * UPRIGHT_RATE - s.angular.x) * UPRIGHT_GRIP
+    s.angular.z += (s.up.x * UPRIGHT_RATE - s.angular.z) * UPRIGHT_GRIP
     hull.setAngvel({ x: s.angular.x, y: s.angular.y, z: s.angular.z }, true)
   }
 

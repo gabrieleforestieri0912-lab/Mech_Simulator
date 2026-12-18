@@ -3,9 +3,10 @@ import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { getBayLayout } from '@/data/bays'
-import { FACADE_LIGHT, GROUND_TILE, getCityGround, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids } from '@/field/fieldMap'
+import { FACADE_LIGHT, FACADE_TILE, GROUND_TILE, getCityGround, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids } from '@/field/fieldMap'
 import { destruction, useDestruction, type StructureChange } from '@/field/destruction'
 import { field, fieldLayout, useFieldStore, type MapId } from '@/field/fieldState'
+import { spawnDebris, spawnPuffs } from '@/field/effects'
 import { getWeatheringTexture } from '@/lib/surfaces'
 import type { BayId } from '@/types/mecha'
 import { RANGE_TARGET_GROUPS, WORLD_GROUPS } from '../mecha/collision'
@@ -191,26 +192,58 @@ function Targets() {
 /* Palazzi che cedono                                                         */
 /* -------------------------------------------------------------------------- */
 
-/** Durata del crollo di un palazzo, secondi. */
-const COLLAPSE_SECONDS = 2.4
+/** Gravità del crollo, unità/s²: quella del mondo. Un palazzo alto ci mette due o tre secondi a venire giù. */
+const FALL_GRAVITY = 9.81
+/** Secondi in cui il crollo attraversa il palazzo da un lato all'altro. */
+const COLLAPSE_SWEEP = 0.9
+/** Ogni quanto, mentre un palazzo crolla, si alza altra polvere dalla base. */
+const DUST_EVERY = 0.14
 
-interface Falling {
+/** Un pezzo rigido del palazzo (un pannello di muro, un solaio) che cade per conto suo. */
+interface Piece {
   geometry: THREE.BufferGeometry
   start: number
   count: number
   base: Float32Array
-  cx: number
-  cz: number
+  /** Perno della rotazione: il centro della base del pezzo. */
+  px: number
+  py: number
+  pz: number
+  /** Asse orizzontale attorno a cui si rovescia, e di quanto. */
+  ax: number
+  az: number
+  tilt: number
+  /** Di quanto scende prima di fermarsi nel cumulo, e di quanto scivola in fuori. */
+  sink: number
+  slideX: number
+  slideZ: number
+  /** Secondi di caduta, e ritardo rispetto all'inizio del crollo. */
+  seconds: number
+  delay: number
   at: number
+  landed: boolean
 }
 
-/** Vertici di un edificio dentro le geometrie fuse del suo isolato. */
-function rangesOf(meshes: BlockMeshes[], index: number): Array<{ geometry: THREE.BufferGeometry; start: number; count: number }> {
+/** Vertici in cima a un muro che scendono alla quota di rottura: i piani sopra sono caduti. */
+interface Break {
+  geometry: THREE.BufferGeometry
+  /** Indici dei vertici, quota di partenza e d'arrivo. */
+  index: Int32Array
+  from: Float32Array
+  to: Float32Array
+  at: number
+  seconds: number
+  /** Solo le facciate hanno le finestre da tenere in scala. */
+  facade: boolean
+}
+
+/** Vertici di ogni solido di un edificio dentro le geometrie fuse del suo isolato. */
+function solidsOf(meshes: BlockMeshes[], index: number): Array<{ geometry: THREE.BufferGeometry; start: number; count: number; facade: boolean }> {
   const print = fieldLayout().footprints[index]
   const parts = print?.parts
   if (!parts) return []
   const block = meshes[parts.block]
-  const ranges: Array<{ geometry: THREE.BufferGeometry; start: number; count: number }> = []
+  const solids: Array<{ geometry: THREE.BufferGeometry; start: number; count: number; facade: boolean }> = []
   for (const [geometry, span] of [
     [block.facades, parts.facades],
     [block.props, parts.props]
@@ -218,85 +251,260 @@ function rangesOf(meshes: BlockMeshes[], index: number): Array<{ geometry: THREE
     if (!span) continue
     const starts = geometry.userData.solidStarts as Int32Array | undefined
     if (!starts) continue
-    ranges.push({ geometry, start: starts[span[0]], count: starts[span[1]] - starts[span[0]] })
+    for (let solid = span[0]; solid < span[1]; solid += 1) solids.push({ geometry, start: starts[solid], count: starts[solid + 1] - starts[solid], facade: geometry === block.facades })
   }
-  return ranges
+  return solids
+}
+
+/** Estremi di un solido nella geometria: serve a sapere dov'è la sua base e quanto è alto. */
+function boundsOf(array: Float32Array, start: number, count: number): { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } {
+  const b = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity }
+  for (let i = 0; i < count; i += 1) {
+    const k = (start + i) * 3
+    b.minX = Math.min(b.minX, array[k])
+    b.maxX = Math.max(b.maxX, array[k])
+    b.minY = Math.min(b.minY, array[k + 1])
+    b.maxY = Math.max(b.maxY, array[k + 1])
+    b.minZ = Math.min(b.minZ, array[k + 2])
+    b.maxZ = Math.max(b.maxZ, array[k + 2])
+  }
+  return b
 }
 
 /**
  * Applica alle geometrie degli isolati i cedimenti e i crolli chiesti da
- * `destruction`. Un cedimento schiaccia di colpo i piani sopra la quota di
- * taglio; un crollo fa scendere tutto il palazzo in poco più di due secondi,
- * allargandolo un poco, fino a un cumulo basso. Le posizioni originali si
- * tengono da parte e tornano a ogni nuova missione.
+ * `destruction`. Un palazzo è fatto di pannelli di muro e solai separati, e
+ * crolla come tali: ogni pezzo cade rigido con la gravità, si rovescia verso
+ * dentro o verso fuori e sprofonda nel cumulo lasciando un moncone storto; il
+ * crollo attraversa il palazzo da un lato all'altro in meno di un secondo. Un
+ * cedimento spezza i muri a una quota irregolare: la parte sopra cade, e la
+ * facciata rimasta tiene le sue finestre della giusta misura. Le posizioni
+ * originali si tengono da parte e tornano a ogni nuova missione.
  */
 function Demolition({ meshes }: { meshes: BlockMeshes[] }) {
-  const originals = useRef(new Map<THREE.BufferGeometry, Float32Array>())
-  const falling = useRef<Falling[]>([])
+  const originals = useRef(new Map<THREE.BufferGeometry, { position: Float32Array; uv: Float32Array | null }>())
+  const pieces = useRef<Piece[]>([])
+  const breaks = useRef<Break[]>([])
+  const dustAt = useRef(0)
+  const scratch = useMemo(() => ({ point: new THREE.Vector3() }), [])
 
   useFrame(() => {
     if (destruction.restore) {
       destruction.restore = false
-      falling.current = []
+      pieces.current = []
+      breaks.current = []
       for (const [geometry, original] of originals.current) {
         const position = geometry.attributes.position as THREE.BufferAttribute
-        ;(position.array as Float32Array).set(original)
+        ;(position.array as Float32Array).set(original.position)
         position.needsUpdate = true
+        const uv = geometry.attributes.uv as THREE.BufferAttribute | undefined
+        if (uv && original.uv) {
+          ;(uv.array as Float32Array).set(original.uv)
+          uv.needsUpdate = true
+        }
       }
     }
     if (destruction.changes.length > 0) {
       const changes = destruction.changes.splice(0)
       for (const change of changes) apply(change)
     }
-    if (falling.current.length === 0) return
-    falling.current = falling.current.filter((entry) => {
-      const t = Math.min(1, (field.time - entry.at) / COLLAPSE_SECONDS)
-      const e = t * t
-      const position = entry.geometry.attributes.position as THREE.BufferAttribute
-      const array = position.array as Float32Array
-      for (let i = 0; i < entry.count; i += 1) {
-        const k = (entry.start + i) * 3
-        const bx = entry.base[i * 3]
-        const by = entry.base[i * 3 + 1]
-        const bz = entry.base[i * 3 + 2]
-        array[k] = bx + (bx - entry.cx) * 0.18 * e
-        array[k + 1] = 0.05 + by * (1 - e * 0.9)
-        array[k + 2] = bz + (bz - entry.cz) * 0.18 * e
+
+    /* ---- Muri spezzati: la cima scende alla quota di rottura ---- */
+    if (breaks.current.length > 0) {
+      breaks.current = breaks.current.filter((entry) => {
+        const tau = Math.max(0, field.time - entry.at)
+        const drop = 0.5 * FALL_GRAVITY * tau * tau
+        const position = entry.geometry.attributes.position as THREE.BufferAttribute
+        const uv = entry.geometry.attributes.uv as THREE.BufferAttribute
+        const normal = entry.geometry.attributes.normal as THREE.BufferAttribute
+        const array = position.array as Float32Array
+        for (let i = 0; i < entry.index.length; i += 1) {
+          const vertex = entry.index[i]
+          const y = Math.max(entry.to[i], entry.from[i] - drop)
+          array[vertex * 3 + 1] = y
+          // Le finestre non si schiacciano: la facciata è tagliata, non compressa.
+          if (entry.facade && Math.abs(normal.getY(vertex)) < 0.5) uv.setY(vertex, y / FACADE_TILE[1])
+        }
+        position.needsUpdate = true
+        if (entry.facade) uv.needsUpdate = true
+        return tau < entry.seconds
+      })
+    }
+
+    /* ---- Pezzi che cadono ---- */
+    if (pieces.current.length === 0) return
+    const dusty = field.time - dustAt.current > DUST_EVERY
+    if (dusty) dustAt.current = field.time
+    const touched = new Set<THREE.BufferGeometry>()
+    pieces.current = pieces.current.filter((piece) => {
+      const tau = field.time - piece.at - piece.delay
+      if (tau <= 0) return true
+      const t = Math.min(1, tau / piece.seconds)
+      const drop = Math.min(piece.sink, 0.5 * FALL_GRAVITY * tau * tau)
+      // Si rovescia mentre cade, sempre più in fretta, e scivola un poco di lato.
+      const angle = piece.tilt * t * t
+      const cos = Math.cos(angle)
+      const sin = Math.sin(angle)
+      const { ax, az } = piece
+      const array = piece.geometry.attributes.position.array as Float32Array
+      for (let i = 0; i < piece.count; i += 1) {
+        const x = piece.base[i * 3] - piece.px
+        const y = piece.base[i * 3 + 1] - piece.py
+        const z = piece.base[i * 3 + 2] - piece.pz
+        // Rotazione di Rodrigues attorno all'asse orizzontale (ax, 0, az).
+        const dot = (x * ax + z * az) * (1 - cos)
+        const k = (piece.start + i) * 3
+        array[k] = piece.px + x * cos - az * y * sin + ax * dot + piece.slideX * t
+        array[k + 1] = piece.py + y * cos + (az * x - ax * z) * sin - drop
+        array[k + 2] = piece.pz + z * cos + ax * y * sin + az * dot + piece.slideZ * t
       }
-      position.addUpdateRange(entry.start * 3, entry.count * 3)
-      position.needsUpdate = true
-      return t < 1
+      touched.add(piece.geometry)
+      const done = t >= 1
+      if ((done && !piece.landed) || (dusty && piece.sink > 2 && Math.random() < 0.25)) {
+        // Polvere e schegge dove il pezzo tocca terra.
+        scratch.point.set(field.centre.x + piece.px + piece.slideX * t, 0.6, field.centre.z + piece.pz + piece.slideZ * t)
+        spawnPuffs('dust', scratch.point, 1, { radius: 1.6, size: 3.2 + Math.min(4, piece.sink * 0.12), rise: 0.9, life: 9, alpha: 0.3 })
+        if (done && piece.sink > 1.5) spawnDebris(scratch.point, 3, 4.5, 0.45, { up: 0.7, spread: 1.6, life: 20 })
+      }
+      if (done) piece.landed = true
+      return !done
     })
+    for (const geometry of touched) (geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
   })
 
   const remember = (geometry: THREE.BufferGeometry) => {
-    if (!originals.current.has(geometry)) originals.current.set(geometry, (geometry.attributes.position.array as Float32Array).slice())
+    if (originals.current.has(geometry)) return
+    const uv = geometry.attributes.uv as THREE.BufferAttribute | undefined
+    originals.current.set(geometry, { position: (geometry.attributes.position.array as Float32Array).slice(), uv: uv ? (uv.array as Float32Array).slice() : null })
   }
 
   const apply = (change: StructureChange) => {
     const print = fieldLayout().footprints[change.index]
-    for (const { geometry, start, count } of rangesOf(meshes, change.index)) {
-      remember(geometry)
-      const position = geometry.attributes.position as THREE.BufferAttribute
-      const array = position.array as Float32Array
-      if (change.kind === 'crumble') {
-        // I piani sopra il taglio si accartocciano sul solaio rimasto.
-        for (let i = 0; i < count; i += 1) {
-          const k = (start + i) * 3 + 1
-          if (array[k] > change.cut) array[k] = change.cut + (array[k] - change.cut) * 0.06 + Math.random() * 0.3
-        }
-        position.addUpdateRange(start * 3, count * 3)
-        position.needsUpdate = true
-      } else if (print?.kind === 'prop') {
-        // Un'auto o un container schiacciati: un terzo dell'altezza.
+    if (!print) return
+    const solids = solidsOf(meshes, change.index)
+    for (const { geometry } of solids) remember(geometry)
+
+    if (change.kind === 'collapse' && print.kind === 'prop') {
+      // Un'auto o un container schiacciati: un terzo dell'altezza.
+      for (const { geometry, start, count } of solids) {
+        const position = geometry.attributes.position as THREE.BufferAttribute
+        const array = position.array as Float32Array
         for (let i = 0; i < count; i += 1) array[(start + i) * 3 + 1] *= 0.35
-        position.addUpdateRange(start * 3, count * 3)
         position.needsUpdate = true
-      } else {
-        falling.current.push({ geometry, start, count, base: array.slice(start * 3, (start + count) * 3), cx: print?.x ?? 0, cz: print?.z ?? 0, at: change.at })
       }
+      return
+    }
+
+    if (change.kind === 'crumble') {
+      // I muri si spezzano a una quota diversa per pannello; ciò che sta sopra viene giù.
+      for (const { geometry, start, count, facade } of solids) {
+        // Un cedimento precedente ancora in corso su questo pezzo si chiude dov'è.
+        breaks.current = breaks.current.filter((entry) => entry.geometry !== geometry || entry.index[0] < start || entry.index[0] >= start + count)
+        pieces.current = pieces.current.filter((piece) => piece.geometry !== geometry || piece.start !== start)
+        const array = geometry.attributes.position.array as Float32Array
+        const bounds = boundsOf(array, start, count)
+        const cut = Math.max(0.6, change.cut + (Math.random() - 0.5) * Math.min(6, print.h * 0.18))
+        if (bounds.maxY <= cut + 0.05) continue
+        if (bounds.minY >= cut - 0.05) {
+          // Un solaio o un pezzo che stava tutto sopra la rottura: cade intero sul piano rimasto.
+          pieces.current.push(pieceFor(geometry, start, count, bounds, print, change.at, { sink: bounds.minY - cut + (bounds.maxY - bounds.minY) * 0.5, tilt: (Math.random() - 0.5) * 0.5, delay: Math.random() * 0.25 }))
+          continue
+        }
+        const index: number[] = []
+        const from: number[] = []
+        const to: number[] = []
+        for (let i = 0; i < count; i += 1) {
+          const y = array[(start + i) * 3 + 1]
+          if (y <= cut) continue
+          index.push(start + i)
+          from.push(y)
+          // Bordo rotto: ogni spigolo si ferma a un'altezza sua.
+          to.push(cut - Math.random() * Math.min(2.4, cut * 0.25))
+        }
+        const fall = Math.max(...from) - Math.min(...to)
+        breaks.current.push({ geometry, index: Int32Array.from(index), from: Float32Array.from(from), to: Float32Array.from(to), at: change.at + Math.random() * 0.2, seconds: Math.sqrt((2 * fall) / FALL_GRAVITY) + 0.25, facade })
+      }
+      return
+    }
+
+    // Crollo: l'onda parte da un lato a caso e attraversa il palazzo.
+    const heading = Math.random() * Math.PI * 2
+    const ux = Math.cos(heading)
+    const uz = Math.sin(heading)
+    const reach = Math.max(1, (Math.abs(ux) * print.w + Math.abs(uz) * print.d) / 2)
+    // Un cedimento ancora in corso si chiude dov'è: da qui i pezzi cadono interi.
+    breaks.current = breaks.current.filter((entry) => !solids.some((solid) => solid.geometry === entry.geometry && entry.index[0] >= solid.start && entry.index[0] < solid.start + solid.count))
+    pieces.current = pieces.current.filter((piece) => !solids.some((solid) => solid.geometry === piece.geometry && solid.start === piece.start))
+    for (const { geometry, start, count } of solids) {
+      const bounds = boundsOf(geometry.attributes.position.array as Float32Array, start, count)
+      const cx = (bounds.minX + bounds.maxX) / 2
+      const cz = (bounds.minZ + bounds.maxZ) / 2
+      const across = ((cx - print.x) * ux + (cz - print.z) * uz) / reach
+      pieces.current.push(pieceFor(geometry, start, count, bounds, print, change.at, { delay: (across * 0.5 + 0.5) * COLLAPSE_SWEEP + Math.random() * 0.18 }))
     }
   }
 
   return null
+}
+
+/**
+ * Prepara la caduta di un solido. Senza indicazioni, sprofonda fino a lasciare un moncone
+ * basso e si rovescia: i muri esterni per lo più verso l'interno, come in un crollo vero.
+ */
+function pieceFor(
+  geometry: THREE.BufferGeometry,
+  start: number,
+  count: number,
+  bounds: ReturnType<typeof boundsOf>,
+  print: { x: number; z: number; w: number; d: number },
+  at: number,
+  options: { sink?: number; tilt?: number; delay?: number }
+): Piece {
+  const array = geometry.attributes.position.array as Float32Array
+  const px = (bounds.minX + bounds.maxX) / 2
+  const pz = (bounds.minZ + bounds.maxZ) / 2
+  const height = bounds.maxY - bounds.minY
+  // Direzione dal centro del palazzo al pezzo: l'asse del rovesciamento le sta di traverso.
+  let rx = px - print.x
+  let rz = pz - print.z
+  const radial = Math.hypot(rx, rz)
+  const twist = (Math.random() - 0.5) * 1.1
+  if (radial < 0.3) {
+    rx = Math.cos(twist * 6)
+    rz = Math.sin(twist * 6)
+  } else {
+    const cos = Math.cos(twist)
+    const sin = Math.sin(twist)
+    ;[rx, rz] = [(rx * cos - rz * sin) / radial, (rx * sin + rz * cos) / radial]
+  }
+  // Tre pezzi su quattro cadono verso l'interno, gli altri si aprono sulla strada.
+  const outward = Math.random() < 0.28 ? 1 : -1
+  // Un solaio è largo e sottile: cade quasi piatto. Un muro è alto e si rovescia.
+  const flat = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) > height * 2 && Math.min(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) > height
+  const lean = flat ? 0.03 + Math.random() * 0.1 : 0.18 + Math.random() * 0.6
+  const tilt = options.tilt !== undefined ? (flat ? Math.sign(options.tilt || 1) * lean : options.tilt) : outward * lean
+  // Moncone che resta fuori dal cumulo: basso, e più alto per i palazzi alti.
+  const stub = Math.min(height, 0.35 + Math.random() * Math.random() * (1 + height * 0.07))
+  const sink = options.sink ?? Math.max(0, bounds.minY + height * Math.cos(tilt) - stub)
+  const slide = (tilt > 0 ? 1 : -0.4) * Math.min(2.5, height * 0.05) * Math.random()
+  return {
+    geometry,
+    start,
+    count,
+    base: array.slice(start * 3, (start + count) * 3),
+    px,
+    py: bounds.minY,
+    pz,
+    // Asse = verticale × direzione: con angolo positivo la cima va verso fuori.
+    ax: rz,
+    az: -rx,
+    tilt,
+    sink,
+    slideX: rx * slide,
+    slideZ: rz * slide,
+    seconds: Math.max(0.5, Math.sqrt((2 * Math.max(0.2, sink)) / FALL_GRAVITY)),
+    delay: options.delay ?? 0,
+    at,
+    landed: false
+  }
 }

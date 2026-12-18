@@ -10,8 +10,9 @@ import { field, fieldLayout, pushMessage } from './fieldState'
  * Ogni edificio e ogni oggetto solido della mappa ha dei punti struttura. I
  * colpi li consumano, le esplosioni anche nel raggio, il mech che ci cammina
  * contro li sfonda. Un palazzo perde i piani alti a pezzi (due cedimenti) e a
- * zero crolla in un cumulo di macerie: il suo collider sparisce e ci si passa
- * sopra. `FieldMap` legge le richieste di animazione e sposta i vertici.
+ * zero crolla: muri e solai cadono come pezzi rigidi e resta un cumulo di
+ * monconi e macerie; il suo collider sparisce e ci si passa sopra. `FieldMap`
+ * legge le richieste di animazione e muove i pezzi.
  * ========================================================================== */
 
 export type ChangeKind = 'crumble' | 'collapse'
@@ -118,9 +119,10 @@ function collapse(index: number, print: Footprint): void {
   destruction.changes.push({ index, kind: 'collapse', cut: 0, at: field.time })
   const size = Math.min(1.5, (print.w * print.d * print.h) / 2000)
   const base = centre(print, 2).clone()
-  // Il palazzo scende in due secondi: polvere che si allarga a terra, macerie che rotolano fuori.
+  // Il palazzo viene giù in due o tre secondi: polvere che si allarga a terra, macerie che rotolano fuori.
   spawnPuffs('dust', base, Math.round(10 + size * 8), { radius: Math.max(print.w, print.d) * 0.6, size: 5, rise: 0.7, life: 10, alpha: 0.32 })
-  spawnDebris(base, Math.round(60 + size * 60), 5, 0.5, { up: 0.5, spread: Math.max(print.w, print.d) * 0.6, life: 25 })
+  // Le macerie restano a terra a lungo: è ciò che resta del palazzo.
+  spawnDebris(base, Math.round(70 + size * 70), 5, 0.7, { up: 0.5, spread: Math.max(print.w, print.d) * 0.7, life: 150 })
   if (Math.random() < 0.6) addFire(centre(print, 0.6).clone(), 40, 1.2)
   blastBus.emit({ position: base.toArray() as [number, number, number], power: 0.8 + size * 0.5, rubble: true, sound: 'collapse' })
   removeCollider(index)
