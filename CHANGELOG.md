@@ -2,6 +2,12 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [1.7.0] — 2026-12-18
+
+### Aggiunto
+- **macOS e Linux**: il flusso di pubblicazione costruisce anche i `dmg` per Mac con processore Apple e Intel e l'AppImage per Linux, e li allega alla stessa Release. L'AppImage si aggiorna da sola come il gioco installato su Windows; su macOS il gioco avvisa e apre la pagina di download. Su macOS i pulsanti della finestra stanno a sinistra della barra superiore.
+- **Movimento laterale**: `A` e `D` spostano il mech di lato, a poco più di metà della velocità in avanti; sul gamepad la levetta sinistra. La virata a mano passa a `←` e `→`: lo scafo segue già lo sguardo.
+
 ## [1.6.1] — 2026-12-18
 
 ### Modificato

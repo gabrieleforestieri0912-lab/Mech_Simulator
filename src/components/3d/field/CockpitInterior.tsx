@@ -155,7 +155,8 @@ function Cabin() {
     const h = hands.current
     const ease = 1 - Math.exp(-delta * 12)
     h.forward += (field.input.forward - h.forward) * ease
-    h.turn += (field.input.turn - h.turn) * ease
+    // La cloche sinistra va di lato sia per lo spostamento laterale sia per la virata a mano.
+    h.turn += (THREE.MathUtils.clamp(field.input.strafe + field.input.turn, -1, 1) - h.turn) * ease
     // La cloche destra segue quanto in fretta si sposta lo sguardo, non dove punta.
     const rate = (now: number, before: number) => THREE.MathUtils.clamp((now - before) / Math.max(1e-3, delta) / 2.5, -1, 1)
     h.yaw += (rate(field.look.yaw, h.lastYaw) - h.yaw) * ease

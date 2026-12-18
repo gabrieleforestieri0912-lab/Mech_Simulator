@@ -20,7 +20,8 @@ const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
 /** Comandi del pilota in missione. */
 const pilotKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; label: string }> => [
   { keys: [key.forward, key.back], label: 'Avanti e indietro a velocità costante: al rilascio si ferma' },
-  { keys: [key.left, key.right], label: 'Virata' },
+  { keys: [key.strafeLeft, key.strafeRight], label: 'Di lato, a sinistra e a destra' },
+  { keys: [key.left, key.right], label: 'Virata a mano' },
   { keys: ['Mouse'], label: 'Sguardo e mira: il busto si gira subito verso dove guardi' },
   { keys: [key.jump], label: 'Salto' },
   { keys: [key.lock, 'Destro'], label: "Aggancia l'ostile nel mirino, o lo rilascia: le armi lo seguono da sole" },

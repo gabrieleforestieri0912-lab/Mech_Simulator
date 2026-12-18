@@ -170,7 +170,7 @@
     justify-content: space-between;
     gap: 16px;
     height: 56px;
-    /* A destra i pulsanti della finestra (riduci, ingrandisci, chiudi) disegnati da Windows. */
+    /* A destra i pulsanti della finestra (riduci, ingrandisci, chiudi) disegnati dal sistema. */
     padding: 0 152px 0 16px;
     background: var(--surface-deep);
     border-bottom: 1px solid var(--line);
@@ -1387,4 +1387,9 @@ polyline.elev-shape {
   .hud-alert {
     animation: none;
   }
+}
+
+/* macOS: i tre pallini della finestra stanno a sinistra, e a destra non c'è nulla da scansare. */
+[data-platform='darwin'] .topbar {
+  padding: 0 16px 0 88px;
 }

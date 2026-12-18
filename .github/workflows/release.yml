@@ -1,17 +1,43 @@
-# Costruisce gli eseguibili per Windows e li allega a una Release.
+# Costruisce il gioco per Windows, macOS e Linux e allega i pacchetti a una Release.
 # Parte quando si pubblica un'etichetta di versione: git tag v1.2.0 && git push origin v1.2.0
+# Un ramo che comincia per ci/ costruisce i tre pacchetti senza pubblicare nulla: serve a provare il flusso.
 name: Release
 
 on:
   push:
     tags: ['v*']
+    branches: ['ci/**']
 
 permissions:
   contents: write
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # Un sistema che fallisce non ferma gli altri: si vede subito quale.
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            files: |
+              release/Mech-Simulator-Setup.exe
+              release/Mech-Simulator-Portable.exe
+              release/Mech-Simulator-Setup.exe.blockmap
+              release/latest.yml
+              release/firma.txt
+          - name: macos
+            os: macos-latest
+            files: |
+              release/Mech-Simulator-mac-arm64.dmg
+              release/Mech-Simulator-mac-x64.dmg
+          - name: linux
+            os: ubuntu-latest
+            files: |
+              release/Mech-Simulator.AppImage
+              release/latest-linux.yml
     defaults:
       run:
         shell: bash
@@ -23,35 +49,71 @@ jobs:
           cache: npm
 
       - name: L'etichetta corrisponde alla versione
+        if: startsWith(github.ref, 'refs/tags/')
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
 
       - run: npm ci
       - run: npm test
-      # Senza certificato le due variabili sono vuote e gli eseguibili restano non firmati.
+      # Il certificato è di Windows: senza, le due variabili sono vuote e gli eseguibili restano non firmati.
+      # Su macOS l'app prende una firma locale (ad hoc), senza cercare certificati nel portachiavi.
       - run: npm run dist
         env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          CSC_LINK: ${{ matrix.name == 'windows' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.name == 'windows' && secrets.CSC_KEY_PASSWORD || '' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.name == 'windows' && 'true' || 'false' }}
+
+      - name: Stato della firma di Windows
+        if: matrix.name == 'windows'
+        run: powershell -NoProfile -Command "(Get-AuthenticodeSignature release/Mech-Simulator-Setup.exe).Status" | tr -d '\r' > release/firma.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pacchetti-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    name: Pubblica la Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pacchetti-*
+          path: release
+          merge-multiple: true
 
       - name: Pubblica la Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd release
-          sha256sum Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe > SHA256SUMS.txt
+          sha256sum Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe Mech-Simulator-mac-arm64.dmg Mech-Simulator-mac-x64.dmg Mech-Simulator.AppImage > SHA256SUMS.txt
           {
-            echo "**Mech-Simulator-Setup.exe** installa il gioco con il collegamento sul desktop."
+            echo "### Windows 10 o 11 a 64 bit"
+            echo "**Mech-Simulator-Setup.exe** installa il gioco con il collegamento sul desktop e si aggiorna da solo."
             echo "**Mech-Simulator-Portable.exe** si avvia senza installare nulla."
-            echo
-            if [ "$(powershell -NoProfile -Command "(Get-AuthenticodeSignature Mech-Simulator-Setup.exe).Status" | tr -d '\r')" = Valid ]; then
-              echo "Windows 10 o 11 a 64 bit. I file sono firmati."
+            if [ "$(cat firma.txt)" = Valid ]; then
+              echo "I file sono firmati."
             else
-              echo "Windows 10 o 11 a 64 bit. I file non sono firmati: se compare «PC protetto da Windows», scegli *Ulteriori informazioni* e poi *Esegui comunque*. In SHA256SUMS.txt ci sono le impronte per controllare il download."
+              echo "I file non sono firmati: se compare «PC protetto da Windows», scegli *Ulteriori informazioni* e poi *Esegui comunque*."
             fi
+            echo
+            echo "### macOS 12 o successivo"
+            echo "**Mech-Simulator-mac-arm64.dmg** per i Mac con processore Apple (M1 e successivi), **Mech-Simulator-mac-x64.dmg** per i Mac Intel. Apri il file e trascina Mech Simulator in Applicazioni."
+            echo "L'app non è firmata da uno sviluppatore Apple: al primo avvio macOS la blocca. Apri *Impostazioni di Sistema → Privacy e sicurezza* e scegli *Apri comunque*, oppure da Terminale: \`xattr -dr com.apple.quarantine \"/Applications/Mech Simulator.app\"\`. Gli aggiornamenti si scaricano da questa pagina: il gioco avvisa quando ce n'è uno."
+            echo
+            echo "### Linux a 64 bit"
+            echo "**Mech-Simulator.AppImage**: rendilo eseguibile (\`chmod +x Mech-Simulator.AppImage\`) e avvialo. Si aggiorna da solo. Su alcune distribuzioni serve \`libfuse2\`."
+            echo
+            echo "In SHA256SUMS.txt ci sono le impronte per controllare i download."
             echo
             echo "Novità: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
           } > note.md
-          # latest.yml è ciò che il gioco installato legge per sapere che c'è una versione nuova.
-          gh release create "$GITHUB_REF_NAME" Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe SHA256SUMS.txt \
-            latest.yml Mech-Simulator-Setup.exe.blockmap \
+          # latest.yml e latest-linux.yml sono ciò che il gioco installato legge per sapere che c'è una versione nuova.
+          gh release create "$GITHUB_REF_NAME" \
+            Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe Mech-Simulator-mac-arm64.dmg Mech-Simulator-mac-x64.dmg Mech-Simulator.AppImage \
+            SHA256SUMS.txt latest.yml Mech-Simulator-Setup.exe.blockmap latest-linux.yml \
             --repo "$GITHUB_REPOSITORY" --title "Mech Simulator ${GITHUB_REF_NAME#v}" --notes-file note.md

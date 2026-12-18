@@ -56,7 +56,7 @@ function march(bayId: BayId, drop?: MountId, loadout: Loadout = DEFAULT_LOADOUTS
  * Guida diretta di un mech di fabbrica: marcia a 5 m/s per quattro secondi, rilascio,
  * virata da fermo, poi un salto. Misura quanto ci mette ad andare e a fermarsi.
  */
-function drive(bayId: BayId): { fallen: boolean; reach: number; cruise: number; stop: number; yaw: number; jump: number } {
+function drive(bayId: BayId): { fallen: boolean; reach: number; cruise: number; stop: number; yaw: number; jump: number; aside: number; ahead: number } {
   const loadout = DEFAULT_LOADOUTS[bayId]
   const resolved = resolveLoadout(loadout)
   const rig = computeMechRig(loadout, resolved)
@@ -81,10 +81,15 @@ function drive(bayId: BayId): { fallen: boolean; reach: number; cruise: number; 
   let yaw = 0
   let rest = 0
   let jump = 0
-  for (let step = 0; step < 60 * 12; step += 1) {
+  /** Posizione e direzione prima dello spostamento laterale, e quanto si è mosso di lato e in avanti. */
+  const from = { x: 0, z: 0, heading: 0 }
+  let aside = 0
+  let ahead = 0
+  for (let step = 0; step < 60 * 14; step += 1) {
     const t = step / 60
     solver.drive.speed = t >= 1 && t < 5 ? target : 0
     solver.drive.turn = t >= 6 && t < 7 ? 3 : 0
+    solver.drive.strafe = t >= 12 && t < 13 ? 3 : 0
     if (step === 60 * 8) solver.jump = true
     stepSuspension(world, body, rig, pose, solver, true, WORLD)
     world.step()
@@ -101,13 +106,21 @@ function drive(bayId: BayId): { fallen: boolean; reach: number; cruise: number; 
     if (step === 60 * 6) headingAt = heading
     if (step === 60 * 7) yaw = Math.abs(Math.atan2(Math.sin(heading - headingAt), Math.cos(heading - headingAt)))
     if (step === 60 * 8 - 1) rest = body.translation().y
-    if (t > 8) jump = Math.max(jump, body.translation().y - rest)
+    if (t > 8 && t < 12) jump = Math.max(jump, body.translation().y - rest)
+    const at = body.translation()
+    if (step === 60 * 12) Object.assign(from, { x: at.x, z: at.z, heading })
+    if (step === 60 * 14 - 1) {
+      const [dx, dz] = [at.x - from.x, at.z - from.z]
+      // La sinistra del pilota è (cos, −sin) della direzione; avanti è (sin, cos).
+      aside = dx * Math.cos(from.heading) - dz * Math.sin(from.heading)
+      ahead = dx * Math.sin(from.heading) + dz * Math.cos(from.heading)
+    }
   }
   // La velocità di crociera dipende dal mech (sovraccarico, reattore): conta quanto presto ci arriva.
   const cruise = (high + low) / 2
   const reached = speeds.findIndex((speed, step) => step >= 60 && speed > cruise * 0.9)
   const reach = reached < 0 ? Infinity : reached / 60 - 1
-  return { fallen: solver.fallen, reach, cruise: (high - low) / Math.max(0.1, cruise), stop, yaw, jump: jump / rig.scale }
+  return { fallen: solver.fallen, reach, cruise: (high - low) / Math.max(0.1, cruise), stop, yaw, jump: jump / rig.scale, aside, ahead }
 }
 
 /**
@@ -189,9 +202,10 @@ async function main(): Promise<void> {
     assert.ok(run.stop < 0.35, `${where}: ci mette ${run.stop.toFixed(2)} s a fermarsi`)
     assert.ok(run.yaw > 1.2, `${where}: in un secondo gira solo di ${run.yaw.toFixed(2)} rad`)
     assert.ok(run.jump > 0.6, `${where}: salta solo ${run.jump.toFixed(2)}`)
-    console.log(`ok  guida ${where}: a regime in ${run.reach.toFixed(2)} s, fermo in ${run.stop.toFixed(2)} s, virata ${run.yaw.toFixed(2)} rad/s, salto ${run.jump.toFixed(2)}`)
+    assert.ok(run.aside > 1.2 && Math.abs(run.ahead) < 0.4, `${where}: di lato fa ${run.aside.toFixed(2)} a sinistra e ${run.ahead.toFixed(2)} in avanti`)
+    console.log(`ok  guida ${where}: a regime in ${run.reach.toFixed(2)} s, fermo in ${run.stop.toFixed(2)} s, virata ${run.yaw.toFixed(2)} rad/s, salto ${run.jump.toFixed(2)}, di lato ${run.aside.toFixed(1)} in un secondo`)
   }
-  console.log('ok  guida diretta: velocità costante subito, ferma al rilascio, virata rapida, salto senza cadere')
+  console.log('ok  guida diretta: velocità costante subito, ferma al rilascio, virata rapida, salto e passo laterale senza cadere')
   for (const id of [1, 2, 3, 4, 5, 6] as BayId[]) {
     const run = abuse(id)
     const where = DEFAULT_LOADOUTS[id].callsign

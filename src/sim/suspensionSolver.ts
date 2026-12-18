@@ -83,6 +83,8 @@ export interface DriveCommand {
   speed: number
   /** Rotazione attorno alla verticale, rad/s (positiva verso sinistra). */
   turn: number
+  /** Velocità di lato, m/s (positiva verso la sinistra del pilota). Solo in guida diretta. */
+  strafe: number
 }
 
 export interface SuspensionSolver {
@@ -162,8 +164,8 @@ export function createSuspensionSolver(rig: MechRig, ray: Ray, comHeight: number
     levelling: rig.suspension
       ? computeLevelling(rig.suspension, rig.pads, rig.totalMass, comHeight)
       : { gain: 0, damping: 0, trimRate: 0, trimLimit: 0 },
-    drive: { speed: 0, turn: 0 },
-    command: { speed: 0, turn: 0 },
+    drive: { speed: 0, turn: 0, strafe: 0 },
+    command: { speed: 0, turn: 0, strafe: 0 },
     headroom: 1,
     tipLimit: tipLimit(rig, comHeight),
     stalled: false,
@@ -306,13 +308,16 @@ export function stepSuspension(
     // Niente rampe: la velocità è quella comandata, o zero.
     s.command.speed = wantSpeed
     s.command.turn = wantTurn
+    // Di lato il passo è più corto: stessi limiti di carico e di potenza della marcia.
+    s.command.strafe = s.fallen ? 0 : s.drive.strafe * burden * (spec.authority < 0.999 ? UNDERPOWERED_SPEED : 1)
   } else {
+    s.command.strafe = 0
     const slowing = Math.abs(wantSpeed) < Math.abs(s.command.speed) || Math.sign(wantSpeed) !== Math.sign(s.command.speed)
     const step = slowing ? brake : accel
     s.command.speed += Math.max(-step, Math.min(step, wantSpeed - s.command.speed))
     s.command.turn += Math.max(-turnAccel, Math.min(turnAccel, wantTurn - s.command.turn))
   }
-  const driving = !s.fallen && (Math.abs(s.command.speed) > 0.05 || Math.abs(s.command.turn) > 0.02)
+  const driving = !s.fallen && (Math.abs(s.command.speed) > 0.05 || Math.abs(s.command.turn) > 0.02 || Math.abs(s.command.strafe) > 0.05)
   const walking = (engineOn || driving) && !s.fallen && rig.legType !== 'tracks'
   s.forward.set(0, 0, 1).applyQuaternion(s.rotation)
   s.forward.y = 0
@@ -390,8 +395,9 @@ export function stepSuspension(
   /* ------------------ Guida diretta: velocità imposta allo scafo ------------------ */
   const imposed = s.direct && grounded > 0 && !s.fallen
   if (imposed) {
-    s.linear.x += (s.forward.x * s.command.speed - s.linear.x) * DIRECT_GRIP
-    s.linear.z += (s.forward.z * s.command.speed - s.linear.z) * DIRECT_GRIP
+    // La sinistra del pilota è Y × avanti = (avanti.z, 0, −avanti.x).
+    s.linear.x += (s.forward.x * s.command.speed + s.forward.z * s.command.strafe - s.linear.x) * DIRECT_GRIP
+    s.linear.z += (s.forward.z * s.command.speed - s.forward.x * s.command.strafe - s.linear.z) * DIRECT_GRIP
     s.angular.y += (s.command.turn - s.angular.y) * DIRECT_GRIP
     hull.setLinvel({ x: s.linear.x, y: s.linear.y, z: s.linear.z }, true)
     hull.setAngvel({ x: s.angular.x, y: s.angular.y, z: s.angular.z }, true)

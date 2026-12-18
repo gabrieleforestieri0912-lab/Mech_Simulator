@@ -344,7 +344,7 @@ let lastCrush = -1
 function tickCrush(delta: number): void {
   const player = field.player
   const rig = field.playerRig
-  if (!rig || field.input.forward === 0) return
+  if (!rig || (field.input.forward === 0 && field.input.strafe === 0)) return
   const reach = rig.hull.width * 0.6 + 0.8
   // Le sagome del poligono non fermano il mech: le travolge.
   for (const target of field.targets) {

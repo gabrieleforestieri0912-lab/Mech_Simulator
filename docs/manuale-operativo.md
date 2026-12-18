@@ -157,7 +157,8 @@ Consuma decine di kW, non MW: sul bilancio energetico pesa poco, sulla distinta 
 | Clic sulla scena | Prende il mouse (`Esc` lo rilascia) |
 | Mouse | Sguardo e mira: le armi ruotano verso il punto mirato, entro i limiti delle torrette e delle braccia, e scafo e gambe si girano verso dove guardi |
 | `W` / `S` | Avanti e indietro a velocità costante (indietro più piano): al rilascio il mech si ferma |
-| `A` / `D` | Virata |
+| `A` / `D` | Di lato, a sinistra e a destra, a poco più di metà della velocità in avanti |
+| `←` / `→` | Virata a mano (lo scafo segue già lo sguardo) |
 | `Spazio` | Salto, circa un terzo dell'altezza del mech; un poco di carburante, uno ogni 1,6 secondi |
 | `E` o clic destro | Aggancia l'ostile più vicino al centro del mirino (entro 12° e 35 km), o rilascia l'aggancio: le armi lo seguono con l'anticipo anche se guardi altrove, il telemetro legge la distanza vera |
 | Clic sinistro | Fuoco con l'arma selezionata |

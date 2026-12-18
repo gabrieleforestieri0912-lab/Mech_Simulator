@@ -51,10 +51,13 @@ function createWindow(): void {
     backgroundColor: '#0f0f10',
     title: 'Mech Simulator',
     autoHideMenuBar: true,
-    // Niente barra del titolo bianca di Windows: la barra superiore dell'app ne fa le veci
-    // e i pulsanti della finestra vengono disegnati sopra, nei colori dell'interfaccia.
+    // Niente barra del titolo di sistema: la barra superiore dell'app ne fa le veci.
+    // Su Windows e Linux i pulsanti della finestra vengono disegnati sopra, a destra, nei colori
+    // dell'interfaccia; su macOS restano i tre pallini a sinistra, centrati nella barra.
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0f0f10', symbolColor: '#a1a1a6', height: 56 },
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 18, y: 20 } }
+      : { titleBarOverlay: { color: '#0f0f10', symbolColor: '#a1a1a6', height: 56 } }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,

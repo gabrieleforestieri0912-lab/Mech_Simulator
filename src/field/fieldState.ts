@@ -105,8 +105,8 @@ export interface FieldRuntime {
   /** Centro della mappa nel mondo: la piazzola di sgancio sulla baia in collaudo. */
   centre: THREE.Vector3
   layout: FieldLayout
-  /** `jump` è una richiesta: la consuma il mech al passo fisico successivo. */
-  input: { forward: number; turn: number; trigger: boolean; fireAll: boolean; repair: boolean; jump: boolean }
+  /** `strafe`: di lato, positivo a sinistra. `jump` è una richiesta: la consuma il mech al passo fisico successivo. */
+  input: { forward: number; strafe: number; turn: number; trigger: boolean; fireAll: boolean; repair: boolean; jump: boolean }
   /** Gruppo d'armi selezionato: 0 = tutte, altrimenti il mount. */
   selection: MountId | 'all'
   /**
@@ -245,7 +245,7 @@ export const field: FieldRuntime = {
   get layout() {
     return fieldLayout()
   },
-  input: { forward: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false },
+  input: { forward: 0, strafe: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false },
   selection: 'all',
   look: { yaw: 0, pitch: 0, holdUntil: 0 },
   get view() {
@@ -532,7 +532,7 @@ export const missionBus = {
 
 export function resetRuntime(): void {
   field.time = 0
-  field.input = { forward: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false }
+  field.input = { forward: 0, strafe: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false }
   field.selection = 'all'
   field.look = { yaw: 0, pitch: 0, holdUntil: 0 }
   field.player.zones = fullZones()

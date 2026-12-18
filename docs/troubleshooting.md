@@ -14,6 +14,18 @@ Get-FileHash .\Mech-Simulator-Setup.exe
 
 Come si toglie l'avviso per tutti: [sviluppo.md](sviluppo.md), voce *Firma*.
 
+### macOS dice che l'app non può essere aperta
+
+L'app non è firmata da uno sviluppatore Apple. Dopo il primo tentativo apri *Impostazioni di Sistema → Privacy e sicurezza* e scegli *Apri comunque*. In alternativa, da Terminale:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Mech Simulator.app"
+```
+
+### Su Linux l'AppImage non parte
+
+Rendila eseguibile con `chmod +x Mech-Simulator.AppImage`. Se compare un errore su FUSE installa `libfuse2` (su Ubuntu 24.04 `libfuse2t64`), oppure avviala con `./Mech-Simulator.AppImage --appimage-extract-and-run`.
+
 ### `npm install` fallisce o Electron non viene scaricato
 - Verifica Node 20+ e npm 10+: `node -v`, `npm -v`.
 - Dietro proxy/firewall, Electron scarica il binario da GitHub: controlla la connessione o configura `ELECTRON_MIRROR`.

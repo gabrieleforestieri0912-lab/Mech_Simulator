@@ -6,11 +6,13 @@ import { persist } from 'zustand/middleware'
  * parte della partita: restano le stesse cambiando salvataggio.
  * ========================================================================== */
 
-export type PilotAction = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'lock' | 'fireAll' | 'repair' | 'view' | 'eject' | 'smoke'
+export type PilotAction = 'forward' | 'back' | 'strafeLeft' | 'strafeRight' | 'left' | 'right' | 'jump' | 'lock' | 'fireAll' | 'repair' | 'view' | 'eject' | 'smoke'
 
 export const ACTION_LABEL: Record<PilotAction, string> = {
   forward: 'Avanti',
   back: 'Indietro',
+  strafeLeft: 'Di lato a sinistra',
+  strafeRight: 'Di lato a destra',
   left: 'Vira a sinistra',
   right: 'Vira a destra',
   jump: 'Salta',
@@ -25,8 +27,11 @@ export const ACTION_LABEL: Record<PilotAction, string> = {
 export const DEFAULT_BINDINGS: Record<PilotAction, string> = {
   forward: 'KeyW',
   back: 'KeyS',
-  left: 'KeyA',
-  right: 'KeyD',
+  strafeLeft: 'KeyA',
+  strafeRight: 'KeyD',
+  // Lo scafo segue già lo sguardo: la virata a mano sta sulle frecce.
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
   jump: 'Space',
   lock: 'KeyE',
   fireAll: 'KeyF',
@@ -41,7 +46,7 @@ export function isReserved(code: string): boolean {
   return ['KeyT', 'KeyH', 'KeyQ', 'KeyP', 'Tab'].includes(code) || /^(Digit|Arrow|F\d|Meta|Control|Alt)/.test(code)
 }
 
-const KEY_NAME: Record<string, string> = { Space: 'Spazio', ShiftLeft: 'Maiusc sx', ShiftRight: 'Maiusc dx', Enter: 'Invio' }
+const KEY_NAME: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'Spazio', ShiftLeft: 'Maiusc sx', ShiftRight: 'Maiusc dx', Enter: 'Invio' }
 
 export function keyName(code: string): string {
   return KEY_NAME[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ')
@@ -86,7 +91,13 @@ export const useSettingsStore = create<SettingsStore>()(
       partialize: ({ sensitivity, bindings }) => ({ sensitivity, bindings }),
       merge: (saved, current) => {
         const stored = (saved ?? {}) as Partial<SettingsStore>
-        return { ...current, sensitivity: stored.sensitivity ?? 1, bindings: { ...DEFAULT_BINDINGS, ...stored.bindings } }
+        const bindings = { ...stored.bindings } as Partial<Record<PilotAction, string>>
+        // Opzioni salvate prima del movimento laterale: A e D viravano, ora spostano di lato.
+        if (!bindings.strafeLeft && !bindings.strafeRight) {
+          if (bindings.left === DEFAULT_BINDINGS.strafeLeft) delete bindings.left
+          if (bindings.right === DEFAULT_BINDINGS.strafeRight) delete bindings.right
+        }
+        return { ...current, sensitivity: stored.sensitivity ?? 1, bindings: { ...DEFAULT_BINDINGS, ...bindings } }
       }
     }
   )

@@ -8,6 +8,9 @@ import '@fontsource/saira-stencil-one/latin-400.css'
 import './index.css'
 import { App } from './App'
 
+// La barra superiore lascia il posto ai pulsanti della finestra, che stanno a destra o a sinistra secondo il sistema.
+document.documentElement.dataset.platform = window.aegis?.platform ?? 'web'
+
 const container = document.getElementById('root')
 
 if (!container) {

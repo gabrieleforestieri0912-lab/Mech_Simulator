@@ -5,8 +5,13 @@ import { flushSaves } from './flush'
 const DOWNLOAD_PAGE = 'https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest'
 const CHECK_EVERY_MS = 4 * 3600 * 1000
 
-/** La versione portatile è un file solo, senza installazione: può avvisare ma non sostituirsi. */
-const portable = Boolean(process.env['PORTABLE_EXECUTABLE_FILE'])
+/**
+ * Chi può solo avvisare, senza sostituirsi: la versione portatile di Windows (un file solo,
+ * senza installazione), macOS (l'aggiornamento automatico chiede un'app firmata da uno
+ * sviluppatore Apple) e Linux quando non gira da AppImage.
+ */
+const portable =
+  Boolean(process.env['PORTABLE_EXECUTABLE_FILE']) || process.platform === 'darwin' || (process.platform === 'linux' && !process.env['APPIMAGE'])
 
 let update: { version: string; ready: boolean } | null = null
 
@@ -26,7 +31,7 @@ function announce(version: string, ready: boolean): void {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send('update:changed', update)
   const notification = new Notification({
     title: `Mech Simulator ${version} è disponibile`,
-    body: ready ? "Già scaricato: si installa quando chiudi il gioco, o subito con «Aggiorna» in alto." : 'Fai clic per aprire la pagina di download.',
+    body: ready ? 'Già scaricato: si installa quando chiudi il gioco, o subito con «Aggiorna» in alto.' : 'Fai clic per aprire la pagina di download.',
     silent: true
   })
   // Il clic non riavvia mai: potrebbe esserci una missione in corso.

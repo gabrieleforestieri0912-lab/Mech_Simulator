@@ -6,13 +6,19 @@ Officina, montaggio e missioni di mech bipedi con fisica reale
 
 Electron 45 · React 18 · Three.js 0.170 · React Three Fiber 8 · Rapier 1.5 · TypeScript 5.6
 
-**[Scarica per Windows](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-Setup.exe)** · [versione portatile](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-Portable.exe) · [tutte le versioni](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases)
+**[Scarica per Windows](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-Setup.exe)** · [versione portatile](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-Portable.exe)
+
+**macOS:** [Mac con processore Apple](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-mac-arm64.dmg) · [Mac Intel](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-mac-x64.dmg) · **Linux:** [AppImage](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator.AppImage) · [tutte le versioni](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases)
 
 </div>
 
-> Windows 10 o 11 a 64 bit. I file non sono firmati: se compare «PC protetto da Windows», scegli *Ulteriori informazioni* e poi *Esegui comunque*.
+> **Windows** 10 o 11 a 64 bit. I file non sono firmati: se compare «PC protetto da Windows», scegli *Ulteriori informazioni* e poi *Esegui comunque*.
 >
-> Il gioco installato si tiene aggiornato da solo: quando esce una versione nuova la scarica e ti avvisa. La versione portatile avvisa soltanto.
+> **macOS** 12 o successivo. L'app non è firmata da uno sviluppatore Apple: al primo avvio macOS la blocca. Apri *Impostazioni di Sistema → Privacy e sicurezza* e scegli *Apri comunque*, oppure da Terminale `xattr -dr com.apple.quarantine "/Applications/Mech Simulator.app"`.
+>
+> **Linux** a 64 bit. Rendi eseguibile il file (`chmod +x Mech-Simulator.AppImage`) e avvialo; su alcune distribuzioni serve `libfuse2`.
+>
+> Il gioco installato su Windows e l'AppImage si tengono aggiornati da soli: quando esce una versione nuova la scaricano e ti avvisano. La versione portatile e quella per macOS avvisano soltanto.
 
 ![Panoramica dell'hangar](docs/assets/overview.jpg)
 
@@ -64,7 +70,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - Luce delle lampade a campana, una pozza per baia, ombre morbide e riflessi sul metallo. Tone mapping AgX, colori spenti come in fotografia. Niente bagliori, niente post-processing.
 - L'app si apre sulla **panoramica** con tutti e sei i mecha schierati; scegliendo una baia compaiono i pannelli di lavoro.
 - **Vista baia** di tre quarti con transizioni interpolate da `camera-controls`.
-- **Barra del titolo integrata**: niente barra bianca di Windows, i pulsanti della finestra stanno nella barra superiore scura, che si trascina per spostare la finestra.
+- **Barra del titolo integrata**: niente barra di sistema, i pulsanti della finestra stanno nella barra superiore scura (a destra su Windows e Linux, a sinistra su macOS), che si trascina per spostare la finestra.
 
 ![La baia Titan](docs/assets/titan.jpg)
 
@@ -180,7 +186,7 @@ npm start
 | `npm run typecheck` | Typecheck separato di `electron/` e `src/` |
 | `npm run build` | Typecheck + build di produzione in `out/` |
 | `npm test` | Prove automatiche di azienda, salvataggi, mappe e marcia |
-| `npm run dist` | Build, installer e versione portatile per Windows in `release/` |
+| `npm run dist` | Build e pacchetti per il sistema su cui gira (Windows: installer e portatile; macOS: dmg; Linux: AppImage) in `release/` |
 | `npm start` | Avvia l'anteprima della build già generata |
 | `npm run preview` | Alias di `electron-vite preview` |
 
@@ -206,7 +212,8 @@ npm start
 | Comando | Azione |
 | --- | --- |
 | `W` / `S` | Avanti e indietro a velocità costante |
-| `A` / `D` | Virata |
+| `A` / `D` | Di lato, a sinistra e a destra |
+| `←` / `→` | Virata a mano |
 | `Spazio` | Salto |
 | `E` o clic destro | Aggancia l'ostile nel mirino |
 | Mouse | Sguardo e mira, dopo un clic sulla scena (`Esc` rilascia il puntatore); il mech si gira verso dove guardi |

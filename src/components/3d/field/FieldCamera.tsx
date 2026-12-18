@@ -204,6 +204,7 @@ export function FieldCamera() {
       const { bindings } = useSettingsStore.getState()
       const has = (action: PilotAction) => pressed.current.has(bindings[action]) || pressed.current.has(ARROWS[action] ?? '')
       field.input.forward = (has('forward') ? 1 : 0) - (has('back') ? 1 : 0)
+      field.input.strafe = (has('strafeLeft') ? 1 : 0) - (has('strafeRight') ? 1 : 0)
       field.input.turn = (has('left') ? 1 : 0) - (has('right') ? 1 : 0)
       field.input.fireAll = has('fireAll')
       field.input.repair = has('repair')
@@ -293,10 +294,12 @@ export function FieldCamera() {
     const look = STICK_LOOK * useSettingsStore.getState().sensitivity * delta
     turnLook(stick(device.axes[2]) * look, stick(device.axes[3]) * look)
     const forward = -stick(device.axes[1])
-    const turn = -stick(device.axes[0])
-    const driving = forward !== 0 || turn !== 0 || held(PAD.fire) || held(PAD.fireAll) || held(PAD.repair)
+    // La levetta sinistra sposta: avanti e indietro, e di lato. Si gira con lo sguardo.
+    const strafe = -stick(device.axes[0])
+    const turn = 0
+    const driving = forward !== 0 || strafe !== 0 || held(PAD.fire) || held(PAD.fireAll) || held(PAD.repair)
     // Un fotogramma in più dopo il rilascio riporta tutto a zero.
-    if (driving || pad.current.driving) field.input = { forward, turn, trigger: held(PAD.fire), fireAll: held(PAD.fireAll), repair: held(PAD.repair), jump: field.input.jump }
+    if (driving || pad.current.driving) field.input = { forward, strafe, turn, trigger: held(PAD.fire), fireAll: held(PAD.fireAll), repair: held(PAD.repair), jump: field.input.jump }
     pad.current.driving = driving
   }
 

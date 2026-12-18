@@ -204,7 +204,7 @@ function Controls() {
       <div className="divider" />
       <SectionLabel>Gamepad</SectionLabel>
       <p className="text-label text-fg-2">
-        Collegalo e premi un tasto. Levetta sinistra marcia e virata, destra sguardo, grilletto destro fuoco, sinistro tutte le armi, dorsali cambio arma, A ripara, B sgancia, X fumogeni, Y prima o terza persona, Start opzioni. L'hangar si usa con mouse e tastiera.
+        Collegalo e premi un tasto. Levetta sinistra marcia e spostamento di lato (premuta: salto), destra sguardo (premuta: aggancio), grilletto destro fuoco, sinistro tutte le armi, dorsali cambio arma, A ripara, B sgancia, X fumogeni, Y prima o terza persona, Start opzioni. L'hangar si usa con mouse e tastiera.
       </p>
     </div>
   )

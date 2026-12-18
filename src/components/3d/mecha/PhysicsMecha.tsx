@@ -39,6 +39,8 @@ const MAX_SPEED = { biped: 8, quad: 5, tracks: 6 } as const
 const MAX_TURN = { biped: 3, quad: 2.2, tracks: 2.4 } as const
 /** Quanto la virata insegue lo sguardo: a 0,2 rad di scarto il mech gira alla massima velocità. */
 const LOOK_FOLLOW = 5
+/** Velocità di lato, in quota di quella in avanti. */
+const STRAFE_FRACTION = 0.6
 /** Quota del serbatoio bruciata da un salto. */
 const JUMP_FUEL = 0.004
 const PLAYER_HULL = { kind: 'player', part: 'hull' } as const
@@ -140,6 +142,13 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
     const powered = field.player.fuel > 0 || field.player.battery > 0
     const forward = live && powered ? field.input.forward : 0
     suspension.drive.speed = forward * (forward < 0 ? cap * 0.45 : cap)
+    // Di lato si va a poco più di metà della marcia avanti; in diagonale la somma non la supera.
+    const strafe = live && powered ? field.input.strafe : 0
+    suspension.drive.strafe = strafe * cap * STRAFE_FRACTION
+    if (forward !== 0 && strafe !== 0) {
+      suspension.drive.speed *= Math.SQRT1_2
+      suspension.drive.strafe *= Math.SQRT1_2
+    }
     // Con A/D il pilota gira il mech a mano; altrimenti scafo e gambe ruotano verso dove guarda.
     const following = field.input.turn === 0 && field.time >= field.look.holdUntil
     const steer = field.input.turn !== 0 ? field.input.turn : following ? THREE.MathUtils.clamp(field.look.yaw * LOOK_FOLLOW, -1, 1) : 0
