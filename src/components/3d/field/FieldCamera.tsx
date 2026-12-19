@@ -6,7 +6,11 @@ import { callStrike } from '@/field/support'
 import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { DROP_ALTITUDE, DROP_INSIDE_FROM, ammoMassOf, dropPose, field, pushMessage, useFieldStore } from '@/field/fieldState'
 import { launchSmoke } from '@/field/smoke'
-import { EJECTION } from '@/field/ejection'
+import { EJECTION, EYE_HEIGHT } from '@/field/ejection'
+import { toggleAutopilot } from '@/field/autopilot'
+import { startBailout, tryBoard } from '@/field/bailout'
+import { playerIntegrity } from '@/field/damage'
+import { EJECT_THRESHOLD } from '@/field/fieldState'
 import { sound } from '@/audio/engine'
 import { ejectBus, shakeBus, stepBus } from '@/lib/events'
 import type { BayId } from '@/types/mecha'
@@ -54,6 +58,11 @@ const LOCK_LOST = LOCK_RANGE * 1.3
 const MISSION_FAR = 900
 /** Durante l'espulsione si guarda quasi in verticale, in su e in giù. */
 const EJECT_PITCH = 1.4
+/** A piedi: passo di corsa in unità al secondo (circa 4,5 m/s), e aria fra il pilota e un muro. */
+const FOOT_SPEED = 4.5 / 3.3
+const FOOT_GAP = 0.25
+/** Ondeggiare della testa a piedi: passi al secondo e ampiezza, unità. */
+const FOOT_BOB = { rate: 9, size: 0.012 }
 
 /** Le frecce valgono sempre, oltre ai tasti scelti nelle opzioni. */
 const ARROWS: Partial<Record<PilotAction, string>> = { forward: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
@@ -70,7 +79,7 @@ function stick(value = 0): number {
 }
 
 function turnLook(yaw: number, pitch: number): void {
-  if (field.eject.active) {
+  if (field.eject.active || field.foot.active) {
     // Appeso al paracadute il pilota si guarda attorno liberamente: giù il mech, su la calotta.
     field.look.yaw = Math.atan2(Math.sin(field.look.yaw - yaw), Math.cos(field.look.yaw - yaw))
     field.look.pitch = THREE.MathUtils.clamp(field.look.pitch - pitch, -EJECT_PITCH, EJECT_PITCH)
@@ -173,6 +182,10 @@ export function FieldCamera() {
   const pad = useRef({ held: new Set<number>(), driving: false })
   const saved = useRef<{ fov: number; far: number } | null>(null)
   const shake = useRef(0)
+  /** Tasti di marcia premuti: vanno al mech o, sceso a terra, al pilota. */
+  const walk = useRef({ forward: 0, strafe: 0 })
+  /** Fase del passo a piedi, per l'ondeggiare della testa. */
+  const footStep = useRef(0)
   /** Errore attuale del telemetro: cambia qualche volta al secondo, entro la precisione del modulo. */
   const rangeError = useRef({ value: 0, at: 0 })
   const scratch = useMemo(
@@ -229,8 +242,12 @@ export function FieldCamera() {
     const update = () => {
       const { bindings } = useSettingsStore.getState()
       const has = (action: PilotAction) => pressed.current.has(bindings[action]) || pressed.current.has(ARROWS[action] ?? '')
-      field.input.forward = (has('forward') ? 1 : 0) - (has('back') ? 1 : 0)
-      field.input.strafe = (has('strafeLeft') ? 1 : 0) - (has('strafeRight') ? 1 : 0)
+      walk.current.forward = (has('forward') ? 1 : 0) - (has('back') ? 1 : 0)
+      walk.current.strafe = (has('strafeLeft') ? 1 : 0) - (has('strafeRight') ? 1 : 0)
+      // Il mech lo comanda il pilota automatico: i tasti di marcia servono al pilota a piedi.
+      if (field.autopilot) return
+      field.input.forward = walk.current.forward
+      field.input.strafe = walk.current.strafe
       field.input.turn = (has('left') ? 1 : 0) - (has('right') ? 1 : 0)
       field.input.fireAll = has('fireAll')
       field.input.repair = has('repair')
@@ -245,6 +262,11 @@ export function FieldCamera() {
       if (event.code === bindings.jump && !event.repeat) field.input.jump = true
       if (event.code === bindings.lock && !event.repeat) toggleLock(camera)
       if (event.code === bindings.strike && !event.repeat) callStrike()
+      if (event.code === bindings.autopilot && !event.repeat) toggleAutopilot()
+      if (event.code === bindings.bailout && !event.repeat) {
+        if (field.foot.active) tryBoard(playerIntegrity() > EJECT_THRESHOLD)
+        else startBailout()
+      }
       // Solo i tasti numerici: la barra spaziatrice varrebbe 0 con Number(' ').
       const digit = event.code.startsWith('Digit') ? Number(event.code.slice(5)) : -1
       if (digit >= 0 && digit <= 4) {
@@ -340,6 +362,35 @@ export function FieldCamera() {
 
     const dropping = phase === 'drop'
     field.cabin.active = false
+    if (field.foot.active) {
+      // A piedi: occhi a un metro e sessantacinque, corsa nella direzione dello sguardo, i muri fermano.
+      const { foot } = field
+      const heading = foot.heading + field.look.yaw
+      const sin = Math.sin(heading)
+      const cos = Math.cos(heading)
+      const along = walk.current.forward
+      const across = walk.current.strafe
+      const length = Math.hypot(along, across)
+      foot.speed = length > 0 ? FOOT_SPEED : 0
+      if (length > 0) {
+        const dx = ((along * sin + across * cos) / length) * FOOT_SPEED * Math.min(delta, 0.1)
+        const dz = ((along * cos - across * sin) / length) * FOOT_SPEED * Math.min(delta, 0.1)
+        const reach = Math.hypot(dx, dz)
+        ray.origin.x = foot.position.x
+        ray.origin.y = EYE_HEIGHT * 0.5
+        ray.origin.z = foot.position.z
+        ray.dir.x = dx / reach
+        ray.dir.y = 0
+        ray.dir.z = dz / reach
+        if (!world.castRay(ray, reach + FOOT_GAP, true, undefined, CAMERA_QUERY)) foot.position.set(foot.position.x + dx, 0, foot.position.z + dz)
+      }
+      footStep.current += length > 0 ? delta * FOOT_BOB.rate : 0
+      camera.position.set(foot.position.x, EYE_HEIGHT + Math.abs(Math.sin(footStep.current)) * FOOT_BOB.size, foot.position.z)
+      euler.set(field.look.pitch, heading + Math.PI, 0)
+      camera.quaternion.setFromEuler(euler)
+      out.current = 1
+      return
+    }
     if (field.eject.active) {
       // Espulsione: gli occhi sono quelli del pilota, sul seggiolino, sotto il paracadute, al verricello.
       const { eject } = field
@@ -474,6 +525,8 @@ export function FieldCamera() {
       camera.rotateY((Math.random() - 0.5) * amount)
     }
 
+    // Col pilota automatico il punto mirato lo sceglie lui.
+    if (field.autopilot) return
     // Mirino: dove tocca il raggio dal centro dello schermo.
     camera.getWorldDirection(forward)
     eye.addScaledVector(forward, behind)

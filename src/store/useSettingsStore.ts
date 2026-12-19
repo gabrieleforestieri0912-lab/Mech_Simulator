@@ -6,7 +6,7 @@ import { persist } from 'zustand/middleware'
  * parte della partita: restano le stesse cambiando salvataggio.
  * ========================================================================== */
 
-export type PilotAction = 'forward' | 'back' | 'strafeLeft' | 'strafeRight' | 'left' | 'right' | 'jump' | 'lock' | 'fireAll' | 'repair' | 'view' | 'eject' | 'smoke' | 'strike'
+export type PilotAction = 'forward' | 'back' | 'strafeLeft' | 'strafeRight' | 'left' | 'right' | 'jump' | 'lock' | 'fireAll' | 'repair' | 'view' | 'eject' | 'smoke' | 'strike' | 'autopilot' | 'bailout'
 
 export const ACTION_LABEL: Record<PilotAction, string> = {
   forward: 'Avanti',
@@ -22,7 +22,9 @@ export const ACTION_LABEL: Record<PilotAction, string> = {
   view: 'Prima o terza persona',
   eject: "Sgancia l'arma selezionata",
   smoke: 'Lancia i fumogeni',
-  strike: "Salva della nave appoggio sull'ostile agganciato"
+  strike: "Salva della nave appoggio sull'ostile agganciato",
+  autopilot: 'Pilota automatico',
+  bailout: 'Lanciati col paracadute, o risali sul mech'
 }
 
 export const DEFAULT_BINDINGS: Record<PilotAction, string> = {
@@ -40,7 +42,9 @@ export const DEFAULT_BINDINGS: Record<PilotAction, string> = {
   view: 'KeyV',
   eject: 'KeyX',
   smoke: 'KeyC',
-  strike: 'KeyB'
+  strike: 'KeyB',
+  autopilot: 'KeyG',
+  bailout: 'KeyZ'
 }
 
 /** Tasti con un altro compito in missione: rientro, guida, qualità, opzioni, armi, frecce. */

@@ -90,7 +90,8 @@ export function PilotChute() {
     position.needsUpdate = true
   })
 
-  if (phase !== 'ejecting' && phase !== 'over') return null
+  // In combattimento c'è solo il lancio voluto: la calotta resta nascosta finché non parte.
+  if (phase !== 'ejecting' && phase !== 'over' && phase !== 'combat') return null
   return (
     <>
       <group ref={canopy} visible={false}>

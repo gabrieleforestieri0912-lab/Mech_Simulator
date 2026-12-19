@@ -202,6 +202,10 @@ export interface FieldRuntime {
   ejectAt: number
   /** Espulsione del pilota in corso: traiettoria sua e dell'elicottero di recupero. */
   eject: EjectionState
+  /** Il mech va da solo: cerca l'ostile più vicino, lo tiene a distanza di tiro e spara. */
+  autopilot: boolean
+  /** Il pilota sceso a terra col paracadute: dove sta e dove guarda. */
+  foot: { active: boolean; position: THREE.Vector3; heading: number; speed: number }
   /** Drone di scorta e nave appoggio: vedi `support.ts`. */
   escort: EscortState
   air: AirState
@@ -353,6 +357,8 @@ export const field: FieldRuntime = {
   messages: [],
   ejectAt: 0,
   eject: createEjection(),
+  autopilot: false,
+  foot: { active: false, position: new THREE.Vector3(), heading: 0, speed: 0 },
   escort: createEscort(),
   air: createAir()
 }
@@ -619,6 +625,10 @@ export function resetRuntime(): void {
   field.drop = { progress: 0, released: false, hoist: field.drop.hoist.identity() }
   field.ejectAt = 0
   field.eject.active = false
+  field.eject.bailout = false
+  field.autopilot = false
+  field.foot.active = false
+  field.foot.speed = 0
   field.escort = createEscort()
   field.air = createAir()
   field.cabin.active = false

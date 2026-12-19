@@ -43,6 +43,7 @@ export function FieldHud() {
   const result = useFieldStore((state) => state.result)
   const wave = useFieldStore((state) => state.wave)
   const repairKey = useSettingsStore((state) => keyName(state.bindings.repair))
+  const bindings = useSettingsStore((state) => state.bindings)
   const [, setTick] = useState(0)
   const [locked, setLocked] = useState(false)
 
@@ -162,6 +163,16 @@ export function FieldHud() {
           </p>
           <p className="mt-2 text-label text-fg-3">{result === 'ejected' ? 'La squadra di recupero riporta il mech in officina' : "Fra pochi secondi si torna in hangar"}</p>
         </div>
+      ) : null}
+      {/* Pilota automatico, lancio e pilota a piedi: chi comanda il mech, e come si torna su. */}
+      {phase === 'combat' && field.eject.active && field.eject.bailout ? (
+        <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">{field.eject.stage === 'rocket' ? 'Lancio' : 'Paracadute aperto · il mech va da solo'}</div>
+      ) : phase === 'combat' && field.foot.active ? (
+        <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">
+          A piedi · {keyName(bindings.bailout)} vicino al mech per risalire{field.autopilot ? ' · il mech combatte da solo' : ' · il mech è fermo'}
+        </div>
+      ) : phase === 'combat' && field.autopilot ? (
+        <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">Pilota automatico · {keyName(bindings.autopilot)} per riprendere i comandi</div>
       ) : null}
       {phase === 'combat' && !locked ? (
         <div className="hud-hint absolute bottom-[42%] left-1/2 -translate-x-1/2">Clic sulla scena per prendere i comandi · Esc per rilasciarli</div>

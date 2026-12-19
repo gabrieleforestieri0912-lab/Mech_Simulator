@@ -36,6 +36,8 @@ import {
 import { computeBuildStats } from '@/lib/stats'
 import { cockpitFrame, computeMechRig } from '@/sim/rig'
 import { EJECTION, ejectionPose } from '@/field/ejection'
+import { stepAutopilot } from '@/field/autopilot'
+import { stepBailout } from '@/field/bailout'
 import { useHangarStore } from '@/store/useHangarStore'
 import { spawnEnemies } from './enemyRoster'
 
@@ -212,8 +214,18 @@ export function FieldDirector() {
         pushMessage('Telaio a terra: il mech si rialza da solo', 'warning')
       }
     } else fallenSince.current = -1
-    // Espulsione: solo con l'integrità sotto soglia.
-    if (playerIntegrity() <= EJECT_THRESHOLD) {
+    // Pilota lanciato: il paracadute fino a terra, e il mech che va da solo.
+    stepBailout()
+    if (field.autopilot) stepAutopilot()
+    // Espulsione: solo con l'integrità sotto soglia. Con il pilota già fuori il mech si ferma e basta.
+    const outside = field.foot.active || field.eject.bailout
+    if (outside && playerIntegrity() <= EJECT_THRESHOLD) {
+      if (field.autopilot) {
+        field.autopilot = false
+        field.input = { forward: 0, strafe: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false }
+        pushMessage('Il mech è fuori combattimento: sei a piedi', 'critical')
+      }
+    } else if (playerIntegrity() <= EJECT_THRESHOLD) {
       startEjection()
       store.setPhase('ejecting')
       pushMessage('Integrità al 15%: il mech non può più combattere. Espulsione', 'critical')

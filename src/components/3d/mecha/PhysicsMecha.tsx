@@ -151,7 +151,8 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
       suspension.drive.strafe *= Math.SQRT1_2
     }
     // Con A/D il pilota gira il mech a mano; altrimenti scafo e gambe ruotano verso dove guarda.
-    const following = field.input.turn === 0 && field.time >= field.look.holdUntil
+    // Col pilota automatico il mech gira solo dove lo manda lui, non dove guarda chi sta in cabina.
+    const following = !field.autopilot && field.input.turn === 0 && field.time >= field.look.holdUntil
     const steer = field.input.turn !== 0 ? field.input.turn : following ? THREE.MathUtils.clamp(field.look.yaw * LOOK_FOLLOW, -1, 1) : 0
     suspension.drive.turn = (live && powered ? steer : 0) * MAX_TURN[legType] * (rig.scale > 1 ? 0.7 : 1) * (0.5 + 0.5 * effects.speed)
     // Salto: una richiesta per pressione, che il risolutore esegue solo con i piedi a terra.
