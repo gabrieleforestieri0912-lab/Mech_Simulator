@@ -10,7 +10,7 @@ import { EJECTION, EYE_HEIGHT } from '@/field/ejection'
 import { toggleAutopilot } from '@/field/autopilot'
 import { startBailout, tryBoard } from '@/field/bailout'
 import { playerIntegrity } from '@/field/damage'
-import { reloadRifle } from '@/field/infantry'
+import { FOOT_PACE, cycleFootWeapon, footPace, footSlot, melee, pickUp, reloadFoot } from '@/field/infantry'
 import { EJECT_THRESHOLD } from '@/field/fieldState'
 import { sound } from '@/audio/engine'
 import { ejectBus, shakeBus, stepBus } from '@/lib/events'
@@ -59,9 +59,10 @@ const LOCK_LOST = LOCK_RANGE * 1.3
 const MISSION_FAR = 900
 /** Durante l'espulsione si guarda quasi in verticale, in su e in giù. */
 const EJECT_PITCH = 1.4
-/** A piedi: passo di corsa in unità al secondo (circa 4,5 m/s), e aria fra il pilota e un muro. */
-const FOOT_SPEED = 4.5 / 3.3
+/** A piedi: aria fra il pilota e un muro, unità. */
 const FOOT_GAP = 0.25
+/** A piedi, mirando con l'arma alla spalla: campo stretto. */
+const AIM_FOV = 46
 /** Ondeggiare della testa a piedi: passi al secondo e ampiezza, unità. */
 const FOOT_BOB = { rate: 9, size: 0.012 }
 /** Terza persona a piedi: quanto dietro, di lato e sopra gli occhi sta la camera, unità. */
@@ -247,6 +248,7 @@ export function FieldCamera() {
       const has = (action: PilotAction) => pressed.current.has(bindings[action]) || pressed.current.has(ARROWS[action] ?? '')
       walk.current.forward = (has('forward') ? 1 : 0) - (has('back') ? 1 : 0)
       walk.current.strafe = (has('strafeLeft') ? 1 : 0) - (has('strafeRight') ? 1 : 0)
+      field.foot.sprint = sprintHeld() && walk.current.forward > 0 && field.foot.stamina > 5
       // Il mech lo comanda il pilota automatico: i tasti di marcia servono al pilota a piedi.
       if (field.autopilot) return
       field.input.forward = walk.current.forward
@@ -255,26 +257,45 @@ export function FieldCamera() {
       field.input.fireAll = has('fireAll')
       field.input.repair = has('repair')
     }
+    /** A piedi: Maiusc tenuto per scattare, solo andando avanti. */
+    const sprintHeld = () => pressed.current.has('ShiftLeft') || pressed.current.has('ShiftRight')
     const down = (event: KeyboardEvent) => {
       const { open, bindings } = useSettingsStore.getState()
       if (event.target instanceof HTMLInputElement || open) return
       pressed.current.add(event.code)
+      const onFoot = field.foot.active
       if (event.code === bindings.view && !event.repeat) useFieldStore.getState().toggleView()
-      if (event.code === bindings.smoke && !event.repeat) popSmoke()
-      if (event.code === bindings.eject && !event.repeat) ejectSelected(scene, activeBay)
-      if (event.code === bindings.jump && !event.repeat) field.input.jump = true
-      if (event.code === bindings.lock && !event.repeat) toggleLock(camera)
+      // A piedi alcuni tasti del mech cambiano compito: C si accuccia, E raccoglie, F colpisce di mano, I apre lo zaino.
+      if (event.code === bindings.smoke && !event.repeat) {
+        if (onFoot) field.foot.crouch = !field.foot.crouch
+        else popSmoke()
+      }
+      if (event.code === bindings.eject && !event.repeat && !onFoot) ejectSelected(scene, activeBay)
+      if (event.code === bindings.jump && !event.repeat && !onFoot) field.input.jump = true
+      if (event.code === bindings.lock && !event.repeat) {
+        if (onFoot) pickUp()
+        else toggleLock(camera)
+      }
+      if (event.code === bindings.fireAll && !event.repeat && onFoot) melee()
+      if (event.code === 'KeyI' && !event.repeat && onFoot) {
+        field.foot.bagOpen = !field.foot.bagOpen
+        sound.uiClick(field.foot.bagOpen ? 'open' : 'close')
+        // Lo zaino si usa col mouse: il puntatore torna libero.
+        if (field.foot.bagOpen && document.pointerLockElement) document.exitPointerLock()
+      }
       if (event.code === bindings.strike && !event.repeat) callStrike()
       if (event.code === bindings.autopilot && !event.repeat) toggleAutopilot()
-      // A piedi il tasto della riparazione cambia il caricatore della carabina.
-      if (event.code === bindings.repair && !event.repeat && field.foot.active) reloadRifle()
+      // A piedi il tasto della riparazione cambia il caricatore dell'arma impugnata.
+      if (event.code === bindings.repair && !event.repeat && onFoot) reloadFoot()
       if (event.code === bindings.bailout && !event.repeat) {
         if (field.foot.active) tryBoard(playerIntegrity() > EJECT_THRESHOLD)
         else startBailout()
       }
       // Solo i tasti numerici: la barra spaziatrice varrebbe 0 con Number(' ').
       const digit = event.code.startsWith('Digit') ? Number(event.code.slice(5)) : -1
-      if (digit >= 0 && digit <= 4) {
+      // A piedi i numeri scelgono armi e oggetti dello zaino.
+      if (onFoot && digit >= 1 && !event.repeat) footSlot(digit)
+      else if (digit >= 0 && digit <= 4) {
         const weapons = field.player.weapons
         field.selection = digit === 0 || !weapons[digit - 1] ? 'all' : weapons[digit - 1].mount
       }
@@ -299,6 +320,12 @@ export function FieldCamera() {
         else field.input.trigger = true
       }
       if (event.button === 2 && !field.foot.active) toggleLock(camera)
+      // A piedi il tasto destro porta l'arma alla spalla, finché lo si tiene.
+      if (event.button === 2 && field.foot.active) field.foot.aiming = true
+    }
+    const wheel = (event: WheelEvent) => {
+      if (document.pointerLockElement !== canvas || !field.foot.active) return
+      cycleFootWeapon(event.deltaY > 0 ? 1 : -1)
     }
     // Il tasto destro aggancia: niente menu del browser.
     const menu = (event: MouseEvent) => event.preventDefault()
@@ -307,13 +334,17 @@ export function FieldCamera() {
         field.input.trigger = false
         field.foot.trigger = false
       }
+      if (event.button === 2) field.foot.aiming = false
     }
     const blur = () => {
       pressed.current.clear()
       field.input.trigger = false
+      field.foot.trigger = false
+      field.foot.aiming = false
       update()
     }
     window.addEventListener('keydown', down)
+    canvas.addEventListener('wheel', wheel, { passive: true })
     window.addEventListener('keyup', up)
     window.addEventListener('mousemove', move)
     canvas.addEventListener('mousedown', press)
@@ -324,6 +355,7 @@ export function FieldCamera() {
     const offPause = useSettingsStore.subscribe((state, before) => state.open && !before.open && blur())
     return () => {
       window.removeEventListener('keydown', down)
+      canvas.removeEventListener('wheel', wheel)
       window.removeEventListener('keyup', up)
       window.removeEventListener('mousemove', move)
       canvas.removeEventListener('mousedown', press)
@@ -381,11 +413,16 @@ export function FieldCamera() {
       const cos = Math.cos(heading)
       const along = walk.current.forward
       const across = walk.current.strafe
-      const length = Math.hypot(along, across)
-      foot.speed = length > 0 ? FOOT_SPEED : 0
+      // Ferito a terra, medicandosi o salendo su un mech non si cammina.
+      const still = foot.hp <= 0 || foot.action.kind === 'climb' || foot.action.kind === 'heal' || foot.action.kind === 'plate'
+      const length = still ? 0 : Math.hypot(along, across)
+      const pace = footPace()
+      foot.speed = length > 0 ? pace : 0
+      foot.stride.along = length > 0 ? along / length : 0
+      foot.stride.across = length > 0 ? across / length : 0
       if (length > 0) {
-        const dx = ((along * sin + across * cos) / length) * FOOT_SPEED * Math.min(delta, 0.1)
-        const dz = ((along * cos - across * sin) / length) * FOOT_SPEED * Math.min(delta, 0.1)
+        const dx = ((along * sin + across * cos) / length) * pace * Math.min(delta, 0.1)
+        const dz = ((along * cos - across * sin) / length) * pace * Math.min(delta, 0.1)
         const reach = Math.hypot(dx, dz)
         ray.origin.x = foot.position.x
         ray.origin.y = EYE_HEIGHT * 0.5
@@ -395,17 +432,33 @@ export function FieldCamera() {
         ray.dir.z = dz / reach
         if (!world.castRay(ray, reach + FOOT_GAP, true, undefined, CAMERA_QUERY)) foot.position.set(foot.position.x + dx, 0, foot.position.z + dz)
       }
-      footStep.current += length > 0 ? delta * FOOT_BOB.rate : 0
+      const before = Math.floor(footStep.current / Math.PI)
+      footStep.current += length > 0 ? delta * FOOT_BOB.rate * (pace / FOOT_PACE.run) : 0
+      // Ogni mezzo periodo dell'ondeggio è un passo: lo si sente.
+      if (Math.floor(footStep.current / Math.PI) !== before) sound.footstepFoot([foot.position.x, foot.position.y, foot.position.z], foot.sprint)
       euler.set(field.look.pitch, heading + Math.PI, 0)
       camera.quaternion.setFromEuler(euler)
+      // Occhi più bassi accucciati; sulla scaletta di un mech salgono con lui.
+      const eyes = foot.position.y + EYE_HEIGHT * (foot.crouch ? 0.62 : 1) + (foot.hp <= 0 ? -EYE_HEIGHT * 0.75 : 0)
       if (field.view === 'cockpit') {
-        camera.position.set(foot.position.x, EYE_HEIGHT + Math.abs(Math.sin(footStep.current)) * FOOT_BOB.size, foot.position.z)
+        camera.position.set(foot.position.x, eyes + Math.abs(Math.sin(footStep.current)) * FOOT_BOB.size, foot.position.z)
       } else {
         // Terza persona: alle spalle del pilota, un po' a destra e più in alto.
-        camera.position.set(foot.position.x - sin * FOOT_CHASE.back - cos * FOOT_CHASE.side, EYE_HEIGHT + FOOT_CHASE.up, foot.position.z - cos * FOOT_CHASE.back + sin * FOOT_CHASE.side)
+        camera.position.set(foot.position.x - sin * FOOT_CHASE.back - cos * FOOT_CHASE.side, eyes + FOOT_CHASE.up, foot.position.z - cos * FOOT_CHASE.back + sin * FOOT_CHASE.side)
+      }
+      // Con l'arma alla spalla il campo si stringe.
+      const fov = foot.aiming && foot.weapon !== 'knife' ? AIM_FOV : COCKPIT_FOV
+      if (Math.abs(camera.fov - fov) > 0.05) {
+        camera.fov += (fov - camera.fov) * Math.min(1, delta * 14)
+        camera.updateProjectionMatrix()
       }
       out.current = 1
       return
+    }
+    // Fuori dal pilota a piedi il campo torna quello di bordo, anche se si mirava.
+    if (Math.abs(camera.fov - COCKPIT_FOV) > 0.05) {
+      camera.fov = COCKPIT_FOV
+      camera.updateProjectionMatrix()
     }
     if (field.eject.active) {
       // Espulsione: gli occhi sono quelli del pilota, sul seggiolino, sotto il paracadute, al verricello.

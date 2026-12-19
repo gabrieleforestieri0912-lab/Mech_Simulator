@@ -31,6 +31,11 @@ interface PhysicsMechaProps {
   onReady?: () => void
   /** In missione il pilota lo guida: marcia, mira e fuoco vengono dai comandi. */
   mission?: boolean
+  /**
+   * Dove nasce, se non sulla piattaforma della baia: un mech rubato o ripreso a missione
+   * in corso parte da dove stava, con il suo orientamento (vedi `hijack.ts`).
+   */
+  spawn?: { x: number; z: number; yaw: number }
 }
 
 /** Velocità massima di marcia per tipo di gambe, m/s. */
@@ -55,8 +60,9 @@ const PLAYER_HULL = { kind: 'player', part: 'hull' } as const
  * - Il modello è disegnato a segmenti rigidi (vedi `StaticBatch`), così anche
  *   in movimento costa poche decine di draw call.
  */
-export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = false }: PhysicsMechaProps) {
-  const layout = getBayLayout(bay.id)
+export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = false, spawn }: PhysicsMechaProps) {
+  const bayLayout = getBayLayout(bay.id)
+  const layout = useMemo(() => (spawn ? { ...bayLayout, position: [spawn.x, 0, spawn.z] as Vec3, yaw: spawn.yaw } : bayLayout), [bayLayout, spawn])
   const arms = getArms(bay.loadout.armsId)
   const pushLog = useHangarStore((state) => state.pushLog)
 
@@ -83,10 +89,16 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
   const comHeight = massSummary.com[1]
 
   // Il telaio nasce già assestato sulle sospensioni: niente caduta iniziale.
-  const rideHeight = PLATFORM_TOP - (rig.suspension?.staticSag ?? 0)
+  // Sul campo, fuori dalla piattaforma, il mech poggia sul terreno.
+  const rideHeight = (spawn ? 0 : PLATFORM_TOP) - (rig.suspension?.staticSag ?? 0)
   const toWorld = useCallback(
-    (local: Vec3): Vec3 => bayLocalToWorld(bay.id, [local[0], local[1] + rideHeight, local[2]]),
-    [bay.id, rideHeight]
+    (local: Vec3): Vec3 => {
+      if (!spawn) return bayLocalToWorld(bay.id, [local[0], local[1] + rideHeight, local[2]])
+      const c = Math.cos(spawn.yaw)
+      const s = Math.sin(spawn.yaw)
+      return [spawn.x + local[0] * c + local[2] * s, local[1] + rideHeight, spawn.z - local[0] * s + local[2] * c]
+    },
+    [bay.id, rideHeight, spawn]
   )
   const hullPosition = useMemo(() => toWorld([0, 0, 0]), [toWorld])
   const hullRotation = useMemo<Vec3>(() => [0, layout.yaw, 0], [layout.yaw])

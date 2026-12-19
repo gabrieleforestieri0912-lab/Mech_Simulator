@@ -37,9 +37,25 @@ export function SoundBridge() {
   }, [])
 
   useEffect(() => {
+    let lastPellet = -1
     const off = [
       fireBus.on((shot) => {
-        if (shot.bomblet) return
+        if (shot.bomblet || shot.infantry === 'grenade' || shot.infantry === 'knife') return
+        // Le armi da fanteria hanno il loro sparo: un pallettone per colpo, non uno per pallino.
+        if (shot.infantry) {
+          if (shot.infantry === 'shotgun') {
+            const now = performance.now()
+            if (now - lastPellet < 20) return
+            lastPellet = now
+          }
+          sound.infantryShot(shot.infantry, shot.origin)
+          return
+        }
+        // I soldati sparano colpi da fanteria anche se non lo dicono: la quantità di moto li tradisce.
+        if (shot.kind === 'ballistic' && shot.momentum < 100 && !shot.blast) {
+          sound.infantryShot('carbine', shot.origin)
+          return
+        }
         if (shot.flame) sound.flame(shot.origin)
         else sound.shot(shot.kind, shot.origin, shot.momentum / FULL_POWER_MOMENTUM)
       }),

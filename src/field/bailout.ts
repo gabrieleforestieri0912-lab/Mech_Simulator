@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { cockpitFrame } from '@/sim/rig'
 import { EYE_HEIGHT, ejectionPose } from './ejection'
 import { field, pushMessage, useFieldStore } from './fieldState'
+import { boardOrHijack } from './hijack'
 
 /* ============================================================================
  * Lancio e ritorno a bordo
@@ -51,27 +52,13 @@ export function stepBailout(): void {
   foot.position.set(eject.pilot.x, 0, eject.pilot.z)
   foot.heading = eject.heading
   foot.speed = 0
-  pushMessage(`A terra. Vicino al mech si risale a bordo`, 'info')
+  pushMessage('A terra. Vicino a un mech si sale a bordo, anche su quelli nemici', 'info')
 }
 
-/** Si risale a bordo, se il mech è vicino ed è ancora in grado di combattere. */
+/**
+ * Il tasto di bordo a piedi: si risale sul proprio mech, su uno parcheggiato o conquistato,
+ * oppure si tenta l'abbordaggio di un mech ostile (vedi `hijack.ts`).
+ */
 export function tryBoard(canFight: boolean): void {
-  const { foot, player } = field
-  if (!foot.active) return
-  const distance = Math.hypot(foot.position.x - player.position.x, foot.position.z - player.position.z)
-  if (distance > BOARD_RANGE * (field.playerRig?.scale ?? 1)) {
-    pushMessage('Troppo lontano dal mech per risalire', 'warning')
-    return
-  }
-  if (!canFight) {
-    pushMessage('Il mech è fuori combattimento: non si può risalire', 'warning')
-    return
-  }
-  foot.active = false
-  field.autopilot = false
-  field.input = { forward: 0, strafe: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false }
-  field.player.lock = null
-  field.look.yaw = 0
-  field.look.pitch = 0
-  pushMessage('A bordo: comandi di nuovo al pilota', 'info')
+  boardOrHijack(canFight)
 }

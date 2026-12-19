@@ -78,7 +78,7 @@ export const useCrewStore = create<CrewState>()(
         }
         pay(pilot.cost)
         set((state) => ({ pilots: { ...state.pilots, [pilotId]: { xp: xpForLevel(pilot.startLevel) } } }))
-        notify('success', `${pilot.name} «${pilot.callsign}» è della casa: assegnale un mech dalla scheda del mech`)
+        notify('success', `${pilot.name} «${pilot.callsign}» è della casa: scegli il suo mech qui sotto o dalla schermata del mech`)
       },
 
       assignPilot: (bayId, pilotId) => {

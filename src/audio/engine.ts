@@ -1,4 +1,5 @@
 import type { Vec3, WeaponClass } from '@/types/mecha'
+import { decodeSamples } from './samples'
 
 /* ============================================================================
  * Motore audio
@@ -76,6 +77,10 @@ class SoundEngine {
   private enabled = true
   private volume = 0.8
   private listener: Listener = { position: [0, 8, 40], right: [1, 0, 0] }
+  /** Suoni registrati per ruolo (vedi `samples.ts`): dove ci sono, prendono il posto di quelli sintetici. */
+  private samples = new Map<string, AudioBuffer[]>()
+  /** Ultima variante suonata per ruolo: la stessa due volte di fila suona finta. */
+  private lastVariant = new Map<string, number>()
 
   /** Crea il contesto al primo gesto dell'utente, come chiedono i browser. */
   unlock(): void {
@@ -161,7 +166,35 @@ class SoundEngine {
     this.noise = this.noiseBuffer(ctx, 2, 'white')
     this.brown = this.noiseBuffer(ctx, 4, 'brown')
     this.startAmbience()
+    void decodeSamples(ctx, this.samples)
     if (!this.enabled) void ctx.suspend()
+  }
+
+  /** C'è almeno un suono registrato per questo ruolo. */
+  private has(role: string): boolean {
+    return (this.samples.get(role)?.length ?? 0) > 0
+  }
+
+  /**
+   * Suona una variante registrata del ruolo su `out`. Intonazione e volume variano di
+   * poco a ogni colpo, come nella realtà. Restituisce false se il ruolo non ha file.
+   */
+  private sample(role: string, out: AudioNode, at: number, gain = 1, options: { rate?: number; detune?: number; offset?: number } = {}): boolean {
+    const list = this.samples.get(role)
+    const ctx = this.ctx
+    if (!list || list.length === 0 || !ctx) return false
+    let pick = Math.floor(Math.random() * list.length)
+    if (list.length > 1 && pick === this.lastVariant.get(role)) pick = (pick + 1) % list.length
+    this.lastVariant.set(role, pick)
+    const source = ctx.createBufferSource()
+    source.buffer = list[pick]
+    source.playbackRate.value = (options.rate ?? 1) * jitter(options.detune ?? 0.05)
+    const amp = ctx.createGain()
+    amp.gain.value = gain * jitter(0.08)
+    source.connect(amp)
+    amp.connect(out)
+    source.start(Math.max(at, ctx.currentTime), options.offset ?? 0)
+    return true
   }
 
   private applyVolume(): void {
@@ -359,6 +392,18 @@ class SoundEngine {
     if (!out) return
     const at = this.ctx!.currentTime
     const p = clamp(power, 0, 1)
+    // Registrati: i calibri pesanti col boato del cannone, i leggeri con lo sparo secco, sotto il colpo basso del mech.
+    if (kind === 'ballistic' && this.has('cannon')) {
+      if (p > 0.18 || !this.has('autocannon')) this.sample('cannon', out, at, 0.7 + p * 0.5, { rate: 1.15 - p * 0.3 })
+      else this.sample('autocannon', out, at, 0.8, { rate: 1.05 - p * 0.3 })
+      this.drop(out, at, 110 - p * 40, 38, 0.35 + p * 0.4, 0.3 + p * 0.5)
+      return
+    }
+    if (kind === 'missile' && this.sample('missile', out, at, 0.8)) return
+    if (kind === 'energy' && this.sample('laser', out, at, 0.7)) {
+      this.drop(out, at, 70, 40, 0.3, 0.3)
+      return
+    }
     if (kind === 'ballistic') {
       this.noiseBurst(out, at, { type: 'highpass', freq: 1400, gain: 0.55 + p * 0.3, decay: 0.05 + p * 0.03 })
       this.noiseBurst(out, at, { type: 'lowpass', freq: 1100 - p * 500, gain: 0.7 + p * 0.5, decay: 0.16 + p * 0.25 })
@@ -399,6 +444,15 @@ class SoundEngine {
     if (!out) return
     const at = this.ctx!.currentTime
     const k = clamp(intensity, 0.2, 2)
+    if ((surface === 'mech' || surface === 'blade' || surface === 'target') && this.sample('impact_metal', out, at, 0.35 + 0.25 * k)) {
+      this.drop(out, at, 90, 40, 0.3 * k, 0.25)
+      return
+    }
+    if (surface === 'floor' && this.sample('impact_concrete', out, at, 0.35 + 0.25 * k)) {
+      // Un colpo leggero ogni tanto rimbalza e fischia via.
+      if (k < 0.8 && Math.random() < 0.25) this.sample('ricochet', out, at + 0.03, 0.35)
+      return
+    }
     if (surface === 'target') {
       // Piastra d'acciaio del bersaglio: suona a lungo.
       this.ring(out, at, 190 * jitter(0.12), 0.32 * k, 1.6, 1)
@@ -421,6 +475,12 @@ class SoundEngine {
     if (!out) return
     const at = this.ctx!.currentTime
     const heavy = clamp(tons / 100, 0.15, 1)
+    if (this.sample('step_mech', out, at, 0.55 + heavy * 0.4, { rate: 1.1 - heavy * 0.35 })) {
+      // Il tonfo registrato, con sotto il servo e l'olio degli ammortizzatori di sempre.
+      this.drop(out, at, 70 - heavy * 30, 26, 0.35 + heavy * 0.3, 0.3 + heavy * 0.3)
+      this.servo(out, at - 0.05, 0.3 + heavy * 0.1, 260 - heavy * 90)
+      return
+    }
     this.drop(out, at, 85 - heavy * 35, 28 - heavy * 6, 0.55 + heavy * 0.5, 0.35 + heavy * 0.35)
     this.noiseBurst(out, at, { type: 'lowpass', freq: 380, gain: 0.35 + heavy * 0.3, decay: 0.16 })
     // L'artiglio d'acciaio sulla piattaforma e l'olio nei pistoni.
@@ -505,6 +565,7 @@ class SoundEngine {
   alarm(): void {
     const ctx = this.ctx
     if (!ctx || !this.ready) return
+    if (this.sample('alarm', this.master, ctx.currentTime, 0.25, { detune: 0 })) return
     for (let k = 0; k < 3; k += 1) {
       const at = ctx.currentTime + k * 0.19
       const osc = ctx.createOscillator()
@@ -631,6 +692,20 @@ class SoundEngine {
     distance.connect(panner)
     panner.connect(this.dry)
 
+    // Registrato: il giro delle pale di un elicottero vero, in loop.
+    const recorded = this.samples.get('rotor_loop')?.[0]
+    if (recorded) {
+      const loop = ctx.createBufferSource()
+      loop.buffer = recorded
+      loop.loop = true
+      const level = ctx.createGain()
+      level.gain.value = 0.9
+      loop.connect(level)
+      level.connect(gain)
+      loop.start()
+      return { gain, distance, panner, sources: [loop] }
+    }
+
     const air = ctx.createBufferSource()
     air.buffer = this.brown
     air.loop = true
@@ -689,6 +764,12 @@ class SoundEngine {
     if (!out) return
     const at = this.ctx!.currentTime
     const p = clamp(power, 0.2, 2)
+    const big = p > 0.55 && this.has('explosion_big')
+    if (this.sample(big ? 'explosion_big' : 'explosion_small', out, at, 0.6 + p * 0.35, { rate: 1.1 - Math.min(0.3, p * 0.15) })) {
+      // Il botto registrato più il rombo basso che le casse piccole non danno.
+      this.drop(out, at, 70, 22, 0.5 * p, 1.2 + p * 0.5)
+      return
+    }
     this.drop(out, at, 75, 22, 0.9 * p, 1.4 + p * 0.6)
     this.noiseBurst(out, at, { type: 'lowpass', freq: 1400, sweepTo: 180, gain: 0.85 * p, attack: 0.004, decay: 1.6 + p * 0.5 })
     this.noiseBurst(out, at, { type: 'highpass', freq: 3000, gain: 0.3 * p, decay: 0.12 })
@@ -712,6 +793,7 @@ class SoundEngine {
     const out = this.voice(position, 0.5)
     if (!out) return
     const at = this.ctx!.currentTime
+    if (this.sample('hatch_clank', out, at, 0.6) || this.sample('impact_metal', out, at, 0.5, { rate: 0.8 })) return
     this.noiseBurst(out, at, { type: 'highpass', freq: 2200, gain: 0.35, decay: 0.08 })
     this.ring(out, at + 0.45, 240 * jitter(0.1), 0.3, 0.9, 1)
     this.drop(out, at + 0.45, 90, 40, 0.5, 0.35)
@@ -773,6 +855,7 @@ class SoundEngine {
     const out = this.voice(position, 0.2)
     if (!out) return
     const at = this.ctx!.currentTime
+    if (this.sample('whiz', out, at, 0.6)) return
     this.noiseBurst(out, at, { type: 'highpass', freq: 3200, gain: 0.3, decay: 0.03 })
     this.noiseBurst(out, at + 0.01, { type: 'bandpass', freq: 2600, sweepTo: 520, q: 3.5, gain: 0.3, attack: 0.01, decay: 0.28 })
   }
@@ -840,6 +923,7 @@ class SoundEngine {
     const out = this.voice(position, 0.4)
     if (!out) return
     const at = this.ctx!.currentTime
+    if (this.sample('swing', out, at, 0.7)) return
     this.noiseBurst(out, at, { type: 'bandpass', freq: 300, sweepTo: 1500, q: 2, gain: 0.4, attack: 0.08, decay: 0.2 })
     this.servo(out, at, 0.3, 180)
   }
@@ -903,6 +987,162 @@ class SoundEngine {
     this.ring(out, at + 0.03, 80 + (1 - heavy) * 60, 0.45, 1.6, 0.7)
     this.ring(out, at + 0.22, 140, 0.25, 0.9, 0.8)
     this.noiseBurst(out, at + 0.3, { type: 'bandpass', freq: 2500, gain: 0.2, attack: 0.05, decay: 1.2 })
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Il pilota a piedi                                                        */
+  /* ------------------------------------------------------------------------ */
+
+  /** Sparo di un'arma da fanteria: carabina, fucile a pompa o pistola. */
+  infantryShot(weapon: 'carbine' | 'shotgun' | 'pistol', position: Vec3): void {
+    const out = this.voice(position, 0.55)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    const role = weapon === 'carbine' ? 'rifle' : weapon
+    if (this.sample(role, out, at, weapon === 'shotgun' ? 0.95 : 0.8)) return
+    // Senza file: lo schiocco secco della carica e la coda nell'aria, più corti di quelli dei mech.
+    const heavy = weapon === 'shotgun' ? 1 : weapon === 'carbine' ? 0.6 : 0.4
+    this.noiseBurst(out, at, { type: 'highpass', freq: 1800, gain: 0.45 + heavy * 0.2, decay: 0.04 })
+    this.noiseBurst(out, at, { type: 'lowpass', freq: 1600, gain: 0.35 + heavy * 0.3, decay: 0.09 + heavy * 0.1 })
+    this.drop(out, at, 160, 60, 0.25 + heavy * 0.3, 0.12 + heavy * 0.1)
+  }
+
+  /** Un passo del pilota: scarponi sull'asfalto o sui detriti. */
+  footstepFoot(position: Vec3, heavy = false): void {
+    const out = this.voice(position, 0.25)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (this.sample('step_boot', out, at, heavy ? 0.7 : 0.45)) {
+      // Sotto lo scarpone i detriti dell'asfalto rotto.
+      if (Math.random() < 0.5) this.sample('step_gravel', out, at, heavy ? 0.3 : 0.18, { rate: 1.3 })
+      return
+    }
+    this.noiseBurst(out, at, { type: 'bandpass', freq: 900, q: 0.8, gain: heavy ? 0.22 : 0.12, decay: 0.06 })
+    this.drop(out, at, 120, 60, heavy ? 0.2 : 0.1, 0.06)
+  }
+
+  /** Caricatore fuori e dentro, poi l'otturatore. */
+  reload(position: Vec3): void {
+    const out = this.voice(position, 0.2)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    const outOk = this.sample('reload_out', out, at, 0.6)
+    const inOk = this.sample('reload_in', out, at + 0.7, 0.6)
+    const cockOk = this.sample('cock', out, at + 1.2, 0.6)
+    if (outOk || inOk || cockOk) return
+    this.ring(out, at, 1800 * jitter(0.1), 0.05, 0.05, 1.3)
+    this.ring(out, at + 0.7, 1400 * jitter(0.1), 0.06, 0.06, 1.3)
+    this.noiseBurst(out, at + 1.2, { type: 'bandpass', freq: 2600, q: 2, gain: 0.12, decay: 0.05 })
+  }
+
+  /** Il cane che scatta a vuoto: caricatore finito. */
+  dryFire(position: Vec3): void {
+    const out = this.voice(position, 0.1)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (this.sample('empty_click', out, at, 0.6)) return
+    this.ring(out, at, 2400 * jitter(0.05), 0.05, 0.03, 1.4)
+  }
+
+  /** Si impugna un'altra arma o si infila una piastra. */
+  equipFoot(position: Vec3, knife = false): void {
+    const out = this.voice(position, 0.15)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (knife && this.sample('knife_draw', out, at, 0.6)) return
+    if (this.sample('cock', out, at, 0.45, { rate: 1.1 })) return
+    this.noiseBurst(out, at, { type: 'bandpass', freq: 1500, q: 1, gain: 0.08, decay: 0.12 })
+  }
+
+  /** Un colpo a mano: pugno, calcio dell'arma, coltello che entra. */
+  punch(position: Vec3, knife = false): void {
+    const out = this.voice(position, 0.2)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (knife && this.sample('knife_slash', out, at, 0.8)) return
+    if (this.sample('punch', out, at, 0.8)) return
+    this.drop(out, at, 140, 50, 0.45, 0.12)
+    this.noiseBurst(out, at, { type: 'lowpass', freq: 900, gain: 0.3, decay: 0.06 })
+  }
+
+  /** Il lancio di una granata: la sicura e lo slancio. */
+  throwGrenade(position: Vec3): void {
+    const out = this.voice(position, 0.2)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (!this.sample('grenade_pin', out, at, 0.5)) this.ring(out, at, 3000, 0.04, 0.04, 1.4)
+    if (!this.sample('swing', out, at + 0.25, 0.5, { rate: 1.2 })) this.noiseBurst(out, at + 0.25, { type: 'bandpass', freq: 500, sweepTo: 1800, q: 2, gain: 0.2, attack: 0.05, decay: 0.15 })
+  }
+
+  /** Bende e cerotti: la carta che si strappa. */
+  bandage(position: Vec3): void {
+    const out = this.voice(position, 0.15)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (this.sample('bandage', out, at, 0.6)) return
+    for (let k = 0; k < 4; k += 1) this.noiseBurst(out, at + k * 0.09, { type: 'highpass', freq: 2500, gain: 0.07, attack: 0.02, decay: 0.07 })
+  }
+
+  /** Qualcosa raccolto da terra e messo nello zaino. */
+  pickup(position: Vec3): void {
+    const out = this.voice(position, 0.15)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (this.sample('pickup', out, at, 0.6)) return
+    this.noiseBurst(out, at, { type: 'bandpass', freq: 1200, q: 1, gain: 0.12, decay: 0.15 })
+    this.ring(out, at + 0.12, 900, 0.04, 0.08, 1.2)
+  }
+
+  /** Un clic d'interfaccia: un oggetto scelto, o lo zaino che si apre (`open`) e si chiude (`close`). */
+  uiClick(kind: 'click' | 'open' | 'close' = 'click'): void {
+    if (!this.ready) return
+    const at = this.ctx!.currentTime
+    if (kind !== 'click' && this.sample(kind === 'open' ? 'ui_open' : 'ui_close', this.master, at, 0.3, { detune: 0.02 })) return
+    if (this.sample('ui_click', this.master, at, 0.25, { detune: 0.02 })) return
+    this.tone(this.master, at, 1400, 0.02, 0.03)
+  }
+
+  /** Un uomo colpito. */
+  grunt(position: Vec3): void {
+    const out = this.voice(position, 0.2)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    // Niente versi sintetici: senza un file si sente solo il colpo sul corpo.
+    if (this.sample('grunt', out, at, 0.6, { detune: 0.08 })) return
+    this.drop(out, at, 110, 55, 0.2, 0.08)
+  }
+
+  /** Un corpo che cade a terra. */
+  bodyFall(position: Vec3): void {
+    const out = this.voice(position, 0.3)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (this.sample('body_fall', out, at, 0.7)) return
+    this.drop(out, at, 90, 40, 0.4, 0.25)
+    this.noiseBurst(out, at, { type: 'lowpass', freq: 700, gain: 0.25, decay: 0.2 })
+  }
+
+  /** Mani e scarponi sui pioli: si sale su un mech. */
+  climb(position: Vec3): void {
+    const out = this.voice(position, 0.35)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (this.sample('servo', out, at, 0.35)) return
+    this.servo(out, at, 0.6, 220)
+  }
+
+  /** Il portello della cabina che si apre e si chiude. */
+  hatch(position: Vec3): void {
+    const out = this.voice(position, 0.45)
+    if (!out) return
+    const at = this.ctx!.currentTime
+    if (this.sample('hatch_open', out, at, 0.8)) {
+      this.sample('hatch_close', out, at + 0.9, 0.8)
+      return
+    }
+    this.noiseBurst(out, at, { type: 'bandpass', freq: 4200, sweepTo: 1500, q: 0.7, gain: 0.12, attack: 0.02, decay: 0.5 })
+    this.ring(out, at + 0.55, 210 * jitter(0.1), 0.3, 0.8, 0.9)
+    this.drop(out, at + 0.55, 100, 45, 0.4, 0.25)
   }
 
   /* ------------------------------------------------------------------------ */

@@ -8,6 +8,7 @@ import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { DisarmedHologram } from '../DisarmedHologram'
 import { useFieldStore } from '@/field/fieldState'
+import { useRideStore } from '@/field/hijack'
 import type { BayId, BayState } from '@/types/mecha'
 import { IdleMecha } from './IdleMecha'
 import { PhysicsMecha } from './PhysicsMecha'
@@ -79,6 +80,14 @@ export function MechaAssembly({ bayId, active, cleared = false, veiled = false }
     setSimulatedReady(false)
   }, [testing, hanging, pose, restSag])
 
+  // A missione in corso il pilota può guidare un altro mech: uno rubato, o il suo ripreso altrove.
+  const ride = useRideStore((state) => (testing ? state.ride : null))
+  const rideBay = useMemo(() => (ride ? { ...bay, loadout: ride.loadout } : bay), [bay, ride])
+  const rideResolved = useMemo(() => (ride ? resolveLoadout(ride.loadout) : resolved), [ride, resolved])
+  const rideRig = useMemo(() => (ride ? computeMechRig(ride.loadout, rideResolved, { targetDistance }) : rig), [ride, rideResolved, targetDistance, rig])
+  const ridePose = useMemo(() => (ride ? createLegPose(rideRig.legs.length, (rideRig.suspension?.staticSag ?? 0) / rideRig.scale) : pose), [ride, rideRig, pose])
+  const spawn = useMemo(() => (ride ? { x: ride.x, z: ride.z, yaw: ride.yaw } : undefined), [ride])
+
   // Rottamato, o ancora sul campo con la squadra di recupero: la piattaforma è vuota.
   const scrapped = useCompanyStore((state) => {
     const status = state.wear[bay.id]?.status
@@ -108,7 +117,7 @@ export function MechaAssembly({ bayId, active, cleared = false, veiled = false }
     <>
       {disarmed && !cleared && !veiled && !testing && <DisarmedHologram position={hologram.position} size={hologram.size} />}
       {idling && <IdleMecha bay={bay} rig={rig} onReady={markIdleReady} />}
-      {testing && simulated && <PhysicsMecha bay={bay} rig={rig} resolved={resolved} pose={pose} onReady={markSimulatedReady} mission />}
+      {testing && simulated && <PhysicsMecha key={ride?.key ?? 'baia'} bay={rideBay} rig={rideRig} resolved={rideResolved} pose={ridePose} spawn={spawn} onReady={markSimulatedReady} mission />}
       {/* In missione i modelli fermi non servono: smontati, non solo nascosti, perché three.js
           ricalcola ogni frame le matrici anche degli oggetti invisibili (circa 900 per mech). */}
       {cleared || (testing && simulatedReady) ? null : <StaticMecha bay={bay} rig={rig} pose={pose} active={active} hidden={veiled || (idling && idleReady)} hoist={testing && hanging} />}

@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import type { ChassisStyle, Vec3 } from '@/types/mecha'
 import { getPrismGeometry, type PrismSpec } from '../parts/Armor'
-import { PILOT_PALETTE, paintFigure } from '../figures'
+import type { PilotProfile } from '@/data/crew'
+import { paintFigure, pilotPalette } from '../figures'
 import { box, cylinder, mergeSolids, rod, type Solid } from '../staticGeometry'
 
 /* ============================================================================
@@ -547,13 +548,18 @@ function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
   return light(merge(solids))
 }
 
-let body: THREE.BufferGeometry | null = null
+const bodies = new Map<string, THREE.BufferGeometry>()
 /**
  * Busto e gambe del pilota al posto di guida, visti dai suoi occhi: la figura seduta
  * ha l'origine proprio lì. Le braccia non ci sono: sono quelle delle cloche, che si muovono.
  */
-export function getPilotBody(seated: THREE.BufferGeometry): THREE.BufferGeometry {
-  body ??= light(paintFigure(seated, PILOT_PALETTE, true).toNonIndexed())
+export function getPilotBody(seated: THREE.BufferGeometry, pilot?: PilotProfile): THREE.BufferGeometry {
+  const key = pilot?.id ?? '-'
+  let body = bodies.get(key)
+  if (!body) {
+    body = light(paintFigure(seated, pilotPalette(pilot), true).toNonIndexed())
+    bodies.set(key, body)
+  }
   return body
 }
 

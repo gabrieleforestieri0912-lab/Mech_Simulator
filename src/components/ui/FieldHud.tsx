@@ -9,6 +9,7 @@ import { SCHEMATIC, ZONES, drawMap, partCondition, weaponStatus } from '@/field/
 import { formatDecimal, formatNumber } from '@/lib/format'
 import { formatLength, worldKmh } from '@/lib/scale'
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
+import { PilotBag, PilotPanel, PilotPrompts, PilotWeapon, RivalBar } from './PilotHud'
 
 /* ============================================================================
  * Plancia di comando
@@ -65,6 +66,8 @@ export function FieldHud() {
   const inside = field.cabin.active
   // Espulso, il pilota non ha più la plancia: restano la bussola, i messaggi e ciò che gli succede.
   const ejected = field.eject.active
+  // A piedi: niente strumenti del mech, ma quelli del pilota.
+  const onFoot = phase === 'combat' && field.foot.active
 
   return (
     <div className="field-hud pointer-events-none absolute inset-0 z-20 select-none" data-inside={inside}>
@@ -111,7 +114,12 @@ export function FieldHud() {
       </div>
 
       {/* Integrità: schema del mech con le zone colpite, e i valori. */}
-      {inside || ejected ? null : <div className="hud-panel absolute bottom-4 left-4 w-[330px]">
+      {onFoot ? <PilotPanel /> : null}
+      {onFoot ? <PilotWeapon /> : null}
+      {onFoot ? <PilotPrompts /> : null}
+      {onFoot ? <PilotBag /> : null}
+      {phase === 'combat' ? <RivalBar /> : null}
+      {inside || ejected || onFoot ? null : <div className="hud-panel absolute bottom-4 left-4 w-[330px]">
         <div className="flex items-baseline justify-between">
           <span className="hud-label">Integrità</span>
           <span className={`num text-[28px] leading-8 ${integrity < 0.3 ? 'text-crit' : integrity < 0.55 ? 'text-warn' : 'text-fg'}`}>{Math.round(integrity * 100)}%</span>
@@ -140,7 +148,7 @@ export function FieldHud() {
         </div>
       </div>}
 
-      {inside || ejected ? null : <Weapons weapons={player.weapons} />}
+      {inside || ejected || onFoot ? null : <Weapons weapons={player.weapons} />}
 
       {/* Avvisi a centro schermo */}
       {phase === 'drop' ? (
@@ -167,17 +175,14 @@ export function FieldHud() {
       {/* Pilota automatico, lancio e pilota a piedi: chi comanda il mech, e come si torna su. */}
       {phase === 'combat' && field.eject.active && field.eject.bailout ? (
         <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">{field.eject.stage === 'rocket' ? 'Lancio' : 'Paracadute aperto · il mech va da solo'}</div>
-      ) : phase === 'combat' && field.foot.active ? (
+      ) : phase === 'combat' && field.foot.active && field.foot.bagOpen ? null : phase === 'combat' && field.foot.active ? (
         <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">
-          A piedi · {keyName(bindings.bailout)} vicino al mech per risalire{field.autopilot ? ' · il mech combatte da solo' : ' · il mech è fermo'}
-          <span className={`mt-1 block ${field.foot.hp < 0.35 ? 'text-crit' : ''}`}>
-            Salute {Math.round(field.foot.hp * 100)}% · Carabina {field.foot.reloadUntil > 0 ? 'ricarica' : `${field.foot.ammo}/${field.foot.reserve}`} · {keyName(bindings.repair)} ricarica
-          </span>
+          A piedi · {keyName(bindings.bailout)} ai piedi di un mech per salire, anche su uno nemico{field.autopilot ? ' · il tuo mech combatte da solo' : ' · il tuo mech è fermo'}
         </div>
       ) : phase === 'combat' && field.autopilot ? (
         <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">Pilota automatico · {keyName(bindings.autopilot)} per riprendere i comandi</div>
       ) : null}
-      {phase === 'combat' && !locked ? (
+      {phase === 'combat' && !locked && !(onFoot && field.foot.bagOpen) ? (
         <div className="hud-hint absolute bottom-[42%] left-1/2 -translate-x-1/2">Clic sulla scena per prendere i comandi · Esc per rilasciarli</div>
       ) : null}
       {player.repair > 0 ? <div className="hud-banner absolute left-1/2 top-[60%] -translate-x-1/2">Riparazione {Math.round(player.repair * 100)}%</div> : null}

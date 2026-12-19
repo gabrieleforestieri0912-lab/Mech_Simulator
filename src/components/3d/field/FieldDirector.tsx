@@ -38,7 +38,10 @@ import { cockpitFrame, computeMechRig } from '@/sim/rig'
 import { EJECTION, ejectionPose } from '@/field/ejection'
 import { stepAutopilot } from '@/field/autopilot'
 import { stepBailout } from '@/field/bailout'
-import { stepFoot } from '@/field/infantry'
+import { createFoot, stepFoot } from '@/field/infantry'
+import { homeSnapshot, resetHijack, setHomeLoadout, stepHijack } from '@/field/hijack'
+import { footStats } from '@/field/pilotKit'
+import { pilotLevel, pilotOfBay } from '@/store/useCrewStore'
 import { spawnUnits, stepUnits } from '@/field/units'
 import { useHangarStore } from '@/store/useHangarStore'
 import { spawnEnemies } from './enemyRoster'
@@ -75,6 +78,11 @@ export function FieldDirector() {
     const bay = useHangarStore.getState().bays[activeBay - 1]
     const layout = getBayLayout(activeBay)
     resetRuntime()
+    // Il pilota a piedi con le statistiche di chi siede su questo mech, e nessun abbordaggio in corso.
+    const pilotId = pilotOfBay(activeBay)
+    field.foot = createFoot(footStats(pilotId, pilotLevel(pilotId)))
+    resetHijack()
+    setHomeLoadout(bay.loadout)
     field.centre.set(layout.position[0], 0, layout.position[2])
     const stats = computeBuildStats(bay.loadout)
     field.player.maxHp = Math.max(1, stats.totalArmor)
@@ -133,6 +141,10 @@ export function FieldDirector() {
     if (store.phase === 'over') return
     store.finish(result)
     finishedAt.current = field.time
+    // Il rapporto parla del mech della baia, anche se a fine missione se ne guidava uno rubato.
+    const home = homeSnapshot()
+    const zones = home ? home.zones : field.player.zones
+    const weapons = home ? home.weapons : field.player.weapons
     missionBus.emit({
       // Il mech della missione, anche se nel frattempo è stata scelta un'altra baia.
       bayId: missionBay.current,
@@ -140,9 +152,9 @@ export function FieldDirector() {
       mode: store.mode,
       map: store.map,
       difficulty: store.difficulty,
-      zones: { ...field.player.zones },
-      integrity: playerIntegrity(),
-      weaponHealth: Object.fromEntries(field.player.weapons.map((state) => [state.mount, state.health])),
+      zones: { ...zones },
+      integrity: home ? (home.maxHp > 0 ? home.hp / home.maxHp : 0) : playerIntegrity(),
+      weaponHealth: Object.fromEntries(weapons.map((state) => [state.mount, state.health])),
       kills: field.downed + field.enemies.filter((enemy) => !enemy.alive).length,
       targetsDown: field.targets.filter((target) => !target.alive).length,
       // Il volo dell'elicottero non è tempo di missione.
@@ -221,6 +233,7 @@ export function FieldDirector() {
     // Pilota lanciato: il paracadute fino a terra, e il mech che va da solo.
     stepBailout()
     stepFoot(delta)
+    stepHijack(delta)
     stepUnits(delta)
     if (field.autopilot) stepAutopilot()
     // Il pilota a terra colpito: la missione finisce.

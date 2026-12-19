@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import type { PilotProfile } from '@/data/crew'
 import { WORLD_SCALE } from '@/lib/scale'
 import figureUrl from '@/assets/models/figure.glb?inline'
 
@@ -39,6 +40,8 @@ export const WORKER_PALETTES: FigurePalette[] = [
 
 /** Tuta di volo grafite con le bande arancioni, casco chiaro e visiera scura. */
 export const PILOT_PALETTE: FigurePalette = ['#141415', '#3b4238', '#c7772a', '#c99a7a', '#1c1e20', '#d8d6cf', '#18191a', '#0d1a22']
+
+const ANDROID_FRAME = '#2b2f33'
 
 const HEAD_PARTS = new Set([3, 4, 5, 7])
 
@@ -87,6 +90,40 @@ export function paintFigure(source: THREE.BufferGeometry, colors: FigurePalette,
     geometry.setIndex(index.clone())
   }
   return geometry
+}
+
+/** I colori di un pilota: la tuta della casa con il suo casco, oppure quelli che porta di suo. */
+export function pilotPalette(pilot: PilotProfile | undefined): FigurePalette {
+  if (!pilot) return PILOT_PALETTE
+  const colors = [...PILOT_PALETTE] as FigurePalette
+  colors[3] = SKIN[pilot.skin % SKIN.length]
+  colors[5] = pilot.helmet
+  if (pilot.suit) colors[1] = pilot.suit
+  if (pilot.band) colors[2] = pilot.band
+  if (pilot.visor) colors[7] = pilot.visor
+  if (pilot.kit === 'androide') {
+    // Niente pelle né guanti: dove finisce il guscio si vede il telaio scuro.
+    colors[3] = ANDROID_FRAME
+    colors[4] = ANDROID_FRAME
+    colors[6] = ANDROID_FRAME
+  }
+  return colors
+}
+
+const standing = new Map<string, THREE.BufferGeometry>()
+
+/**
+ * Il pilota in piedi con i suoi colori, come si vede accanto al mech e a piedi sul campo.
+ * La geometria resta quella del modello, vertice per vertice: chi la anima ci conta.
+ */
+export function pilotFigure(source: THREE.BufferGeometry, pilot: PilotProfile | undefined): THREE.BufferGeometry {
+  const key = `${source.uuid}|${pilot?.id ?? '-'}`
+  let figure = standing.get(key)
+  if (!figure) {
+    figure = paintFigure(source, pilotPalette(pilot))
+    standing.set(key, figure)
+  }
+  return figure
 }
 
 export interface Placed {

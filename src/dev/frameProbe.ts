@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { sound } from '@/audio/engine'
 import { field, useFieldStore } from '@/field/fieldState'
 import { useCompanyStore } from '@/store/useCompanyStore'
+import { useCrewStore } from '@/store/useCrewStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { damagePlayer } from '@/field/damage'
 import { damageAt, destruction, useDestruction } from '@/field/destruction'
@@ -96,6 +97,7 @@ export function installFrameProbe(state: RootState): void {
     field,
     fieldStore: useFieldStore,
     company: useCompanyStore,
+    crew: useCrewStore,
     hangar: useHangarStore,
     damagePlayer,
     destruction,

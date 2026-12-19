@@ -14,7 +14,8 @@ import { FxShaderKeeper, SparkBurst } from './FX'
 import { damagePlayer, locateHullHit, splashEnemies, splashPlayer, strikeEnemy } from '@/field/damage'
 import { field, pushMessage } from '@/field/fieldState'
 import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/collision'
-import { blastFoot, hurtFoot, splinterFoot, strikesFoot } from '@/field/infantry'
+import { blastFoot, creditFoot, hurtFoot, splinterFoot, strikesFoot } from '@/field/infantry'
+import { blastRival, hijack, hurtRival, rivalStruck } from '@/field/hijack'
 import { blastUnits, hurtUnit, unitStruck } from '@/field/units'
 
 /**
@@ -406,6 +407,25 @@ export function ProjectileSystem() {
         return true
       }
     }
+    // Il pilota rivale di un abbordaggio non ha un corpo fisico: i colpi del giocatore che gli passano addosso lo prendono.
+    if (projectile.owner === 'player' && hijack.rival && hijack.rival.stage !== 'down') {
+      const reach = hit ? hit.timeOfImpact : distance
+      footEnd.copy(projectile.position).addScaledVector(direction, reach)
+      const at = rivalStruck(projectile.position, footEnd)
+      if (at) {
+        projectile.travel += at.distanceTo(projectile.position)
+        projectile.position.copy(at)
+        const dealt = arrivingDamage(projectile)
+        const killed = hurtRival(dealt)
+        if (projectile.infantry) creditFoot(dealt, killed)
+        if ((projectile.blast ?? 0) > 0) {
+          blastFoot(projectile.position, projectile.damage, projectile.blast ?? 0)
+          blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + (projectile.blast ?? 0) / 3), rubble: false, sound: 'explosion' })
+        }
+        impactBus.emit({ position: projectile.position.toArray() as Vec3, color: '#7f1d1d', scale: 0.4, surface: 'floor' })
+        return true
+      }
+    }
     // Soldati e carri non hanno corpi fisici: un colpo che passa loro addosso li prende.
     if (projectile.owner && field.units.length > 0) {
       const reach = hit ? hit.timeOfImpact : distance
@@ -414,10 +434,12 @@ export function ProjectileSystem() {
       if (struck && struck.share < 1 && !projectile.grazed) {
         projectile.grazed = true
         hurtUnit(struck.self, arrivingDamage(projectile) * struck.share)
+        if (projectile.infantry) creditFoot(arrivingDamage(projectile) * struck.share, !struck.self.alive)
       } else if (struck && struck.share >= 1) {
         projectile.travel += struck.at.distanceTo(projectile.position)
         projectile.position.copy(struck.at)
         hurtUnit(struck.self, arrivingDamage(projectile))
+        if (projectile.infantry) creditFoot(arrivingDamage(projectile), !struck.self.alive)
         const blast = projectile.blast ?? 0
         if (blast > 0) {
           blastUnits(projectile.position, projectile.damage, blast)
@@ -452,6 +474,7 @@ export function ProjectileSystem() {
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
       // Un'esplosione investe anche il pilota a piedi, se è vicino: anche quelle del suo mech.
       if (blast > 0) blastFoot(projectile.position, projectile.damage, blast)
+      if (blast > 0) blastRival(projectile.position, projectile.damage, blast)
       if (blast > 0) blastUnits(projectile.position, projectile.damage, blast)
       else if (projectile.owner === 'enemy') splinterFoot(projectile.position, projectile.damage)
       // Le fiamme lambiscono quello che toccano: niente scintille, solo fuoco.

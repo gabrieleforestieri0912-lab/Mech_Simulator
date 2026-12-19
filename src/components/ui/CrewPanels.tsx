@@ -17,7 +17,8 @@ import {
   upgradeGain,
   upgradeQuote,
   xpForLevel,
-  type PilotProfile
+  type PilotProfile,
+  KITS
 } from '@/data/crew'
 import { getPart } from '@/data/partsCatalog'
 import { formatNumber } from '@/lib/format'
@@ -37,15 +38,41 @@ import { SectionLabel } from './primitives'
  * scorta, nave appoggio.
  * ========================================================================== */
 
-/** Casco di profilo con la visiera: il colore è quello del pilota. */
+/**
+ * La testa di profilo, nel colore del pilota: casco di volo con la visiera, elmo chiuso
+ * di una corazza con la fessura colorata, oppure la testa squadrata di un androide.
+ */
 export function PilotBadge({ pilot, size = 44 }: { pilot: PilotProfile; size?: number }) {
+  const kit = pilot.kit ?? 'tuta'
   return (
     <svg width={size} height={size} viewBox="0 0 44 44" aria-hidden="true" className="shrink-0">
       <rect width="44" height="44" rx="8" fill="#232325" />
-      <path d="M9 27c0-10 6-17 14-17s13 6 13 14v6H22l-4 5H9z" fill={pilot.helmet} />
-      <path d="M21 19h15v7H24z" fill="#10151a" />
-      <path d="M22 20.5h13" stroke="#7fd4f0" strokeWidth="1.4" strokeLinecap="round" opacity="0.7" />
-      <rect x="9" y="30" width="13" height="4" fill="#141415" opacity="0.5" />
+      {kit === 'tuta' ? (
+        <>
+          <path d="M9 27c0-10 6-17 14-17s13 6 13 14v6H22l-4 5H9z" fill={pilot.helmet} />
+          <path d="M21 19h15v7H24z" fill="#10151a" />
+          <path d="M22 20.5h13" stroke="#7fd4f0" strokeWidth="1.4" strokeLinecap="round" opacity="0.7" />
+          <rect x="9" y="30" width="13" height="4" fill="#141415" opacity="0.5" />
+        </>
+      ) : kit === 'corazza' ? (
+        <>
+          <path d="M9 26c0-10 6-17 14-17 8 0 13 6 13 13v5l-4 8H14l-5-4z" fill={pilot.helmet} />
+          <path d="M19 9h8v4h-8z" fill={pilot.band} />
+          <path d="M20 19h16v6l-2 2H22z" fill={pilot.visor} />
+          <path d="M22 28h12l-2 7H19z" fill={pilot.suit} />
+          <path d="M9 26h8v5h-6z" fill="#141415" opacity="0.35" />
+        </>
+      ) : (
+        <>
+          <path d="M26 5v7" stroke={pilot.suit} strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="26" cy="5" r="2" fill={pilot.visor} />
+          <rect x="10" y="12" width="25" height="21" rx="3" fill={pilot.helmet} />
+          <rect x="19" y="17" width="16" height="9" rx="1.5" fill={pilot.suit} />
+          <rect x="21" y="20" width="12" height="3" rx="1.5" fill={pilot.visor} />
+          <circle cx="12" cy="22" r="4" fill={pilot.band} />
+          <rect x="17" y="33" width="10" height="5" fill={pilot.suit} />
+        </>
+      )}
     </svg>
   )
 }
@@ -101,7 +128,7 @@ export function Pilots() {
                       <p className="num text-label text-fg">Livello {level}</p>
                     </div>
                     <p className="mt-1 text-label text-fg-3">
-                      {SPECIALTIES[pilot.specialty].name}: {SPECIALTIES[pilot.specialty].gift}.{' '}
+                      {SPECIALTIES[pilot.specialty].name}, {KITS[pilot.kit ?? 'tuta']}: {SPECIALTIES[pilot.specialty].gift}.{' '}
                       {first ? 'Pilota ogni mech che non ha un pilota suo.' : bayId ? `Pilota ${bays[bayId - 1]?.loadout.callsign} in ${getBayLayout(bayId).name}.` : 'Senza mech: assegnagliene uno qui sotto.'}
                     </p>
                     <div className="meter-track mt-3">
@@ -163,11 +190,11 @@ export function Pilots() {
                     {pilot.name} <span className="font-normal text-fg-2">«{pilot.callsign}»</span>
                   </p>
                   <p className="mt-1 text-label text-fg-2">
-                    {SPECIALTIES[pilot.specialty].name}, livello {pilot.startLevel}
+                    {SPECIALTIES[pilot.specialty].name}, livello {pilot.startLevel}, {KITS[pilot.kit ?? 'tuta']}
                   </p>
                   <p className="mt-1 text-label text-fg-3">{pilot.bio}</p>
                   <button type="button" className="btn mt-3" disabled={credits < pilot.cost} onClick={() => hirePilot(pilot.id)}>
-                    Ingaggia per {formatNumber(pilot.cost)} cr
+                    {pilot.kit === 'androide' ? 'Attiva' : 'Ingaggia'} per {formatNumber(pilot.cost)} cr
                   </button>
                 </div>
               </li>

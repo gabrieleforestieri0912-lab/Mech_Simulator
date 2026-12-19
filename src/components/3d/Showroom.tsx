@@ -5,7 +5,7 @@ import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { getPilot } from '@/data/crew'
 import { pilotOfBay, useCrewStore } from '@/store/useCrewStore'
 import type { BayId } from '@/types/mecha'
-import { FIGURE_SCALE, PILOT_PALETTE, paintFigure, type FigurePalette } from './figures'
+import { FIGURE_SCALE, pilotFigure } from './figures'
 import { usePilotPoses } from './pilotPoses'
 import { bayYaw } from './turntable'
 
@@ -24,11 +24,7 @@ export function Showroom({ bayId }: { bayId: BayId }) {
   useCrewStore((state) => state.assignments)
   const pilot = getPilot(pilotOfBay(bayId))
   const turn = useRef<THREE.Group>(null)
-  const figure = useMemo(() => {
-    const palette = [...PILOT_PALETTE] as FigurePalette
-    if (pilot) palette[5] = pilot.helmet
-    return paintFigure(poses.fermo, palette)
-  }, [poses, pilot])
+  const figure = useMemo(() => pilotFigure(poses.fermo, pilot), [poses, pilot])
   const rings = useMemo(() => {
     // Cerchi concentrici verniciati a terra: danno il piano anche dove non arriva la luce.
     const shapes = [1.35, 1.9, 2.7].map((k) => new THREE.RingGeometry(layout.platformRadius * k, layout.platformRadius * k + 0.05, 96))
@@ -51,7 +47,7 @@ export function Showroom({ bayId }: { bayId: BayId }) {
         </mesh>
       ))}
       <group ref={turn} rotation={[0, layout.yaw, 0]}>
-        <mesh geometry={figure} position={[-layout.platformRadius * 0.52, PLATFORM_TOP, layout.platformRadius * 0.62]} rotation={[0, 0.5, 0]} scale={FIGURE_SCALE} castShadow>
+        <mesh name="pilot-figure" geometry={figure} position={[-layout.platformRadius * 0.52, PLATFORM_TOP, layout.platformRadius * 0.62]} rotation={[0, 0.5, 0]} scale={FIGURE_SCALE} castShadow>
           <meshLambertMaterial vertexColors />
         </mesh>
       </group>

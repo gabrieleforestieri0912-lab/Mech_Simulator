@@ -393,6 +393,13 @@ export interface ProjectileEvent {
   cluster?: { count: number; spread: number }
   /** Bombetta uscita da una granata a grappolo: non è un colpo sparato, non fa il rumore dello sparo. */
   bomblet?: boolean
+  /**
+   * Colpo di un'arma da fanteria (il pilota a piedi o il pilota rivale): decide il suono
+   * dello sparo e conta nel suo libretto. 'grenade' è una granata lanciata a mano: non suona.
+   */
+  infantry?: 'carbine' | 'shotgun' | 'pistol' | 'knife' | 'grenade'
+  /** Sparato dal pilota rivale: i suoi colpi non toccano il proprio mech. */
+  rival?: boolean
 }
 
 export interface ImpactEvent {

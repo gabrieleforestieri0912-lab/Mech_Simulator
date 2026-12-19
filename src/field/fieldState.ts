@@ -93,6 +93,8 @@ export interface EnemyState {
   jolt: number
   /** Punti dello scudo che regge, zero se non ne ha. */
   shield: number
+  /** Rubato dal pilota: fuori dalle file nemiche, senza relitto (vedi `hijack.ts`). */
+  captured?: boolean
 }
 
 export interface TargetState {

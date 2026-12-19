@@ -12,7 +12,11 @@ import { armAir, jetPosition, stepAir } from '@/field/airstrike'
 import { effects } from '@/field/effects'
 import { fireBus } from '@/lib/events'
 import type { ProjectileEvent } from '@/types/mecha'
-import { RIFLE, blastFoot, createFoot, hurtFoot, reloadRifle, splinterFoot, stepFoot, strikesFoot } from '@/field/infantry'
+import { RIFLE, blastFoot, createFoot, equipFoot, hurtFoot, pickUp, reloadRifle, splinterFoot, stepFoot, strikesFoot, useItem } from '@/field/infantry'
+import { countOf, makeLoot } from '@/field/pilotKit'
+import { boardOrHijack, boardingHint, hijack, homeSnapshot, hurtRival, isHeld, resetHijack, setHomeLoadout, stepHijack, useRideStore } from '@/field/hijack'
+import { playerIntegrity } from '@/field/damage'
+import { computeMechRig } from '@/sim/rig'
 import { UNIT_SPEC, blastUnits, hurtUnit, stepUnits, unitStruck, type UnitState } from '@/field/units'
 
 /* Cortine fumogene, inerzia del busto, conferme di colpo, scelta della vista: `npm test`. */
@@ -263,31 +267,61 @@ test('il pilota a piedi: colpo pieno, di striscio, schegge e scoppio', () => {
   const graze = strikesFoot(v(10.45, 0.3, -5), v(10.45, 0.3, 5))
   assert.ok(graze > 0 && graze < 1, `di striscio ${graze}`)
   assert.equal(strikesFoot(v(13, 0.3, -5), v(13, 0.3, 5)), 0)
-  // Un colpo pesante in pieno uccide, uno leggero ferisce.
+  // Un colpo leggero ferisce: il giubbotto ne prende una parte e si consuma.
+  const full = field.foot.stats.maxHp
   hurtFoot(42)
-  assert.ok(field.foot.hp > 0.5 && field.foot.hp < 0.8, `salute ${field.foot.hp}`)
+  assert.ok(field.foot.hp > full * 0.6 && field.foot.hp < full * 0.95, `salute ${field.foot.hp}`)
+  assert.ok(field.foot.armor < field.foot.stats.maxArmor, 'il giubbotto ha assorbito')
   const before = field.foot.hp
   splinterFoot(v(10.3, 0.05, 0), 42)
   assert.ok(field.foot.hp < before, 'le schegge feriscono')
   splinterFoot(v(14, 0.05, 0), 42)
-  // Uno scoppio vicino è fatale, lontano non arriva.
-  field.foot.hp = 1
+  // Uno scoppio vicino è fatale, giubbotto o no; lontano non arriva.
+  field.foot.hp = full
   blastFoot(v(16, 0, 0), 150, 5)
-  assert.equal(field.foot.hp, 1)
+  assert.equal(field.foot.hp, full)
   blastFoot(v(11, 0, 0), 150, 5)
   assert.equal(field.foot.hp, 0)
   // Carabina: il cambio di caricatore richiede il suo tempo e prende dalla riserva.
   field.foot = createFoot()
   field.foot.active = true
-  field.foot.ammo = 3
+  field.foot.inventory.loaded.carbine = 3
+  const reserve = field.foot.inventory.ammo.rifle
   field.time = 100
   reloadRifle()
   stepFoot(0.1)
-  assert.equal(field.foot.ammo, 3, 'non ancora')
+  assert.equal(field.foot.inventory.loaded.carbine, 3, 'non ancora')
   field.time = 100 + RIFLE.reload + 0.01
   stepFoot(0.1)
-  assert.equal(field.foot.ammo, RIFLE.magazine)
-  assert.equal(field.foot.reserve, RIFLE.reserve - (RIFLE.magazine - 3))
+  assert.equal(field.foot.inventory.loaded.carbine, RIFLE.magazine)
+  assert.equal(field.foot.inventory.ammo.rifle, reserve - (RIFLE.magazine - 3))
+  field.foot = createFoot()
+  field.time = 0
+})
+
+test('il pilota a piedi: zaino, kit medico e bottino', () => {
+  field.foot = createFoot()
+  field.foot.active = true
+  field.time = 0
+  const foot = field.foot
+  // Le armi si impugnano dallo zaino; un'arma che non si ha no.
+  equipFoot('pistol')
+  assert.equal(foot.weapon, 'pistol')
+  equipFoot('shotgun')
+  assert.equal(foot.weapon, 'pistol', 'il fucile a pompa non è nello zaino')
+  // Il kit medico cura dopo i suoi secondi e si consuma.
+  foot.action = { kind: 'none', at: 0, until: 0 }
+  foot.hp = 30
+  const kits = countOf(foot.inventory, 'medkit')
+  useItem('medkit')
+  assert.equal(countOf(foot.inventory, 'medkit'), kits - 1)
+  field.time = 5
+  stepFoot(0.1)
+  assert.ok(foot.hp >= 74, `curato a ${foot.hp}`)
+  // Un bottino a portata si raccoglie: arma nuova e munizioni.
+  foot.loot.push(makeLoot(foot.position.x + 0.3, foot.position.z, 'cassa', [{ item: 'shotgun', count: 1 }], { shells: 14 }))
+  assert.ok(pickUp())
+  assert.ok(countOf(foot.inventory, 'shotgun') === 1 && foot.inventory.ammo.shells === 14)
   field.foot = createFoot()
   field.time = 0
 })
@@ -329,5 +363,61 @@ test('soldati e carri: si cercano, sparano e si feriscono', () => {
   blastUnits(new THREE.Vector3(0, 0, 1), 150, 4)
   assert.equal(tank.hp, hp)
   field.units = []
+  field.time = 0
+})
+
+test('abbordaggio: il pilota nemico scende, cade, e il mech diventa del pilota', () => {
+  field.time = 0
+  field.units = []
+  field.centre.set(0, 0, 0)
+  setHomeLoadout(DEFAULT_LOADOUTS[1])
+  resetHijack()
+  const loadout = { ...DEFAULT_LOADOUTS[2], callsign: 'OSTILE ALFA' }
+  const enemy = { id: 7, loadout, position: at(500, 0, 500), heading: 0, hp: 600, maxHp: 1000, zones: { core: 1, tank: 1, legs: 0.5, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0, route: [], aimPoint: at(0, 0, 0), nextShot: {}, state: 'patrol', shield: 0 } as unknown as EnemyState
+  field.enemies = [enemy]
+  field.enemyRigs.set(7, computeMechRig(loadout))
+  field.playerRig = computeMechRig(DEFAULT_LOADOUTS[1])
+  field.player.position.set(-300, 0, -300)
+  field.player.hp = field.player.maxHp = 900
+  field.foot = createFoot()
+  field.foot.active = true
+  field.foot.position.set(503, 0, 500)
+  // Ai piedi del mech nemico il tasto di bordo comincia il duello: il mech si ferma, il pilota salta giù.
+  assert.equal(boardingHint()?.kind, 'enemy')
+  boardOrHijack(true)
+  assert.ok(hijack.rival && hijack.rival.stage === 'jumping')
+  assert.ok(isHeld(enemy), 'il mech conteso è fermo')
+  for (let k = 0; k < 20; k += 1) {
+    field.time += 0.1
+    stepHijack(0.1)
+  }
+  assert.equal(hijack.rival?.stage, 'fighting', 'atterrato, combatte')
+  // Il rivale si abbatte: lascia il bottino e il mech senza pilota.
+  while (hijack.rival && hijack.rival.stage !== 'down') hurtRival(30)
+  assert.equal(hijack.freed, enemy)
+  assert.ok(field.foot.loot.length > 0, 'lascia quello che aveva')
+  // Si sale: l'arrampicata dura qualche secondo, poi il mech è del pilota, con i suoi danni.
+  field.foot.position.set(503, 0, 500)
+  assert.equal(boardingHint()?.kind, 'freed')
+  boardOrHijack(true)
+  assert.ok(hijack.climb, 'si arrampica')
+  for (let k = 0; k < 40 && hijack.climb; k += 1) {
+    field.time += 0.1
+    stepHijack(0.1)
+  }
+  assert.equal(field.foot.active, false, 'è in cabina')
+  assert.ok(enemy.captured && !enemy.alive, 'fuori dalle file nemiche')
+  const ride = useRideStore.getState().ride
+  assert.ok(ride && ride.loadout.chassisId === loadout.chassisId && !ride.home)
+  assert.ok(Math.abs(playerIntegrity() - 0.6) < 0.01, `integrità ${playerIntegrity()}`)
+  assert.equal(field.player.zones.legs, 0.5)
+  // Il mech di partenza resta parcheggiato e il rapporto parla di lui.
+  assert.equal(hijack.parked.length, 1)
+  assert.ok(hijack.parked[0].home)
+  assert.equal(homeSnapshot()?.maxHp, 900)
+  resetHijack()
+  field.enemies = []
+  field.enemyRigs.clear()
+  field.foot = createFoot()
   field.time = 0
 })

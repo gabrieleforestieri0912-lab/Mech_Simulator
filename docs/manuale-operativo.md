@@ -208,6 +208,15 @@ Nella vista esterna la **plancia** ha in alto la bussola con rotta, depositi e o
 - **Danni**: un colpo allo **scafo** consuma la struttura, ai portelli posteriori il nucleo (le armi a energia sparano più piano), dietro in basso il **serbatoio** (perde integrità da solo), alle **gambe** rallenta, alle **braccia** rovina le armi a mano. Le armi danneggiate si inceppano più spesso; a zero sono distrutte.
 - **Espulsione**: al 15% d'integrità il pilota viene espulso e la missione è persa. La vedi dai suoi occhi: il seggiolino parte a razzo sopra il mech, si apre il paracadute, scendi guardandoti attorno con il mouse, poi l'elicottero di recupero ti aggancia con il verricello e ti riporta in hangar.
 - **Telaio a terra**: un mech rovesciato si rialza da solo dopo un paio di secondi.
+
+### A piedi
+
+Lanciato col paracadute (`Z`) il pilota tocca terra e combatte a piedi: il mech resta al pilota automatico (`G`) o fermo.
+
+- **Plancia del pilota**: in basso a sinistra nome, livello, specialità e tenuta; poi **salute**, **giubbotto** (assorbe gran parte dei colpi leggeri e poco di quelli dei mech, niente delle esplosioni) e **fiato** per lo scatto. Sotto, le statistiche: mira, corpo a corpo, passo e carico, che crescono con il livello e cambiano con la specialità e con la corazza o il telaio da androide; e il libretto della missione (abbattuti, precisione, danni, strada fatta). Ferma al riparo, la salute torna da sola dopo sei secondi senza colpi.
+- **Comandi**: clic spara, tasto destro tenuto porta l'arma alla spalla (mira più stretta), `R` ricarica, `F` colpo corpo a corpo, `C` ti accucci, `Maiusc` scatta (consuma fiato), rotella o `1`-`3` cambiano arma, `4` lancia una granata, `5` kit medico, `6` piastra nuova nel giubbotto, `7` stimolante, `E` raccoglie, `I` apre lo **zaino**.
+- **Zaino**: carabina d'assalto, pistola, coltello, tre granate, due kit medici, una piastra e uno stimolante; il fucile a pompa si trova addosso ai piloti nemici. Ogni oggetto ha il suo peso: oltre il carico che regge, il pilota rallenta. Dallo zaino si impugna, si usa o si lascia a terra. I soldati nemici caduti e i piloti abbattuti lasciano una cassa (`E` per raccoglierla); vicino a un deposito le giberne si riempiono da sole.
+- **Rubare un mech**: ai piedi di un mech ostile `Z` tenta l'abbordaggio. Il mech si ferma e il suo pilota salta giù a difenderlo, con pistola e coltello: se lo abbatti il mech è senza pilota, ti avvicini e con `Z` ti arrampichi in cabina. Da lì lo guidi come il tuo, con i suoi danni, le sue armi, metà serbatoio e il 60% delle munizioni. Il mech che lasci resta parcheggiato dov'era e con `Z` ci risali quando vuoi; il rapporto di fine missione parla sempre del mech della baia. Se ti allontani troppo dal duello, il pilota nemico torna a bordo e il mech riparte.
 ![Missione di scontro in cabina](assets/test.jpg)
 
 *Scontro dalla cabina del GOLIATH: visiera del casco, schermi della plancia, mani sulle cloche.*
@@ -258,7 +267,7 @@ Dettagli in [rendering-e-prestazioni.md](rendering-e-prestazioni.md).
 
 ## 8. Suoni
 
-Tutto ciò che succede nell'hangar ha il suo suono, sintetizzato al momento: gli spari di ogni tipo d'arma, i colpi sul bersaglio d'acciaio, sulla corazza e sul cemento, i passi con il ronzio dei servomotori, il generatore del mecha al minimo durante il collaudo e a regime con i motori accesi, l'avvitatore pneumatico quando monti un modulo, il bersaglio e il mecha che crollano. Sotto c'è il rumore di fondo dell'officina.
+In missione gli spari, le esplosioni, i colpi su corazza e cemento, i passi del pilota e dei mech, le armi da fanteria, il corpo a corpo, i portelli e l'elicottero sono **registrazioni vere** con licenza libera (CC0 e CC BY, autori e fonti in `src/assets/sounds/CREDITS.md`), con un po' di variazione a ogni colpo. Tutto il resto, e ogni suono che non ha un file, è sintetizzato al momento: gli spari di ogni tipo d'arma, i colpi sul bersaglio d'acciaio, sulla corazza e sul cemento, i passi con il ronzio dei servomotori, il generatore del mecha al minimo durante il collaudo e a regime con i motori accesi, l'avvitatore pneumatico quando monti un modulo, il bersaglio e il mecha che crollano. Sotto c'è il rumore di fondo dell'officina.
 
 Il suono arriva dalla direzione in cui sta la sua sorgente rispetto alla camera, e si allontana con lei. Il tasto `A` lo accende e lo spegne, il volume è in **Opzioni** (`P`); la scelta è ricordata.
 
@@ -296,10 +305,11 @@ Finché il mech è in recupero, in perizia o in riparazione non parte in mission
 
 ### Piloti
 
-Ogni mech ha un pilota. **Elio Maran «Brace»** è della casa: guida ogni mech a cui non ne hai assegnato un altro, e non costa niente. Gli altri cinque si ingaggiano dal pannello **Piloti** e si assegnano lì o dalla schermata del mech; un pilota guida un mech solo.
+Ogni mech ha un pilota. **Elio Maran «Brace»** è della casa: guida ogni mech a cui non ne hai assegnato un altro, e non costa niente. Gli altri otto si ingaggiano dal pannello **Piloti** e si assegnano lì o dalla schermata del mech; un pilota guida un mech solo.
 
 - Ogni pilota migliora **danno, corazza, sensori e ricarica** del mech che guida, un punto e mezzo per cento a livello. La **specialità** raddoppia una voce: assalto il danno, difesa la corazza, ricognizione i sensori, tecnico la ricarica.
 - Dal livello 3 rende di più gli scudi, dal 5 il reattore, dal 7 i caricatori; al livello 10 è un asso, con un quarto in più su tutto.
+- Tre arrivano già esperti e costano di più: **Sunniva Aas «Brina»** (ricognizione, livello 6) e **Ivo Brandt «Incudine»** (assalto, livello 7) portano la corazza da fanteria pesante, l'**Unità A-3 «Argo»** (tecnico, livello 6) è un androide. Ognuno si riconosce dai colori, accanto al mech e in cabina.
 - L'**esperienza** si fa in missione: conta chi vince, chi abbatte e chi rientra. Un turno al **simulatore** costa 45.000 cr e porta fino al livello 6; oltre serve il campo.
 
 ### Potenziamenti

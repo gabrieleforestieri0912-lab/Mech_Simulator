@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { footCentre } from '@/field/infantry'
+import { isHeld, useRideStore } from '@/field/hijack'
 import { fireBus, shotBus } from '@/lib/events'
 import { muzzleName } from '@/lib/names'
 import { chambered, currentRate, field, fieldLayout, spendRounds, useFieldStore, type EnemyState, type WeaponState } from '@/field/fieldState'
@@ -78,10 +79,12 @@ export function Enemies() {
   const phase = useFieldStore((state) => state.phase)
   // L'elenco degli ostili è mutabile: si rilegge a ogni cambio di fase e di ondata.
   const wave = useFieldStore((state) => state.wave)
+  // Un mech rubato esce di scena: lo si rilegge quando il pilota cambia mech.
+  useRideStore((state) => state.ride?.key)
   if (phase === 'idle') return null
   return (
     <>
-      {field.enemies.map((enemy) => (
+      {field.enemies.filter((enemy) => !enemy.captured).map((enemy) => (
         <Enemy key={`${wave}-${enemy.id}`} enemy={enemy} />
       ))}
     </>
@@ -204,6 +207,13 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
       memo.strafe = -memo.strafe
     }
     spawnDamageSmoke(enemy.position, enemy.heading, rig.hull, integrity, delta)
+    // Abbordato: il suo pilota è sceso a terra, o non c'è più. Il mech resta fermo e non spara.
+    if (isHeld(enemy)) {
+      enemy.state = 'patrol'
+      memo.speed = 0
+      stepGait(gait, pose, rig.legs, { x: enemy.position.x, z: enemy.position.z, heading: enemy.heading, vx: 0, vz: 0, turn: 0 }, rig.hipHeight, rig.scale, false, delta)
+      return
+    }
 
     /* ------------------------------ Movimento ------------------------------ */
     const move = scratch.move.set(0, 0, 0)

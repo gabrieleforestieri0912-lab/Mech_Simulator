@@ -36,6 +36,20 @@ export interface PilotProfile {
   /** Indice della carnagione e colore del casco, per il ritratto. */
   skin: number
   helmet: string
+  /** Cosa indossa: tuta di volo se manca, tuta corazzata da fanteria pesante, oppure è un androide. Conta a piedi. */
+  kit?: PilotKit
+  /** Colori di chi non veste la tuta della casa: tessuto o telaio, bande, visiera. */
+  suit?: string
+  band?: string
+  visor?: string
+}
+
+export type PilotKit = 'tuta' | 'corazza' | 'androide'
+
+export const KITS: Record<PilotKit, string> = {
+  tuta: 'tuta di volo',
+  corazza: 'corazza da fanteria pesante',
+  androide: 'androide'
 }
 
 /** Il primo pilota della casa: siede su ogni mech a cui non ne è stato assegnato un altro. */
@@ -47,7 +61,52 @@ export const PILOTS: PilotProfile[] = [
   { id: 'okoye', name: 'Tobia Okoye', callsign: 'Argine', specialty: 'difesa', cost: 240_000, startLevel: 3, skin: 1, helmet: '#2c62a8', bio: 'Viene dai mezzi da recupero: sa quanto regge una piastra e la mette sempre fra sé e il colpo.' },
   { id: 'vasile', name: 'Irina Vasile', callsign: 'Chiave', specialty: 'tecnico', cost: 260_000, startLevel: 3, skin: 2, helmet: '#e0b33a', bio: "Capotecnico passata in cabina. Cambia un caricatore mentre gli altri stanno ancora cercando la leva." },
   { id: 'conti', name: 'Marta Conti', callsign: 'Tuono', specialty: 'assalto', cost: 380_000, startLevel: 5, skin: 0, helmet: '#8c2a22', bio: 'Due campagne sui mech pesanti. Arriva addosso al bersaglio e non si ferma a contare i danni.' },
-  { id: 'haddad', name: 'Samir Haddad', callsign: 'Bastione', specialty: 'difesa', cost: 420_000, startLevel: 5, skin: 3, helmet: '#3f5a3a', bio: 'Istruttore di sopravvivenza. I suoi mech tornano sempre, magari senza un braccio.' }
+  { id: 'haddad', name: 'Samir Haddad', callsign: 'Bastione', specialty: 'difesa', cost: 420_000, startLevel: 5, skin: 3, helmet: '#3f5a3a', bio: 'Istruttore di sopravvivenza. I suoi mech tornano sempre, magari senza un braccio.' },
+  {
+    id: 'aas',
+    name: 'Sunniva Aas',
+    callsign: 'Brina',
+    specialty: 'ricognizione',
+    cost: 520_000,
+    startLevel: 6,
+    skin: 2,
+    helmet: '#e4e6e2',
+    kit: 'corazza',
+    suit: '#cdd1cd',
+    band: '#727b81',
+    visor: '#3fb6d9',
+    bio: "Esploratrice dei reparti artici, in corazza bianca da neve. Tre inverni di pattuglia sul ghiaccio le hanno insegnato a vedere per prima e a sparare una volta sola."
+  },
+  {
+    id: 'brandt',
+    name: 'Ivo Brandt',
+    callsign: 'Incudine',
+    specialty: 'assalto',
+    cost: 640_000,
+    startLevel: 7,
+    skin: 0,
+    helmet: '#34404a',
+    kit: 'corazza',
+    suit: '#1d2023',
+    band: '#b5301f',
+    visor: '#e8792a',
+    bio: "Fante corazzato delle compagnie di sbarco: ventidue assalti, sempre dal primo mezzo. In cabina tiene addosso la corazza e dice che il mech è solo quella più grande."
+  },
+  {
+    id: 'argo',
+    name: 'Unità A-3',
+    callsign: 'Argo',
+    specialty: 'tecnico',
+    cost: 560_000,
+    startLevel: 6,
+    skin: 0,
+    helmet: '#d6d3c8',
+    kit: 'androide',
+    suit: '#868e95',
+    band: '#e3a81c',
+    visor: '#58e0c8',
+    bio: "Androide da collaudo uscito dalla stessa officina dei mech. Non dorme, non salta un passo della procedura e conosce ogni bullone per numero di serie."
+  }
 ]
 
 export function getPilot(id: string | undefined): PilotProfile | undefined {

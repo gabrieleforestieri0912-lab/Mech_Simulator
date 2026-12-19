@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { getPilot } from '@/data/crew'
 import { getChassis } from '@/data/partsCatalog'
 import { playerIntegrity } from '@/field/damage'
 import { field, useFieldStore } from '@/field/fieldState'
+import { useRideStore } from '@/field/hijack'
 import { drawArmament, drawCautions, drawClock, drawCondition, drawNavigation, drawStores } from '@/field/instruments'
 import { worldKmh } from '@/lib/scale'
 import { sound } from '@/audio/engine'
 import { useHangarStore } from '@/store/useHangarStore'
 import { usePilotPoses } from '../pilotPoses'
 import { getPilotForearm } from './pilotArms'
-import { PILOT_PALETTE } from '../figures'
+import { pilotPalette } from '../figures'
 import { COCKPIT_SHELL } from '../parts/ChassisModel'
 import { useWhip } from '../parts/motion'
 import { CAUTION_FRAME, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getCabin, getCabinGlow, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame, getPilotBody } from './cabinGeometry'
@@ -85,8 +87,12 @@ function Cabin() {
   const scene = useThree((state) => state.scene)
   const cabinScene = useMemo(() => new THREE.Scene(), [])
   const bayId = useHangarStore((state) => state.activeBay)
-  const style = useHangarStore((state) => getChassis(state.bays[state.activeBay - 1]?.loadout.chassisId)?.style ?? 'bastion')
+  // La cabina è quella del mech guidato: anche di uno rubato.
+  const rideChassis = useRideStore((state) => state.ride?.loadout.chassisId)
+  const style = useHangarStore((state) => getChassis(rideChassis ?? state.bays[state.activeBay - 1]?.loadout.chassisId)?.style ?? 'bastion')
   const figures = usePilotPoses()
+  // Busto e gambe che il pilota vede sotto di sé hanno i colori di chi siede in quel mech.
+  const pilot = useHangarStore((state) => getPilot(state.bays[state.activeBay - 1]?.loadout.pilotId))
   const root = useRef<THREE.Group>(null)
   const left = useRef<THREE.Mesh>(null)
   const right = useRef<THREE.Mesh>(null)
@@ -219,13 +225,13 @@ function Cabin() {
     <group ref={root} visible={false} name="cabin">
       <mesh geometry={getCabin(style)} material={shell} frustumCulled={false} />
       <mesh geometry={getCabinGlow()} material={glow} frustumCulled={false} />
-      <mesh geometry={getPilotBody(figures.seduto)} material={shell} frustumCulled={false} />
+      <mesh geometry={getPilotBody(figures.seduto, pilot)} material={shell} frustumCulled={false} />
       {/* Le cloche, con l'avambraccio e il guanto del pilota stretti sopra: si muovono insieme. */}
       <mesh ref={left} geometry={getStick(1, false)} material={shell} position={STICK_BASE} frustumCulled={false}>
-        <mesh geometry={getPilotForearm(figures.fermo, 1, PILOT_PALETTE)} material={shell} frustumCulled={false} />
+        <mesh geometry={getPilotForearm(figures.fermo, 1, pilotPalette(pilot))} material={shell} frustumCulled={false} />
       </mesh>
       <mesh ref={right} geometry={getStick(-1, false)} material={shell} position={[-STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]]} frustumCulled={false}>
-        <mesh geometry={getPilotForearm(figures.fermo, -1, PILOT_PALETTE)} material={shell} frustumCulled={false} />
+        <mesh geometry={getPilotForearm(figures.fermo, -1, pilotPalette(pilot))} material={shell} frustumCulled={false} />
       </mesh>
 
       {instruments.map(({ frame, texture }, index) => (
