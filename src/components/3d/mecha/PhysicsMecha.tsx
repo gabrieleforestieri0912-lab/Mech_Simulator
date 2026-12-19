@@ -171,6 +171,7 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
       const r = body.rotation()
       const v = body.linvel()
       field.player.position.set(t.x, t.y, t.z)
+      field.player.velocity.set(v.x, v.y, v.z)
       // Direzione dello scafo: l'asse +Z locale proiettato sul piano.
       field.player.heading = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.x * r.x))
       field.player.speed = Math.hypot(v.x, v.z)

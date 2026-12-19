@@ -32,6 +32,7 @@ import { ProjectileSystem } from './ProjectileSystem'
 import { Showroom } from './Showroom'
 import { SoundBridge } from './SoundBridge'
 import { PhysicsStage } from './TestRange'
+import { SceneWarmup } from './SceneWarmup'
 
 /* ============================================================================
  * Scena principale: hangar, sei baie, fisica Rapier e poligono di collaudo.
@@ -85,6 +86,8 @@ export function HangarScene() {
     >
       <Suspense fallback={null}>
         <SceneContent physicsPaused={!anyTestMode || held} highQuality={tier === 'high'} />
+        {/* Dopo la scena: quando monta, tutto ciò che la scena aspettava è già caricato. */}
+        <SceneWarmup />
       </Suspense>
     </Canvas>
   )

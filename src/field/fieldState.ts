@@ -123,6 +123,8 @@ export interface FieldRuntime {
   cabin: { active: boolean; position: THREE.Vector3; heading: number }
   player: {
     position: THREE.Vector3
+    /** Velocità dello scafo dopo l'ultimo passo di fisica, unità al secondo. */
+    velocity: THREE.Vector3
     heading: number
     speed: number
     /** Punto del mondo su cui cade il mirino. */
@@ -305,6 +307,7 @@ export const field: FieldRuntime = {
   cabin: { active: false, position: new THREE.Vector3(), heading: 0 },
   player: {
     position: new THREE.Vector3(),
+    velocity: new THREE.Vector3(),
     heading: 0,
     speed: 0,
     aimPoint: new THREE.Vector3(),

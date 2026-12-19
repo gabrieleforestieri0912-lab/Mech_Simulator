@@ -27,6 +27,18 @@ import { CAMERA_QUERY, PROJECTILE_QUERY } from '../mecha/collision'
  * ========================================================================== */
 
 const COCKPIT_FOV = 68
+/**
+ * Gli occhi del pilota seguono lo scafo attraverso un filtro: in pianta stretto e
+ * con l'anticipo della velocità (così non restano indietro), in quota più morbido,
+ * perché i rimbalzi delle sospensioni a ogni passo non arrivino alla testa. Secondi.
+ */
+const EYE_FOLLOW = { across: 0.03, up: 0.2 }
+/** Oltre questo tempo dall'ultimo passo di fisica non si prolunga più il moto, secondi. */
+const MAX_EXTRAPOLATION = 1 / 20
+/** Oltre questo salto (un teletrasporto, la fine dello sgancio) gli occhi si rimettono a posto di colpo. */
+const EYE_RESET = 4
+/** Il passo in cabina: una molla smorzata che scende e torna, non un colpo. Rad/s e smorzamento. */
+const STEP_SPRING = { omega: 11, damping: 0.75 }
 const MAX_AIM_RANGE = 900
 const LOOK_SENSITIVITY = 0.0022
 const LOOK_YAW_LIMIT = 1.9
@@ -199,12 +211,16 @@ export function FieldCamera() {
   }, [testing, camera])
 
   useEffect(() => shakeBus.on((amount) => (shake.current = Math.max(shake.current, amount))), [])
-  // Ogni passo scuote la cabina: un colpo verso il basso, più forte per un mech pesante.
-  const bob = useRef({ dip: 0, phase: 0 })
+  // Ogni passo si sente in cabina: una spinta verso il basso su una molla, più forte per un mech pesante.
+  const bob = useRef({ dip: 0, rate: 0, phase: 0 })
+  /** Posizione filtrata dello scafo, da cui partono gli occhi. */
+  const smoothed = useRef({ at: new THREE.Vector3(), primed: false })
+  /** Ultimo passo di fisica visto: dove era lo scafo e quando, per prolungarne il moto fino al fotogramma. */
+  const stepped = useRef({ position: new THREE.Vector3(), at: 0 })
   const lastHeading = useRef(0)
   /** Quanto la camera è uscita dalla cabina, 0-1. */
   const out = useRef(0)
-  useEffect(() => stepBus.on((step) => (bob.current.dip = Math.min(1.4, 0.55 + step.tons / 60))), [])
+  useEffect(() => stepBus.on((step) => (bob.current.rate -= 0.45 + Math.min(0.5, step.tons / 100))), [])
 
   // Comandi: tastiera per la marcia, mouse catturato per lo sguardo e il grilletto.
   useEffect(() => {
@@ -357,6 +373,30 @@ export function FieldCamera() {
       dropPose(field.drop.progress, layout.yaw, scratch.drop)
       base.set(layout.position[0] + scratch.drop.x, PLATFORM_TOP - (rig.suspension?.staticSag ?? 0) + scratch.drop.y, layout.position[2] + scratch.drop.z)
     }
+    // Il corpo fisico avanza a passi di 1/60 s: a ogni fotogramma ne fa zero, uno o due. Dall'ultimo
+    // passo si prolunga il moto con la sua velocità fino a questo istante, così l'avanzata è continua.
+    const now = performance.now() / 1000
+    const step = stepped.current
+    if (!step.position.equals(field.player.position)) {
+      step.position.copy(field.player.position)
+      step.at = now
+    }
+    if (!dropping) base.addScaledVector(field.player.velocity, Math.min(now - step.at, MAX_EXTRAPOLATION))
+    // In quota gli occhi seguono filtrati: i rimbalzi delle sospensioni non arrivano alla testa.
+    const follow = smoothed.current
+    if (dropping || !follow.primed || follow.at.distanceTo(base) > EYE_RESET) {
+      follow.at.copy(base)
+      follow.primed = !dropping
+    } else {
+      const across = 1 - Math.exp(-delta / EYE_FOLLOW.across)
+      const up = 1 - Math.exp(-delta / EYE_FOLLOW.up)
+      const lead = field.player.velocity
+      // L'anticipo della velocità compensa il ritardo del filtro: a passo costante gli occhi non restano indietro.
+      follow.at.x += (base.x + lead.x * EYE_FOLLOW.across - follow.at.x) * across
+      follow.at.z += (base.z + lead.z * EYE_FOLLOW.across - follow.at.z) * across
+      follow.at.y += (base.y - follow.at.y) * up
+    }
+    base.copy(follow.at)
 
     // Lo sguardo è fermo nel mondo mentre il mech si gira verso di lui: la rotazione dello scafo
     // si toglie dallo scarto. Con A/D invece la vista gira insieme al mech.
@@ -408,8 +448,15 @@ export function FieldCamera() {
     // Sobbalzo del passo e ondeggiare della marcia, solo in cabina.
     const walking = Math.min(1, field.player.speed / 4)
     bob.current.phase += delta * (2.2 + walking * 3)
-    bob.current.dip = Math.max(0, bob.current.dip - delta * 6)
-    if (field.view === 'cockpit' && !ejecting) eye.y -= bob.current.dip * bob.current.dip * 0.08 * rig.scale
+    // Molla smorzata, integrata a piccoli passi: anche un fotogramma lungo resta stabile.
+    for (let left = Math.min(delta, 0.1); left > 1e-5; left -= 1 / 240) {
+      const dt = Math.min(left, 1 / 240)
+      const { omega, damping } = STEP_SPRING
+      bob.current.rate += (-omega * omega * bob.current.dip - 2 * damping * omega * bob.current.rate) * dt
+      bob.current.dip += bob.current.rate * dt
+    }
+    // Picco di 10-25 cm reali: si sente il peso del passo senza che la vista salti.
+    if (field.view === 'cockpit' && !ejecting) eye.y += bob.current.dip * 1.5 * rig.scale
     camera.position.copy(eye)
     // Sotto l'elicottero la testa segue il dondolio del carico.
     const sway = field.view === 'cockpit' && !ejecting ? Math.sin(bob.current.phase) * (dropping ? 0.018 : 0.012 * walking) : 0
