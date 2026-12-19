@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
+import { footCentre } from '@/field/infantry'
 import { fireBus, shotBus } from '@/lib/events'
 import { muzzleName } from '@/lib/names'
 import { chambered, currentRate, field, fieldLayout, spendRounds, useFieldStore, type EnemyState, type WeaponState } from '@/field/fieldState'
@@ -173,6 +174,13 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     const player = field.player
     const eye = scratch.origin.set(enemy.position.x, rig.hull.centerY, enemy.position.z)
     const target = scratch.to.set(player.position.x, player.position.y + (field.playerRig?.hull.centerY ?? 3), player.position.z)
+    // Il pilota sceso a terra: se è più vicino del mech, o il mech non combatte più, si mira a lui.
+    const foot = field.foot
+    if (foot.active && foot.hp > 0) {
+      const toPilot = Math.hypot(foot.position.x - eye.x, foot.position.z - eye.z)
+      const toMech = Math.hypot(player.position.x - eye.x, player.position.z - eye.z)
+      if (toPilot < toMech || !field.autopilot) footCentre(target)
+    }
     const distance = eye.distanceTo(target)
 
     if (phase === 'combat' && field.time - memo.sightAt > SIGHT_INTERVAL) {

@@ -38,6 +38,7 @@ import { cockpitFrame, computeMechRig } from '@/sim/rig'
 import { EJECTION, ejectionPose } from '@/field/ejection'
 import { stepAutopilot } from '@/field/autopilot'
 import { stepBailout } from '@/field/bailout'
+import { stepFoot } from '@/field/infantry'
 import { useHangarStore } from '@/store/useHangarStore'
 import { spawnEnemies } from './enemyRoster'
 
@@ -216,7 +217,13 @@ export function FieldDirector() {
     } else fallenSince.current = -1
     // Pilota lanciato: il paracadute fino a terra, e il mech che va da solo.
     stepBailout()
+    stepFoot(delta)
     if (field.autopilot) stepAutopilot()
+    // Il pilota a terra colpito: la missione finisce.
+    if (field.foot.active && field.foot.hp <= 0) {
+      report('aborted')
+      return
+    }
     // Espulsione: solo con l'integrità sotto soglia. Con il pilota già fuori il mech si ferma e basta.
     const outside = field.foot.active || field.eject.bailout
     if (outside && playerIntegrity() <= EJECT_THRESHOLD) {

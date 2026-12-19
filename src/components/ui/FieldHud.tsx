@@ -170,6 +170,9 @@ export function FieldHud() {
       ) : phase === 'combat' && field.foot.active ? (
         <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">
           A piedi · {keyName(bindings.bailout)} vicino al mech per risalire{field.autopilot ? ' · il mech combatte da solo' : ' · il mech è fermo'}
+          <span className={`mt-1 block ${field.foot.hp < 0.35 ? 'text-crit' : ''}`}>
+            Salute {Math.round(field.foot.hp * 100)}% · Carabina {field.foot.reloadUntil > 0 ? 'ricarica' : `${field.foot.ammo}/${field.foot.reserve}`} · {keyName(bindings.repair)} ricarica
+          </span>
         </div>
       ) : phase === 'combat' && field.autopilot ? (
         <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">Pilota automatico · {keyName(bindings.autopilot)} per riprendere i comandi</div>

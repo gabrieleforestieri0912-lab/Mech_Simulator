@@ -14,6 +14,7 @@ import { FxShaderKeeper, SparkBurst } from './FX'
 import { damagePlayer, locateHullHit, splashEnemies, splashPlayer, strikeEnemy } from '@/field/damage'
 import { field, pushMessage } from '@/field/fieldState'
 import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/collision'
+import { blastFoot, hurtFoot, splinterFoot, strikesFoot } from '@/field/infantry'
 
 /**
  * Quanto il vento sposta un colpo, per tipo: i missili lenti e leggeri ne
@@ -69,6 +70,8 @@ interface Projectile extends ProjectileEvent {
   passed: boolean
   /** Strada percorsa, unità: decide la caduta del danno dei pallettoni e il bonus a lunga distanza. */
   travel: number
+  /** Ha già ferito di striscio il pilota a piedi. */
+  grazed?: boolean
 }
 
 /** Danno all'arrivo, dalla strada percorsa. */
@@ -162,6 +165,7 @@ function impactScale(projectile: ProjectileEvent): number {
 }
 
 const heading = new THREE.Vector3()
+const footEnd = new THREE.Vector3()
 const wanted = new THREE.Vector3()
 
 /** Motore e autodirettore: il missile accelera fino alla crociera e vira verso il punto mirato. */
@@ -381,6 +385,26 @@ export function ProjectileSystem() {
     ray.dir.z = direction.z
     const hit = world.castRay(ray, distance, true, undefined, projectile.owner === 'enemy' ? ENEMY_PROJECTILE_QUERY : PROJECTILE_QUERY)
 
+    // Il pilota a piedi non ha un corpo fisico: un colpo nemico che gli passa addosso lo prende.
+    if (projectile.owner === 'enemy' && field.foot.active) {
+      const reach = hit ? hit.timeOfImpact : distance
+      footEnd.copy(projectile.position).addScaledVector(direction, reach)
+      const share = projectile.grazed ? 0 : strikesFoot(projectile.position, footEnd)
+      // Di striscio il colpo prosegue: ferisce una volta e va avanti.
+      if (share > 0 && share < 1) {
+        projectile.grazed = true
+        hurtFoot(arrivingDamage(projectile) * share)
+      }
+      if (share >= 1) {
+        projectile.travel += reach
+        projectile.position.copy(footEnd)
+        hurtFoot(arrivingDamage(projectile))
+        blastFoot(projectile.position, projectile.damage * 0.5, projectile.blast ?? 0)
+        if ((projectile.blast ?? 0) > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + (projectile.blast ?? 0) / 3), rubble: false, sound: 'explosion' })
+        impactBus.emit({ position: projectile.position.toArray() as Vec3, color: projectile.color, scale: 0.6, surface: 'floor' })
+        return true
+      }
+    }
     projectile.travel += distance
     if (!hit) {
       projectile.position.add(step)
@@ -403,6 +427,9 @@ export function ProjectileSystem() {
       if (blast > 0 && projectile.owner === 'player') splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id)
       if (blast > 0 && projectile.splashPlayer && surface !== 'mech') splashPlayer(projectile.position, projectile.damage, blast, projectile.origin)
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
+      // Un'esplosione investe anche il pilota a piedi, se è vicino: anche quelle del suo mech.
+      if (blast > 0) blastFoot(projectile.position, projectile.damage, blast)
+      else if (projectile.owner === 'enemy') splinterFoot(projectile.position, projectile.damage)
       // Le fiamme lambiscono quello che toccano: niente scintille, solo fuoco.
       if (projectile.flame) {
         spawnFlames(projectile.position, 2, { radius: 0.5, size: 1.6, rise: 1.2, life: 0.4 })

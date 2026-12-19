@@ -12,6 +12,7 @@ import { armAir, jetPosition, stepAir } from '@/field/airstrike'
 import { effects } from '@/field/effects'
 import { fireBus } from '@/lib/events'
 import type { ProjectileEvent } from '@/types/mecha'
+import { RIFLE, blastFoot, createFoot, hurtFoot, reloadRifle, splinterFoot, stepFoot, strikesFoot } from '@/field/infantry'
 
 /* Cortine fumogene, inerzia del busto, conferme di colpo, scelta della vista: `npm test`. */
 
@@ -249,4 +250,43 @@ test('i caccia passano in fila, lasciano la scia e sganciano due razzi a testa',
   useFieldStore.setState({ phase: 'idle', mode: 'skirmish' })
   field.enemies = []
   off()
+})
+
+test('il pilota a piedi: colpo pieno, di striscio, schegge e scoppio', () => {
+  field.foot = createFoot()
+  field.foot.active = true
+  field.foot.position.set(10, 0, 0)
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+  // Un proiettile che passa sul busto lo prende in pieno, uno a un metro e mezzo di striscio, uno lontano no.
+  assert.equal(strikesFoot(v(10, 0.3, -5), v(10, 0.3, 5)), 1)
+  const graze = strikesFoot(v(10.45, 0.3, -5), v(10.45, 0.3, 5))
+  assert.ok(graze > 0 && graze < 1, `di striscio ${graze}`)
+  assert.equal(strikesFoot(v(13, 0.3, -5), v(13, 0.3, 5)), 0)
+  // Un colpo pesante in pieno uccide, uno leggero ferisce.
+  hurtFoot(42)
+  assert.ok(field.foot.hp > 0.5 && field.foot.hp < 0.8, `salute ${field.foot.hp}`)
+  const before = field.foot.hp
+  splinterFoot(v(10.3, 0.05, 0), 42)
+  assert.ok(field.foot.hp < before, 'le schegge feriscono')
+  splinterFoot(v(14, 0.05, 0), 42)
+  // Uno scoppio vicino è fatale, lontano non arriva.
+  field.foot.hp = 1
+  blastFoot(v(16, 0, 0), 150, 5)
+  assert.equal(field.foot.hp, 1)
+  blastFoot(v(11, 0, 0), 150, 5)
+  assert.equal(field.foot.hp, 0)
+  // Carabina: il cambio di caricatore richiede il suo tempo e prende dalla riserva.
+  field.foot = createFoot()
+  field.foot.active = true
+  field.foot.ammo = 3
+  field.time = 100
+  reloadRifle()
+  stepFoot(0.1)
+  assert.equal(field.foot.ammo, 3, 'non ancora')
+  field.time = 100 + RIFLE.reload + 0.01
+  stepFoot(0.1)
+  assert.equal(field.foot.ammo, RIFLE.magazine)
+  assert.equal(field.foot.reserve, RIFLE.reserve - (RIFLE.magazine - 3))
+  field.foot = createFoot()
+  field.time = 0
 })

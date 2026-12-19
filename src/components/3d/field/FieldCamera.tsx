@@ -10,6 +10,7 @@ import { EJECTION, EYE_HEIGHT } from '@/field/ejection'
 import { toggleAutopilot } from '@/field/autopilot'
 import { startBailout, tryBoard } from '@/field/bailout'
 import { playerIntegrity } from '@/field/damage'
+import { reloadRifle } from '@/field/infantry'
 import { EJECT_THRESHOLD } from '@/field/fieldState'
 import { sound } from '@/audio/engine'
 import { ejectBus, shakeBus, stepBus } from '@/lib/events'
@@ -63,6 +64,8 @@ const FOOT_SPEED = 4.5 / 3.3
 const FOOT_GAP = 0.25
 /** Ondeggiare della testa a piedi: passi al secondo e ampiezza, unità. */
 const FOOT_BOB = { rate: 9, size: 0.012 }
+/** Terza persona a piedi: quanto dietro, di lato e sopra gli occhi sta la camera, unità. */
+const FOOT_CHASE = { back: 1.1, side: 0.25, up: 0.18 }
 
 /** Le frecce valgono sempre, oltre ai tasti scelti nelle opzioni. */
 const ARROWS: Partial<Record<PilotAction, string>> = { forward: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
@@ -263,6 +266,8 @@ export function FieldCamera() {
       if (event.code === bindings.lock && !event.repeat) toggleLock(camera)
       if (event.code === bindings.strike && !event.repeat) callStrike()
       if (event.code === bindings.autopilot && !event.repeat) toggleAutopilot()
+      // A piedi il tasto della riparazione cambia il caricatore della carabina.
+      if (event.code === bindings.repair && !event.repeat && field.foot.active) reloadRifle()
       if (event.code === bindings.bailout && !event.repeat) {
         if (field.foot.active) tryBoard(playerIntegrity() > EJECT_THRESHOLD)
         else startBailout()
@@ -289,13 +294,19 @@ export function FieldCamera() {
         void canvas.requestPointerLock()
         return
       }
-      if (event.button === 0) field.input.trigger = true
-      if (event.button === 2) toggleLock(camera)
+      if (event.button === 0) {
+        if (field.foot.active) field.foot.trigger = true
+        else field.input.trigger = true
+      }
+      if (event.button === 2 && !field.foot.active) toggleLock(camera)
     }
     // Il tasto destro aggancia: niente menu del browser.
     const menu = (event: MouseEvent) => event.preventDefault()
     const release = (event: MouseEvent) => {
-      if (event.button === 0) field.input.trigger = false
+      if (event.button === 0) {
+        field.input.trigger = false
+        field.foot.trigger = false
+      }
     }
     const blur = () => {
       pressed.current.clear()
@@ -385,9 +396,14 @@ export function FieldCamera() {
         if (!world.castRay(ray, reach + FOOT_GAP, true, undefined, CAMERA_QUERY)) foot.position.set(foot.position.x + dx, 0, foot.position.z + dz)
       }
       footStep.current += length > 0 ? delta * FOOT_BOB.rate : 0
-      camera.position.set(foot.position.x, EYE_HEIGHT + Math.abs(Math.sin(footStep.current)) * FOOT_BOB.size, foot.position.z)
       euler.set(field.look.pitch, heading + Math.PI, 0)
       camera.quaternion.setFromEuler(euler)
+      if (field.view === 'cockpit') {
+        camera.position.set(foot.position.x, EYE_HEIGHT + Math.abs(Math.sin(footStep.current)) * FOOT_BOB.size, foot.position.z)
+      } else {
+        // Terza persona: alle spalle del pilota, un po' a destra e più in alto.
+        camera.position.set(foot.position.x - sin * FOOT_CHASE.back - cos * FOOT_CHASE.side, EYE_HEIGHT + FOOT_CHASE.up, foot.position.z - cos * FOOT_CHASE.back + sin * FOOT_CHASE.side)
+      }
       out.current = 1
       return
     }

@@ -7,6 +7,7 @@ import { buildFieldLayout, type FieldLayout } from './fieldMap'
 import type { Difficulty, FieldMode, MapId } from './missions'
 import { SMOKE_CHARGES, type SmokeCloud } from './smoke'
 import { createEjection, type EjectionState } from './ejection'
+import { createFoot, type FootState } from './infantry'
 
 /* ============================================================================
  * Stato della missione sul campo
@@ -204,8 +205,8 @@ export interface FieldRuntime {
   eject: EjectionState
   /** Il mech va da solo: cerca l'ostile più vicino, lo tiene a distanza di tiro e spara. */
   autopilot: boolean
-  /** Il pilota sceso a terra col paracadute: dove sta e dove guarda. */
-  foot: { active: boolean; position: THREE.Vector3; heading: number; speed: number }
+  /** Il pilota sceso a terra col paracadute: dove sta, dove guarda, salute e fucile. */
+  foot: FootState
   /** Drone di scorta e nave appoggio: vedi `support.ts`. */
   escort: EscortState
   air: AirState
@@ -358,7 +359,7 @@ export const field: FieldRuntime = {
   ejectAt: 0,
   eject: createEjection(),
   autopilot: false,
-  foot: { active: false, position: new THREE.Vector3(), heading: 0, speed: 0 },
+  foot: createFoot(),
   escort: createEscort(),
   air: createAir()
 }
@@ -627,8 +628,7 @@ export function resetRuntime(): void {
   field.eject.active = false
   field.eject.bailout = false
   field.autopilot = false
-  field.foot.active = false
-  field.foot.speed = 0
+  field.foot = createFoot()
   field.escort = createEscort()
   field.air = createAir()
   field.cabin.active = false
