@@ -2,7 +2,7 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
-## [Non pubblicato]
+## [1.9.0] — 2026-12-19
 
 ### Aggiunto
 - **Tre piloti nuovi** (`data/crew.ts`): Sunniva Aas «Brina», ricognizione, livello 6, in corazza bianca da neve; Ivo Brandt «Incudine», assalto, livello 7, in corazza nera con l'imbraco rosso; l'Unità A-3 «Argo», tecnico, livello 6, un androide. Ognuno ha i suoi colori accanto al mech, in cabina e a piedi (`pilotPalette` in `figures.ts`) e il suo ritratto nel pannello Piloti.
