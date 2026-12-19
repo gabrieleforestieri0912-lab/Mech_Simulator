@@ -13,6 +13,7 @@ import { effects } from '@/field/effects'
 import { fireBus } from '@/lib/events'
 import type { ProjectileEvent } from '@/types/mecha'
 import { RIFLE, blastFoot, createFoot, hurtFoot, reloadRifle, splinterFoot, stepFoot, strikesFoot } from '@/field/infantry'
+import { UNIT_SPEC, blastUnits, hurtUnit, stepUnits, unitStruck, type UnitState } from '@/field/units'
 
 /* Cortine fumogene, inerzia del busto, conferme di colpo, scelta della vista: `npm test`. */
 
@@ -288,5 +289,45 @@ test('il pilota a piedi: colpo pieno, di striscio, schegge e scoppio', () => {
   assert.equal(field.foot.ammo, RIFLE.magazine)
   assert.equal(field.foot.reserve, RIFLE.reserve - (RIFLE.magazine - 3))
   field.foot = createFoot()
+  field.time = 0
+})
+
+test('soldati e carri: si cercano, sparano e si feriscono', () => {
+  const unit = (id: number, kind: UnitState['kind'], team: UnitState['team'], x: number, z: number): UnitState => ({
+    id, kind, team, model: 0, position: new THREE.Vector3(x, 0, z), heading: 0, hp: 1, alive: true, moving: false, nextShot: 0, shotAt: -1, diedAt: -1
+  })
+  const ally = unit(1, 'soldier', 'ally', 0, 0)
+  const enemy = unit(2, 'soldier', 'enemy', 0, 60)
+  const tank = unit(3, 'tank', 'enemy', 40, 60)
+  field.units = [ally, enemy, tank]
+  field.enemies = []
+  field.time = 10
+  const shots: ProjectileEvent[] = []
+  const stop = fireBus.on((event) => shots.push(event))
+  // Il soldato nemico guarda già l'alleato a 60: è a tiro e spara, alla parte nemica.
+  enemy.heading = Math.PI
+  stepUnits(0.05)
+  stop()
+  const fromEnemy = shots.find((shot) => shot.owner === 'enemy' && Math.abs(shot.origin[2] - 60) < 1)
+  assert.ok(fromEnemy, 'il soldato nemico apre il fuoco')
+  assert.ok(fromEnemy.velocity[2] < 0, 'verso l alleato')
+  // Un colpo dell'alleato che passa sul nemico lo prende; uno nemico non ferisce i suoi.
+  assert.equal(unitStruck(new THREE.Vector3(-5, 0.3, 60), new THREE.Vector3(5, 0.3, 60), false)?.self, enemy)
+  assert.equal(unitStruck(new THREE.Vector3(-5, 0.3, 60), new THREE.Vector3(5, 0.3, 60), true), null)
+  assert.equal(unitStruck(new THREE.Vector3(-5, 0.3, 0), new THREE.Vector3(5, 0.3, 0), true)?.self, ally)
+  // Un soldato cade con il danno di un colpo pesante; un carro regge più colpi di mech.
+  hurtUnit(enemy, UNIT_SPEC.soldier.lethal)
+  assert.equal(enemy.alive, false)
+  hurtUnit(tank, 140)
+  assert.ok(tank.alive && tank.hp < 1, `carro ${tank.hp}`)
+  // Uno scoppio vicino investe, lontano no.
+  blastUnits(new THREE.Vector3(0, 0, 4), 150, 4)
+  assert.ok(ally.alive && ally.hp < 1, 'a una dozzina di metri ferisce')
+  blastUnits(new THREE.Vector3(0, 0, 1), 150, 4)
+  assert.equal(ally.alive, false, 'a tre metri uccide')
+  const hp = tank.hp
+  blastUnits(new THREE.Vector3(0, 0, 1), 150, 4)
+  assert.equal(tank.hp, hp)
+  field.units = []
   field.time = 0
 })

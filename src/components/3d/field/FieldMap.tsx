@@ -5,6 +5,7 @@ import { useGLTF } from '@react-three/drei'
 import colossusUrl from '@/assets/models/colossus.glb?inline'
 import carsUrl from '@/assets/models/cars.glb?inline'
 import tankUrl from '@/assets/models/hovertank.glb?inline'
+import industryUrl from '@/assets/models/industry.glb?inline'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
 import { getBayLayout } from '@/data/bays'
@@ -113,6 +114,7 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
       <Suspense fallback={null}>
         <AbandonedCars mapId={mapId} />
         <ParkedTanks tanks={map.tanks} />
+        <Industry sites={map.industry} />
       </Suspense>
       {solid && (
         <RigidBody type="fixed" colliders={false}>
@@ -161,6 +163,25 @@ function Monument({ x, z, yaw, scale }: { x: number; z: number; yaw: number; sca
 }
 
 useGLTF.preload(carsUrl)
+useGLTF.preload(industryUrl)
+
+/** Gli impianti sono cemento e lamiera stinti: più scuri delle auto, che hanno vernice. */
+const INDUSTRY_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true, color: '#a49c92' })
+
+/**
+ * Impianti abbandonati nelle piazze: «Abandoned building and cement storage tank» di
+ * Metazeon e «Old oil tank» di ittoKubashi7 (CC BY 4.0). Solidi, non si demoliscono.
+ */
+function Industry({ sites }: { sites: Array<{ model: string; x: number; z: number; yaw: number }> }) {
+  const { nodes } = useGLTF(industryUrl)
+  return (
+    <>
+      {sites.map((site, index) => (
+        <mesh key={index} geometry={(nodes[site.model] as THREE.Mesh).geometry} material={INDUSTRY_MATERIAL} position={[site.x, 0, site.z]} rotation={[0, site.yaw, 0]} castShadow receiveShadow />
+      ))}
+    </>
+  )
+}
 useGLTF.preload(tankUrl)
 
 const VEHICLE_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true })

@@ -8,6 +8,7 @@ import type { Difficulty, FieldMode, MapId } from './missions'
 import { SMOKE_CHARGES, type SmokeCloud } from './smoke'
 import { createEjection, type EjectionState } from './ejection'
 import { createFoot, type FootState } from './infantry'
+import type { UnitState } from './units'
 
 /* ============================================================================
  * Stato della missione sul campo
@@ -207,6 +208,8 @@ export interface FieldRuntime {
   autopilot: boolean
   /** Il pilota sceso a terra col paracadute: dove sta, dove guarda, salute e fucile. */
   foot: FootState
+  /** Soldati e carri armati, alleati e nemici: vedi `units.ts`. */
+  units: UnitState[]
   /** Drone di scorta e nave appoggio: vedi `support.ts`. */
   escort: EscortState
   air: AirState
@@ -360,6 +363,7 @@ export const field: FieldRuntime = {
   eject: createEjection(),
   autopilot: false,
   foot: createFoot(),
+  units: [],
   escort: createEscort(),
   air: createAir()
 }
@@ -629,6 +633,7 @@ export function resetRuntime(): void {
   field.eject.bailout = false
   field.autopilot = false
   field.foot = createFoot()
+  field.units = []
   field.escort = createEscort()
   field.air = createAir()
   field.cabin.active = false

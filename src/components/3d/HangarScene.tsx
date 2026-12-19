@@ -22,6 +22,7 @@ import { FieldMap } from './field/FieldMap'
 import { PilotChute } from './field/Ejection'
 import { EscortDrone } from './field/Escort'
 import { OnFoot } from './field/OnFoot'
+import { Units } from './field/Units'
 import { Helicopter, RescueHelicopter } from './field/Helicopter'
 import { Jets } from './field/Jets'
 import { HangarCrew } from './HangarCrew'
@@ -165,6 +166,7 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
         <Helicopter />
         <EscortDrone />
         <OnFoot />
+        <Units />
         <Jets />
       </Physics>
       {/* Espulsione del pilota: paracadute ed elicottero di recupero. */}

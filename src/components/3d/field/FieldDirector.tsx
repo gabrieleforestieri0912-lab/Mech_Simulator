@@ -39,6 +39,7 @@ import { EJECTION, ejectionPose } from '@/field/ejection'
 import { stepAutopilot } from '@/field/autopilot'
 import { stepBailout } from '@/field/bailout'
 import { stepFoot } from '@/field/infantry'
+import { spawnUnits, stepUnits } from '@/field/units'
 import { useHangarStore } from '@/store/useHangarStore'
 import { spawnEnemies } from './enemyRoster'
 
@@ -110,6 +111,8 @@ export function FieldDirector() {
       pushMessage(store.mode === 'raid' ? `Incursione: ${field.objectives.length} edifici da demolire, bandiera arancio sul tetto` : `${missionOf(store.mode).label}: ${field.enemies.length} mech ostili in arrivo`)
     }
     field.resupply.current = { depot: -1, held: 0 }
+    // Soldati e carri: i nemici ai loro ingressi, gli alleati attorno alla piazzola.
+    field.units = spawnUnits()
     armEscort(activeBay)
     armAir()
     resetDestruction()
@@ -218,6 +221,7 @@ export function FieldDirector() {
     // Pilota lanciato: il paracadute fino a terra, e il mech che va da solo.
     stepBailout()
     stepFoot(delta)
+    stepUnits(delta)
     if (field.autopilot) stepAutopilot()
     // Il pilota a terra colpito: la missione finisce.
     if (field.foot.active && field.foot.hp <= 0) {

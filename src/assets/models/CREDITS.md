@@ -120,3 +120,47 @@ del corpo (tuta, imbracatura, casco, guanti, pelle, occhi, scarpe), così il gio
 lo colora con i colori di ogni pilota. Dalla posa in piedi è ricavata quella
 seduta, piegando anche e ginocchia, con l'origine negli occhi. Da 103 MB a 0,2 MB.
 È il pilota accanto al mech e quello seduto in cabina.
+
+## soldier.glb
+
+«Stylized Sci- Fi Soldier (animated)» di Jungle Jim (<https://sketchfab.com/jungle_jim>),
+licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/stylized-sci-fi-soldier-animated-9e19e517429c4077b800273890186456>
+
+Modifiche rispetto all'originale: semplificato da 510.000 a circa 9.000 triangoli
+tenendo scheletro e pesi; della sua animazione resta un passo di camminata di tre
+secondi, ripetuto senza scatti, senza dita e volto. Texture ridotte a 512 pixel.
+Il gioco lo tinge appena per distinguere alleati e nemici e gli mette in mano una
+carabina sua. Da 53 MB a 1,4 MB. Sono i soldati a terra della missione.
+
+## tanks.glb
+
+Quattro carri armati, tutti con licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/):
+
+- «Cyber Tank (Futuristic/Cyberpunk)» di kraytay (<https://sketchfab.com/lokikikiko75>),
+  fonte <https://sketchfab.com/3d-models/cyber-tank-futuristiccyberpunk-8882ab6534e14ce6b09ed9cd65206290>;
+- «Panzer IV Medium Tank - Toshueyi» di Joanthan To (<https://sketchfab.com/Toshueyi>),
+  fonte <https://sketchfab.com/3d-models/panzer-iv-medium-tank-toshueyi-14c74d148326448c8edb5fee81be3894>;
+- «World war one tank» di samt2510 (<https://sketchfab.com/samt2510>),
+  fonte <https://sketchfab.com/3d-models/world-war-one-tank-47d02846381946fcae848c7ac00e95fd>;
+- «Ra'am Segol MBT» di Jeyhun1985 (<https://sketchfab.com/Jeyhun1985>),
+  fonte <https://sketchfab.com/3d-models/raam-segol-mbt-55f0798fb6dc41c5bc23a673602d5f3c>.
+
+Modifiche rispetto agli originali: girati con il muso in avanti, portati a misura
+vera (da sei a nove metri), semplificati a circa 3.500-4.500 triangoli l'uno e con
+le texture sostituite dal loro colore nei vertici; riuniti in un solo file da 0,9 MB.
+Sono i carri alleati e nemici che combattono nella missione.
+
+## industry.glb
+
+- «Abandoned building and cement storage tank» di Metazeon (<https://sketchfab.com/Metazeon>),
+  licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/),
+  fonte <https://sketchfab.com/3d-models/abandoned-building-and-cement-storage-tank-22b1aa5f1a3d4e5d820dd3faffa89ac3>;
+- «Old oil tank» di ittoKubashi7 (<https://sketchfab.com/ittoKubashi7>),
+  licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/),
+  fonte <https://sketchfab.com/3d-models/old-oil-tank-d8e9ced5cc11428280ffad57f96d8686>.
+
+Modifiche rispetto agli originali: tolta la base piatta del cementificio, portati
+a misura (il cementificio lungo circa 56 metri, il serbatoio alto 15), semplificati
+a circa 20.000 e 9.000 triangoli e con le texture sostituite dal loro colore nei
+vertici; riuniti in un solo file da 1,7 MB. Stanno nelle piazze della mappa.

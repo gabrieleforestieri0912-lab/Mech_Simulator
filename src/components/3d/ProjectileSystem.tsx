@@ -15,6 +15,7 @@ import { damagePlayer, locateHullHit, splashEnemies, splashPlayer, strikeEnemy }
 import { field, pushMessage } from '@/field/fieldState'
 import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/collision'
 import { blastFoot, hurtFoot, splinterFoot, strikesFoot } from '@/field/infantry'
+import { blastUnits, hurtUnit, unitStruck } from '@/field/units'
 
 /**
  * Quanto il vento sposta un colpo, per tipo: i missili lenti e leggeri ne
@@ -405,6 +406,28 @@ export function ProjectileSystem() {
         return true
       }
     }
+    // Soldati e carri non hanno corpi fisici: un colpo che passa loro addosso li prende.
+    if (projectile.owner && field.units.length > 0) {
+      const reach = hit ? hit.timeOfImpact : distance
+      footEnd.copy(projectile.position).addScaledVector(direction, reach)
+      const struck = unitStruck(projectile.position, footEnd, projectile.owner === 'enemy')
+      if (struck && struck.share < 1 && !projectile.grazed) {
+        projectile.grazed = true
+        hurtUnit(struck.self, arrivingDamage(projectile) * struck.share)
+      } else if (struck && struck.share >= 1) {
+        projectile.travel += struck.at.distanceTo(projectile.position)
+        projectile.position.copy(struck.at)
+        hurtUnit(struck.self, arrivingDamage(projectile))
+        const blast = projectile.blast ?? 0
+        if (blast > 0) {
+          blastUnits(projectile.position, projectile.damage, blast)
+          blastFoot(projectile.position, projectile.damage, blast)
+          blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: false, sound: 'explosion' })
+        }
+        impactBus.emit({ position: projectile.position.toArray() as Vec3, color: projectile.color, scale: struck.self.kind === 'tank' ? 1 : 0.5, surface: struck.self.kind === 'tank' ? 'mech' : 'floor' })
+        return true
+      }
+    }
     projectile.travel += distance
     if (!hit) {
       projectile.position.add(step)
@@ -429,6 +452,7 @@ export function ProjectileSystem() {
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
       // Un'esplosione investe anche il pilota a piedi, se è vicino: anche quelle del suo mech.
       if (blast > 0) blastFoot(projectile.position, projectile.damage, blast)
+      if (blast > 0) blastUnits(projectile.position, projectile.damage, blast)
       else if (projectile.owner === 'enemy') splinterFoot(projectile.position, projectile.damage)
       // Le fiamme lambiscono quello che toccano: niente scintille, solo fuoco.
       if (projectile.flame) {

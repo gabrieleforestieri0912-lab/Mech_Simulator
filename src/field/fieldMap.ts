@@ -112,7 +112,12 @@ export interface FieldLayout {
   monument?: { x: number; z: number; yaw: number; scale: number }
   /** Carri armati fermi nei depositi. */
   tanks: TankSpot[]
+  /** Impianti abbandonati nelle piazze: il cementificio e i serbatoi del carburante. */
+  industry: Array<{ model: 'cement-works' | 'oil-tank'; x: number; z: number; yaw: number }>
 }
+
+/** Ingombri degli impianti, unità: misure dei modelli ridotti, un po' strette sui bordi. */
+const INDUSTRY_FOOTPRINT = { 'cement-works': { w: 17.4, d: 16.4, h: 6 }, 'oil-tank': { w: 5.4, d: 4.6, h: 4.4 } } as const
 
 /** Ingombro solido del carro a cuscino d'aria: tre unità per lato, alto poco più di metà. */
 const TANK_FOOTPRINT = { w: 3, d: 3, h: 1.6 }
@@ -472,7 +477,13 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
   }
 
   // Il relitto del colosso: nella piazza più vicina alla piazzola di sgancio, così lo si vede subito.
-  const square = blocks.filter((block) => block.kind === 'plaza').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]
+  const squares = blocks.filter((block) => block.kind === 'plaza').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))
+  const square = squares[0]
+  // Nella seconda piazza il cementificio abbandonato, nella terza due serbatoi del carburante.
+  const industry: FieldLayout['industry'] = []
+  if (squares[1]) industry.push({ model: 'cement-works', x: squares[1].x + 6, z: squares[1].z - 6, yaw: 0 })
+  if (squares[2]) industry.push({ model: 'oil-tank', x: squares[2].x + 4, z: squares[2].z - 7, yaw: 0 }, { model: 'oil-tank', x: squares[2].x + 11, z: squares[2].z - 7, yaw: Math.PI })
+  for (const site of industry) footprints.push({ x: site.x, z: site.z, ...INDUSTRY_FOOTPRINT[site.model], yaw: 0 })
   let monument: FieldLayout['monument']
   if (square) {
     // Nella metà della piazza lasciata libera dal casotto, che sta a (−8, +6) dal centro.
@@ -507,7 +518,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
     [-210, -150]
   ]
 
-  return { blocks, footprints, depots, targets, nodes, spawns, monument, tanks }
+  return { blocks, footprints, depots, targets, nodes, spawns, monument, tanks, industry }
 }
 
 /* -------------------------------------------------------------------------- */
