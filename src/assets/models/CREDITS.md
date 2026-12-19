@@ -107,3 +107,16 @@ Modifiche rispetto all'originale: girato con il cannone in avanti, lungo dieci
 metri, semplificato a circa 5.000 triangoli e con la texture sostituita dal suo
 colore nei vertici. Da 54 MB a 0,3 MB. È il carro fermo in ogni deposito della
 missione.
+
+## pilot.glb
+
+«Mech Pilot UN.» di gueriero (<https://sketchfab.com/gueriero>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/mech-pilot-un-722b12227c634489a3436a18a07064d4>
+
+Modifiche rispetto all'originale: semplificato da 603.000 a circa 6.800 triangoli,
+centrato con i piedi a terra; le texture sono sostituite da un indice per parte
+del corpo (tuta, imbracatura, casco, guanti, pelle, occhi, scarpe), così il gioco
+lo colora con i colori di ogni pilota. Dalla posa in piedi è ricavata quella
+seduta, piegando anche e ginocchia, con l'origine negli occhi. Da 103 MB a 0,2 MB.
+È il pilota accanto al mech e quello seduto in cabina.

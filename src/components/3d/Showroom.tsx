@@ -5,7 +5,8 @@ import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { getPilot } from '@/data/crew'
 import { pilotOfBay, useCrewStore } from '@/store/useCrewStore'
 import type { BayId } from '@/types/mecha'
-import { FIGURE_SCALE, PILOT_PALETTE, paintFigure, useFigures, type FigurePalette } from './figures'
+import { FIGURE_SCALE, PILOT_PALETTE, paintFigure, type FigurePalette } from './figures'
+import { usePilotPoses } from './pilotPoses'
 import { bayYaw } from './turntable'
 
 /* ============================================================================
@@ -19,7 +20,7 @@ const FLOOR = '#16181a'
 
 export function Showroom({ bayId }: { bayId: BayId }) {
   const layout = getBayLayout(bayId)
-  const poses = useFigures()
+  const poses = usePilotPoses()
   useCrewStore((state) => state.assignments)
   const pilot = getPilot(pilotOfBay(bayId))
   const turn = useRef<THREE.Group>(null)

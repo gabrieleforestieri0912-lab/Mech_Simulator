@@ -8,7 +8,7 @@ import { drawArmament, drawCautions, drawClock, drawCondition, drawNavigation, d
 import { worldKmh } from '@/lib/scale'
 import { sound } from '@/audio/engine'
 import { useHangarStore } from '@/store/useHangarStore'
-import { useFigures } from '../figures'
+import { usePilotPoses } from '../pilotPoses'
 import { COCKPIT_SHELL } from '../parts/ChassisModel'
 import { useWhip } from '../parts/motion'
 import { CAUTION_FRAME, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getCabin, getCabinGlow, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame, getPilotBody } from './cabinGeometry'
@@ -84,7 +84,7 @@ function Cabin() {
   const cabinScene = useMemo(() => new THREE.Scene(), [])
   const bayId = useHangarStore((state) => state.activeBay)
   const style = useHangarStore((state) => getChassis(state.bays[state.activeBay - 1]?.loadout.chassisId)?.style ?? 'bastion')
-  const figures = useFigures()
+  const figures = usePilotPoses()
   const root = useRef<THREE.Group>(null)
   const left = useRef<THREE.Mesh>(null)
   const right = useRef<THREE.Mesh>(null)
