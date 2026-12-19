@@ -3,9 +3,12 @@ import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import { useGLTF } from '@react-three/drei'
 import colossusUrl from '@/assets/models/colossus.glb?inline'
+import carsUrl from '@/assets/models/cars.glb?inline'
+import tankUrl from '@/assets/models/hovertank.glb?inline'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
 import { getBayLayout } from '@/data/bays'
-import { FACADE_LIGHT, FACADE_TILE, GROUND_TILE, getCityGround, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids } from '@/field/fieldMap'
+import { CAR_MODELS, FACADE_LIGHT, FACADE_TILE, GROUND_TILE, getCityGround, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids, type TankSpot } from '@/field/fieldMap'
 import { destruction, useDestruction, type StructureChange } from '@/field/destruction'
 import { field, fieldLayout, useFieldStore, type MapId } from '@/field/fieldState'
 import { spawnDebris, spawnPuffs } from '@/field/effects'
@@ -107,6 +110,10 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
           <Monument {...map.monument} />
         </Suspense>
       )}
+      <Suspense fallback={null}>
+        <AbandonedCars mapId={mapId} />
+        <ParkedTanks tanks={map.tanks} />
+      </Suspense>
       {solid && (
         <RigidBody type="fixed" colliders={false}>
           {map.footprints.map((print, index) => down.has(index) ? null : (
@@ -151,6 +158,75 @@ function Monument({ x, z, yaw, scale }: { x: number; z: number; yaw: number; sca
     return copy
   }, [nodes])
   return <primitive object={object} position={[x, 0, z]} rotation={[0, yaw, 0]} scale={scale} />
+}
+
+useGLTF.preload(carsUrl)
+useGLTF.preload(tankUrl)
+
+const VEHICLE_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true })
+const carCache: Partial<Record<MapId, THREE.BufferGeometry[]>> = {}
+/** Un'auto bruciata tiene appena un'ombra del suo colore. */
+const BURNT_TONE = 0.22
+
+/**
+ * Auto e furgoni abbandonati, dai modelli del «Generic passenger car pack» di
+ * Comrade1280 (CC BY 4.0). Per ogni isolato una geometria sola, con il colore
+ * nei vertici: la scheda video scarta gli isolati fuori inquadratura come per
+ * i palazzi. Solo da vedere: il mech ci passa sopra.
+ */
+function AbandonedCars({ mapId }: { mapId: MapId }) {
+  const { nodes } = useGLTF(carsUrl)
+  const geometries = useMemo(() => {
+    const models = CAR_MODELS.map((name) => (nodes[name] as THREE.Mesh).geometry)
+    const matrix = new THREE.Matrix4()
+    const turn = new THREE.Quaternion()
+    const up = new THREE.Vector3(0, 1, 0)
+    const at = new THREE.Vector3()
+    const one = new THREE.Vector3(1, 1, 1)
+    return (carCache[mapId] ??= fieldLayout().blocks.map((block) => {
+      if (block.cars.length === 0) return new THREE.BufferGeometry()
+      const parts = block.cars.map((car) => {
+        const part = models[car.model].clone()
+        // Colori in virgola mobile, per scurire le auto bruciate.
+        const source = part.attributes.color as THREE.BufferAttribute
+        const colors = new Float32Array(source.count * 3)
+        const tone = car.burnt ? BURNT_TONE : 1
+        for (let i = 0; i < source.count; i += 1) {
+          colors[i * 3] = source.getX(i) * tone
+          colors[i * 3 + 1] = source.getY(i) * tone
+          colors[i * 3 + 2] = source.getZ(i) * tone
+        }
+        part.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+        part.applyMatrix4(matrix.compose(at.set(car.x, 0, car.z), turn.setFromAxisAngle(up, car.yaw), one))
+        return part
+      })
+      return mergeGeometries(parts, false) ?? new THREE.BufferGeometry()
+    }))
+  }, [nodes, mapId])
+  return (
+    <>
+      {geometries.map((geometry, index) => (
+        // Niente ombra proiettata: sono centinaia di auto basse, e l'ombra raddoppierebbe il loro costo.
+        <mesh key={`${mapId}-cars-${index}`} geometry={geometry} material={VEHICLE_MATERIAL} receiveShadow />
+      ))}
+    </>
+  )
+}
+
+/**
+ * Carri armati a cuscino d'aria fermi nei depositi: «Stormbringer-H4» di Treva
+ * (CC BY 4.0). Sono impronte solide della mappa senza pezzi da far crollare.
+ */
+function ParkedTanks({ tanks }: { tanks: TankSpot[] }) {
+  const { nodes } = useGLTF(tankUrl)
+  const geometry = (nodes.hovertank as THREE.Mesh).geometry
+  return (
+    <>
+      {tanks.map((tank, index) => (
+        <mesh key={index} geometry={geometry} material={VEHICLE_MATERIAL} position={[tank.x, 0.35, tank.z]} rotation={[0, tank.yaw, 0]} castShadow receiveShadow />
+      ))}
+    </>
+  )
 }
 
 /** Bandiera arancio sul tetto degli edifici da demolire; cade con l'edificio. */

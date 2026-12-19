@@ -59,3 +59,51 @@ coincidenti saldati, e semplificate da 391.000 a circa 39.000 triangoli; normali
 quantizzate a 8 bit. Il modello non ha texture: nel gioco è dipinto di acciaio
 scuro. Da 18 MB a 0,6 MB. È il relitto del colosso a quattro zampe nella piazza
 più vicina alla zona di sgancio, nelle due mappe della missione.
+
+## cars.glb
+
+«Generic passenger car pack» di Comrade1280 (<https://sketchfab.com/comrade1280>),
+licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5>
+
+Modifiche rispetto all'originale: le dieci auto sono separate (ognuna con le sue
+ruote), girate con il muso in avanti, in scala vera, semplificate a circa 350
+triangoli e con le texture sostituite dal loro colore, letto vertice per vertice.
+Tolta la pedana circolare. Da 26 MB a 0,2 MB. Sono le auto abbandonate nelle
+strade della missione.
+
+## truck.glb
+
+«Truck» di ROY (<https://sketchfab.com/roy.gearloft.in>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/truck-eda924f23ba04cd5b1e5160abf2320fa>
+
+Modifiche rispetto all'originale: una sola mesh in scala vera, semplificata da
+36.000 a circa 3.500 triangoli, con i colori dei materiali nei vertici; tolta
+l'animazione. Sono gli autotreni che girano attorno all'hangar.
+
+## drones.glb
+
+Tre droni, licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/):
+
+- «Subdiv-ready Drone» di Ida Faber (<https://sketchfab.com/Ida..Faber>),
+  fonte <https://sketchfab.com/3d-models/subdiv-ready-drone-bc72c016cef9433ea6572ce03ffe75dd>: è Picchio, il drone che ripara.
+- «Drone Scout HyperX» di Lukas Bobor (<https://sketchfab.com/LukasBobor>),
+  fonte <https://sketchfab.com/3d-models/drone-scout-hyperx-da388c84e442474fa5f464a2cc1f32b2>: è Vespa, il drone armato.
+- «Support_Drone_concept» di Leksandr (<https://sketchfab.com/leksandr>),
+  fonte <https://sketchfab.com/3d-models/support-drone-concept-1839a4af10684320bdbc53ee9fd67f07>: è Scudiero, il drone degli scudi.
+
+Modifiche rispetto agli originali: ognuno è una sola mesh, ridotta a circa 2.200
+triangoli e larga un metro e mezzo, con le texture sostituite dal loro colore
+nei vertici.
+
+## hovertank.glb
+
+«Stormbringer-H4 / Armored Hover Tank» di Treva (<https://sketchfab.com/hakankaraten54443>),
+licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/stormbringer-h4-armored-hover-tank-ae42b017d4084503824746c770220a6d>
+
+Modifiche rispetto all'originale: girato con il cannone in avanti, lungo dieci
+metri, semplificato a circa 5.000 triangoli e con la texture sostituita dal suo
+colore nei vertici. Da 54 MB a 0,3 MB. È il carro fermo in ogni deposito della
+missione.

@@ -1,6 +1,8 @@
-import { useMemo, useRef } from 'react'
+import { Suspense, useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { useGLTF } from '@react-three/drei'
+import truckUrl from '@/assets/models/truck.glb?inline'
 import { sound } from '@/audio/engine'
 import { BAY_LAYOUTS, PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { sparkBus } from '@/lib/events'
@@ -11,7 +13,6 @@ import { useHangarStore } from '@/store/useHangarStore'
 import type { BayId, Vec3 } from '@/types/mecha'
 import { GANTRY_DECKS, gantryLayout } from './BayPlatform'
 import { FIGURE_SCALE, WORKER_PALETTES, mergeFigures, paintFigure, useFigures, type FigurePose, type Placed } from './figures'
-import { box, cylinder, mergeSolids } from './staticGeometry'
 import { bayYaw, blocksView } from './turntable'
 
 /* ============================================================================
@@ -166,18 +167,7 @@ export function HangarCrew() {
       strides: (['passoA', 'passoB', 'fermo'] as FigurePose[]).flatMap((pose) => Array.from({ length: WALKER_PALETTES }, (_, k) => paintFigure(poses[pose], WORKER_PALETTES[k])))
     }
   }, [poses])
-  const assets = useMemo(() => {
-    const u = PERSON / 1.8
-    return {
-      truck: mergeSolids([
-        box([2.5 * u, 2.7 * u, 2.4 * u], [0, 1.9 * u, 7 * u], '#c9ccc9'),
-        box([2.5 * u, 2.8 * u, 12 * u], [0, 2.4 * u, -0.6 * u], '#9a5a2c'),
-        box([2.3 * u, 0.6 * u, 15 * u], [0, 0.7 * u, 0.4 * u], '#17191a'),
-        ...[-4.6, -3.2, 3.6, 6.6].map((z) => cylinder(0.55 * u, 2.6 * u, [0, 0.55 * u, z * u], '#0c0d0d', 8, [0, 0, Math.PI / 2]))
-      ]),
-      material: new THREE.MeshLambertMaterial({ vertexColors: true })
-    }
-  }, [])
+  const assets = useMemo(() => ({ material: new THREE.MeshLambertMaterial({ vertexColors: true }) }), [])
   const scratch = useMemo(() => ({ matrix: new THREE.Matrix4(), position: new THREE.Vector3(), euler: new THREE.Euler(), quaternion: new THREE.Quaternion(), size: new THREE.Vector3(), hue: new THREE.Color() }), [])
   const painted = useRef(false)
 
@@ -223,8 +213,8 @@ export function HangarCrew() {
     for (let k = 0; k < TRUCKS; k += 1) {
       const [x, z, yaw] = along(LOOPS[k % LOOPS.length], now * DRIVE * (k % LOOPS.length === 1 ? 1.15 : 1) + k * 23.3)
       trucks.current.setMatrixAt(k, matrix.compose(position.set(x, 0, z), quaternion.setFromEuler(euler.set(0, yaw, 0)), size.setScalar(1)))
-      // Cassoni di colori diversi: il colore dell'istanza moltiplica quello dei vertici.
-      if (!painted.current) trucks.current.setColorAt(k, hue.setHSL((k * 0.137) % 1, 0.22, 0.72))
+      // Appena diversi l'uno dall'altro: il colore dell'istanza moltiplica quello del modello.
+      if (!painted.current) trucks.current.setColorAt(k, hue.setHSL((k * 0.137) % 1, 0.12, 0.9))
     }
     if (!painted.current && trucks.current.instanceColor) trucks.current.instanceColor.needsUpdate = true
     painted.current = true
@@ -261,7 +251,9 @@ export function HangarCrew() {
       {crews.strides.map((geometry, slot) => (
         <instancedMesh key={slot} ref={(node) => (strides.current[slot] = node)} args={[geometry, assets.material, moving.length]} frustumCulled={false} castShadow renderOrder={1} />
       ))}
-      <instancedMesh ref={trucks} args={[assets.truck, assets.material, TRUCKS]} frustumCulled={false} receiveShadow renderOrder={1} />
+      <Suspense fallback={null}>
+        <TruckFleet meshRef={trucks} material={assets.material} />
+      </Suspense>
       {JOBS.map((job, index) =>
         job.kind === 'weld' ? (
           <sprite key={index} ref={(node) => (arcs.current[index] = node)} visible={false} renderOrder={6}>
@@ -271,4 +263,16 @@ export function HangarCrew() {
       )}
     </group>
   )
+}
+
+useGLTF.preload(truckUrl)
+
+/**
+ * Gli autotreni che girano attorno all'hangar: «Truck» di ROY (CC BY 4.0), con il
+ * colore nei vertici. Li muove `HangarCrew`, un'istanza ciascuno.
+ */
+function TruckFleet({ meshRef, material }: { meshRef: RefObject<THREE.InstancedMesh>; material: THREE.Material }) {
+  const { nodes } = useGLTF(truckUrl)
+  const geometry = (nodes.truck as THREE.Mesh).geometry
+  return <instancedMesh ref={meshRef} args={[geometry, material, TRUCKS]} frustumCulled={false} castShadow receiveShadow renderOrder={1} />
 }

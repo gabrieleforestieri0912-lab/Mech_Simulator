@@ -68,12 +68,35 @@ export interface TargetSpot {
   rail?: { axis: 'x' | 'z'; amplitude: number; speed: number }
 }
 
+/** Un'auto abbandonata: quale modello del pacco (`assets/models/cars.glb`), dove, e se è bruciata. */
+export interface CarSpot {
+  x: number
+  z: number
+  yaw: number
+  /** Indice in `CAR_MODELS`. */
+  model: number
+  burnt: boolean
+}
+
+/** Modelli del pacco delle auto: i primi sette sono auto, gli altri tre furgoni e fuoristrada. */
+export const CAR_MODELS = ['car-compact', 'car-coupe', 'car-hatchback', 'car-sedan', 'car-sport', 'car-wagon', 'car-offroad', 'car-minivan', 'car-pickup', 'car-suv']
+const CAR_KINDS = 7
+
+/** Un carro armato a cuscino d'aria parcheggiato in un deposito. */
+export interface TankSpot {
+  x: number
+  z: number
+  yaw: number
+}
+
 export interface BlockGeometry {
   x: number
   z: number
   kind: BlockKind
   facades: Solid[]
   props: Solid[]
+  /** Auto e furgoni abbandonati: si disegnano con i modelli del pacco, isolato per isolato. */
+  cars: CarSpot[]
 }
 
 export interface FieldLayout {
@@ -87,7 +110,12 @@ export interface FieldLayout {
   spawns: Array<[number, number]>
   /** Il relitto del colosso a quattro zampe, in una piazza: centro, rotazione e scala del modello. */
   monument?: { x: number; z: number; yaw: number; scale: number }
+  /** Carri armati fermi nei depositi. */
+  tanks: TankSpot[]
 }
+
+/** Ingombro solido del carro a cuscino d'aria: tre unità per lato, alto poco più di metà. */
+const TANK_FOOTPRINT = { w: 3, d: 3, h: 1.6 }
 
 /** Scala del relitto: il modello è largo 5,7 unità, nel campo una quarantina di metri. */
 const MONUMENT_SCALE = 2.4
@@ -198,7 +226,7 @@ const CAR_PAINT = ['#b9b6ae', '#2c2f33', '#7a3128', '#3b4c5c', '#8f8a78', '#4d55
  * Ciò che resta in strada e nei cortili, a misura d'uomo: auto e furgoni abbandonati,
  * blocchi di macerie, chioschi e baracche. Solo da vedere: il mech ci passa sopra.
  */
-function carpet(bx: number, bz: number, count: number, keep: number, footprints: Footprint[], random: Random, props: Solid[]): void {
+function carpet(bx: number, bz: number, count: number, keep: number, footprints: Footprint[], random: Random, props: Solid[], cars: CarSpot[]): void {
   const taken = footprints.filter((print) => Math.abs(print.x - bx) < BLOCK_PITCH && Math.abs(print.z - bz) < BLOCK_PITCH)
   for (let k = 0; k < count; k += 1) {
     const roll = random()
@@ -213,9 +241,10 @@ function carpet(bx: number, bz: number, count: number, keep: number, footprints:
       const van = random() < 0.2
       const yaw = (random() < 0.5 ? 0 : Math.PI / 2) + (random() < 0.25 ? (random() - 0.5) * 1.4 : (random() - 0.5) * 0.12)
       const paint = random() < 0.2 ? BURNT : pick(random, CAR_PAINT)
-      const [w, h, l] = van ? [0.62, 0.62, 1.7] : [0.55, 0.24, 1.36]
-      props.push(box([w, h, l], [x, 0.1 + h / 2, z], paint, [0, yaw, 0]))
-      if (!van) props.push(box([w * 0.9, 0.2, l * 0.5], [x - Math.sin(yaw) * l * 0.06, 0.44, z - Math.cos(yaw) * l * 0.06], '#1d2023', [0, yaw, 0]))
+      // Il modello viene dal posto, non da un'altra estrazione: così il resto della mappa non cambia.
+      const spread01 = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1
+      const model = van ? CAR_KINDS + Math.floor(spread01 * (CAR_MODELS.length - CAR_KINDS)) : Math.floor(spread01 * CAR_KINDS)
+      cars.push({ x, z, yaw, model, burnt: paint === BURNT })
     } else if (roll < 0.8) {
       const size = 0.3 + random() * random() * 1.3
       props.push(box([size, size * (0.3 + random() * 0.4), size * (0.6 + random() * 0.7)], [x, size * 0.15, z], random() < 0.25 ? BURNT : pick(random, CONCRETE), [random() * 0.5, random() * Math.PI, random() * 0.5]))
@@ -335,11 +364,13 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
   const footprints: Footprint[] = []
   const depots: Depot[] = []
   const targets: TargetSpot[] = []
+  const tanks: TankSpot[] = []
 
   for (const bx of BLOCK_CENTRES) {
     for (const bz of BLOCK_CENTRES) {
       const facades: Solid[] = []
       const props: Solid[] = []
+      const cars: CarSpot[] = []
       const isDrop = bx === 0 && bz === 0
       const isDepot = DEPOT_BLOCKS.some(([x, z]) => x === bx && z === bz)
       const isRange = RANGE_BLOCKS.some(([x, z]) => x === bx && z === bz)
@@ -379,6 +410,10 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
         depotProps(bx, bz, random, props, facades)
         depots.push({ id: depots.length, x: bx, z: bz })
         footprints.push({ x: bx - 8, z: bz - 6, w: 6.3, d: 2.6, h: 1.5, yaw: 0 }, { x: bx - 8, z: bz + 6, w: 6.3, d: 2.6, h: 1.5, yaw: 0 })
+        // Un carro armato a cuscino d'aria parcheggiato dietro il serbatoio, con il muso verso la strada.
+        const tank = { x: bx + 14, z: bz - 2, yaw: (depots.length % 2) * Math.PI }
+        tanks.push(tank)
+        footprints.push({ x: tank.x, z: tank.z, ...TANK_FOOTPRINT, yaw: 0 })
       } else if (kind === 'range') {
         // Poligono: un'area sgomberata, con i tralicci ai lati e bersagli a più distanze.
         props.push(...pylon(bx - 20, bz, 8), ...pylon(bx + 20, bz, 8))
@@ -417,8 +452,8 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
         if (random() < 0.4) props.push(...crater(bx + BLOCK_PITCH / 2, bz + (random() - 0.5) * 30, 1 + random() * 2.5))
         if (random() < 0.25) props.push(floorPatch([STREET_WIDTH - 2, 6 + random() * 8], [bx + BLOCK_PITCH / 2, 0.011, bz + (random() - 0.5) * 20], ASPHALT_PATCH))
       }
-      carpet(bx, bz, isDrop ? 80 : 70, isDrop ? 11 : kind === 'depot' || kind === 'range' ? 8 : 0, footprints, random, props)
-      blocks.push({ x: bx, z: bz, kind, facades, props })
+      carpet(bx, bz, isDrop ? 80 : 70, isDrop ? 11 : kind === 'depot' || kind === 'range' ? 8 : 0, footprints, random, props, cars)
+      blocks.push({ x: bx, z: bz, kind, facades, props, cars })
     }
   }
 
@@ -446,7 +481,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
   }
 
   // Perimetro: una fascia di palazzi alti e macerie che chiude la mappa.
-  const edge: BlockGeometry = { x: 0, z: 0, kind: 'ruins', facades: [], props: [] }
+  const edge: BlockGeometry = { x: 0, z: 0, kind: 'ruins', facades: [], props: [], cars: [] }
   for (const side of [-1, 1]) {
     for (let t = -MAP_HALF; t < MAP_HALF; t += 24) {
       const floors = map === 'industrial' ? 3 + Math.floor(random() * 3) : 5 + Math.floor(random() * 6)
@@ -472,7 +507,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
     [-210, -150]
   ]
 
-  return { blocks, footprints, depots, targets, nodes, spawns, monument }
+  return { blocks, footprints, depots, targets, nodes, spawns, monument, tanks }
 }
 
 /* -------------------------------------------------------------------------- */
