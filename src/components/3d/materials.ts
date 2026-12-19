@@ -118,9 +118,9 @@ let canopy: THREE.MeshStandardMaterial | null = null
 let screen: THREE.MeshStandardMaterial | null = null
 
 function canopyMaterial(): THREE.MeshStandardMaterial {
-  // Opaco e lucido: un vetro trasparente su sei mech costava quasi due millisecondi di scheda video.
-  // Vetro blindato fumé: scuro sotto, il riflesso lo fa la mano di trasparente sopra.
-  canopy ??= new THREE.MeshPhysicalMaterial({ color: '#1a2226', roughness: 0.06, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.4 })
+  // Vetro blindato fumé, semitrasparente: da fuori si intravede il pilota seduto. Misurato con sei
+  // mech in vista costa qualche decimo di millisecondo; il riflesso lo fa la mano di trasparente sopra.
+  canopy ??= new THREE.MeshPhysicalMaterial({ color: '#1a2226', roughness: 0.06, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.4, transparent: true, opacity: 0.5, depthWrite: false })
   return canopy
 }
 

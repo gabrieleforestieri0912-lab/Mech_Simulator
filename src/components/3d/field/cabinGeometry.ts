@@ -82,7 +82,7 @@ function merge(solids: Solid[]): THREE.BufferGeometry {
 }
 
 /** Luce del giorno dal parabrezza, un poco dai lati, il chiarore azzurro degli schermi. */
-function light(geometry: THREE.BufferGeometry, offset: Vec3 = [0, 0, 0]): THREE.BufferGeometry {
+export function light(geometry: THREE.BufferGeometry, offset: Vec3 = [0, 0, 0]): THREE.BufferGeometry {
   const { position, normal, color } = geometry.attributes
   const lamps: Array<{ at: THREE.Vector3; tint: THREE.Color; power: number; reach: number }> = [
     { at: new THREE.Vector3(0, 0.35, 1.5), tint: new THREE.Color('#e6ecef'), power: 4.6, reach: 1.1 },
@@ -580,8 +580,9 @@ const sticks = new Map<number, THREE.BufferGeometry>()
  * Cloche con la mano guantata e l'avambraccio del pilota, origine nello snodo.
  * `side`: +1 la sinistra del pilota, −1 la destra.
  */
-export function getStick(side: 1 | -1): THREE.BufferGeometry {
-  const ready = sticks.get(side)
+export function getStick(side: 1 | -1, withArm = true): THREE.BufferGeometry {
+  const key = side * (withArm ? 2 : 1)
+  const ready = sticks.get(key)
   if (ready) return ready
   const solids: Solid[] = [
     cylinder(0.045, 0.02, [0, 0, 0], DARK, 16),
@@ -592,6 +593,12 @@ export function getStick(side: 1 | -1): THREE.BufferGeometry {
     box([0.044, 0.035, 0.05], [0, 0.262, 0.024], DARK, [0.15, 0, 0]),
     cylinder(0.009, 0.012, [side * 0.008, 0.283, 0.016], RED, 10)
   ]
+  // Senza braccio: mano e avambraccio li mette il modello del pilota (`pilotArms.ts`).
+  if (!withArm) {
+    const bare = light(merge(solids), [side * STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]])
+    sticks.set(key, bare)
+    return bare
+  }
   // Dorso della mano e quattro dita chiuse attorno all'impugnatura, pollice sopra.
   solids.push(
     prism({ bottom: [0.034, 0.07], top: [0.038, 0.076], height: 0.094 }, [side * 0.036, 0.182, -0.006], GLOVE, [0.16, 0, side * -0.06]),
@@ -613,7 +620,7 @@ export function getStick(side: 1 | -1): THREE.BufferGeometry {
     rod([side * 0.028, 0.11, -0.13], [side * -0.02, -0.08, -0.5], 0.052, SUIT, 14)
   )
   const stick = light(merge(solids), [side * STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]])
-  sticks.set(side, stick)
+  sticks.set(key, stick)
   return stick
 }
 

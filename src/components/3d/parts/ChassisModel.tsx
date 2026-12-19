@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { Suspense, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ChassisPart, ChassisStyle, PaintDefinition } from '@/types/mecha'
@@ -13,6 +13,9 @@ import { Antenna, Beacon, Bolt, Cable, Decal, Hatch, PanelSeam, RivetRow, VentSl
 import { SparkAnchor } from '../CircuitSparks'
 import { SKINS } from '@/data/skins'
 import { SkinPiece } from './SkinParts'
+import { FIGURE_SCALE, PILOT_PALETTE, paintFigure } from '../figures'
+import { usePilotPoses } from '../pilotPoses'
+import { UNBATCHED } from '../StaticBatch'
 
 /** Nome del guscio esterno della cabina: dal posto di guida si nasconde, lì dentro c'è l'abitacolo. */
 export const COCKPIT_SHELL = 'cockpit-shell'
@@ -238,8 +241,23 @@ function Cockpit({ rig, style, materials }: { rig: MechRig; style: ChassisStyle;
       {style === 'harrier' && <SplitVisor {...size} materials={materials} />}
       {style === 'broadside' && <SlotBunker {...size} materials={materials} />}
       {style === 'breacher' && <RamHelm {...size} materials={materials} />}
+      {/* Il pilota al suo posto: gli occhi dove la camera si siede in prima persona. */}
+      <Suspense fallback={null}>
+        <SeatedPilot position={[0, rise * 0.62, length * 0.18]} />
+      </Suspense>
       <SparkAnchor position={[span * 0.4, rise * 0.1, -length * 0.2]} />
     </group>
+  )
+}
+
+const PILOT_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true })
+
+/** Il pilota seduto, con l'origine negli occhi: da fuori si vede dietro i vetri della cabina. */
+function SeatedPilot({ position }: { position: [number, number, number] }) {
+  const poses = usePilotPoses()
+  const geometry = useMemo(() => paintFigure(poses.seduto, PILOT_PALETTE), [poses])
+  return (
+    <mesh geometry={geometry} material={PILOT_MATERIAL} position={position} scale={FIGURE_SCALE} userData={{ [UNBATCHED]: true }} castShadow={false} />
   )
 }
 

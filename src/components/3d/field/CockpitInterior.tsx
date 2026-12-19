@@ -9,6 +9,8 @@ import { worldKmh } from '@/lib/scale'
 import { sound } from '@/audio/engine'
 import { useHangarStore } from '@/store/useHangarStore'
 import { usePilotPoses } from '../pilotPoses'
+import { getPilotForearm } from './pilotArms'
+import { PILOT_PALETTE } from '../figures'
 import { COCKPIT_SHELL } from '../parts/ChassisModel'
 import { useWhip } from '../parts/motion'
 import { CAUTION_FRAME, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getCabin, getCabinGlow, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame, getPilotBody } from './cabinGeometry'
@@ -218,8 +220,13 @@ function Cabin() {
       <mesh geometry={getCabin(style)} material={shell} frustumCulled={false} />
       <mesh geometry={getCabinGlow()} material={glow} frustumCulled={false} />
       <mesh geometry={getPilotBody(figures.seduto)} material={shell} frustumCulled={false} />
-      <mesh ref={left} geometry={getStick(1)} material={shell} position={STICK_BASE} frustumCulled={false} />
-      <mesh ref={right} geometry={getStick(-1)} material={shell} position={[-STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]]} frustumCulled={false} />
+      {/* Le cloche, con l'avambraccio e il guanto del pilota stretti sopra: si muovono insieme. */}
+      <mesh ref={left} geometry={getStick(1, false)} material={shell} position={STICK_BASE} frustumCulled={false}>
+        <mesh geometry={getPilotForearm(figures.fermo, 1, PILOT_PALETTE)} material={shell} frustumCulled={false} />
+      </mesh>
+      <mesh ref={right} geometry={getStick(-1, false)} material={shell} position={[-STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]]} frustumCulled={false}>
+        <mesh geometry={getPilotForearm(figures.fermo, -1, PILOT_PALETTE)} material={shell} frustumCulled={false} />
+      </mesh>
 
       {instruments.map(({ frame, texture }, index) => (
         <mesh key={index} position={frame.position} rotation={screenRotation(frame)} frustumCulled={false}>
