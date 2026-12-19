@@ -85,7 +85,14 @@ export interface FieldLayout {
   nodes: Array<[number, number]>
   /** Punti di partenza dei nemici, lontani dalla piazzola. */
   spawns: Array<[number, number]>
+  /** Il relitto del colosso a quattro zampe, in una piazza: centro, rotazione e scala del modello. */
+  monument?: { x: number; z: number; yaw: number; scale: number }
 }
+
+/** Scala del relitto: il modello è largo 5,7 unità, nel campo una quarantina di metri. */
+const MONUMENT_SCALE = 2.4
+/** Ingombro solido del relitto: un po' meno del suo contorno, perché ha le zampe ad arco. */
+const MONUMENT_FOOTPRINT = { w: 11, d: 11, h: 8 }
 
 function pick<T>(random: Random, list: T[]): T {
   return list[Math.floor(random() * list.length)] ?? list[0]
@@ -429,6 +436,15 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
     targets.push({ id: targets.length, x, z, rail: rail ?? undefined })
   }
 
+  // Il relitto del colosso: nella piazza più vicina alla piazzola di sgancio, così lo si vede subito.
+  const square = blocks.filter((block) => block.kind === 'plaza').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]
+  let monument: FieldLayout['monument']
+  if (square) {
+    // Nella metà della piazza lasciata libera dal casotto, che sta a (−8, +6) dal centro.
+    monument = { x: square.x + 6, z: square.z - 6, yaw: random() * Math.PI * 2, scale: MONUMENT_SCALE }
+    footprints.push({ x: monument.x, z: monument.z, ...MONUMENT_FOOTPRINT, yaw: 0 })
+  }
+
   // Perimetro: una fascia di palazzi alti e macerie che chiude la mappa.
   const edge: BlockGeometry = { x: 0, z: 0, kind: 'ruins', facades: [], props: [] }
   for (const side of [-1, 1]) {
@@ -456,7 +472,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
     [-210, -150]
   ]
 
-  return { blocks, footprints, depots, targets, nodes, spawns }
+  return { blocks, footprints, depots, targets, nodes, spawns, monument }
 }
 
 /* -------------------------------------------------------------------------- */

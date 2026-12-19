@@ -11,6 +11,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - **Tre mech nel catalogo**: SR-3 Scorridore (Meridian Dynamics, 11,4 m), Bordata FB-5 (Ferrum Atlas, 15,2 m) e Cuneo KX-6 (Korvax, 16,7 m). Si comprano dal Catalogo mech; i loro pezzi si producono e si potenziano come gli altri.
 - I test di marcia fanno camminare, spingere, rovesciare e rialzare anche i tre mech nuovi.
 - **Ironclad GR-1, il primo mech da un modello 3D importato**: «Mech gameready» di Dmitriev Nikita (CC BY 4.0) tagliato nei pezzi del rig (`data/skins.ts`, `parts/SkinParts.tsx`, `assets/models/ironclad.glb`). Telaio, gambe e braccia IRONCLAD: le gambe camminano con le articolazioni del modello, le mitragliatrici rotanti delle braccia e il lanciatore sopra la spalla si puntano e sparano dalle loro canne. Ridotto da 48 a 4 MB. Si compra dal Catalogo mech (Ferrum Atlas, 997.000 cr) ed è nei test di marcia.
+- **Il relitto del colosso**: un gigante a quattro zampe con tre cannoni sul dorso, fermo nella piazza più vicina alla zona di sgancio in tutte e due le mappe; fa da riparo e da punto di riferimento e non si demolisce. Modello di Moon dong hwa (CC BY 4.0), semplificato da 391.000 a 39.000 triangoli (`assets/models/colossus.glb`, `Monument` in `FieldMap.tsx`).
 
 ## [1.8.0] — 2026-12-18
 

@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
+import { useGLTF } from '@react-three/drei'
+import colossusUrl from '@/assets/models/colossus.glb?inline'
 import * as THREE from 'three'
 import { getBayLayout } from '@/data/bays'
 import { FACADE_LIGHT, FACADE_TILE, GROUND_TILE, getCityGround, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids } from '@/field/fieldMap'
@@ -100,6 +102,11 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
       ))}
 
       <Demolition meshes={meshes} />
+      {map.monument && (
+        <Suspense fallback={null}>
+          <Monument {...map.monument} />
+        </Suspense>
+      )}
       {solid && (
         <RigidBody type="fixed" colliders={false}>
           {map.footprints.map((print, index) => down.has(index) ? null : (
@@ -117,6 +124,33 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
       {solid && <Objectives />}
     </group>
   )
+}
+
+useGLTF.preload(colossusUrl)
+const RELIC_MATERIAL = new THREE.MeshLambertMaterial({ color: '#4d4740' })
+
+/**
+ * Il relitto del colosso a quattro zampe, fermo in una piazza: un riparo alto e un
+ * punto di riferimento. Modello «ZBrush 4R4 how to draw mech using insert mesh.4»
+ * di Moon dong hwa (CC BY 4.0), vedi `assets/models/CREDITS.md`. Il collider è
+ * un'impronta della mappa senza pezzi da far crollare: non si demolisce.
+ */
+function Monument({ x, z, yaw, scale }: { x: number; z: number; yaw: number; scale: number }) {
+  const { nodes } = useGLTF(colossusUrl)
+  const object = useMemo(() => {
+    const copy = nodes.colossus.clone()
+    copy.traverse((child) => {
+      const mesh = child as THREE.Mesh
+      if (mesh.isMesh) {
+        // Il modello non ha texture: acciaio scuro e arrugginito, opaco come i palazzi attorno.
+        mesh.material = RELIC_MATERIAL
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+      }
+    })
+    return copy
+  }, [nodes])
+  return <primitive object={object} position={[x, 0, z]} rotation={[0, yaw, 0]} scale={scale} />
 }
 
 /** Bandiera arancio sul tetto degli edifici da demolire; cade con l'edificio. */

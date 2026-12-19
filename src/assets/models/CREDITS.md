@@ -46,3 +46,16 @@ articolazione, così le gambe camminano e le armi si puntano. Le texture sono
 ridotte a 1024 px (colore) e 512 px (normali, metallo e ruvidezza) in JPEG, le
 normali sono quantizzate a 8 bit e le tangenti tolte. Da 48 MB a 4 MB.
 Nel gioco è l'Ironclad GR-1 (telaio, gambe e braccia).
+
+## colossus.glb
+
+«ZBrush 4R4 how to draw mech using insert mesh.4» di Moon dong hwa
+(<https://sketchfab.com/moondonghwa>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/zbrush-4r4-how-to-draw-mech-using-insert-mesh4-3d48fafa685740ff84941324d0f453ec>
+
+Modifiche rispetto all'originale: le 36 mesh sono fuse in una sola, con i vertici
+coincidenti saldati, e semplificate da 391.000 a circa 39.000 triangoli; normali
+quantizzate a 8 bit. Il modello non ha texture: nel gioco è dipinto di acciaio
+scuro. Da 18 MB a 0,6 MB. È il relitto del colosso a quattro zampe nella piazza
+più vicina alla zona di sgancio, nelle due mappe della missione.
