@@ -18,9 +18,9 @@ let update: { version: string; ready: boolean } | null = null
 async function apply(): Promise<void> {
   if (!update) return
   if (!update.ready) return void shell.openExternal(DOWNLOAD_PAGE)
-  // Prima la partita su file, poi l'installazione: l'installer chiude il gioco senza aspettare.
+  // Prima la partita su file, poi l'installazione: l'installer chiude il simulatore senza aspettare.
   await flushSaves()
-  // Installa in silenzio nella stessa cartella e riapre il gioco.
+  // Installa in silenzio nella stessa cartella e riapre il simulatore.
   autoUpdater.quitAndInstall(true, true)
 }
 
@@ -31,7 +31,7 @@ function announce(version: string, ready: boolean): void {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send('update:changed', update)
   const notification = new Notification({
     title: `Mech Simulator ${version} è disponibile`,
-    body: ready ? 'Già scaricato: si installa quando chiudi il gioco, o subito con «Aggiorna» in alto.' : 'Fai clic per aprire la pagina di download.',
+    body: ready ? 'Già scaricato: si installa quando chiudi il simulatore, o subito con «Aggiorna» in alto.' : 'Fai clic per aprire la pagina di download.',
     silent: true
   })
   // Il clic non riavvia mai: potrebbe esserci una missione in corso.

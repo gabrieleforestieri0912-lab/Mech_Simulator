@@ -1,6 +1,6 @@
 # Crediti degli effetti sonori
 
-Tutti i file di questa cartella sono registrazioni o effetti di terzi, rilasciati in pubblico dominio (CC0) o con licenza Creative Commons Attribuzione (CC BY). I file CC BY richiedono di citare l'autore: questi crediti vanno distribuiti insieme al gioco (per esempio nella schermata dei crediti o in un file accanto all'eseguibile).
+Tutti i file di questa cartella sono registrazioni o effetti di terzi, rilasciati in pubblico dominio (CC0) o con licenza Creative Commons Attribuzione (CC BY). I file CC BY richiedono di citare l'autore: questi crediti vanno distribuiti insieme al simulatore (per esempio nella schermata dei crediti o in un file accanto all'eseguibile).
 
 Modifiche comuni a tutti i file, salvo dove indicato: estratto il singolo colpo o il tratto utile, convertito in mono, ricampionato a 48 kHz, tolto il silenzio iniziale e finale, dissolvenza in uscita, picco normalizzato a -1 dBFS, codificato in Ogg Opus (circa 56 kbps).
 

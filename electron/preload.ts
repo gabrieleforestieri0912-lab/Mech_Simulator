@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
 /**
  * Minimal, safe bridge. The simulation is fully client-side: the renderer only
- * needs diagnostic metadata, the saved-game files and app updates from the host process.
+ * needs diagnostic metadata, the save files and app updates from the host process.
  */
 contextBridge.exposeInMainWorld('aegis', {
   platform: process.platform,

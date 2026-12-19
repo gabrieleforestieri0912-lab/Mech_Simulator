@@ -9,7 +9,7 @@ Fonte: <https://sketchfab.com/3d-models/boeing-ch-47-chinook-military-transport-
 
 Modifiche rispetto all'originale: le due texture identiche da 2048 px sono una
 sola, ridotta a 1024 px; tutte le texture sono in JPEG. La geometria è intatta.
-Nel gioco il modello è rimpicciolito e le pale girano attorno ai loro mozzi.
+Nel simulatore il modello è rimpicciolito e le pale girano attorno ai loro mozzi.
 
 ## jet.glb
 
@@ -30,7 +30,7 @@ Fonte: <https://sketchfab.com/3d-models/workmen-a4fd8a383df6490ab1b9e54a638b5076
 
 Modifiche rispetto all'originale: una sola figura, ridotta a circa 4.400
 triangoli e messa in otto pose (in piedi, al lavoro, china, in cammino, seduta).
-Le texture sono sostituite da un indice per parte del corpo: il gioco colora tute,
+Le texture sono sostituite da un indice per parte del corpo: il simulatore colora tute,
 caschi e guanti, e dalla stessa figura ricava il pilota seduto in cabina.
 
 ## ironclad.glb
@@ -40,12 +40,12 @@ caschi e guanti, e dalla stessa figura ricava il pilota seduto in cabina.
 Fonte: <https://sketchfab.com/3d-models/mech-gameready-220d9957eaa84cc2a3cfc3f659a22ee8>
 
 Modifiche rispetto all'originale: il modello è tagliato nei pezzi rigidi del rig
-del gioco (scafo, coscia, stinco, garretto e piede per gamba, spalla, arma da
+del simulatore (scafo, coscia, stinco, garretto e piede per gamba, spalla, arma da
 braccio e lanciatore dorsale per lato), ognuno con l'origine nella sua
 articolazione, così le gambe camminano e le armi si puntano. Le texture sono
 ridotte a 1024 px (colore) e 512 px (normali, metallo e ruvidezza) in JPEG, le
 normali sono quantizzate a 8 bit e le tangenti tolte. Da 48 MB a 4 MB.
-Nel gioco è l'Ironclad GR-1 (telaio, gambe e braccia).
+Nel simulatore è l'Ironclad GR-1 (telaio, gambe e braccia).
 
 ## colossus.glb
 
@@ -56,7 +56,7 @@ Fonte: <https://sketchfab.com/3d-models/zbrush-4r4-how-to-draw-mech-using-insert
 
 Modifiche rispetto all'originale: le 36 mesh sono fuse in una sola, con i vertici
 coincidenti saldati, e semplificate da 391.000 a circa 39.000 triangoli; normali
-quantizzate a 8 bit. Il modello non ha texture: nel gioco è dipinto di acciaio
+quantizzate a 8 bit. Il modello non ha texture: nel simulatore è dipinto di acciaio
 scuro. Da 18 MB a 0,6 MB. È il relitto del colosso a quattro zampe nella piazza
 più vicina alla zona di sgancio, nelle due mappe della missione.
 
@@ -116,7 +116,7 @@ Fonte: <https://sketchfab.com/3d-models/mech-pilot-un-722b12227c634489a3436a18a0
 
 Modifiche rispetto all'originale: semplificato da 603.000 a circa 6.800 triangoli,
 centrato con i piedi a terra; le texture sono sostituite da un indice per parte
-del corpo (tuta, imbracatura, casco, guanti, pelle, occhi, scarpe), così il gioco
+del corpo (tuta, imbracatura, casco, guanti, pelle, occhi, scarpe), così il simulatore
 lo colora con i colori di ogni pilota. Dalla posa in piedi è ricavata quella
 seduta, piegando anche e ginocchia, con l'origine negli occhi. Da 103 MB a 0,2 MB.
 È il pilota accanto al mech e quello seduto in cabina.
@@ -130,7 +130,7 @@ Fonte: <https://sketchfab.com/3d-models/stylized-sci-fi-soldier-animated-9e19e51
 Modifiche rispetto all'originale: semplificato da 510.000 a circa 9.000 triangoli
 tenendo scheletro e pesi; della sua animazione resta un passo di camminata di tre
 secondi, ripetuto senza scatti, senza dita e volto. Texture ridotte a 512 pixel.
-Il gioco lo tinge appena per distinguere alleati e nemici e gli mette in mano una
+Il simulatore lo tinge appena per distinguere alleati e nemici e gli mette in mano una
 carabina sua. Da 53 MB a 1,4 MB. Sono i soldati a terra della missione.
 
 ## tanks.glb

@@ -52,7 +52,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ## [1.7.0] — 2026-12-18
 
 ### Aggiunto
-- **macOS e Linux**: il flusso di pubblicazione costruisce anche i `dmg` per Mac con processore Apple e Intel e l'AppImage per Linux, e li allega alla stessa Release. L'AppImage si aggiorna da sola come il gioco installato su Windows; su macOS il gioco avvisa e apre la pagina di download. Su macOS i pulsanti della finestra stanno a sinistra della barra superiore.
+- **macOS e Linux**: il flusso di pubblicazione costruisce anche i `dmg` per Mac con processore Apple e Intel e l'AppImage per Linux, e li allega alla stessa Release. L'AppImage si aggiorna da sola come il simulatore installato su Windows; su macOS il simulatore avvisa e apre la pagina di download. Su macOS i pulsanti della finestra stanno a sinistra della barra superiore.
 - **Movimento laterale**: `A` e `D` spostano il mech di lato, a poco più di metà della velocità in avanti; sul gamepad la levetta sinistra. La virata a mano passa a `←` e `→`: lo scafo segue già lo sguardo.
 
 ## [1.6.1] — 2026-12-18
@@ -149,7 +149,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ## [1.2.0] — 2026-12-17
 
 ### Aggiunto
-- **Aggiornamenti** (`electron/updates.ts`): il gioco controlla su GitHub all'avvio e ogni 4 ore. La versione installata scarica da sola quella nuova, avvisa con una notifica di Windows e la installa alla chiusura, o subito con il pulsante *Aggiorna* in alto. La versione portatile avvisa e porta alla pagina di download. Le partite restano.
+- **Aggiornamenti** (`electron/updates.ts`): il simulatore controlla su GitHub all'avvio e ogni 4 ore. La versione installata scarica da sola quella nuova, avvisa con una notifica di Windows e la installa alla chiusura, o subito con il pulsante *Aggiorna* in alto. La versione portatile avvisa e porta alla pagina di download. Le partite restano.
 
 ## [1.1.0] — 2026-12-17
 
@@ -242,7 +242,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - **REVENANT su gambe GHOST V-BIPED** al posto delle ATLAS, per non avere due mecha con le stesse gambe e braccia: 18,6 t su 20 t di portata, cade 10 volte su 12 negli stress test (prima 8). Chi ha già una baia 05 salvata la vede cambiare solo con **Ripristina**.
 - **Via i cartelli dall'hangar**: le informazioni sul mecha sono nella sua scheda.
 - **Hangar più piccolo**: da 92 × 82 m, alto 26, a 64 × 80 m, alto 17.
-- **Colori meno da gioco**: tone mapping AgX, marcature delle livree spente, cartelli in lamiera con bulloni e ruggine invece della linguetta gialla, ottiche dei sensori meno luminose.
+- **Colori meno da videogioco**: tone mapping AgX, marcature delle livree spente, cartelli in lamiera con bulloni e ruggine invece della linguetta gialla, ottiche dei sensori meno luminose.
 - **Formazione più stretta e camera più vicina**: le baie esterne passano da ±21 m a ±17,5 m dal centro, la panoramica da 52 m a 41,5 m, la vista baia da 14 m a 12 m.
 - **Interfaccia ridisegnata**: superfici grigie, un solo accento giallo, nessun bagliore né gradiente. Font IBM Plex Sans e Mono, Saira Stencil One per le sigle. Testi in italiano corrente.
 - **L'app si apre in panoramica**; i pannelli compaiono scegliendo una baia. Durante il collaudo l'arsenale si nasconde.

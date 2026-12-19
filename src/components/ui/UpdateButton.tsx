@@ -14,7 +14,7 @@ export function UpdateButton() {
       type="button"
       className="btn btn-primary mr-2"
       onClick={() => void window.aegis?.update.apply()}
-      title={update.ready ? 'Riavvia il gioco e installa la versione nuova. Le partite restano.' : 'Apre la pagina di download'}
+      title={update.ready ? 'Riavvia il simulatore e installa la versione nuova. Le partite restano.' : 'Apre la pagina di download'}
     >
       {update.ready ? 'Aggiorna alla' : 'Scarica la'} {update.version}
     </button>

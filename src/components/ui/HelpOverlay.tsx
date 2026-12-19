@@ -157,7 +157,7 @@ export function HelpOverlay() {
 
           <h3 className="label">Crediti</h3>
           <p className="mt-2 text-body text-fg-2">
-            Modelli 3D da Sketchfab, licenza CC BY 4.0, ridotti per il gioco: l'elicottero «Boeing CH-47 Chinook Military Transport Aircraft» e il
+            Modelli 3D da Sketchfab, licenza CC BY 4.0, ridotti per il simulatore: l'elicottero «Boeing CH-47 Chinook Military Transport Aircraft» e il
             caccia «Grumman F-14 Tomcat Fighter Jet» di Muhamad Mirza Arrafi; operai e piloti da «Workmen» di Dakta.Grower.Nzl.
           </p>
         </div>

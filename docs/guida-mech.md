@@ -4,7 +4,7 @@ Come sono fatti i mech e dove mettere le mani per cambiarli. Il progetto è in T
 
 ## 0. La scala
 
-Un'unità della scena vale **3,3 metri** ([`scale.ts`](../src/lib/scale.ts)): un mech da 5,2 unità è alto 17 m, uno leggero 11–12, il Titan quasi 29. Fisica, collider e camera lavorano sul modello; solo ciò che si legge viene convertito. Cambiare `WORLD_SCALE` cambia le misure mostrate e la grandezza delle persone, non il gioco.
+Un'unità della scena vale **3,3 metri** ([`scale.ts`](../src/lib/scale.ts)): un mech da 5,2 unità è alto 17 m, uno leggero 11–12, il Titan quasi 29. Fisica, collider e camera lavorano sul modello; solo ciò che si legge viene convertito. Cambiare `WORLD_SCALE` cambia le misure mostrate e la grandezza delle persone, non la simulazione.
 
 La grandezza non la fa il mech, la fanno le cose piccole attorno:
 
@@ -159,4 +159,4 @@ GPU integrata, 1080p, media di quattro misure, prima e dopo questa versione:
 | Baia 1 | 21,4 ms | 16,5 ms |
 | Baia 3 | 32,6 ms | 29,1 ms |
 
-Sopra i 16 ms è la risoluzione adattiva a tenere il ritmo: durante le prove il gioco girava fra 51 e 61 fps con la risoluzione fra 0,65 e 1.
+Sopra i 16 ms è la risoluzione adattiva a tenere il ritmo: durante le prove il simulatore girava fra 51 e 61 fps con la risoluzione fra 0,65 e 1.

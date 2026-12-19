@@ -224,7 +224,7 @@ const LIVE_EVERY_MS = 2 * 60 * 1000
 
 /**
  * All'avvio: ripristino se la memoria interna è vuota, poi una copia che protegge
- * dalla sessione che sta per cominciare. Durante il gioco la partita si riscrive
+ * dalla sessione che sta per cominciare. Durante l'uso la partita si riscrive
  * nel suo file a intervalli e quando l'app sta per chiudersi o aggiornarsi.
  */
 export function useStartupBackup(): void {

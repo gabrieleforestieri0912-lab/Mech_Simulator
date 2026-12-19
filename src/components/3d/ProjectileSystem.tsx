@@ -407,7 +407,7 @@ export function ProjectileSystem() {
         return true
       }
     }
-    // Il pilota rivale di un abbordaggio non ha un corpo fisico: i colpi del giocatore che gli passano addosso lo prendono.
+    // Il pilota rivale di un abbordaggio non ha un corpo fisico: i colpi dell'utente che gli passano addosso lo prendono.
     if (projectile.owner === 'player' && hijack.rival && hijack.rival.stage !== 'down') {
       const reach = hit ? hit.timeOfImpact : distance
       footEnd.copy(projectile.position).addScaledVector(direction, reach)

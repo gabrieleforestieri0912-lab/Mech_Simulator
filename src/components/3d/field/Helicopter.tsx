@@ -22,7 +22,7 @@ import chinookUrl from '@/assets/models/chinook.glb?inline'
  * frena; a bassa quota il flusso dei rotori spazza la polvere della piazzola.
  * ========================================================================== */
 
-/** Lunghezza della fusoliera nel gioco, unità: poco più dell'altezza di un mech. */
+/** Lunghezza della fusoliera nella scena, unità: poco più dell'altezza di un mech. */
 const FUSELAGE = 5.6
 /** Misure del modello, nelle sue unità e con Y in alto: lunghezza, centro, mozzi e raggio delle pale. */
 const MODEL = {
@@ -39,7 +39,7 @@ const MODEL = {
   rearParts: ['Object_7', 'Object_8']
 }
 const SCALE = FUSELAGE / MODEL.length
-/** Raggio del rotore nel gioco. */
+/** Raggio del rotore nella scena. */
 const ROTOR_RADIUS = MODEL.radius * SCALE
 /** Il gancio sotto la pancia, rispetto al centro della fusoliera. */
 const HOOK_DROP = (MODEL.centre[1] - 6) * SCALE
@@ -104,7 +104,7 @@ interface Chinook {
 }
 
 /**
- * Una copia del modello pronta a volare: centrata sulla fusoliera, alla scala del gioco,
+ * Una copia del modello pronta a volare: centrata sulla fusoliera, alla scala della scena,
  * con le pale di ogni rotore raccolte sotto un perno nel loro mozzo. Geometrie e
  * materiali restano quelli del file, condivisi fra tutte le copie.
  */

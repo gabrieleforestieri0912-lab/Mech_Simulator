@@ -83,7 +83,7 @@ export interface EnemyState {
   maxHp: number
   zones: Record<Zone, number>
   alive: boolean
-  /** Ultima volta che il giocatore l'ha visto o colpito: compare in minimappa per qualche secondo. */
+  /** Ultima volta che l'utente l'ha visto o colpito: compare in minimappa per qualche secondo. */
   spottedAt: number
   aimPoint: THREE.Vector3
   route: Array<[number, number]>

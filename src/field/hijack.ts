@@ -82,7 +82,7 @@ export interface RivalState {
   turnAt: number
   hitAt: number
   diedAt: number
-  /** Da quando il pilota del giocatore è troppo lontano. */
+  /** Da quando il pilota dell'utente è troppo lontano. */
   awayFrom: number
 }
 
@@ -328,7 +328,7 @@ export function hurtRival(damage: number): boolean {
 const segment = new THREE.Line3()
 const closest = new THREE.Vector3()
 
-/** Un colpo del giocatore che nel suo passo da `from` a `to` prende il rivale: punto d'impatto, o null. */
+/** Un colpo dell'utente che nel suo passo da `from` a `to` prende il rivale: punto d'impatto, o null. */
 export function rivalStruck(from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3 | null {
   const rival = hijack.rival
   if (!rival || rival.stage === 'down') return null
@@ -403,7 +403,7 @@ function stepRival(delta: number): void {
     return
   }
 
-  // Il pilota del giocatore se ne va: dopo un po' il rivale lascia perdere.
+  // Il pilota dell'utente se ne va: dopo un po' il rivale lascia perdere.
   if (distance > RIVAL.give) {
     if (rival.awayFrom < 0) rival.awayFrom = field.time
     if (field.time - rival.awayFrom > RIVAL.giveSeconds) rival.stage = 'returning'

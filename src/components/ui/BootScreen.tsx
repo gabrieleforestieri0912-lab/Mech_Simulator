@@ -58,7 +58,7 @@ export function BootScreen() {
         <div className="panel w-[420px] p-5 text-center">
           <p className="text-fg">C'è una versione nuova: {update.version}</p>
           <p className="mt-1 text-body text-fg-2">
-            {update.ready ? 'È già scaricata: si installa riavviando il gioco. Le partite restano.' : 'Si scarica dalla pagina del gioco.'}
+            {update.ready ? 'È già scaricata: si installa riavviando il simulatore. Le partite restano.' : 'Si scarica dalla pagina di Mech Simulator.'}
           </p>
           <div className="mt-4 flex justify-center gap-2">
             <button type="button" className="btn btn-primary" onClick={() => void window.aegis?.update.apply()}>

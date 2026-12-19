@@ -18,7 +18,7 @@ Electron 45 · React 18 · Three.js 0.170 · React Three Fiber 8 · Rapier 1.5 �
 >
 > **Linux** a 64 bit. Rendi eseguibile il file (`chmod +x Mech-Simulator.AppImage`) e avvialo; su alcune distribuzioni serve `libfuse2`.
 >
-> Il gioco installato su Windows e l'AppImage si tengono aggiornati da soli: quando esce una versione nuova la scaricano e ti avvisano. La versione portatile e quella per macOS avvisano soltanto.
+> Il simulatore installato su Windows e l'AppImage si tengono aggiornati da soli: quando esce una versione nuova la scaricano e ti avvisano. La versione portatile e quella per macOS avvisano soltanto.
 
 ![Panoramica dell'hangar](docs/assets/overview.jpg)
 
@@ -350,7 +350,7 @@ L'app non richiede rete: tutto gira in locale e i salvataggi usano `localStorage
 
 Il progetto è **completo e utilizzabile** come simulatore/portfolio, ma non è un prodotto commerciale. In particolare:
 
-- Un solo mech del giocatore alla volta è in missione; i mech ostili sono corpi cinematici che seguono le strade, non simulati con le sospensioni come quello del pilota.
+- Un solo mech dell'utente alla volta è in missione; i mech ostili sono corpi cinematici che seguono le strade, non simulati con le sospensioni come quello del pilota.
 - I proiettili sono punti materiali con gravità, vento e raycast, non corpi rigidi: colpiscono ma non spostano il bersaglio.
 - Le esplosioni degli ostili feriscono il pilota solo se lo centrano: il loro fuoco è tarato così.
 - In marcia il controllo d'equilibrio tiene a terra, per la fisica, anche il piede in volo: senza un vero controllo del bilanciamento un bipede su un piede solo si ribalterebbe alla prima spinta. Il passo si vede solo nella posa del modello.
@@ -389,6 +389,6 @@ Il repository non contiene `node_modules`, `out/` né artefatti di build: si rig
 
 Rilasciato sotto licenza **MIT**. Vedi [LICENSE](LICENSE).
 
-I modelli 3D vengono da Sketchfab con licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) e sono ridotti per il gioco: l'elicottero «Boeing CH-47 Chinook Military Transport Aircraft» e il caccia «Grumman F-14 Tomcat Fighter Jet» di Muhamad Mirza Arrafi, operai e piloti da «Workmen» di Dakta.Grower.Nzl. Fonti e modifiche in [src/assets/models/CREDITS.md](src/assets/models/CREDITS.md).
+I modelli 3D vengono da Sketchfab con licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) e sono ridotti per il simulatore: l'elicottero «Boeing CH-47 Chinook Military Transport Aircraft» e il caccia «Grumman F-14 Tomcat Fighter Jet» di Muhamad Mirza Arrafi, operai e piloti da «Workmen» di Dakta.Grower.Nzl. Fonti e modifiche in [src/assets/models/CREDITS.md](src/assets/models/CREDITS.md).
 
 Mech Simulator è un progetto dimostrativo: nomi, marchi e callsign sono di fantasia.

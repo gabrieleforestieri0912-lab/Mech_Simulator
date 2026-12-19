@@ -25,7 +25,7 @@ Le baie sono indipendenti: ognuna ha il suo loadout, il suo nominativo e il suo 
 
 ## 2. Interfaccia
 
-Il gioco ha due schermate, oltre alla missione.
+Il simulatore ha due schermate, oltre alla missione.
 
 **Vista dell'hangar**: i sei mech al centro, e attorno tutto quello che serve a mandarli avanti.
 
@@ -142,7 +142,7 @@ Al rientro in hangar compare il **rapporto**: ostili, colpi sparati e a segno, p
 
 ### Cosa si salva
 
-Tutto il progresso si salva da solo mentre giochi: mech e livree, crediti, materiali, magazzino, lavori, prestiti, reputazione, storico. Chiudendo e riaprendo si riparte da lì. Non si salva una missione in corso: se chiudi sul campo, al riavvio il mech è in hangar. Da *Opzioni* → *Partite* (`P`) tieni altre copie, le esporti in un file e le riporti su un altro computer.
+Tutto il progresso si salva da solo mentre lo usi: mech e livree, crediti, materiali, magazzino, lavori, prestiti, reputazione, storico. Chiudendo e riaprendo si riparte da lì. Non si salva una missione in corso: se chiudi sul campo, al riavvio il mech è in hangar. Da *Opzioni* → *Partite* (`P`) tieni altre copie, le esporti in un file e le riporti su un altro computer.
 
 ### Visiera e schema dei danni
 
@@ -340,7 +340,7 @@ Cambiare livrea nella scheda *Build* è un lavoro d'officina: il costo e le ore 
 
 **Opzioni** (tasto `P` o pulsante nella striscia in basso) ha due schede. In missione mette in pausa e mostra solo la seconda.
 
-- **Partite**: salva la partita in corso con un nome, la ricarica, la esporta in un file o ne importa uno. Sono file nella cartella dati dell'app (`partite`). A ogni avvio, e prima di caricare, importare o ricominciare, l'app tiene una copia automatica; restano le ultime cinque. In più la partita in corso si riscrive nel file *Ultima sessione* ogni due minuti, quando chiudi il gioco e prima di installare un aggiornamento. Se all'avvio la memoria interna dell'app è vuota, la partita riparte da sola dal file più recente.
+- **Partite**: salva la partita in corso con un nome, la ricarica, la esporta in un file o ne importa uno. Sono file nella cartella dati dell'app (`partite`). A ogni avvio, e prima di caricare, importare o ricominciare, l'app tiene una copia automatica; restano le ultime cinque. In più la partita in corso si riscrive nel file *Ultima sessione* ogni due minuti, quando chiudi il simulatore e prima di installare un aggiornamento. Se all'avvio la memoria interna dell'app è vuota, la partita riparte da sola dal file più recente.
 - **Audio e comandi**: volume, sensibilità dello sguardo, tasti di missione. Un tasto già usato da un'altra azione si scambia con il suo.
 - **Gamepad**: levetta sinistra marcia e virata, destra sguardo, grilletto destro fuoco, sinistro tutte le armi, dorsali cambio arma, A ripara, B sgancia, Y vista, Start opzioni.
 

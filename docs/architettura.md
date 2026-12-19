@@ -1,6 +1,6 @@
 # Architettura
 
-Mech Simulator è un'app **Electron + React Three Fiber**. La logica di gioco è interamente nel renderer: il processo main serve solo ad aprire la finestra e a disattivare il throttling di Chromium, mentre il preload espone metadati diagnostici. Non ci sono server, database o chiamate di rete.
+Mech Simulator è un'app **Electron + React Three Fiber**. La logica della simulazione è interamente nel renderer: il processo main serve solo ad aprire la finestra e a disattivare il throttling di Chromium, mentre il preload espone metadati diagnostici. Non ci sono server, database o chiamate di rete.
 
 ## 1. Processi
 

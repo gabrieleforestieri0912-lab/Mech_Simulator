@@ -1,4 +1,4 @@
-# Costruisce il gioco per Windows, macOS e Linux e allega i pacchetti a una Release.
+# Costruisce il simulatore per Windows, macOS e Linux e allega i pacchetti a una Release.
 # Parte quando si pubblica un'etichetta di versione: git tag v1.2.0 && git push origin v1.2.0
 # Un ramo che comincia per ci/ costruisce i tre pacchetti senza pubblicare nulla: serve a provare il flusso.
 name: Release
@@ -100,7 +100,7 @@ jobs:
           sha256sum Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe Mech-Simulator-mac-arm64.dmg Mech-Simulator-mac-x64.dmg Mech-Simulator.AppImage > SHA256SUMS.txt
           {
             echo "### Windows 10 o 11 a 64 bit"
-            echo "**Mech-Simulator-Setup.exe** installa il gioco con il collegamento sul desktop e si aggiorna da solo."
+            echo "**Mech-Simulator-Setup.exe** installa il simulatore con il collegamento sul desktop e si aggiorna da solo."
             echo "**Mech-Simulator-Portable.exe** si avvia senza installare nulla."
             if [ "$(cat firma.txt)" = Valid ]; then
               echo "I file sono firmati."
@@ -110,7 +110,7 @@ jobs:
             echo
             echo "### macOS 12 o successivo"
             echo "**Mech-Simulator-mac-arm64.dmg** per i Mac con processore Apple (M1 e successivi), **Mech-Simulator-mac-x64.dmg** per i Mac Intel. Apri il file e trascina Mech Simulator in Applicazioni."
-            echo "L'app non è firmata da uno sviluppatore Apple: al primo avvio macOS la blocca. Apri *Impostazioni di Sistema → Privacy e sicurezza* e scegli *Apri comunque*, oppure da Terminale: \`xattr -dr com.apple.quarantine \"/Applications/Mech Simulator.app\"\`. Gli aggiornamenti si scaricano da questa pagina: il gioco avvisa quando ce n'è uno."
+            echo "L'app non è firmata da uno sviluppatore Apple: al primo avvio macOS la blocca. Apri *Impostazioni di Sistema → Privacy e sicurezza* e scegli *Apri comunque*, oppure da Terminale: \`xattr -dr com.apple.quarantine \"/Applications/Mech Simulator.app\"\`. Gli aggiornamenti si scaricano da questa pagina: il simulatore avvisa quando ce n'è uno."
             echo
             echo "### Linux a 64 bit"
             echo "**Mech-Simulator.AppImage**: rendilo eseguibile (\`chmod +x Mech-Simulator.AppImage\`) e avvialo. Si aggiorna da solo. Su alcune distribuzioni serve \`libfuse2\`."
@@ -119,7 +119,7 @@ jobs:
             echo
             echo "Novità: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
           } > note.md
-          # latest.yml e latest-linux.yml sono ciò che il gioco installato legge per sapere che c'è una versione nuova.
+          # latest.yml e latest-linux.yml sono ciò che il simulatore installato legge per sapere che c'è una versione nuova.
           gh release create "$GITHUB_REF_NAME" \
             Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe Mech-Simulator-mac-arm64.dmg Mech-Simulator-mac-x64.dmg Mech-Simulator.AppImage \
             SHA256SUMS.txt latest.yml Mech-Simulator-Setup.exe.blockmap latest-linux.yml \
