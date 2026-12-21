@@ -83,7 +83,7 @@ export function HangarHub() {
   const free = droneStock.repair + droneStock.gun + droneStock.shield
   const won = missions.filter((mission) => mission.result === 'won').length
   const bay = bays[activeBay - 1]
-  const squad = useRoomStore((state) => state.room !== null)
+  const squad = useRoomStore((state) => state.status !== 'off')
   const blocked = bayBlock(activeBay, wear[activeBay], jobs, clock) ?? (squad ? SQUAD_HOLD : null)
 
   return (

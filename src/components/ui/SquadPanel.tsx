@@ -11,6 +11,19 @@ import { Dot } from './primitives'
  * dichiararsi pronti e partire insieme.
  */
 export function SquadPanel() {
+  const room = useRoomStore((state) => state.room)
+  return (
+    <>
+      {/* Sempre montata: chi usa un lettore di schermo sente chi entra e chi è pronto. */}
+      <p role="status" className="sr-only">
+        {room ? `Stanza ${showCode(room.code)}, piloti: ${room.pilots.length}, pronti: ${room.pilots.filter((pilot) => pilot.ready).length}` : ''}
+      </p>
+      <SquadRoom />
+    </>
+  )
+}
+
+function SquadRoom() {
   const { status, room, error, leave, send } = useRoomStore()
   const pilotName = useSettingsStore((state) => state.pilotName)
   const setPilotName = useSettingsStore((state) => state.setPilotName)
@@ -66,7 +79,7 @@ export function SquadPanel() {
           <p className="mt-2 text-label text-fg-3">Missione in corso: si riparte quando rientra chi ospita.</p>
         ) : (
           <div className="mt-3 flex gap-2">
-            <button type="button" className="btn btn-lg flex-1" aria-pressed={me?.ready} disabled={me?.busy} onClick={() => setReady(!me?.ready)}>
+            <button type="button" className="btn btn-lg flex-1" disabled={me?.busy} onClick={() => setReady(!me?.ready)}>
               {me?.ready ? 'Non sono pronto' : 'Pronto'}
             </button>
             {me?.host ? (

@@ -33,7 +33,7 @@ export function TestPanel() {
   const setFuelLoad = useFieldStore((state) => state.setFuelLoad)
   const spareKits = useFieldStore((state) => state.spareKits)
   const setSpareKits = useFieldStore((state) => state.setSpareKits)
-  const room = useRoomStore((state) => state.room)
+  const { room, status } = useRoomStore()
   // In squadra la missione la sceglie chi ospita.
   const locked = room !== null && (room.started || !ownPilot(room)?.host)
   const tank = FUEL_CAPACITY[getBayLayout(bayId).mechClass]
@@ -153,7 +153,7 @@ export function TestPanel() {
             Apri l'officina
           </button>
         </div>
-      ) : room ? null : (
+      ) : status !== 'off' ? null : (
         <button type="button" onClick={() => requestMission(bayId)} className="btn btn-primary btn-lg mt-4 w-full">
           Parti con l'elicottero
           <KeyHint>T</KeyHint>

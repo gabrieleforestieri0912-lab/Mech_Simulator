@@ -5,6 +5,7 @@ import { canStart, host, join, linkSquad, ownProfile } from '@/net/squad'
 import { useFieldStore } from '@/field/fieldState'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
+import { useSettingsStore } from '@/store/useSettingsStore'
 import { RELAY_URL, closeReason, useRoomStore } from '@/store/useRoomStore'
 import { admit, apply, dismiss, overRate, snapshot, type RoomState } from '../server/src/room'
 
@@ -242,4 +243,33 @@ test('un mech finito in officina toglie il pronto', () => {
   assert.equal(ownProfile(true).ready, false)
   link().leave()
   stop()
+})
+
+test('chi è ancora in campo non si vede cambiare la missione: la riceve al rientro', () => {
+  useCompanyStore.setState({ wear: {} })
+  const stop = linkSquad()
+  join('K7M4QX')
+  lastSocket().open()
+  const two = [pilot(1, true), pilot(2, true)]
+  const raid: Setup = { mode: 'raid', map: 'district', difficulty: 'hard' }
+  lastSocket().receive(roomOf(two, { you: 2, setup: raid }))
+  useHangarStore.setState({ helpOpen: true })
+  useSettingsStore.setState({ open: true })
+  lastSocket().receive(roomOf(two, { you: 2, setup: raid, started: true }))
+  assert.equal(flying(2), true)
+  assert.equal(useHangarStore.getState().helpOpen || useSettingsStore.getState().open, false, 'guida e opzioni non coprono la partenza')
+  lastSocket().receive(roomOf(two, { you: 2, setup: { mode: 'range', map: 'industrial', difficulty: 'easy' } }))
+  assert.equal(useFieldStore.getState().map, 'district')
+  assert.equal(useFieldStore.getState().mode, 'raid')
+  useCompanyStore.getState().requestMission(2)
+  assert.equal(useFieldStore.getState().map, 'industrial')
+  link().leave()
+  stop()
+})
+
+test('mentre ci si collega non si parte da soli', () => {
+  join('K7M4QX')
+  useCompanyStore.getState().requestMission(2)
+  assert.equal(flying(2), false)
+  link().leave()
 })

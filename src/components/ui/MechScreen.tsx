@@ -140,7 +140,7 @@ export function MechScreen() {
   const clock = useCompanyStore((state) => state.clock)
   const mode = useFieldStore((state) => state.mode)
   const map = useFieldStore((state) => state.map)
-  const squad = useRoomStore((state) => state.room !== null)
+  const squad = useRoomStore((state) => state.status !== 'off')
   const blocked = bayBlock(bay.id, wear[bay.id], jobs, clock) ?? (squad ? SQUAD_HOLD : null)
   const step = (by: number) => setActiveBay(BAY_IDS[(BAY_IDS.indexOf(bay.id) + by + BAY_IDS.length) % BAY_IDS.length] as BayId)
 

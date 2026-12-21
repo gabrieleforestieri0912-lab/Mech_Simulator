@@ -55,7 +55,8 @@ export function setReady(ready: boolean): void {
 /** Allinea la missione scelta: chi ospita la manda, gli altri tengono quella ricevuta. */
 function syncSetup(): void {
   const { room, send } = useRoomStore.getState()
-  if (!room || room.started) return
+  // Chi è in campo tiene la sua missione: mappa e regole si leggono dal vivo.
+  if (!room || room.started || activeBay().testMode) return
   const { mode, map, difficulty } = useFieldStore.getState()
   const { setup } = room
   if (setup && setup.mode === mode && setup.map === map && setup.difficulty === difficulty) return
@@ -84,6 +85,9 @@ export function linkSquad(): () => void {
       syncSetup()
       if (!state.room.started || before.room?.started) return
       const { id, testMode } = activeBay()
+      // Guida e opzioni aperte coprirebbero una missione che non si ferma.
+      if (useHangarStore.getState().helpOpen) useHangarStore.getState().toggleHelp()
+      useSettingsStore.getState().setOpen(false)
       if (!testMode) useCompanyStore.getState().requestMission(id, true)
       if (!activeBay().testMode) closeMission()
     }),
@@ -92,7 +96,9 @@ export function linkSquad(): () => void {
     useHangarStore.subscribe((state, before) => {
       checkMech()
       const flying = (bays: typeof state.bays) => bays.some((bay) => bay.testMode)
-      if (state.bays !== before.bays && flying(before.bays) && !flying(state.bays)) closeMission()
+      if (state.bays === before.bays || !flying(before.bays) || flying(state.bays)) return
+      closeMission()
+      syncSetup()
     })
   ]
   return () => stops.forEach((stop) => stop())

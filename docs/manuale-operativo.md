@@ -338,7 +338,7 @@ Cambiare livrea nella scheda *Build* è un lavoro d'officina: il costo e le ore 
 
 ## 11. Opzioni e salvataggi
 
-**Opzioni** (tasto `P` o pulsante nella striscia in basso) ha due schede. In missione mette in pausa e mostra solo la seconda.
+**Opzioni** (tasto `P` o pulsante nella striscia in basso) ha due schede. In missione mostra solo la seconda e mette in pausa, tranne che in squadra con altri collaboratori.
 
 - **Partite**: salva la partita in corso con un nome, la ricarica, la esporta in un file o ne importa uno. Sono file nella cartella dati dell'app (`partite`). A ogni avvio, e prima di caricare, importare o ricominciare, l'app tiene una copia automatica; restano le ultime cinque. In più la partita in corso si riscrive nel file *Ultima sessione* ogni due minuti, quando chiudi il simulatore e prima di installare un aggiornamento. Se all'avvio la memoria interna dell'app è vuota, la partita riparte da sola dal file più recente.
 - **Audio e comandi**: volume, sensibilità dello sguardo, tasti di missione. Un tasto già usato da un'altra azione si scambia con il suo.
