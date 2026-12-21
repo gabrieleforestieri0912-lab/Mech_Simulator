@@ -220,7 +220,7 @@ Si iscrive ai bus `fireBus` e `impactBus`, integra il volo dei proiettili (gravi
 ### `CameraRig.tsx`
 Preset per classe, ruotati con lo yaw della baia:
 - **panoramica**: un punto fisso nel corridoio, `(0, 6, 28)`, che guarda verso `(0, 4.4, −4)`. Il perno di `camera-controls` sta a 1 cm dall'occhio e la rotazione è invertita: trascinando la camera gira su se stessa, di ±0,5 rad, quanto basta a mettere al centro le baie 01 e 05.
-- **baia** (standard): di tre quarti, offset `(±6.3, 4.9, 11.8)`, sul lato libero dai pannelli. Titan: di tre quarti, `(−8.5, 8.6, 22)`.
+- **baia**: si gira attorno al mech di 360°, senza limiti d'angolo (nella sala del mech non ci sono pareti: l'hangar è spento). Si parte di tre quarti, sul lato libero dai pannelli (`HEADING`). Centro, distanza e inclinazioni non sono numeri fissi: `orbit.ts` li ricava dall'ingombro del mech (`mechEnvelope` dal rig: gambe e corpo con le canne delle armi) e sceglie la distanza minima a cui l'ingombro sta nell'inquadratura a ogni angolo, e l'inclinazione massima a cui l'occhio resta sopra il pavimento. Cambiando un pezzo l'ingombro cambia: distanza e limiti si adattano, l'angolo in cui si guarda resta. La prova è `tests/orbita.test.ts`.
 - In missione `CameraRig` si fa da parte: la camera è di `FieldCamera`.
 
 Le transizioni usano `camera-controls` con `smoothTime 0.55`. In hangar si può solo ruotare: rotella, tasto destro e centrale sono disattivati e la distanza minima e massima coincidono.
