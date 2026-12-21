@@ -6,6 +6,7 @@ const waist = (t) => t.ax < 0.5 && t.y < 3.1 && t.z < 0 && t.z > -0.75
 const HUB = [3.41, -0.12] // asse attorno a cui sono girati i due gruppi di cannoni nella posa del modello
 const legOf = (t) => down(t) && (t.ax > 0.45 || (t.ax > 0.3 && t.y < 2.15) || t.y < 1.9)
 export default {
+  supportMargin: 0.35,
   stand: 0.82,
   id: 'riot',
   src: 'C:/Users/Utente/Downloads/riot_mech_model.glb',

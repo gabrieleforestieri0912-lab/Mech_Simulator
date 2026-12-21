@@ -5,6 +5,7 @@
 const has = (t, ...names) => names.some((n) => t.nodeName.startsWith(n))
 
 export default {
+  supportMargin: 0.6,
   stand: 0.75,
   id: 'military',
   src: 'C:/Users/Utente/Downloads/military_mech.glb',

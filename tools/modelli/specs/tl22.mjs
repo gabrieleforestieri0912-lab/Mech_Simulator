@@ -15,6 +15,7 @@ const pastAnkle = (c) => (c.cy - ANKLE[0]) * -0.811 + (c.cz - ANKLE[1]) * 0.584
 const leg = (t) => t.node !== 2 && t.comp.cy < 3.15 && Math.abs(t.comp.cx) > 0.45 && t.comp.max[1] < 3.4
 
 export default {
+  supportMargin: 0.35,
   id: 'tl22',
   src: 'C:/Users/Utente/Downloads/mech_tl-22.glb',
   rotY: 0.0873,

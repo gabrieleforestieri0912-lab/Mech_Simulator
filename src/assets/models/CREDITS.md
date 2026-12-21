@@ -173,12 +173,12 @@ il simulatore.
 
 | File | File di partenza | Nel simulatore |
 | --- | --- | --- |
-| `battle.glb` | `battle_mech.glb` | NOMAD-4 BRUISER, MK-4 STRIDER, RAPTOR |
-| `tl22.glb` | `mech_tl-22.glb` | AEGIS-7 TL-22, CORVUS-8 TL-22, GHOST V-BIPED, BULWARK |
-| `riot.glb` | `riot_mech_model.glb` | VIPER-9 RIOT, HERON R-BIPED, SERAPH |
-| `arctic.glb` | `arctic_bull_warrior_mech_robot_ready_for_gamedev.glb` | KODIAK-3 ARCTIC BULL, BASTION SIEGE, HYDRA, WARLORD-2 |
-| `x10.glb` | `heavy_combat_mech_robot_x-10_3d_model.glb` | TAURUS-6 X-10, ATLAS H-BIPED, AEGIR X-1, CITADEL-1 |
-| `military.glb` | `military_mech.glb` | SHRIKE-6 MILITARY, SCOUT L-BIPED, VIGIL M-3 |
+| `battle.glb` | `battle_mech.glb` | NOMAD-4 WARDEN, MK-4 STRIDER, RAPTOR |
+| `tl22.glb` | `mech_tl-22.glb` | AEGIS-7 BASTION, CORVUS-8 BROADSIDE, ATLAS H-BIPED, BULWARK |
+| `riot.glb` | `riot_mech_model.glb` | VIPER-9 STILETTO, SHRIKE-6 HARRIER, SCOUT L-BIPED, HERON R-BIPED, SERAPH |
+| `arctic.glb` | `arctic_bull_warrior_mech_robot_ready_for_gamedev.glb` | KODIAK-3 COLOSSUS, TAURUS-6 BREACHER, BASTION SIEGE BIPED, HYDRA |
+| `x10.glb` | `heavy_combat_mech_robot_x-10_3d_model.glb` | CITADEL-1, COLOSSUS T-BIPED, RAMPART T-ARMS |
+| `military.glb` | `military_mech.glb` | GHOST V-BIPED, WARLORD-2, MAMMOTH T-STRIDER, REAVER T-ARMS |
 | `ragno2.glb` | `mech_model_2.glb` | ARACHNE Q-4 |
 
 Modifiche rispetto agli originali, fatte da `tools/modelli`: ognuno è tagliato nei pezzi rigidi del rig (scafo, coscia,

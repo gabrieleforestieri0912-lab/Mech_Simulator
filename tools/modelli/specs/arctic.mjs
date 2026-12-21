@@ -5,6 +5,7 @@ const SZ = 0.99 // le anche (il tamburo dietro la cima della coscia) stanno a z 
 const ax = (t) => Math.abs(t.comp.cx)
 const cz = (t) => t.comp.cz - SZ // z nel modello centrato, prima dello spostamento
 export default {
+  supportMargin: 0.35,
   stand: 0.74,
   id: 'arctic',
   src: 'C:/Users/Utente/Downloads/arctic_bull_warrior_mech_robot_ready_for_gamedev.glb',

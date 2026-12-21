@@ -155,8 +155,8 @@
         "ankleHeight": 0.42
       },
       "ankleZ": -0.577,
-      "toeZ": 0.788,
-      "heelZ": -0.589
+      "toeZ": 1.388,
+      "heelZ": -1.189
     },
     "shoulder": [
       1.55,
@@ -188,8 +188,8 @@
         "bend": -1
       },
       "ankleZ": 0.051,
-      "toeZ": 0.999,
-      "heelZ": -0.8
+      "toeZ": 1.349,
+      "heelZ": -1.15
     },
     "shoulder": [
       1.07,
@@ -225,8 +225,8 @@
         "ankleHeight": 0.46
       },
       "ankleZ": -0.015,
-      "toeZ": 0.677,
-      "heelZ": -0.476
+      "toeZ": 1.027,
+      "heelZ": -0.826
     },
     "shoulder": [
       0.42,
@@ -295,8 +295,8 @@
         "bend": -1
       },
       "ankleZ": 0.292,
-      "toeZ": 1.125,
-      "heelZ": -0.926
+      "toeZ": 1.475,
+      "heelZ": -1.276
     },
     "shoulder": [
       1.05,
