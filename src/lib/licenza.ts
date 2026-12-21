@@ -9,7 +9,7 @@ export const GIORNI_PROVA = 7
 /** Giorni in cui una chiave vale senza rete, dall'ultimo controllo riuscito. */
 export const GIORNI_SENZA_RETE = 30
 /** Spento finché non c'è il server di controllo: senza server nessuno resta bloccato. */
-export const CONTROLLO_ONLINE_ATTIVO = false
+export const CONTROLLO_ONLINE_ATTIVO: boolean = false
 /** Indirizzo della pagina di acquisto; vuoto finché non esiste. */
 export const PAGINA_ACQUISTO = ''
 
@@ -58,13 +58,13 @@ export function valutaLicenza(input: InputLicenza): StatoLicenza {
   }
 
   if (input.primoAvvio === null) return { tipo: 'prova', giorniRimasti: GIORNI_PROVA }
-  const giorniRimasti = Math.ceil(GIORNI_PROVA - (ora - input.primoAvvio) / GIORNO)
+  const giorniRimasti = Math.ceil(GIORNI_PROVA - Math.max(0, ora - input.primoAvvio) / GIORNO)
   return giorniRimasti <= 0 ? { tipo: 'scaduta' } : { tipo: 'prova', giorniRimasti }
 }
 
 /** Toglie spazi, a capo e caratteri invisibili da una chiave incollata; le lettere restano com'erano. */
 export function normalizzaChiave(testo: string): string {
-  return testo.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '')
+  return testo.replace(/[\s\u00AD\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '')
 }
 
 /** Vero quando il simulatore non deve partire finché la licenza non è a posto. */

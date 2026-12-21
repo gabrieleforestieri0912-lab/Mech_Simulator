@@ -22,3 +22,6 @@ coverage
 .idea
 .vscode/*
 !.vscode/extensions.json
+
+# Chiave privata per emettere le licenze: non va mai nel repository
+.licenze-segrete/

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { generateKeyPairSync } from 'node:crypto'
+import { firmaChiave, verificaChiave } from '../electron/licenza'
 import {
   CONTROLLO_ONLINE_ATTIVO,
   GIORNI_PROVA,
@@ -11,7 +13,7 @@ import {
   type InputLicenza,
 } from '@/lib/licenza'
 
-/* Stato della licenza e prova di 7 giorni (logica pura): `npm test`. */
+/* Stato della licenza, prova di 7 giorni e chiavi firmate: `npm test`. */
 
 const GIORNO = 86_400_000
 const T0 = 1_700_000_000_000
@@ -64,6 +66,13 @@ function main(): void {
   })
   console.log('ok  giorni rimasti, arrotondati per eccesso; scaduta a 7 giorni esatti')
 
+  // Un primo avvio nel futuro non allunga la prova oltre i 7 giorni.
+  assert.deepEqual(valutaLicenza(input({ primoAvvio: T0 + 30 * GIORNO, ora: T0, ultimoVisto: T0 })), {
+    tipo: 'prova',
+    giorniRimasti: 7,
+  })
+  console.log('ok  primo avvio nel futuro: mai più di 7 giorni')
+
   // Orologio portato indietro
   assert.deepEqual(valutaLicenza(input({ primoAvvio: T0, ora: T0 + 1 * GIORNO, ultimoVisto: T0 + 10 * GIORNO })), {
     tipo: 'scaduta',
@@ -108,7 +117,55 @@ function main(): void {
   assert.equal(normalizzaChiave(' MECH-aB_c.dE-f \n\u200b'), 'MECH-aB_c.dE-f')
   assert.equal(normalizzaChiave('MECH-ab\t cd\r\n-ef\u200c\u200d\u2060\ufeff'), 'MECH-abcd-ef')
   assert.equal(normalizzaChiave('AbCdEf'), 'AbCdEf')
+  assert.equal(normalizzaChiave('MECH-\u00ADab\u200E\u200Fcd\u202A\u202B\u202C\u202D\u202E-ef'), 'MECH-abcd-ef')
   console.log('ok  normalizzaChiave toglie spazi e caratteri invisibili, non tocca le lettere')
+
+  // Chiavi firmate
+  const coppia = generateKeyPairSync('ed25519')
+  const privata = coppia.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+  const pubblica = coppia.publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  const altra = generateKeyPairSync('ed25519')
+  const altraPrivata = altra.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+  const dati: DatiChiave = { v: 1, id: 'cliente-42', rilasciata: T0, email: 'a@b.it' }
+
+  const testo = firmaChiave(dati, privata)
+  assert.match(testo, /^MECH-[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/)
+  assert.deepEqual(verificaChiave(testo, pubblica), { ok: true, dati })
+  console.log('ok  chiave firmata: si verifica e restituisce gli stessi dati')
+
+  // Dati cambiati: un carattere diverso nella parte dei dati.
+  const [parteDati, parteFirma] = testo.slice('MECH-'.length).split('.')
+  const cambiato = parteDati[0] === 'A' ? 'B' : 'A'
+  assert.deepEqual(verificaChiave(`MECH-${cambiato}${parteDati.slice(1)}.${parteFirma}`, pubblica), { ok: false, motivo: 'firma' })
+  // Dati sostituiti con altri dati validi ma firma vecchia.
+  const altriDati = Buffer.from(JSON.stringify({ ...dati, id: 'altro' })).toString('base64url')
+  assert.deepEqual(verificaChiave(`MECH-${altriDati}.${parteFirma}`, pubblica), { ok: false, motivo: 'firma' })
+  // Firmata da un'altra coppia.
+  assert.deepEqual(verificaChiave(firmaChiave(dati, altraPrivata), pubblica), { ok: false, motivo: 'firma' })
+  console.log('ok  chiave alterata o di un\'altra coppia: firma rifiutata')
+
+  assert.deepEqual(verificaChiave('abc.def', pubblica), { ok: false, motivo: 'formato' })
+  assert.deepEqual(verificaChiave('MECH-senzapunto', pubblica), { ok: false, motivo: 'formato' })
+  assert.deepEqual(verificaChiave('MECH-.', pubblica), { ok: false, motivo: 'formato' })
+  assert.deepEqual(verificaChiave('', pubblica), { ok: false, motivo: 'formato' })
+  console.log('ok  testo senza MECH- o senza punto: formato')
+
+  const v2 = firmaChiave({ ...dati, v: 2 } as unknown as DatiChiave, privata)
+  assert.deepEqual(verificaChiave(v2, pubblica), { ok: false, motivo: 'versione' })
+  // Dati firmati correttamente ma non JSON: formato, non eccezione.
+  const noJson = Buffer.from('non json').toString('base64url')
+  assert.equal(verificaChiave(`MECH-${noJson}.${parteFirma}`, pubblica).ok, false)
+  console.log('ok  versione sconosciuta: versione')
+
+  const incollata = `  ${testo.slice(0, 20)}\n ${testo.slice(20, 45)}\r\n\u200b${testo.slice(45)} \n`
+  assert.deepEqual(verificaChiave(normalizzaChiave(incollata), pubblica), { ok: true, dati })
+  assert.deepEqual(verificaChiave(incollata, pubblica), { ok: true, dati })
+  console.log('ok  chiave incollata con spazi e a capo: si verifica')
+
+  // Chiave pubblica vuota o rovinata: mai un'eccezione.
+  assert.deepEqual(verificaChiave(testo, ''), { ok: false, motivo: 'firma' })
+  assert.deepEqual(verificaChiave(testo, 'non è una chiave'), { ok: false, motivo: 'firma' })
+  console.log('ok  chiave pubblica vuota o rovinata: firma, senza eccezioni')
 
   // Blocco
   assert.equal(bloccato({ tipo: 'scaduta' }), true)
