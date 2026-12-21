@@ -60,18 +60,6 @@ quantizzate a 8 bit. Il modello non ha texture: nel simulatore è dipinto di acc
 scuro. Da 18 MB a 0,6 MB. È il relitto del colosso a quattro zampe nella piazza
 più vicina alla zona di sgancio, nelle due mappe della missione.
 
-## cars.glb
-
-«Generic passenger car pack» di Comrade1280 (<https://sketchfab.com/comrade1280>),
-licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
-Fonte: <https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5>
-
-Modifiche rispetto all'originale: le dieci auto sono separate (ognuna con le sue
-ruote), girate con il muso in avanti, in scala vera, semplificate a circa 350
-triangoli e con le texture sostituite dal loro colore, letto vertice per vertice.
-Tolta la pedana circolare. Da 26 MB a 0,2 MB. Sono le auto abbandonate nelle
-strade della missione.
-
 ## truck.glb
 
 «Truck» di ROY (<https://sketchfab.com/roy.gearloft.in>), licenza
