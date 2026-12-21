@@ -203,7 +203,7 @@ export function FieldDirector() {
     // Chi si sta espellendo finisce prima il volo: il suo rapporto parte da `retire`.
     if (!reported.current && field.outcome && store.phase !== 'ejecting') report(retired.current ?? (field.outcome === 'won' ? 'won' : 'aborted'))
     else if (!reported.current && field.abandoned && !field.outcome) {
-      pushMessage('La stanza si è chiusa: missione interrotta', 'critical')
+      pushMessage('Senza chi ospita la battaglia non può continuare: missione interrotta', 'critical')
       report(retired.current ?? (store.phase === 'ejecting' ? 'ejected' : 'aborted'))
     }
     if (useFieldStore.getState().phase !== store.phase) return
