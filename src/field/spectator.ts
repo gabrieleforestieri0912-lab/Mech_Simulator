@@ -20,8 +20,13 @@ export interface Watched {
 /** Posto del compagno scelto; zero finché non se ne sceglie uno. */
 let chosen = 0
 
+/** Una volta cominciato si resta sui compagni fino al rientro: il volo di recupero intanto è finito lontano. */
+let following = false
+
 export function watching(): boolean {
-  return useFieldStore.getState().phase === 'over' && inSquad() && field.outcome === null && !field.abandoned
+  if (useFieldStore.getState().phase !== 'over') following = false
+  else if (inSquad() && field.outcome === null && !field.abandoned) following = true
+  return following
 }
 
 export function watchable(): Watched[] {

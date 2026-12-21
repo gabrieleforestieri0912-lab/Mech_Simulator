@@ -25,8 +25,8 @@ function blocked(): boolean {
 
 export function ownProfile(ready: boolean): Profile {
   const busy = blocked()
-  const { loadout } = activeBay()
-  return { name: useSettingsStore.getState().pilotName.trim() || 'Pilota', callsign: loadout.callsign, ready: ready && !busy, busy, loadout: { ...loadout } }
+  const { chassisId, legsId, armsId, reactorId, electronicsId, weapons, paint, callsign } = activeBay().loadout
+  return { name: useSettingsStore.getState().pilotName.trim() || 'Pilota', callsign, ready: ready && !busy, busy, loadout: { chassisId, legsId, armsId, reactorId, electronicsId, weapons, paint, callsign } }
 }
 
 export function ownPilot(room: RoomSnapshot): RoomPilot | undefined {

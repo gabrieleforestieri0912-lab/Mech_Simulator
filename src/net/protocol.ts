@@ -11,6 +11,11 @@ export const MAX_PACKET = 65536
 export const MAX_RATE = 40
 /** Oltre questi la linea si chiude. Più alto di dieci secondi di pacchetti: dopo un vuoto arrivano tutti insieme. */
 export const MAX_FLOOD = 200
+/** Caratteri al secondo per pilota: oltre, gli stati dal campo si saltano. Chi ospita ne manda al massimo la metà. */
+export const MAX_BYTES = 600000
+/** Una stanza che non parte si chiude, e nessuna resta aperta più a lungo di così. */
+export const IDLE_MS = 30 * 60000
+export const LIFETIME_MS = 8 * 3600000
 /** Senza messaggi per tanto il pilota è considerato uscito. */
 export const SILENCE_MS = 10000
 export const PING_MS = 3000
@@ -22,7 +27,7 @@ export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const CODE_LENGTH = 6
 
 /** Motivi di chiusura: il browser legge il codice del socket, non gli errori HTTP. */
-export const CLOSE = { missing: 4404, full: 4403, silent: 4408, started: 4409, hostLeft: 4410, version: 4426, abuse: 4429 } as const
+export const CLOSE = { missing: 4404, full: 4403, silent: 4408, started: 4409, hostLeft: 4410, expired: 4411, version: 4426, abuse: 4429 } as const
 
 const MODES = ['range', 'skirmish', 'waves', 'raid'] as const
 const MAPS = ['district', 'industrial'] as const

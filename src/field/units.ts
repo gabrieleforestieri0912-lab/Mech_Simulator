@@ -194,6 +194,7 @@ export function stepUnits(delta: number): void {
       owner: self.team === 'enemy' ? 'enemy' : 'player',
       blast: spec.blast,
       support: self.team === 'ally',
+      ally: self.team === 'ally',
       splashPlayer: self.team === 'enemy' && spec.blast > 0
     })
   }

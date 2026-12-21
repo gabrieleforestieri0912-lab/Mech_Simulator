@@ -14,7 +14,7 @@ import { FxShaderKeeper, SparkBurst } from './FX'
 import { damagePlayer, locateHullHit, splashEnemies, splashPlayer, strikeEnemy } from '@/field/damage'
 import { fellTarget, field } from '@/field/fieldState'
 import { mates } from '@/net/mates'
-import { ownSeat } from '@/net/role'
+import { inSquad, ownSeat } from '@/net/role'
 import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/collision'
 import { blastFoot, creditFoot, hurtFoot, splinterFoot, strikesFoot } from '@/field/infantry'
 import { blastRival, hijack, hurtRival, rivalStruck } from '@/field/hijack'
@@ -139,6 +139,11 @@ function toBody(body: HitBody, point: THREE.Vector3): THREE.Vector3 {
   return local.set(point.x - t.x, point.y - t.y, point.z - t.z).applyQuaternion(turn)
 }
 
+/** A chi va l'abbattimento: in squadra quelli dei reparti alleati a nessuno, da soli al pilota come sempre. */
+function creditOf(projectile: ProjectileEvent): number | undefined {
+  return projectile.ally && inSquad() ? 0 : undefined
+}
+
 /** Effetto di un colpo in missione: bersaglio, nemico, pilota o mondo. */
 function fieldHit(body: HitBody | null | undefined, projectile: Projectile): 'target' | 'mech' | 'floor' {
   const data = (body?.userData ?? {}) as { kind?: string; id?: number; part?: string }
@@ -153,7 +158,7 @@ function fieldHit(body: HitBody | null | undefined, projectile: Projectile): 'ta
   if (data.kind === 'enemy') {
     const enemy = field.enemies.find((entry) => entry.id === data.id)
     const rig = field.enemyRigs.get(data.id ?? -1)
-    if (enemy && rig) strikeEnemy(enemy, locateHullHit(toBody(body, projectile.position), rig), arrivingDamage(projectile), projectile.origin, projectile.shieldBonus)
+    if (enemy && rig) strikeEnemy(enemy, locateHullHit(toBody(body, projectile.position), rig), arrivingDamage(projectile), projectile.origin, projectile.shieldBonus, creditOf(projectile))
     return 'mech'
   }
   if (data.kind === 'player' && field.playerRig) {
@@ -488,7 +493,7 @@ export function ProjectileSystem() {
       // Muri, auto e container si danneggiano; un'esplosione colpisce tutto nel suo raggio.
       const blast = projectile.blast ?? 0
       if (surface === 'floor' || blast > 0) damageAt(projectile.position, projectile.damage, blast, !projectile.remote)
-      if (blast > 0 && projectile.owner === 'player' && !projectile.remote) splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id)
+      if (blast > 0 && projectile.owner === 'player' && !projectile.remote) splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id, creditOf(projectile))
       if (blast > 0 && projectile.splashPlayer && surface !== 'mech') splashPlayer(projectile.position, projectile.damage, blast, projectile.origin)
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
       // Un'esplosione investe anche il pilota a piedi, se è vicino: anche quelle del suo mech, non quelle dei compagni.

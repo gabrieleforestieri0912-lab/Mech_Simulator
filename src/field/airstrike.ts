@@ -165,6 +165,7 @@ function release(flight: AirFlight, index: number, shot: number): void {
     blast: flight.side === 'ally' ? ALLY_BLAST : HOSTILE_BLAST,
     life: 8,
     support: flight.side === 'ally',
+    ally: flight.side === 'ally',
     splashPlayer: flight.side === 'hostile'
   })
 }

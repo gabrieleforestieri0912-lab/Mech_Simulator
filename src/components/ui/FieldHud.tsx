@@ -72,15 +72,16 @@ export function FieldHud() {
   // A piedi: niente strumenti del mech, ma quelli del pilota.
   const onFoot = phase === 'combat' && field.foot.active
   // In squadra chi è fuori combattimento aspetta l'esito degli altri.
-  const followed = watching() ? watched() : null
   const waiting = inSquad() && field.outcome === null && !field.abandoned
+  const followed = watching() && waiting ? watched() : null
 
   return (
     <div className="field-hud pointer-events-none absolute inset-0 z-20 select-none" data-inside={inside}>
       {inside ? <div className="helmet-rim" aria-hidden /> : <VisorFrame />}
       {/* La visiera si accende quando il mech prende vita, a cavi sganciati. */}
       <div key={phase === 'drop' ? 'attesa' : 'acceso'} className={phase === 'drop' ? undefined : 'visor-boot'}>
-      <Compass heading={heading} />
+      {/* Bussola e mappa parlano del proprio mech: guardando un compagno trarrebbero in inganno. */}
+      {followed ? null : <Compass heading={heading} />}
 
       {phase === 'combat' ? <Reticle heading={heading} /> : null}
       {phase === 'combat' ? <MarkedEnemy /> : null}
@@ -114,7 +115,7 @@ export function FieldHud() {
 
       {/* Colonna destra: la minimappa e, sotto, il vento. Impilate in flusso, non a coordinate fisse. */}
       <div className="hud-side absolute right-4 top-[116px] flex w-[232px] flex-col gap-2">
-        {inside || ejected ? null : <Minimap />}
+        {inside || ejected || followed ? null : <Minimap />}
         {ejected ? null : <Wind heading={heading} />}
         {ejected || phase !== 'combat' ? null : <Escort />}
       </div>

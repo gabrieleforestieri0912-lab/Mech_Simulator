@@ -305,9 +305,12 @@ test('chi è fuori combattimento segue i compagni, uno alla volta', () => {
   mates.clear()
   assert.equal(watched(), null)
   field.outcome = 'won'
-  assert.equal(watching(), false, "con l'esito torna il riquadro della missione")
+  assert.equal(watching(), true, "con l'esito si resta lì fino al rientro")
   play(0)
   field.outcome = null
+  useFieldStore.setState({ phase: 'idle' })
+  watching()
+  useFieldStore.setState({ phase: 'over' })
   assert.equal(watching(), false, 'da soli mai')
 })
 
@@ -321,6 +324,8 @@ test('il rapporto conta gli abbattimenti di ognuno e chi è rimasto in piedi', (
   down(2)
   say(3, { phase: 'over', standing: false })
   mates.delete(4)
+  down(0)
+  assert.equal(field.messages[0].text, 'Tutti i nemici fuori combattimento')
   const report = squadReport(false)!
   assert.deepEqual(report.map(({ seat, kills, standing }) => [seat, kills, standing]), [[1, 1, false], [2, 2, true], [3, 0, false], [4, 0, false]])
   say(2, { phase: 'over', standing: true })

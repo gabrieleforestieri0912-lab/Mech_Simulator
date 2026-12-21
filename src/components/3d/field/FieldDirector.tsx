@@ -154,6 +154,7 @@ export function FieldDirector() {
     if (reported.current) return
     reported.current = true
     const store = useFieldStore.getState()
+    const standing = retired.current === null && (store.phase === 'combat' || store.phase === 'drop')
     store.finish(result)
     finishedAt.current = field.time
     // Il rapporto parla del mech della baia, anche se a fine missione se ne guidava uno rubato.
@@ -175,7 +176,7 @@ export function FieldDirector() {
       // Il volo dell'elicottero non è tempo di missione.
       duration: Math.max(0, field.time - DROP_SECONDS),
       stats: { ...field.stats },
-      squad: squadReport(result === 'won')
+      squad: squadReport(standing)
     })
   }
 

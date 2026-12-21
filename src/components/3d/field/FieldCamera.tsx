@@ -425,6 +425,10 @@ export function FieldCamera() {
     const dropping = phase === 'drop'
     field.cabin.active = false
     if (watching()) {
+      if (Math.abs(camera.fov - COCKPIT_FOV) > 0.05) {
+        camera.fov = COCKPIT_FOV
+        camera.updateProjectionMatrix()
+      }
       const mate = watched()
       // Rimasti senza compagni la camera resta dov'è.
       if (!mate) return

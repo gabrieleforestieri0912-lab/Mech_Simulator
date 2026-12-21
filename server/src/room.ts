@@ -1,4 +1,4 @@
-import { CLOSE, MAX_FLOOD, MAX_PILOTS, MAX_RATE, type ClientMessage, type Profile, type RoomSnapshot, type Setup } from '../../src/net/protocol'
+import { CLOSE, IDLE_MS, LIFETIME_MS, MAX_BYTES, MAX_FLOOD, MAX_PILOTS, MAX_RATE, type ClientMessage, type Profile, type RoomSnapshot, type Setup } from '../../src/net/protocol'
 
 /* Regole della stanza, senza rete: chi entra, chi esce, quando si parte. */
 
@@ -69,8 +69,19 @@ export function snapshot(room: RoomState, you: number): RoomSnapshot {
 }
 
 /** Segna un messaggio all'istante `now`: oltre il ritmo si saltano gli stati dal campo, molto oltre si chiude. */
-export function pace(stamps: number[], now: number): 'ok' | 'skip' | 'abuse' {
-  while (stamps.length > 0 && now - stamps[0] >= 1000) stamps.shift()
-  stamps.push(now)
-  return stamps.length > MAX_FLOOD ? 'abuse' : stamps.length > MAX_RATE ? 'skip' : 'ok'
+export function pace(stamps: Stamp[], now: number, size = 0): 'ok' | 'skip' | 'abuse' {
+  while (stamps.length > 0 && now - stamps[0].at >= 1000) stamps.shift()
+  stamps.push({ at: now, size })
+  if (stamps.length > MAX_FLOOD) return 'abuse'
+  return stamps.length > MAX_RATE || stamps.reduce((sum, stamp) => sum + stamp.size, 0) > MAX_BYTES ? 'skip' : 'ok'
+}
+
+export interface Stamp {
+  at: number
+  size: number
+}
+
+/** La stanza va chiusa: ferma da troppo senza partire, o aperta da troppo. `restedAt`: quando si è aperta o è finita l'ultima missione. */
+export function expired(room: RoomState, now: number, openedAt: number, restedAt: number): boolean {
+  return now - openedAt > LIFETIME_MS || (!room.started && now - restedAt > IDLE_MS)
 }

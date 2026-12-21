@@ -185,7 +185,7 @@ export function downEnemy(enemy: EnemyState, seat: number): void {
   }
   const left = field.enemies.filter((entry) => entry.alive).length
   if (left === 0) pushMessage('Tutti i nemici fuori combattimento')
-  else pushMessage(mine ? `Nemico fuori combattimento, ne restano ${left}` : `${pilotName(seat)} ha messo fuori combattimento un ostile, ne restano ${left}`)
+  else pushMessage(mine || seat === 0 ? `Nemico fuori combattimento, ne restano ${left}` : `${pilotName(seat)} ha messo fuori combattimento un ostile, ne restano ${left}`)
 }
 
 /** Colpo del pilota su un ostile, con l'avviso quando lo mette fuori combattimento. Lo scudo prende i colpi dal davanti. */
@@ -223,11 +223,11 @@ export function enemyGap(enemy: EnemyState, point: THREE.Vector3): number {
  * Onda d'urto di un colpo del pilota sugli ostili vicini, `direct` escluso: decresce come
  * sugli edifici. Quelle degli ostili non toccano il pilota: il loro fuoco è tarato così.
  */
-export function splashEnemies(point: THREE.Vector3, damage: number, radius: number, direct?: number): void {
+export function splashEnemies(point: THREE.Vector3, damage: number, radius: number, direct?: number, seat?: number): void {
   for (const enemy of field.enemies) {
     if (!enemy.alive || enemy.id === direct) continue
     const gap = enemyGap(enemy, point)
     const bottom = field.enemyRigs.get(enemy.id)?.hull.bottomY ?? 0
-    if (gap < radius) strikeEnemy(enemy, { zone: point.y < bottom ? 'legs' : 'structure', mount: null }, damage * (1 - (gap / radius) * 0.7))
+    if (gap < radius) strikeEnemy(enemy, { zone: point.y < bottom ? 'legs' : 'structure', mount: null }, damage * (1 - (gap / radius) * 0.7), undefined, undefined, seat)
   }
 }

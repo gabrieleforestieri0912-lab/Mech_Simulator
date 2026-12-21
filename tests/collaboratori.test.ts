@@ -3,11 +3,12 @@ import './localStorage'
 import { CLOSE, normalizeCode, parseClient, parseServer, showCode, type ClientMessage, type Profile, type RoomPilot, type RoomSnapshot, type Setup } from '@/net/protocol'
 import { canStart, host, join, linkSquad, ownProfile } from '@/net/squad'
 import { useFieldStore } from '@/field/fieldState'
+import { mates, musterMates } from '@/net/mates'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { RELAY_URL, closeReason, useRoomStore } from '@/store/useRoomStore'
-import { admit, apply, dismiss, pace, snapshot, type RoomState } from '../server/src/room'
+import { admit, apply, dismiss, expired, pace, snapshot, type RoomState, type Stamp } from '../server/src/room'
 
 /* Stanza dei collaboratori: messaggi, regole del server, collegamento, partenza: `npm test`. */
 
@@ -82,14 +83,27 @@ test('si parte solo in due o più, tutti pronti, e solo se lo dice chi ospita', 
   assert.ok(room.seats.every((seat) => !seat.profile.ready), 'al rientro ci si dichiara di nuovo pronti')
 })
 
+test('una stanza dimenticata scade, una missione lunga no', () => {
+  const room = fresh()
+  const minute = 60000
+  assert.equal(expired(room, 29 * minute, 0, 0), false)
+  assert.equal(expired(room, 31 * minute, 0, 0), true)
+  assert.equal(expired({ ...room, started: true }, 90 * minute, 0, 0), false)
+  assert.equal(expired(room, 100 * minute, 0, 80 * minute), false, 'il conto riparte dopo ogni missione')
+  assert.equal(expired({ ...room, started: true }, 481 * minute, 0, 480 * minute), true)
+})
+
 test('oltre il ritmo si saltano gli stati, molto oltre si chiude', () => {
-  const stamps: number[] = []
+  const stamps: Stamp[] = []
   for (let k = 0; k < 40; k += 1) assert.equal(pace(stamps, 1000), 'ok')
   // Dieci secondi di pacchetti arrivati insieme dopo un vuoto di rete: nessuno viene cacciato.
   for (let k = 0; k < 150; k += 1) assert.equal(pace(stamps, 1000), 'skip')
   for (let k = 0; k < 10; k += 1) pace(stamps, 1000)
   assert.equal(pace(stamps, 1000), 'abuse')
   assert.equal(pace(stamps, 2001), 'ok')
+  const heavy: Stamp[] = []
+  for (let k = 0; k < 9; k += 1) assert.equal(pace(heavy, 1000, 64000), 'ok')
+  assert.equal(pace(heavy, 1000, 64000), 'skip', 'anche pochi messaggi, se pesano troppo')
 })
 
 /** Socket finto: si apre, riceve e cade a comando. */
@@ -207,7 +221,7 @@ test('la stanza guida il compagno: missione scelta da chi ospita, pronto che cad
   assert.equal(said('setup').length, 0)
   const before = said('profile').length
   useHangarStore.getState().setActiveBay(2)
-  assert.deepEqual(said('profile').slice(before), [{ t: 'profile', profile: { name: 'Pilota', callsign: useHangarStore.getState().bays[1].loadout.callsign, ready: false, busy: false, loadout: JSON.parse(JSON.stringify(useHangarStore.getState().bays[1].loadout)) } }])
+  assert.deepEqual(said('profile').slice(before), [{ t: 'profile', profile: { name: 'Pilota', callsign: useHangarStore.getState().bays[1].loadout.callsign, ready: false, busy: false, loadout: (({ pilotId: _pilot, role: _role, tune: _tune, stock: _stock, ...sent }) => JSON.parse(JSON.stringify(sent)))(useHangarStore.getState().bays[1].loadout) } }])
   lastSocket().receive(roomOf(two, { you: 2, setup, started: true }))
   assert.equal(flying(2), true)
   assert.equal(useFieldStore.getState().pad, 1, 'la piazzola del posto 2')
@@ -235,6 +249,8 @@ test('chi ospita manda la missione scelta e la chiude al rientro', () => {
   lastSocket().receive(roomOf(two, { setup, started: true }))
   assert.equal(flying(2), true)
   assert.equal(said('end').length, 0)
+  useRoomStore.setState({ room: roomOf(two, { setup, started: true }) })
+  musterMates()
   useCompanyStore.getState().requestMission(2)
   assert.equal(flying(2), true, 'chi ospita la chiuderebbe a tutti: si chiede conferma')
   assert.equal(useHangarStore.getState().toast?.message, 'Se rientri la missione finisce per tutti: premi ancora T')
@@ -242,6 +258,7 @@ test('chi ospita manda la missione scelta e la chiude al rientro', () => {
   useCompanyStore.getState().requestMission(2)
   assert.equal(flying(2), false)
   assert.equal(said('end').length, 1)
+  mates.clear()
   link().leave()
   stop()
 })

@@ -16,6 +16,7 @@ const REASONS: Record<number, string> = {
   [CLOSE.missing]: 'Nessuna stanza con questo codice',
   [CLOSE.full]: 'La stanza è piena: al massimo quattro piloti',
   [CLOSE.started]: 'La missione è già partita',
+  [CLOSE.expired]: 'Stanza scaduta: era aperta da troppo tempo',
   [CLOSE.version]: 'Versioni diverse: aggiornate tutti Mech Simulator',
   [CLOSE.hostLeft]: 'Chi ospitava è uscito: stanza chiusa',
   [CLOSE.abuse]: 'Troppi tentativi: riprova fra un minuto'
