@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { SPEEDS, type Speed } from '@/lib/economy'
+import { ADVANCE_HOURS } from '@/lib/economy'
 import { formatNumber } from '@/lib/format'
 import { MATERIALS, MATERIAL_IDS, formatMaterial, type MaterialId } from '@/lib/production'
 import { Thumb } from '../thumbs/Thumb'
@@ -7,8 +7,6 @@ import { formatSimDate, useCompanyStore, type CompanyView } from '@/store/useCom
 import { useHangarStore } from '@/store/useHangarStore'
 import { licenzaBloccata } from '@/store/useLicenzaStore'
 import { MissionBar } from './MissionBar'
-
-const SPEED_LABEL: Record<Speed, string> = { 0: 'Pausa', 1: '1×', 10: '10×' }
 
 /** Fa correre l'orologio simulato mentre l'app è aperta. */
 export function useCompanyClock() {
@@ -30,7 +28,7 @@ export function useCompanyClock() {
 }
 
 /**
- * Seconda barra, sotto quella delle baie: data simulata e velocità del tempo,
+ * Seconda barra, sotto quella delle baie: data simulata e «Avanti di 12 ore»,
  * cassa, materiali in officina, reputazione e accesso, e i pannelli
  * dell'azienda con i loro contatori.
  */
@@ -42,9 +40,7 @@ export function ResourceBar() {
 
 function CompanyBar() {
   const clock = useCompanyStore((state) => state.clock)
-  const speed = useCompanyStore((state) => state.speed)
-  const setSpeed = useCompanyStore((state) => state.setSpeed)
-  const skip = useCompanyStore((state) => state.skipToNextEvent)
+  const advance = useCompanyStore((state) => state.advanceHours)
   const credits = useCompanyStore((state) => state.credits)
   const materials = useCompanyStore((state) => state.materials)
   const reputation = useCompanyStore((state) => state.reputation)
@@ -63,15 +59,14 @@ function CompanyBar() {
         <span className="num w-[188px] text-label text-fg" title="Data simulata in officina">
           {formatSimDate(clock)}
         </span>
-        <div className="seg" role="group" aria-label="Velocità del tempo">
-          {SPEEDS.map((value) => (
-            <button key={value} type="button" className="seg-item px-2" data-active={speed === value} aria-pressed={speed === value} onClick={() => setSpeed(value)}>
-              {SPEED_LABEL[value]}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="btn btn-quiet h-7 px-2 text-label font-normal" onClick={skip} title="Porta il tempo al prossimo lavoro finito, consegna o scadenza">
-          Avanti
+        <button
+          type="button"
+          className="btn btn-quiet h-7 px-2 text-label font-normal"
+          onClick={() => advance(ADVANCE_HOURS)}
+          aria-label={`Avanti di ${ADVANCE_HOURS} ore`}
+          title={`Porta il tempo avanti di ${ADVANCE_HOURS} ore simulate: lavori e scadenze lungo il tragitto si compiono. L'orario scorre da solo alla velocità normale`}
+        >
+          Avanti di {ADVANCE_HOURS} ore
         </button>
       </div>
 

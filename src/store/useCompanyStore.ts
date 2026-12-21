@@ -26,8 +26,7 @@ import {
   lotPrice,
   productionMinutes,
   requiredClearance,
-  testReward,
-  type Speed
+  testReward
 } from '@/lib/economy'
 import { logMission, type MissionLog } from '@/lib/missionLog'
 import { missionBus, type MissionReport } from '@/field/fieldState'
@@ -113,7 +112,6 @@ interface CompanyState {
   view: CompanyView | null
   /** Minuti simulati dall'apertura. */
   clock: number
-  speed: Speed
   credits: number
   reputation: number
   clearance: number
@@ -140,8 +138,11 @@ interface CompanyState {
 
   setView: (view: CompanyView | null) => void
   closeDebrief: () => void
-  setSpeed: (speed: Speed) => void
+  /** Il tempo normale: `seconds` reali diventano minuti simulati, sempre alla stessa velocità. */
   tick: (seconds: number) => void
+  /** Porta l'orologio avanti di `hours` ore simulate, eseguendo in ordine lavori e scadenze come il tempo normale. */
+  advanceHours: (hours: number) => void
+  /** Porta l'orologio al prossimo lavoro finito, consegna o scadenza (usato dalle prove e dal simulatore di carriera, non dall'interfaccia). */
   skipToNextEvent: () => void
   buyLot: (lotId: string) => void
   takeLoan: (lenderId: string) => void
@@ -445,7 +446,6 @@ export const useCompanyStore = create<CompanyState>()(
       return {
         view: null,
         clock: 0,
-        speed: 1,
         credits: START_CREDITS,
         reputation: START_REPUTATION,
         clearance: START_CLEARANCE,
@@ -465,12 +465,14 @@ export const useCompanyStore = create<CompanyState>()(
 
         setView: (view) => set({ view }),
         closeDebrief: () => set({ debrief: null }),
-        setSpeed: (speed) => set({ speed }),
 
         tick: (seconds) => {
-          const { speed, clock } = get()
-          if (speed === 0) return
-          advanceTo(clock + seconds * SIM_MINUTES_PER_SECOND * speed)
+          advanceTo(get().clock + seconds * SIM_MINUTES_PER_SECOND)
+        },
+
+        advanceHours: (hours) => {
+          if (!(hours > 0)) return
+          advanceTo(get().clock + hours * HOUR)
         },
 
         skipToNextEvent: () => {
@@ -811,7 +813,8 @@ export const useCompanyStore = create<CompanyState>()(
       version: 1,
       // Salvataggi di versioni precedenti: i pezzi ritirati diventano quelli che li sostituiscono.
       merge: (persisted, current) => {
-        const saved = (persisted ?? {}) as Partial<CompanyState>
+        // Un salvataggio di prima porta ancora la velocità del tempo (pausa, ×10): non esiste più, il tempo corre alla velocità normale.
+        const { speed: _speed, ...saved } = (persisted ?? {}) as Partial<CompanyState> & { speed?: unknown }
         const stock: Record<string, number> = {}
         for (const [id, count] of Object.entries(saved.stock ?? {})) {
           const next = RETIRED_PARTS[id] ?? id

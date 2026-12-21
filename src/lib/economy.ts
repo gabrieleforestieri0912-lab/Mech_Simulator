@@ -10,8 +10,8 @@ import { MATERIALS, tierLevel, type Bill, type MaterialId } from './production'
 
 /** Minuti simulati per secondo reale a velocità normale: un giorno ogni due minuti. */
 export const SIM_MINUTES_PER_SECOND = 12
-export const SPEEDS = [0, 1, 10] as const
-export type Speed = (typeof SPEEDS)[number]
+/** Ore simulate che porta il pulsante «Avanti»: l'unico modo di far correre il tempo più in fretta. */
+export const ADVANCE_HOURS = 12
 
 export const MINUTE = 1
 export const HOUR = 60

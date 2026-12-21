@@ -122,7 +122,7 @@ Leggi la riga sotto la sua scheda nell'arsenale: o manca il livello d'accesso (s
 La missione deve chiudersi con successo senza espulsione, e la build non deve avere avvisi critici: un deficit di potenza basta a negare la certificazione. Una missione interrotta con `T` non conta.
 
 ### Il tempo non scorre
-Controlla che la velocità non sia su *Pausa*. Il tempo simulato avanza solo con l'app aperta.
+Il tempo simulato scorre sempre alla stessa velocità; per far passare mezza giornata subito usa *Avanti di 12 ore* nella seconda barra. Il tempo avanza solo con l'app aperta.
 
 ## Suoni
 
