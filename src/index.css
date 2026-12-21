@@ -1689,6 +1689,8 @@ polyline.elev-shape {
   .guida-anello {
     transition: none;
   }
+}
+
 /* ------------------------------------------------------------------ stazione */
 /* Riga in basso della vista dell'intera stazione: come muoversi. */
 .station-hint {
