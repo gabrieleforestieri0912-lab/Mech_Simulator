@@ -33,6 +33,7 @@ export function InventoryPanel() {
   const stock = useCompanyStore((state) => state.stock)
   const clearance = useCompanyStore((state) => state.clearance)
   const titanLicense = useCompanyStore((state) => state.titanLicense)
+  const certified = useCompanyStore((state) => state.certified)
   const jobs = useCompanyStore((state) => state.jobs)
   const mechClass = getBayLayout(bayId).mechClass
 
@@ -151,7 +152,7 @@ export function InventoryPanel() {
               </dl>
 
               <p className="num mt-2 truncate text-meta text-fg-3">{detailLine(part)}</p>
-              <SupplyLine part={part} stock={stock[part.id] ?? 0} clearance={clearance} titanLicense={titanLicense} producing={jobs.some((job) => job.partId === part.id)} />
+              <SupplyLine part={part} stock={stock[part.id] ?? 0} clearance={clearance} titanLicense={titanLicense} certified={certified} producing={jobs.some((job) => job.partId === part.id)} />
 
               {part.category === 'weapon' ? (
                 <div className="mt-2 flex items-center gap-1">
@@ -192,10 +193,10 @@ export function InventoryPanel() {
 }
 
 /** Da dove arriva il modulo: magazzino, produzione con tempi e costo, oppure accesso mancante. */
-function SupplyLine({ part, stock, clearance, titanLicense, producing }: { part: Part; stock: number; clearance: number; titanLicense: boolean; producing: boolean }) {
+function SupplyLine({ part, stock, clearance, titanLicense, certified, producing }: { part: Part; stock: number; clearance: number; titanLicense: boolean; certified: number; producing: boolean }) {
   if (stock > 0) return <p className="mt-1 text-label text-fg-2">In magazzino: {stock}</p>
   if (producing) return <p className="mt-1 text-label text-fg-2">In produzione</p>
-  const access = partCanBeProduced(part, clearance, titanLicense)
+  const access = partCanBeProduced(part, clearance, titanLicense, certified)
   if (!access.ok) return <p className="mt-1 text-label text-warn">{access.reason}</p>
   const hours = laborHours(part)
   return (

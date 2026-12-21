@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { getBayLayout } from '@/data/bays'
 import { MECH_CATALOG, offerPrice } from '@/data/mechCatalog'
 import { getPart } from '@/data/partsCatalog'
-import { CLEARANCE_NAMES, CLEARANCE_REQUIREMENTS, LABOR_RATE, LENDERS, MARKET, TEST_FEE, TITAN_LICENSE_REPUTATION, lotPrice, testReward } from '@/lib/economy'
+import { CLEARANCE_MISSIONS, CLEARANCE_NAMES, CLEARANCE_REQUIREMENTS, LABOR_RATE, MISSIONI_TITAN, LENDERS, MARKET, TEST_FEE, TITAN_LICENSE_REPUTATION, lotPrice, testReward } from '@/lib/economy'
 import { formatNumber } from '@/lib/format'
 import { MATERIALS, MATERIAL_IDS, billValue, emptyBill, formatMaterial, type Bill } from '@/lib/production'
 import { INTACT, WEAR_LABEL, partAt, planRepair, scrapYield, type WearKey } from '@/lib/repair'
@@ -489,6 +489,7 @@ function Licenses() {
   const reputation = useCompanyStore((state) => state.reputation)
   const titanLicense = useCompanyStore((state) => state.titanLicense)
   const tests = useCompanyStore((state) => state.tests)
+  const certified = useCompanyStore((state) => state.certified)
 
   return (
     <div className="grid grid-cols-12 gap-8">
@@ -502,7 +503,7 @@ function Licenses() {
                 <span className="block text-label text-fg-3">
                   {level === 2
                     ? 'Concesso all\'apertura dell\'officina'
-                    : `Certifica in collaudo ${CLEARANCE_REQUIREMENTS[level].bays} mecha di livello ${CLEARANCE_REQUIREMENTS[level].level} o più, in baie diverse (oggi ${certifiedBays(tests, CLEARANCE_REQUIREMENTS[level].level)})`}
+                    : `Certifica in collaudo ${CLEARANCE_REQUIREMENTS[level].bays} mecha di livello ${CLEARANCE_REQUIREMENTS[level].level} o più, in baie diverse (oggi ${certifiedBays(tests, CLEARANCE_REQUIREMENTS[level].level)}). Servono ${CLEARANCE_MISSIONS[level]} missioni superate (finora ${certified})`}
                 </span>
               </span>
               <span className={`text-label ${clearance >= level ? 'text-fg' : 'text-fg-3'}`}>{clearance >= level ? 'ottenuto' : 'da ottenere'}</span>
@@ -511,7 +512,7 @@ function Licenses() {
           <li className="flex items-baseline justify-between gap-3 py-3">
             <span>
               <span className="block text-label text-fg">Licenza Titan</span>
-              <span className="block text-label text-fg-3">Accesso di livello 4 e reputazione {TITAN_LICENSE_REPUTATION} (oggi {reputation})</span>
+              <span className="block text-label text-fg-3">Accesso di livello 4, reputazione {TITAN_LICENSE_REPUTATION} (oggi {reputation}) e {MISSIONI_TITAN} missioni superate (finora {certified})</span>
             </span>
             <span className={`text-label ${titanLicense ? 'text-fg' : 'text-fg-3'}`}>{titanLicense ? 'ottenuta' : 'da ottenere'}</span>
           </li>

@@ -152,26 +152,18 @@ export async function simulaCarriera(opzioni: OpzioniCarriera = {}): Promise<Esi
     const regola = bersaglio ? CLEARANCE_REQUIREMENTS[bersaglio] : null
     const usate = new Set(certificate().filter((test) => regola && test.level >= regola.level).map((test) => test.bayId))
     const valide = ids.filter((id) => libera(id) && !critico(id))
+    const rende = (id: BayId) => livello(id) * (getBayLayout(id).mechClass === 'titan' ? 1.5 : 1)
 
-    // 1. Una baia ancora senza certificato per il livello cercato, col mech più forte.
-    let scelta: BayId | undefined
-    if (regola) {
-      const utili = valide.filter((id) => !usate.has(id) && livello(id) >= regola.level)
-      scelta = utili.sort((a, b) => livello(b) - livello(a) || b - a)[0]
-    } else {
-      // 2. Livello 4 raggiunto e licenza da guadagnare: il mech che rende di più (reputazione).
-      scelta = valide.sort((a, b) => livello(b) * (getBayLayout(b).mechClass === 'titan' ? 1.5 : 1) - livello(a) * (getBayLayout(a).mechClass === 'titan' ? 1.5 : 1))[0]
-    }
-    if (scelta !== undefined) {
-      missione(scelta)
-      controlla()
-      continue
-    }
-
-    // 3. Nessun mech adatto: si compra il più economico che serve, in una baia standard senza certificato.
-    if (regola) {
-      const inArrivo = stato.jobs.some((job) => job.kind === 'purchase')
-      if (!inArrivo) {
+    // Le baie non bastano ancora per il livello cercato: una baia senza certificato, col mech più forte.
+    if (regola && usate.size < regola.bays) {
+      const utili = valide.filter((id) => !usate.has(id) && livello(id) >= regola.level).sort((a, b) => livello(b) - livello(a) || b - a)
+      if (utili.length > 0) {
+        missione(utili[0])
+        controlla()
+        continue
+      }
+      // Nessun mech adatto: si compra il più economico che serve, in una baia standard senza certificato.
+      if (!stato.jobs.some((job) => job.kind === 'purchase')) {
         const offerte = MECH_CATALOG.filter((offerta) => offerta.mechClass === 'standard' && computeBuildLevel(offerta.loadout) >= regola.level && !computeBuildStats(offerta.loadout).warnings.some((warning) => warning.severity === 'critical'))
           .sort((a, b) => offerPrice(a) - offerPrice(b))
         const baie = ids.filter((id) => getBayLayout(id).mechClass === 'standard' && !usate.has(id) && libera(id)).sort((a, b) => livello(a) - livello(b))
@@ -186,7 +178,12 @@ export async function simulaCarriera(opzioni: OpzioniCarriera = {}): Promise<Esi
       controlla()
       continue
     }
-    throw new Error('la carriera si blocca: nessuna baia può partire')
+
+    // Le baie bastano: restano le missioni superate richieste, e si fanno col mech che rende di più.
+    const scelta = valide.sort((a, b) => rende(b) - rende(a))[0]
+    if (scelta === undefined) throw new Error('la carriera si blocca: nessuna baia può partire')
+    missione(scelta)
+    controlla()
   }
   controlla()
   return esito

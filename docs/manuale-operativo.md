@@ -312,7 +312,7 @@ La seconda barra in alto mostra la **data simulata** (un giorno ogni due minuti;
 - **Ripristina** e **Carica** funzionano solo se i pezzi che mancano al mecha sono in magazzino.
 - **Mercato**: ordini di materiali con i giorni di consegna del fornitore.
 - **Prestiti**: tre aziende prestano lotti di materiali, da restituire in crediti con un sovrapprezzo entro una scadenza. Un insoluto costa 20 punti di reputazione e chiude il credito per 30 giorni.
-- **Licenze e collaudi**: all'inizio si producono solo moduli di tier I e II. Ogni missione costa 12.000 cr; è **certificata** se si chiude con successo, senza espulsione e senza avvisi critici nella build, e paga crediti, materiali e reputazione. Un'espulsione resta nel registro come collaudo bocciato. Due mecha di livello 2 certificati in baie diverse danno l'accesso di livello 3, tre di livello 3 il livello 4; i moduli Titan chiedono anche reputazione 60.
+- **Licenze e collaudi**: all'inizio si producono solo moduli di tier I e II. Ogni missione costa 12.000 cr; è **certificata** se si chiude con successo, senza espulsione e senza avvisi critici nella build, e paga crediti, materiali e reputazione. Un'espulsione resta nel registro come collaudo bocciato. Due mecha di livello 2 certificati in baie diverse e 30 missioni superate danno l'accesso di livello 3; tre di livello 3 e 90 missioni il livello 4; i moduli Titan chiedono anche reputazione 60 e 180 missioni superate.
 
 ### Recupero, officina e rottamazione
 

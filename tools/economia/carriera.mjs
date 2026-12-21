@@ -49,7 +49,9 @@ function stampa(titolo, esito, minutiPerMissione) {
   }
   console.log(`(durata assunta: ${minutiPerMissione} minuti per missione, sosta in hangar compresa)`)
   console.log(`acquisti: ${esito.acquisti.length === 0 ? 'nessuno' : esito.acquisti.join('; ')}`)
-  console.log(`missioni: ${esito.missioni.map((missione) => `${missione.callsign} (livello ${missione.livello}${missione.certificata ? '' : ', non certificabile'})`).join(', ')}`)
+  const perMech = new Map()
+  for (const missione of esito.missioni) perMech.set(missione.callsign, (perMech.get(missione.callsign) ?? 0) + 1)
+  console.log(`missioni per mech: ${[...perMech].map(([nome, numero]) => `${nome} ${numero}`).join(', ')}`)
 }
 
 const modalita = argomento('modalita')

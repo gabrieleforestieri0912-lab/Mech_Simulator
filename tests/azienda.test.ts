@@ -194,7 +194,7 @@ async function main(): Promise<void> {
     assert.ok(company.getState().materials.steel > steel)
   })
   check('la licenza Titan arriva anche rimborsando un prestito', () => {
-    company.setState({ clearance: 4, reputation: 59, loans: [{ id: 99, lenderId: 'orbital', taken: 0, due: 1e6, amountDue: 1, status: 'open' }] })
+    company.setState({ clearance: 4, reputation: 59, certified: 180, loans: [{ id: 99, lenderId: 'orbital', taken: 0, due: 1e6, amountDue: 1, status: 'open' }] })
     company.getState().repayLoan(99)
     assert.equal(company.getState().titanLicense, true)
   })
