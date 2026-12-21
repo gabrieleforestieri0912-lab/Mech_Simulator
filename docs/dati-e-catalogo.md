@@ -464,6 +464,21 @@ L'accesso serve per **produrre** un modulo; uno già in magazzino (per esempio s
 
 Ogni missione avviata costa 12.000 cr. È **certificata** se si chiude con successo (poligono completato, ostili fuori combattimento) senza espulsione e con una build senza avvisi critici. Un'espulsione entra nel registro come collaudo bocciato; una missione interrotta dal pilota non entra. Il premio di un mecha di livello L è 55.000 × L cr, acciaio 2 × L t, elettronica 4 × L e 5 × L punti di reputazione; per un Titan crediti e materiali valgono due volte e mezzo e la reputazione una e mezza.
 
+### Curva della carriera (misurata)
+
+`node tools/economia/carriera.mjs` fa giocare agli store veri (`useCompanyStore`, `useHangarStore`) un giocatore ipotetico: una missione dopo l'altra, sempre con il mech di livello più alto che può certificare; se per il livello d'accesso successivo non ha un mech adatto compra dal catalogo il più economico che serve e preme *Avanti* in attesa della consegna. Non compra altro. Missioni e giorni simulati sono misurati; le ore dipendono dalla durata di una missione, che il codice non fissa (solo 9 s di calata, 5 s di rapporto e 8 s di tregua tra le ondate): si assumono 4 minuti per lo scontro e 5,5 per la resistenza, sosta in hangar compresa. Non conta riparazioni né cambi d'equipaggiamento: è un limite inferiore.
+
+| Traguardo | Missioni | Giorni simulati | Ore di gioco | Reputazione |
+| --- | ---: | ---: | ---: | ---: |
+| Livello 2 | 0 (c'è dall'apertura) | 0 | 0 | 20 |
+| Livello 3 | 2 | 4,0 | 0,13 | 70 |
+| Livello 4 | 3 | 12,0 | 0,20 | 85 |
+| Licenza Titan | 3 | 12,0 | 0,20 | 85 |
+
+Scenario di riferimento: scontro a difficoltà normale. La sequenza è GOLIATH (livello 4), LEVIATHAN (livello 4, Titan) e, dopo un acquisto da 997.000 cr (Ironclad GR-1, sei giorni di consegna), il terzo mech di livello 3. Con resistenza a difficoltà difficile: 2, 3 e 3 missioni, 5,5, 14,25 e 14,25 giorni, 0,18, 0,28 e 0,28 ore. Con 10 minuti a missione i traguardi 3, 4 e Titan valgono 0,33, 0,50 e 0,50 ore. Il livello 3 si ottiene con due collaudi di mech di livello 2 o più in baie diverse, il 4 con tre di livello 3 o più, e due dei sei mech di fabbrica (GOLIATH, LEVIATHAN) sono già di livello 4; la reputazione 60 arriva con due collaudi.
+
+Gli obiettivi scritti in `tests/economia.test.ts` (livello 3 in 2 ore, licenza Titan in 12, tolleranza del 25%) oggi non sono rispettati: la progressione dipende dal numero di baie certificate, non dai crediti, e non c'è da tarare nessuna costante che la rallenti di un ordine di grandezza.
+
 ### Mercato
 
 | Lotto | Fornitore | Consegna |
