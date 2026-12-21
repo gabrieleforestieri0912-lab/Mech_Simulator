@@ -5,6 +5,7 @@ import { BAY_LAYOUTS } from '@/data/bays'
 import { field } from '@/field/fieldState'
 import { SUN_DIRECTION } from './field/MissionSky'
 import { useHangarStore } from '@/store/useHangarStore'
+import { useSettingsStore } from '@/store/useSettingsStore'
 
 /* ============================================================================
  * Luci dell'hangar
@@ -186,6 +187,15 @@ export function HangarLighting({ live, outdoor = false }: HangarLightingProps) {
     }
     pending.current = SHADOW_SETTLE_FRAMES
   }, [outdoor, lamps])
+
+  // Riaccese dalle opzioni, le mappe congelate vanno ridisegnate: da spente non sono state aggiornate.
+  useEffect(
+    () =>
+      useSettingsStore.subscribe((state, previous) => {
+        if (state.shadows && !previous.shadows) pending.current = SHADOW_SETTLE_FRAMES
+      }),
+    []
+  )
 
   // Un modulo montato o un collaudo avviato cambiano le ombre; un colpo a segno no.
   useEffect(

@@ -31,6 +31,16 @@ import { useScreen, useSettingsStore } from './store/useSettingsStore'
 function useKeyboardShortcuts() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // F11 è un comando della finestra, non del simulatore: vale anche con la schermata della licenza,
+      // in un campo di testo e in missione. Nel browser (senza app) non fa nulla e lascia fare al browser.
+      // Il preventDefault evita che lo scatti anche la voce di menu del sistema: due volte sarebbe nessuna.
+      if (event.code === 'F11') {
+        if (window.aegis?.finestra) {
+          event.preventDefault()
+          if (!event.repeat) void window.aegis.finestra.schermoIntero()
+        }
+        return
+      }
       const target = event.target as HTMLElement | null
       if (
         target &&

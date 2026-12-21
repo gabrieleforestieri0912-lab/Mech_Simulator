@@ -1,9 +1,13 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { DEFAULT_VIDEO_AUDIO, clampFov, clampSettings, clampVolume, type GroupVolumes, type SoundGroup } from '@/lib/impostazioni'
+
+export { clampSettings } from '@/lib/impostazioni'
 
 /* ============================================================================
- * Opzioni del pilota: sensibilità, limite di fps e tasti di missione. Non fanno
+ * Opzioni del pilota: sensibilità, limite di fps, campo visivo, ombre, asse verticale,
+ * volumi dei tre gruppi di suoni e tasti di missione. Non fanno
  * parte della partita: restano le stesse cambiando salvataggio.
  * ========================================================================== */
 
@@ -90,10 +94,22 @@ interface SettingsStore {
   /** Nome mostrato ai collaboratori; vuoto finché non lo si sceglie. */
   pilotName: string
   bindings: Record<PilotAction, string>
+  /** Campo visivo verticale della camera di bordo, in gradi (60-110). */
+  fov: number
+  /** Ombre proiettate: spente alleggeriscono la scheda video. */
+  shadows: boolean
+  /** Asse verticale invertito per mouse e levetta destra. */
+  invertY: boolean
+  /** Volume di effetti, ambiente e allarmi, 0-1 ciascuno; il volume generale li moltiplica tutti. */
+  volumes: GroupVolumes
   setOpen: (open: boolean) => void
   setSensitivity: (sensitivity: number) => void
   setPilotName: (pilotName: string) => void
   setFpsLimit: (fpsLimit: FpsLimit) => void
+  setFov: (fov: number) => void
+  setShadows: (shadows: boolean) => void
+  setInvertY: (invertY: boolean) => void
+  setGroupVolume: (group: SoundGroup, volume: number) => void
   /** Assegna il tasto; se lo usa già un'altra azione le due si scambiano. */
   bind: (action: PilotAction, code: string) => void
   resetBindings: () => void
@@ -108,6 +124,7 @@ export const useSettingsStore = create<SettingsStore>()(
       fpsLimit: 'auto',
       screen: { hz: 60, unlocked: false },
       bindings: DEFAULT_BINDINGS,
+      ...DEFAULT_VIDEO_AUDIO,
       setOpen: (open) => {
         // Il pannello si usa col puntatore: in missione va liberato.
         if (open && document.pointerLockElement) document.exitPointerLock()
@@ -120,6 +137,10 @@ export const useSettingsStore = create<SettingsStore>()(
         // Solo all'avvio l'app può smettere di aspettare lo schermo: la scelta si lascia scritta per la prossima volta.
         void window.aegis?.display.unlock(fpsLimit === 'none')
       },
+      setFov: (fov) => set({ fov: clampFov(fov) }),
+      setShadows: (shadows) => set({ shadows }),
+      setInvertY: (invertY) => set({ invertY }),
+      setGroupVolume: (group, volume) => set({ volumes: { ...get().volumes, [group]: clampVolume(volume) } }),
       bind: (action, code) => {
         const { bindings } = get()
         const next = { ...bindings, [action]: code }
@@ -132,7 +153,7 @@ export const useSettingsStore = create<SettingsStore>()(
     }),
     {
       name: 'mechsim.settings.v1',
-      partialize: ({ sensitivity, pilotName, fpsLimit, bindings }) => ({ sensitivity, pilotName, fpsLimit, bindings }),
+      partialize: ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes }) => ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes }),
       merge: (saved, current) => {
         const stored = (saved ?? {}) as Partial<SettingsStore>
         const bindings = { ...stored.bindings } as Partial<Record<PilotAction, string>>
@@ -141,7 +162,8 @@ export const useSettingsStore = create<SettingsStore>()(
           if (bindings.left === DEFAULT_BINDINGS.strafeLeft) delete bindings.left
           if (bindings.right === DEFAULT_BINDINGS.strafeRight) delete bindings.right
         }
-        return { ...current, sensitivity: stored.sensitivity ?? 1, pilotName: stored.pilotName ?? '', fpsLimit: FPS_CHOICES.includes(stored.fpsLimit ?? 'auto') ? (stored.fpsLimit ?? 'auto') : 'auto', bindings: { ...DEFAULT_BINDINGS, ...bindings } }
+        // Campi nuovi mancanti nel file vecchio: valori di partenza; numeri fuori scala: il limite più vicino.
+        return { ...current, ...clampSettings(stored), sensitivity: stored.sensitivity ?? 1, pilotName: stored.pilotName ?? '', fpsLimit: FPS_CHOICES.includes(stored.fpsLimit ?? 'auto') ? (stored.fpsLimit ?? 'auto') : 'auto', bindings: { ...DEFAULT_BINDINGS, ...bindings } }
       }
     }
   )

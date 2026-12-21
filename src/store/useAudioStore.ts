@@ -1,8 +1,11 @@
 import { create } from 'zustand'
 import { sound } from '@/audio/engine'
+import { useSettingsStore } from './useSettingsStore'
 
 /* ============================================================================
- * Audio: acceso o spento, con il volume. La scelta viene ricordata.
+ * Audio: acceso o spento, con il volume generale. La scelta viene ricordata.
+ * I volumi di effetti, ambiente e allarmi stanno nelle opzioni (useSettingsStore) e
+ * vengono passati al motore: il suono che esce è gruppo × generale.
  * ========================================================================== */
 
 /** Chiave nuova: con il cambio di nome tutti ripartono con l'audio acceso, una volta. */
@@ -45,6 +48,11 @@ interface AudioStore extends AudioPreference {
 const initial = readPreference()
 sound.setEnabled(initial.enabled)
 sound.setVolume(initial.volume)
+sound.setGroupVolumes(useSettingsStore.getState().volumes)
+// Le opzioni si scrivono da sole: qui si segue solo il cambio dei volumi di gruppo.
+useSettingsStore.subscribe((state, previous) => {
+  if (state.volumes !== previous.volumes) sound.setGroupVolumes(state.volumes)
+})
 
 export const useAudioStore = create<AudioStore>((set, get) => ({
   ...initial,

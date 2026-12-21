@@ -27,6 +27,15 @@ contextBridge.exposeInMainWorld('aegis', {
     get: () => ipcRenderer.invoke('display:get'),
     unlock: (on: boolean) => ipcRenderer.invoke('display:unlock', on)
   },
+  finestra: {
+    schermoIntero: () => ipcRenderer.invoke('finestra:schermo-intero'),
+    statoSchermoIntero: () => ipcRenderer.invoke('finestra:schermo-intero-stato'),
+    onSchermoIntero: (listener: (attivo: boolean) => void) => {
+      const handler = (_event: IpcRendererEvent, attivo: boolean): void => listener(attivo)
+      ipcRenderer.on('finestra:schermo-intero-cambiato', handler)
+      return () => void ipcRenderer.off('finestra:schermo-intero-cambiato', handler)
+    }
+  },
   licenza: {
     stato: () => ipcRenderer.invoke('licenza:stato'),
     attiva: (testo: string) => ipcRenderer.invoke('licenza:attiva', testo)

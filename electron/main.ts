@@ -45,6 +45,19 @@ ipcMain.handle('display:get', (event) => {
 })
 ipcMain.handle('display:unlock', (_event, on: unknown) => (on === true ? writeFile(unlockPath, '') : rm(unlockPath, { force: true })))
 
+/*
+ * Schermo intero: `F11` e l'interruttore delle opzioni mandano lo stesso messaggio, che alterna.
+ * Risponde con lo stato che la finestra avrà; i cambi veri (anche quelli fatti dal sistema) arrivano come evento.
+ */
+ipcMain.handle('finestra:schermo-intero', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (!win || win.isDestroyed()) return false
+  const next = !win.isFullScreen()
+  win.setFullScreen(next)
+  return next
+})
+ipcMain.handle('finestra:schermo-intero-stato', (event) => BrowserWindow.fromWebContents(event.sender)?.isFullScreen() ?? false)
+
 /* Partite salvate: un file JSON per partita nella cartella dati dell'app. */
 const savesDir = (): string => join(app.getPath('userData'), 'partite')
 
@@ -142,6 +155,13 @@ function createWindow(): void {
   win.once('ready-to-show', () => {
     win.show()
   })
+
+  // L'interruttore delle opzioni segue la finestra, comunque sia entrata o uscita dallo schermo intero.
+  const avvisaSchermoIntero = (attivo: boolean): void => {
+    if (!win.isDestroyed()) win.webContents.send('finestra:schermo-intero-cambiato', attivo)
+  }
+  win.on('enter-full-screen', () => avvisaSchermoIntero(true))
+  win.on('leave-full-screen', () => avvisaSchermoIntero(false))
 
   // Prima di chiudere, la partita va su file: una volta sola, poi la finestra si chiude davvero.
   let flushed = false

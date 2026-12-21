@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
 import * as THREE from 'three'
@@ -66,6 +66,7 @@ export function HangarScene() {
   // In squadra no: gli altri vanno avanti.
   const help = useHangarStore((state) => state.helpOpen)
   const options = useSettingsStore((state) => state.open)
+  const shadows = useSettingsStore((state) => state.shadows)
   const squad = useRoomStore((state) => state.room !== null)
   const held = anyTestMode && (help || options) && !squad
   // Dietro la copertina di caricamento la scena si prepara: i fotogrammi servono, la fisica aspetta.
@@ -78,7 +79,7 @@ export function HangarScene() {
   return (
     <Canvas
       // Il filtro delle ombre va dichiarato qui: R3F lo reimposta a ogni render del Canvas.
-      shadows="variance"
+      shadows={shadows ? 'variance' : false}
       dpr={1}
       frameloop={paused || limited ? 'never' : 'always'}
       camera={SCENE_CAMERA}
@@ -105,6 +106,7 @@ export function HangarScene() {
         </Suspense>
       )}
       <ContestoGrafico />
+      <ShadowSwitch enabled={shadows} />
       <SceneWarmup />
       {limited && !paused ? <FrameLimiter cap={cap} /> : null}
     </Canvas>
@@ -115,6 +117,28 @@ export function HangarScene() {
 function ContestoGrafico() {
   const canvas = useThree((state) => state.gl.domElement)
   useEffect(() => osservaContestoGrafico(canvas), [canvas])
+  return null
+}
+
+/**
+ * Ombre accese o spente dalle opzioni. Il Canvas ne dichiara il filtro; qui si ricompilano i materiali,
+ * perché three.js non si accorge da solo che il renderer ha smesso di proiettare (o ricominciato).
+ */
+function ShadowSwitch({ enabled }: { enabled: boolean }) {
+  const gl = useThree((state) => state.gl)
+  const scene = useThree((state) => state.scene)
+  const first = useRef(true)
+  useEffect(() => {
+    gl.shadowMap.enabled = enabled
+    if (first.current) {
+      first.current = false
+      return
+    }
+    scene.traverse((object) => {
+      const { material } = object as THREE.Mesh
+      for (const one of Array.isArray(material) ? material : material ? [material] : []) one.needsUpdate = true
+    })
+  }, [gl, scene, enabled])
   return null
 }
 

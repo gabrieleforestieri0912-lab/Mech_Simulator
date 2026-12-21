@@ -39,6 +39,14 @@ export interface AegisHostInfo {
     /** Al prossimo avvio l'app aspetta o no lo schermo. */
     unlock: (on: boolean) => Promise<void>
   }
+  /** Schermo intero della finestra (`F11` e interruttore delle opzioni). */
+  finestra: {
+    /** Alterna lo schermo intero e risponde con lo stato che la finestra avrà. */
+    schermoIntero: () => Promise<boolean>
+    statoSchermoIntero: () => Promise<boolean>
+    /** Avvisa a ogni cambio, anche quelli fatti dal sistema; restituisce la funzione che smette di ascoltare. */
+    onSchermoIntero: (listener: (attivo: boolean) => void) => () => void
+  }
   licenza: {
     stato: () => Promise<StatoLicenza>
     attiva: (testo: string) => Promise<EsitoAttivazione>

@@ -20,6 +20,7 @@ import { ejectBus, shakeBus, stepBus } from '@/lib/events'
 import type { BayId } from '@/types/mecha'
 import { weaponSlotName } from '../MechaModel'
 import { useHangarStore } from '@/store/useHangarStore'
+import { FOV_DEFAULT } from '@/lib/impostazioni'
 import { useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
 import { cockpitFrame } from '@/sim/rig'
 import { LOB_ANGLE, gravityScale, lobSpeed } from '@/sim/ballistics'
@@ -34,7 +35,8 @@ import { CAMERA_QUERY, PROJECTILE_QUERY } from '../mecha/collision'
  * Nessuna correzione: caduta del colpo e vento li compensa il pilota.
  * ========================================================================== */
 
-const COCKPIT_FOV = 68
+/** Il campo visivo di bordo lo sceglie il pilota nelle opzioni (60-110, di partenza 68). */
+const cockpitFov = (): number => useSettingsStore.getState().fov
 /**
  * Gli occhi del pilota seguono lo scafo attraverso un filtro: in pianta stretto e
  * con l'anticipo della velocità (così non restano indietro), in quota più morbido,
@@ -64,8 +66,8 @@ const MISSION_FAR = 900
 const EJECT_PITCH = 1.4
 /** A piedi: aria fra il pilota e un muro, unità. */
 const FOOT_GAP = 0.25
-/** A piedi, mirando con l'arma alla spalla: campo stretto. */
-const AIM_FOV = 46
+/** A piedi, mirando con l'arma alla spalla: campo stretto, in proporzione a quello scelto (46 su 68). */
+const aimFov = (): number => (useSettingsStore.getState().fov * 46) / FOV_DEFAULT
 /** Ondeggiare della testa a piedi: passi al secondo e ampiezza, unità. */
 const FOOT_BOB = { rate: 9, size: 0.012 }
 /** Terza persona a piedi: quanto dietro, di lato e sopra gli occhi sta la camera, unità. */
@@ -85,7 +87,9 @@ function stick(value = 0): number {
   return size < STICK_DEADZONE ? 0 : (Math.sign(value) * (size - STICK_DEADZONE)) / (1 - STICK_DEADZONE)
 }
 
-function turnLook(yaw: number, pitch: number): void {
+function turnLook(yaw: number, rawPitch: number): void {
+  // Asse verticale invertito: su il mouse o la levetta, giù lo sguardo.
+  const pitch = useSettingsStore.getState().invertY ? -rawPitch : rawPitch
   if (field.eject.active || field.foot.active) {
     // Appeso al paracadute il pilota si guarda attorno liberamente: giù il mech, su la calotta.
     field.look.yaw = Math.atan2(Math.sin(field.look.yaw - yaw), Math.cos(field.look.yaw - yaw))
@@ -229,7 +233,7 @@ export function FieldCamera() {
     if (!testing) return
     rangeError.current = { value: 0, at: -Infinity }
     saved.current = { fov: camera.fov, far: camera.far }
-    camera.fov = COCKPIT_FOV
+    camera.fov = cockpitFov()
     camera.far = MISSION_FAR
     camera.updateProjectionMatrix()
     return () => {
@@ -433,8 +437,8 @@ export function FieldCamera() {
     const dropping = phase === 'drop'
     field.cabin.active = false
     if (watching()) {
-      if (Math.abs(camera.fov - COCKPIT_FOV) > 0.05) {
-        camera.fov = COCKPIT_FOV
+      if (Math.abs(camera.fov - cockpitFov()) > 0.05) {
+        camera.fov = cockpitFov()
         camera.updateProjectionMatrix()
       }
       const mate = watched()
@@ -508,7 +512,7 @@ export function FieldCamera() {
         camera.position.set(foot.position.x - sin * FOOT_CHASE.back - cos * FOOT_CHASE.side, eyes + FOOT_CHASE.up, foot.position.z - cos * FOOT_CHASE.back + sin * FOOT_CHASE.side)
       }
       // Con l'arma alla spalla il campo si stringe.
-      const fov = foot.aiming && foot.weapon !== 'knife' ? AIM_FOV : COCKPIT_FOV
+      const fov = foot.aiming && foot.weapon !== 'knife' ? aimFov() : cockpitFov()
       if (Math.abs(camera.fov - fov) > 0.05) {
         camera.fov += (fov - camera.fov) * Math.min(1, delta * 14)
         camera.updateProjectionMatrix()
@@ -517,8 +521,8 @@ export function FieldCamera() {
       return
     }
     // Fuori dal pilota a piedi il campo torna quello di bordo, anche se si mirava.
-    if (Math.abs(camera.fov - COCKPIT_FOV) > 0.05) {
-      camera.fov = COCKPIT_FOV
+    if (Math.abs(camera.fov - cockpitFov()) > 0.05) {
+      camera.fov = cockpitFov()
       camera.updateProjectionMatrix()
     }
     if (field.eject.active) {

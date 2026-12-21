@@ -1,4 +1,5 @@
 import type { Vec3, WeaponClass } from '@/types/mecha'
+import { DEFAULT_VOLUMES, SOUND_GROUPS, clampVolume, type GroupVolumes, type SoundGroup } from '@/lib/impostazioni'
 import { decodeSamples } from './samples'
 
 /* ============================================================================
@@ -44,6 +45,17 @@ interface EngineVoice {
 
 export type EngineLevel = 'off' | 'idle' | 'running'
 
+/**
+ * Un gruppo di suoni ha il suo volume (opzioni): tre ingressi, ciascuno con la sua uscita
+ * asciutta (passa dal filtro della cabina), la sua mandata al riverbero e un'uscita diretta.
+ * Il volume del gruppo scala tutti e tre, quindi anche l'eco; il generale sta a valle di tutto.
+ */
+interface Bus {
+  dry: GainNode
+  send: GainNode
+  direct: GainNode
+}
+
 export type ImpactSurface = 'target' | 'floor' | 'mech' | 'blade'
 
 function clamp(value: number, min: number, max: number): number {
@@ -57,8 +69,9 @@ function jitter(amount: number): number {
 class SoundEngine {
   private ctx: AudioContext | null = null
   private master!: GainNode
-  private dry!: GainNode
-  private reverbSend!: GainNode
+  /** Effetti (colpi, passi, urti, interfaccia), ambiente (capannone, vento, motore, velivoli in volo) e allarmi (cicala). */
+  private buses!: Record<SoundGroup, Bus>
+  private groupVolumes: GroupVolumes = { ...DEFAULT_VOLUMES }
   /** Tutto ciò che viene da fuori passa da qui: in cabina il vetro blindato toglie gli acuti. */
   private cabin!: BiquadFilterNode
   private inside = false
@@ -100,6 +113,21 @@ class SoundEngine {
   setVolume(volume: number): void {
     this.volume = clamp(volume, 0, 1)
     this.applyVolume()
+  }
+
+  /** Volume di effetti, ambiente e allarmi, ciascuno da 0 a 1: si moltiplicano per il volume generale. */
+  setGroupVolumes(volumes: GroupVolumes): void {
+    for (const group of SOUND_GROUPS) this.groupVolumes[group] = clampVolume(volumes[group])
+    this.applyGroupVolumes()
+  }
+
+  private applyGroupVolumes(): void {
+    if (!this.ctx) return
+    const now = this.ctx.currentTime
+    for (const group of SOUND_GROUPS) {
+      const bus = this.buses[group]
+      for (const node of [bus.dry, bus.send, bus.direct]) node.gain.setTargetAtTime(this.groupVolumes[group], now, 0.05)
+    }
   }
 
   setListener(position: Vec3, right: Vec3): void {
@@ -150,9 +178,6 @@ class SoundEngine {
     this.cabin.Q.value = 0.4
     this.cabin.connect(this.master)
 
-    this.dry = ctx.createGain()
-    this.dry.connect(this.cabin)
-
     const reverb = ctx.createConvolver()
     reverb.buffer = this.hallImpulse(ctx)
     const reverbReturn = ctx.createGain()
@@ -160,8 +185,21 @@ class SoundEngine {
     reverb.connect(reverbReturn)
     reverbReturn.connect(this.cabin)
     this.reverbReturn = reverbReturn
-    this.reverbSend = ctx.createGain()
-    this.reverbSend.connect(reverb)
+
+    const makeBus = (group: SoundGroup): Bus => {
+      const level = this.groupVolumes[group]
+      const dry = ctx.createGain()
+      dry.gain.value = level
+      dry.connect(this.cabin)
+      const send = ctx.createGain()
+      send.gain.value = level
+      send.connect(reverb)
+      const direct = ctx.createGain()
+      direct.gain.value = level
+      direct.connect(this.master)
+      return { dry, send, direct }
+    }
+    this.buses = { effects: makeBus('effects'), ambient: makeBus('ambient'), alarms: makeBus('alarms') }
 
     this.noise = this.noiseBuffer(ctx, 2, 'white')
     this.brown = this.noiseBuffer(ctx, 4, 'brown')
@@ -284,7 +322,7 @@ class SoundEngine {
   }
 
   /** Ingresso di un suono: tutto ciò che vi si collega esce posizionato, asciutto e riverberato. */
-  private voice(position: Vec3 | undefined, reverb = 0.45): AudioNode | null {
+  private voice(position: Vec3 | undefined, reverb = 0.45, group: SoundGroup = 'effects'): AudioNode | null {
     const ctx = this.ctx
     if (!ctx || !this.ready) return null
     const input = ctx.createGain()
@@ -292,13 +330,13 @@ class SoundEngine {
     const distance = ctx.createGain()
     input.connect(distance)
     distance.connect(panner)
-    panner.connect(this.dry)
+    panner.connect(this.buses[group].dry)
     const send = ctx.createGain()
     // Più il suono è lontano, più se ne sente l'ambiente.
     const far = position ? Math.hypot(position[0] - this.listener.position[0], position[2] - this.listener.position[2]) : 0
     send.gain.value = reverb * (0.7 + clamp(far / 40, 0, 0.8))
     panner.connect(send)
-    send.connect(this.reverbSend)
+    send.connect(this.buses[group].send)
     this.place(panner, distance, position)
     // I nodi si liberano da soli quando le sorgenti finiscono: nessun riferimento resta.
     return input
@@ -523,7 +561,7 @@ class SoundEngine {
     const panner = ctx.createStereoPanner()
     gain.connect(distance)
     distance.connect(panner)
-    panner.connect(this.dry)
+    panner.connect(this.buses.effects.dry)
     const filter = ctx.createBiquadFilter()
     filter.type = 'bandpass'
     filter.Q.value = 2.5
@@ -565,7 +603,7 @@ class SoundEngine {
   alarm(): void {
     const ctx = this.ctx
     if (!ctx || !this.ready) return
-    if (this.sample('alarm', this.master, ctx.currentTime, 0.25, { detune: 0 })) return
+    if (this.sample('alarm', this.buses.alarms.direct, ctx.currentTime, 0.25, { detune: 0 })) return
     for (let k = 0; k < 3; k += 1) {
       const at = ctx.currentTime + k * 0.19
       const osc = ctx.createOscillator()
@@ -577,7 +615,7 @@ class SoundEngine {
       amp.gain.setValueAtTime(0.05, at + 0.1)
       amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.14)
       osc.connect(amp)
-      amp.connect(this.master)
+      amp.connect(this.buses.alarms.direct)
       osc.start(at)
       osc.stop(at + 0.16)
     }
@@ -640,11 +678,11 @@ class SoundEngine {
     const panner = ctx.createStereoPanner()
     gain.connect(distance)
     distance.connect(panner)
-    panner.connect(this.dry)
+    panner.connect(this.buses.ambient.dry)
     const send = ctx.createGain()
     send.gain.value = 0.5
     panner.connect(send)
-    send.connect(this.reverbSend)
+    send.connect(this.buses.ambient.send)
 
     const low = ctx.createBufferSource()
     low.buffer = this.brown
@@ -690,7 +728,7 @@ class SoundEngine {
     const panner = ctx.createStereoPanner()
     gain.connect(distance)
     distance.connect(panner)
-    panner.connect(this.dry)
+    panner.connect(this.buses.ambient.dry)
 
     // Registrato: il giro delle pale di un elicottero vero, in loop.
     const recorded = this.samples.get('rotor_loop')?.[0]
@@ -873,8 +911,8 @@ class SoundEngine {
   confirm(kill: boolean): void {
     if (!this.ready) return
     const at = this.ctx!.currentTime
-    this.tone(this.master, at, kill ? 620 : 1650, 0.035, kill ? 0.16 : 0.05)
-    if (kill) this.tone(this.master, at + 0.14, 930, 0.035, 0.22)
+    this.tone(this.buses.effects.direct, at, kill ? 620 : 1650, 0.035, kill ? 0.16 : 0.05)
+    if (kill) this.tone(this.buses.effects.direct, at + 0.14, 930, 0.035, 0.22)
   }
 
   /** Sfiato di un martinetto che scarica la pressione, con lo scatto della valvola. */
@@ -1097,9 +1135,9 @@ class SoundEngine {
   uiClick(kind: 'click' | 'open' | 'close' = 'click'): void {
     if (!this.ready) return
     const at = this.ctx!.currentTime
-    if (kind !== 'click' && this.sample(kind === 'open' ? 'ui_open' : 'ui_close', this.master, at, 0.3, { detune: 0.02 })) return
-    if (this.sample('ui_click', this.master, at, 0.25, { detune: 0.02 })) return
-    this.tone(this.master, at, 1400, 0.02, 0.03)
+    if (kind !== 'click' && this.sample(kind === 'open' ? 'ui_open' : 'ui_close', this.buses.effects.direct, at, 0.3, { detune: 0.02 })) return
+    if (this.sample('ui_click', this.buses.effects.direct, at, 0.25, { detune: 0.02 })) return
+    this.tone(this.buses.effects.direct, at, 1400, 0.02, 0.03)
   }
 
   /** Un uomo colpito. */
@@ -1203,11 +1241,11 @@ class SoundEngine {
     const panner = ctx.createStereoPanner()
     gain.connect(distance)
     distance.connect(panner)
-    panner.connect(this.dry)
+    panner.connect(this.buses.ambient.dry)
     const send = ctx.createGain()
     send.gain.value = 0.35
     panner.connect(send)
-    send.connect(this.reverbSend)
+    send.connect(this.buses.ambient.send)
 
     const heavy = clamp(tons / 100, 0.15, 1)
     const low = ctx.createOscillator()
@@ -1270,7 +1308,7 @@ class SoundEngine {
     roomGain.gain.value = 0.11
     room.connect(roomFilter)
     roomFilter.connect(roomGain)
-    roomGain.connect(this.master)
+    roomGain.connect(this.buses.ambient.direct)
     room.start()
 
     const air = ctx.createBufferSource()
@@ -1284,7 +1322,7 @@ class SoundEngine {
     airGain.gain.value = 0.008
     air.connect(airFilter)
     airFilter.connect(airGain)
-    airGain.connect(this.master)
+    airGain.connect(this.buses.ambient.direct)
     air.start()
 
     const hum = ctx.createOscillator()
@@ -1292,7 +1330,7 @@ class SoundEngine {
     const humGain = ctx.createGain()
     humGain.gain.value = 0.006
     hum.connect(humGain)
-    humGain.connect(this.master)
+    humGain.connect(this.buses.ambient.direct)
     hum.start()
 
     this.ambience = { reverb: this.reverbReturn, room: roomGain, air: airGain, airFilter, hum: humGain }
@@ -1327,7 +1365,7 @@ class SoundEngine {
   private distantCity(): void {
     const angle = Math.random() * Math.PI * 2
     const position: Vec3 = [Math.cos(angle) * 120, 5, Math.sin(angle) * 120]
-    const out = this.voice(position, 0.9)
+    const out = this.voice(position, 0.9, 'ambient')
     if (!out) return
     const at = this.ctx!.currentTime
     const pick = Math.random()
@@ -1357,7 +1395,7 @@ class SoundEngine {
     }
     const side = Math.random() < 0.5 ? -1 : 1
     const position: Vec3 = [side * (24 + Math.random() * 6), 1, -20 + Math.random() * 30]
-    const out = this.voice(position, 1.4)
+    const out = this.voice(position, 1.4, 'ambient')
     if (!out) return
     const at = this.ctx!.currentTime
     const pick = Math.random()

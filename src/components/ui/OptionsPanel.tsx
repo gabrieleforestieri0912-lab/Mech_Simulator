@@ -5,6 +5,7 @@ import { useAudioStore } from '@/store/useAudioStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useLicenzaStore } from '@/store/useLicenzaStore'
 import { useRoomStore } from '@/store/useRoomStore'
+import { FOV_MAX, FOV_MIN, SOUND_GROUPS, type SoundGroup } from '@/lib/impostazioni'
 import { ACTION_LABEL, FPS_CHOICES, isReserved, keyName, useSettingsStore, type FpsLimit, type PilotAction } from '@/store/useSettingsStore'
 import { CloseIcon } from './icons'
 import { ChiaveForm } from './LicenzaScreen'
@@ -186,7 +187,7 @@ function Licenza() {
 
 function Controls() {
   const { volume, setVolume, enabled, toggle } = useAudioStore()
-  const { sensitivity, setSensitivity, bindings, bind, resetBindings } = useSettingsStore()
+  const { sensitivity, setSensitivity, bindings, bind, resetBindings, fov, setFov, shadows, setShadows, invertY, setInvertY, volumes, setGroupVolume } = useSettingsStore()
   const [listening, setListening] = useState<PilotAction | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
 
@@ -210,13 +211,26 @@ function Controls() {
 
   return (
     <div className="space-y-4">
+      <SectionLabel>Video</SectionLabel>
+      <FullScreen />
       <FrameRate />
+      <Slider label="Campo visivo" value={fov} min={FOV_MIN} max={FOV_MAX} step={1} display={`${Math.round(fov)}°`} onChange={setFov} />
+      <Toggle label="Ombre" note="Spente, la scena costa meno alla scheda video." value={shadows} onChange={setShadows} />
+
       <div className="divider" />
+      <SectionLabel>Audio</SectionLabel>
       <Slider label="Volume" value={volume} min={0} max={1} display={enabled ? `${Math.round(volume * 100)}%` : 'spento'} onChange={setVolume} />
+      {SOUND_GROUPS.map((group) => (
+        <Slider key={group} label={`Volume: ${GROUP_LABEL[group]}`} value={volumes[group]} min={0} max={1} display={`${Math.round(volumes[group] * 100)}%`} onChange={(value) => setGroupVolume(group, value)} />
+      ))}
       <button type="button" className="btn" onClick={toggle}>
         {enabled ? "Spegni l'audio" : "Accendi l'audio"}
       </button>
+
+      <div className="divider" />
+      <SectionLabel>Comandi</SectionLabel>
       <Slider label="Sensibilità di mouse e levetta" value={sensitivity} min={0.25} max={3} display={`${sensitivity.toLocaleString('it-IT')}×`} onChange={setSensitivity} />
+      <Toggle label="Asse verticale invertito" note="Per mouse e levetta destra: su il mouse, giù lo sguardo." value={invertY} onChange={setInvertY} />
 
       <div className="divider" />
       <SectionLabel>Tasti in missione</SectionLabel>
@@ -250,6 +264,40 @@ function Controls() {
   )
 }
 
+const GROUP_LABEL: Record<SoundGroup, string> = { effects: 'effetti', ambient: 'ambiente', alarms: 'allarmi' }
+
+/** Interruttore con il nome a sinistra e lo stato a destra, come gli altri controlli delle opzioni. */
+function Toggle({ label, note, value, disabled = false, onChange }: { label: string; note?: string; value: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <div>
+      <div className="flex h-10 items-center justify-between gap-3">
+        <span className="text-body text-fg-2">{label}</span>
+        <button type="button" role="switch" aria-checked={value} aria-label={label} className="btn h-8 min-w-[88px]" data-active={value} disabled={disabled} onClick={() => onChange(!value)}>
+          {value ? 'Acceso' : 'Spento'}
+        </button>
+      </div>
+      {note ? <p className="text-label text-fg-3">{note}</p> : null}
+    </div>
+  )
+}
+
+/** Schermo intero della finestra: solo nell'app. `F11` fa lo stesso da qualunque schermata. */
+function FullScreen() {
+  const host = window.aegis?.finestra
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!host) return
+    let current = true
+    void host.statoSchermoIntero().then((state) => current && setOn(state))
+    const stop = host.onSchermoIntero(setOn)
+    return () => {
+      current = false
+      stop()
+    }
+  }, [host])
+  return <Toggle label="Schermo intero (F11)" note={host ? undefined : "Lo schermo intero è nell'app, non nell'anteprima del browser."} value={on} disabled={!host} onChange={() => void host?.schermoIntero().then(setOn)} />
+}
+
 /** Limite di fps: automatico, fisso o nessuno. */
 function FrameRate() {
   const { fpsLimit, setFpsLimit, screen } = useSettingsStore()
@@ -277,11 +325,11 @@ function FrameRate() {
   )
 }
 
-function Slider({ label, value, min, max, display, onChange }: { label: string; value: number; min: number; max: number; display: string; onChange: (value: number) => void }) {
+function Slider({ label, value, min, max, step = 0.05, display, onChange }: { label: string; value: number; min: number; max: number; step?: number; display: string; onChange: (value: number) => void }) {
   return (
     <label className="block">
       <SectionLabel right={display}>{label}</SectionLabel>
-      <input type="range" className="slider mt-2 w-full" value={value} min={min} max={max} step={0.05} onChange={(event) => onChange(Number(event.target.value))} />
+      <input type="range" className="slider mt-2 w-full" aria-label={label} value={value} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} />
     </label>
   )
 }
