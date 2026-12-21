@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { keyName, useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
 import { useHangarStore } from '@/store/useHangarStore'
+import { CC_BY_NAME, CC_BY_URL, MODEL_CREDITS } from '@/data/credits'
 import { CloseIcon } from './icons'
 import { KeyHint } from './primitives'
 
@@ -189,9 +190,33 @@ export function HelpOverlay() {
 
           <h3 className="label">Crediti</h3>
           <p className="mt-2 text-body text-fg-2">
-            Modelli 3D da Sketchfab, licenza CC BY 4.0, ridotti per il simulatore: l'elicottero «Boeing CH-47 Chinook Military Transport Aircraft» e il
-            caccia «Grumman F-14 Tomcat Fighter Jet» di Muhamad Mirza Arrafi; operai e piloti da «Workmen» di Dakta.Grower.Nzl.
+            Tutti i modelli 3D vengono da Sketchfab con licenza{' '}
+            <a className="underline" href={CC_BY_URL} target="_blank" rel="noreferrer">
+              {CC_BY_NAME}
+            </a>{' '}
+            e sono ridotti o tagliati per il simulatore (le modifiche sono in <span className="num">assets/models/CREDITS.md</span>). Titolo,
+            autore e pagina d&apos;origine di ciascuno:
           </p>
+          <ul className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+            {MODEL_CREDITS.flatMap((entry) => entry.credits).map((credit) => (
+              <li key={credit.sourceUrl} className="text-body text-fg-2">
+                <a className="underline" href={credit.sourceUrl} target="_blank" rel="noreferrer">
+                  «{credit.title}»
+                </a>{' '}
+                di{' '}
+                <a className="underline" href={credit.authorUrl} target="_blank" rel="noreferrer">
+                  {credit.author}
+                </a>{' '}
+                <span className="text-fg-3">
+                  ·{' '}
+                  <a className="underline" href={CC_BY_URL} target="_blank" rel="noreferrer">
+                    {CC_BY_NAME}
+                  </a>{' '}
+                  · {credit.use}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
     </div>

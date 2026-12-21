@@ -3,7 +3,7 @@
 ## chinook.glb
 
 «Boeing CH-47 Chinook Military Transport Aircraft» di Muhamad Mirza Arrafi
-(<https://sketchfab.com/nazidefenseforceofficial>), licenza
+(<https://sketchfab.com/MirzaArrafiERV_45>), licenza
 [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 Fonte: <https://sketchfab.com/3d-models/boeing-ch-47-chinook-military-transport-aircraft-cdac73e931f6482e86960a326fef73bf>
 
@@ -62,7 +62,7 @@ più vicina alla zona di sgancio, nelle due mappe della missione.
 
 ## truck.glb
 
-«Truck» di ROY (<https://sketchfab.com/roy.gearloft.in>), licenza
+«Truck» di ROY (<https://sketchfab.com/roy.3dartist>), licenza
 [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 Fonte: <https://sketchfab.com/3d-models/truck-eda924f23ba04cd5b1e5160abf2320fa>
 
@@ -127,7 +127,7 @@ Quattro carri armati, tutti con licenza [CC BY 4.0](http://creativecommons.org/l
 
 - «Cyber Tank (Futuristic/Cyberpunk)» di kraytay (<https://sketchfab.com/lokikikiko75>),
   fonte <https://sketchfab.com/3d-models/cyber-tank-futuristiccyberpunk-8882ab6534e14ce6b09ed9cd65206290>;
-- «Panzer IV Medium Tank - Toshueyi» di Joanthan To (<https://sketchfab.com/Toshueyi>),
+- «Panzer IV Medium Tank - Toshueyi» di Joanthan To (<https://sketchfab.com/jonathanto99>),
   fonte <https://sketchfab.com/3d-models/panzer-iv-medium-tank-toshueyi-14c74d148326448c8edb5fee81be3894>;
 - «World war one tank» di samt2510 (<https://sketchfab.com/samt2510>),
   fonte <https://sketchfab.com/3d-models/world-war-one-tank-47d02846381946fcae848c7ac00e95fd>;
@@ -153,44 +153,90 @@ a misura (il cementificio lungo circa 56 metri, il serbatoio alto 15), semplific
 a circa 20.000 e 9.000 triangoli e con le texture sostituite dal loro colore nei
 vertici; riuniti in un solo file da 1,7 MB. Stanno nelle piazze della mappa.
 
-## battle.glb, tl22.glb, riot.glb, arctic.glb, x10.glb, military.glb, ragno2.glb
+## battle.glb
 
-Sette mech forniti da chi ha creato il progetto, scaricati come file `.glb`. **Autore e licenza da verificare**: i file non
-portano con sé né l'uno né l'altra, e il loro nome originale non basta a risalirvi. Vanno completati qui prima di distribuire
-il simulatore.
+«Battle Mech» di Felipe Maciel (<https://sketchfab.com/mrchampu>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/battle-mech-6cc2ba0a1e2e4f298e1e45e6e5704b6f>
 
-| File | File di partenza | Nel simulatore |
-| --- | --- | --- |
-| `battle.glb` | `battle_mech.glb` | NOMAD-4 WARDEN, MK-4 STRIDER, RAPTOR |
-| `tl22.glb` | `mech_tl-22.glb` | AEGIS-7 BASTION, CORVUS-8 BROADSIDE, ATLAS H-BIPED, BULWARK |
-| `riot.glb` | `riot_mech_model.glb` | VIPER-9 STILETTO, SHRIKE-6 HARRIER, SCOUT L-BIPED, HERON R-BIPED, SERAPH |
-| `arctic.glb` | `arctic_bull_warrior_mech_robot_ready_for_gamedev.glb` | KODIAK-3 COLOSSUS, TAURUS-6 BREACHER, BASTION SIEGE BIPED, HYDRA |
-| `x10.glb` | `heavy_combat_mech_robot_x-10_3d_model.glb` | CITADEL-1, COLOSSUS T-BIPED, RAMPART T-ARMS |
-| `military.glb` | `military_mech.glb` | GHOST V-BIPED, WARLORD-2, MAMMOTH T-STRIDER, REAVER T-ARMS |
-| `ragno2.glb` | `mech_model_2.glb` | ARACHNE Q-4 |
+Modifiche rispetto all'originale: il modello è tagliato nei pezzi rigidi del rig
+del simulatore (scafo, coscia, stinco e piede per gamba, spalla, arma da braccio
+per lato), ognuno con l'origine nella sua articolazione, così le gambe camminano
+e le armi si puntano. La geometria è semplificata da circa 30.000 a circa 24.000
+triangoli e le texture di colore sono ridotte a 1024 px in JPEG. Il file passa a
+1,1 MB.
+Nel simulatore sono NOMAD-4 WARDEN, MK-4 STRIDER, RAPTOR e TREADER T-1 (telaio,
+gambe e braccia).
 
-Modifiche rispetto agli originali, fatte da `tools/modelli`: ognuno è tagliato nei pezzi rigidi del rig (scafo, coscia,
-stinco, piede, spalla, arma da braccio, lanciatore dorsale), con l'origine di ciascuno nella sua articolazione; la geometria è
-semplificata a circa 24.000-31.000 triangoli e le texture di colore sono ridotte a 1024 px in JPEG. Il mech X-10 passa prima da
-una saldatura dei vertici doppi (la sua geometria viene da un generatore automatico). Da 40-176 MB a 1-2 MB l'uno.
+## tl22.glb
 
-## camo.glb, pvo.glb, dva.glb, treader.glb, ragno3.glb
+«mech TL-22» di Comrade1280 (<https://sketchfab.com/comrade1280>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/mech-tl-22-2694c68765aa4f67ab81a259ff39d654>
 
-Altri cinque mech forniti da chi ha creato il progetto. **Autore e licenza da verificare anche per questi**, prima di distribuire il
-simulatore. Due note in più:
+Modifiche rispetto all'originale: il modello è tagliato nei pezzi rigidi del rig
+del simulatore (scafo, coscia, stinco, piede, spalla, arma da braccio e lanciatore
+dorsale per lato), ognuno con l'origine nella sua articolazione; il busto è
+raddrizzato di cinque gradi. La geometria è semplificata da circa 145.000 a circa
+28.000 triangoli e le texture di colore sono ridotte a 1024 px in JPEG.
+Nel simulatore sono AEGIS-7 BASTION, CORVUS-8 BROADSIDE, ATLAS H-BIPED e BULWARK.
 
-- `dva.glb` (da `dva_mech.glb`) rappresenta un mech molto riconoscibile di un videogioco commerciale: nel simulatore si chiama
-  PALADIN D-1 e non porta il nome del personaggio, ma il modello potrebbe essere proprietà di terzi.
-- `ragno3.glb` (da `zbrush_4r4_how_to_draw_mech_using_insert_mesh.1.glb`) è la versione dettagliata del colosso di Moon dong hwa che
-  compare già qui sopra come `colossus.glb` (CC BY 4.0); non ha texture, e il simulatore lo colora d'acciaio scuro.
+## military.glb
 
-| File | File di partenza | Nel simulatore |
-| --- | --- | --- |
-| `camo.glb` | `mech_model.glb` | HAWK M-1 |
-| `pvo.glb` | `mech_pvo.glb` | PIKE P-0 |
-| `dva.glb` | `dva_mech.glb` | PALADIN D-1 |
-| `treader.glb` | `jake_parker_concept_mech_model.glb` | TREADER T-1 |
-| `ragno3.glb` | `zbrush_4r4_how_to_draw_mech_using_insert_mesh.1.glb` | ARACHNE Q-6 |
+«military Mech» di Doaa Sheha (<https://sketchfab.com/DoaaSheha>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/military-mech-49c464a639d34c97b20032a5018c6a04>
 
-Modifiche come sopra: tagliati nei pezzi del rig, semplificati a circa 24.000-28.000 triangoli (con una saldatura dei vertici
-doppi prima del taglio per `dva`, `pvo` e `ragno3`) e con le texture a 1024 px in JPEG.
+Modifiche rispetto all'originale: il modello è tagliato nei pezzi rigidi del rig
+del simulatore (scafo, coscia, stinco, piede, spalla e arma da braccio per lato),
+ognuno con l'origine nella sua articolazione, così le gambe camminano e le armi si
+puntano. La geometria è semplificata da circa 27.500 a circa 26.000 triangoli e le
+texture di colore sono ridotte a 1024 px in JPEG.
+Nel simulatore sono GHOST V-BIPED, WARLORD-2, MAMMOTH T-STRIDER, REAVER T-ARMS e
+PALADIN D-1 (telaio, gambe e braccia).
+
+## camo.glb
+
+«Mech model» di Dmitriy Korotkov (<https://sketchfab.com/ArtDmitriyK>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/mech-model-cc62c242c4e447ee8c9e0bad6a12ecba>
+
+Modifiche rispetto all'originale: il modello è tagliato nei pezzi rigidi del rig
+del simulatore (scafo, coscia, stinco, piede, spalla, arma da braccio e lanciatore
+dorsale per lato), ognuno con l'origine nella sua articolazione, così le gambe
+camminano e le armi si puntano. La geometria è semplificata da circa 26.650 a circa
+24.000 triangoli e le texture di colore sono ridotte a 1024 px in JPEG.
+Nel simulatore sono HAWK M-1 (telaio, gambe e cannoni laterali), VIPER-9 STILETTO,
+SHRIKE-6 HARRIER, SCOUT L-BIPED, HERON R-BIPED e SERAPH.
+
+## pvo.glb
+
+«Mech_PVO» di Radika-ma (<https://sketchfab.com/Radika-ma>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/mech-pvo-bc6e3a4e825242529fb659549dfd3eca>
+
+Modifiche rispetto all'originale: il modello è tagliato nei pezzi rigidi del rig
+del simulatore (scafo, coscia, stinco, piede, spalla, arma da braccio e lanciatore
+dorsale per lato), ognuno con l'origine nella sua articolazione, così le gambe
+camminano e le armi si puntano. La geometria è semplificata da circa 126.000 a
+circa 25.000 triangoli (con i vertici doppi saldati prima del taglio) e le texture
+di colore, da 63 immagini di 4096 px, sono ridotte a 1024 px in JPEG; le altre sono
+tolte.
+Nel simulatore sono PIKE P-0, KODIAK-3 COLOSSUS, TAURUS-6 BREACHER, BASTION SIEGE
+BIPED e HYDRA.
+
+## ragno3.glb
+
+«ZBrush 4R4 how to draw mech using insert mesh.1» di Moon dong hwa
+(<https://sketchfab.com/moondonghwa>), licenza
+[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+Fonte: <https://sketchfab.com/3d-models/zbrush-4r4-how-to-draw-mech-using-insert-mesh1-53792f69e2c846a2b0f515548d17da41>
+
+Modifiche rispetto all'originale: i vertici coincidenti sono saldati e la geometria
+è semplificata da circa 532.000 a circa 27.500 triangoli, tolti i pezzetti più
+piccoli; il modello è poi tagliato nei pezzi rigidi del rig del simulatore (scafo e
+quattro zampe, ognuna con coscia, stinco e piede, più i cannoni e le torrette dorsali). Il modello non
+ha texture: nel simulatore è dipinto d'acciaio scuro. È la versione dettagliata del
+colosso di `colossus.glb` (stesso autore, versione `.4`).
+Nel simulatore sono ARACHNE Q-6 COLOSSUS e ARACHNE Q-4 (telaio, quattro zampe e
+affusti).
