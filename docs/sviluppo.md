@@ -269,18 +269,172 @@ document.querySelector('canvas').getContext('webgl2')
 npm run dist
 ```
 
-Fa la build e crea con electron-builder i pacchetti del sistema su cui gira; la configurazione è nel campo `build` di `package.json`. Su Windows `release/Mech-Simulator-Setup.exe` (installer) e `release/Mech-Simulator-Portable.exe` (si avvia senza installare); su macOS `release/Mech-Simulator-mac-arm64.dmg` e `-x64.dmg`, con firma locale (ad hoc: `mac.identity` è `-`); su Linux `release/Mech-Simulator.AppImage`. I pacchetti di un sistema si costruiscono solo su quel sistema: per tutti e tre c'è il flusso di pubblicazione. `release/win-unpacked/` contiene l'app già pronta, per provarla senza installarla. Nel pacchetto entra solo `out/`: le librerie sono già dentro il bundle del renderer.
+Fa la build, rigenera `THIRD-PARTY-NOTICES.txt` e crea con electron-builder i pacchetti del sistema su cui gira; la configurazione è nel campo `build` di `package.json`, più `tools/rilascio/electron-builder.config.cjs`, che vi aggiunge la firma quando nell'ambiente ci sono i segreti giusti (vedi [Firma del codice](#firma-del-codice)). Su Windows `release/Mech-Simulator-Setup.exe` (installer) e `release/Mech-Simulator-Portable.exe` (si avvia senza installare); su macOS `release/Mech-Simulator-mac-arm64.dmg` e `-x64.dmg`, con firma locale (ad hoc) se manca il certificato Apple; su Linux `release/Mech-Simulator.AppImage`. I pacchetti di un sistema si costruiscono solo su quel sistema: per tutti e tre c'è il flusso di pubblicazione. `release/win-unpacked/` contiene l'app già pronta, per provarla senza installarla. Nel pacchetto entra solo `out/`: le librerie sono già dentro il bundle del renderer. Accanto all'app, in `resources/`, finiscono `LICENSE.txt` e `THIRD-PARTY-NOTICES.txt`.
 
-- **Pubblicare una versione**: aggiorna `version` in `package.json` (`npm version 1.2.0 --no-git-tag-version`) e il changelog, fai il commit, poi `git tag v1.2.0` e `git push origin v1.2.0`. Il flusso `.github/workflows/release.yml` prova e costruisce su Windows, macOS e Linux, poi allega tutto a una sola Release. Prima di taggare una versione vedi [Prima di taggare una versione](#prima-di-taggare-una-versione): il flusso si ferma se la chiave pubblica o la pagina di acquisto sono ancora vuote (`node tools/licenze/controlla-rilascio.mjs`). Per provarlo senza pubblicare basta inviare un ramo che comincia per `ci/`: costruisce i tre pacchetti e si ferma lì. I nomi dei file non cambiano, così i collegamenti `releases/latest/download/…` portano sempre all'ultima.
 - **Icona**: il disegno è `build/icon.svg` (monogramma M in un esagono, blu notte, neutro e ambra: nessuna immagine copiata). `npx electron tools/icona/genera.mjs` lo rasterizza con Electron, senza librerie in più, e riscrive `build/icon.png` (1024 × 1024, da cui electron-builder ricava `.icns` per macOS e le icone Linux) e `build/icon.ico` (16, 24, 32, 48, 64, 128 e 256 px, usato da Windows per l'installatore, il portatile e la barra delle applicazioni). Per cambiare l'icona si modifica l'SVG e si rilancia il comando; per provare una bozza senza toccare `build/`: `npx electron tools/icona/genera.mjs bozza.svg cartella/`, che salva anche `icon-16.png`, `icon-32.png` e `icon-256.png` per confrontarle.
-- **Firma**: senza certificato electron-builder la salta e Windows mostra l'avviso di SmartScreen. Non è un virus: è la mancanza di un editore verificato, e dal codice non si può togliere. Un certificato fatto in casa non serve, perché Windows non lo riconosce. Le strade, a dicembre 2026:
-  - **Microsoft Store**: registrazione gratuita per i privati, firma Microsoft, nessun avviso. Serve un account sviluppatore personale e un pacchetto MSIX (destinazione `appx` di electron-builder, con i dati che dà il Partner Center).
-  - **SignPath Foundation**: firma gratuita per progetti open source come questo, previa domanda. L'editore mostrato è la fondazione. Con un certificato nuovo l'avviso può restare finché i download non costruiscono reputazione.
-  - **Certificato comprato** da un'autorità riconosciuta: si mettono `CSC_LINK` (il `.pfx` in base64) e `CSC_KEY_PASSWORD` fra i *secret* del repository e il flusso firma da solo. Vale la stessa riserva sulla reputazione.
-  - Azure Artifact Signing per i privati è aperto solo in USA e Canada.
+- **Componenti di terzi**: `node tools/licenze-terze/genera.mjs` (anche `npm run licenze-terze`, e dentro `npm run dist`) riscrive `THIRD-PARTY-NOTICES.txt` leggendo da `node_modules` le licenze delle dipendenze di produzione e di `electron-updater` (che finisce in `out/main`) con tutte le loro dipendenze, più i crediti di `src/assets/models/CREDITS.md` e `src/assets/sounds/CREDITS.md`. Lavora solo sui file del disco, senza rete, e l'uscita è sempre la stessa a parità di dipendenze: il file si registra nel repository. Se una dipendenza nuova non dichiara la licenza lo strumento esce con errore: la si controlla a mano e, se serve, si aggiunge a `LICENZE_A_MANO` nello script (oggi solo `@react-three/rapier`, il cui `package.json` non la dichiara: il repository del progetto è MIT, da ricontrollare).
 
-  In locale bastano le stesse due variabili nell'ambiente prima di `npm run dist`. Non metterle mai nel repository.
-- **Aggiornamenti automatici**: `electron/updates.ts`, con `electron-updater`. Il simulatore installato legge `latest.yml` dall'ultima Release: se nella Release manca quel file nessuno riceve l'aggiornamento, perciò il flusso lo allega insieme a `Mech-Simulator-Setup.exe.blockmap` (serve a scaricare solo le parti cambiate). `electron-updater` sta fra le `devDependencies` perché finisce dentro `out/main`. `appId` in `package.json` e il nome in `setAppUserModelId` devono restare uguali, o Windows non mostra le notifiche. In sviluppo il controllo è spento. L'AppImage si aggiorna allo stesso modo leggendo `latest-linux.yml`. Su macOS l'aggiornamento automatico chiede un'app firmata con un certificato Apple Developer: senza, il simulatore avvisa e apre la pagina di download, come la versione portatile.
+### Pubblicare le versioni e gli aggiornamenti
+
+**Chi sta dove.** Tre cose diverse, tre posti:
+
+| Cosa | Dove | Visibilità |
+| --- | --- | --- |
+| Il codice | `gabrieleforestieri0912-lab/Mech_Simulator` | pubblico oggi, privato più avanti |
+| Gli installatori e il file degli aggiornamenti (`latest.yml`) | `gabrieleforestieri0912-lab/mech-simulator-releases` (solo Release e un README) | sempre pubblico |
+| Il sito e le chiavi | altrove (`sito/`, `licenze-server/`) | non qui |
+
+Il simulatore installato legge gli aggiornamenti da un solo indirizzo, scritto dentro l'installatore al momento della costruzione (`resources/app-update.yml`, ricavato da `build.publish` in `package.json`), e con un repository pubblico non gli serve alcun token. `DOWNLOAD_PAGE` in `electron/updates.ts` è la pagina che aprono le versioni che avvisano soltanto (portatile, macOS, Linux senza AppImage); deve coincidere con `build.publish`, e `node tools/rilascio/controlla-rilascio.mjs` (lanciato dal flusso sulle etichette `v*`) lo verifica.
+
+**Il problema della transizione.** I simulatori installati fino alla 1.11.0 hanno scritto dentro di sé l'indirizzo del repository del codice: leggono sempre l'ultima Release di *quel* repository, e solo quella. Se il codice diventasse privato, o se le Release nuove comparissero solo nel repository dei pacchetti, nessuno di loro vedrebbe più alcun aggiornamento. La soluzione è passare da una versione ponte, la **1.12.0**:
+
+1. la 1.12.0 si pubblica su **entrambi** i repository, con gli stessi file. Quella nel repository del codice (ancora pubblico) è l'unica che i simulatori fino alla 1.11.0 possono vedere: la trovano, la scaricano e la installano;
+2. la 1.12.0 contiene `build.publish` puntato al repository dei pacchetti: da quel momento cerca gli aggiornamenti là;
+3. dalla 1.12.1 in poi si pubblica **solo** nel repository dei pacchetti;
+4. passato il tempo perché gli utenti abbiano ricevuto la 1.12.0 (**almeno 2–4 settimane**: il simulatore controlla all'avvio e ogni 4 ore, ma chi non lo apre in quel periodo resta indietro) il titolare può rendere privato il repository del codice. Chi è ancora sulla 1.11.0 o precedente smette di ricevere aggiornamenti senza errori visibili, e deve scaricare a mano la versione nuova dal repository dei pacchetti: scrivilo nel sito e nel README di quel repository.
+
+Il flusso `.github/workflows/release.yml` fa tutto questo da solo sulle etichette `v*`: il job `release` pubblica nel repository dei pacchetti (ogni versione), il job `transizione` pubblica anche in questo repository **solo se l'etichetta è `v1.12.0`**. Il job `transizione` è un blocco a parte, con il proprio `GITHUB_TOKEN`: dopo la transizione si cancella dal file.
+
+#### Creare il segreto `RELEASES_TOKEN` (una volta)
+
+Il `GITHUB_TOKEN` di un flusso scrive solo nel repository in cui gira: per pubblicare nel repository dei pacchetti serve un token personale a grana fine, creato dal titolare dell'account.
+
+1. GitHub → foto del profilo → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* → *Generate new token*.
+2. *Token name*: `mech-simulator-releases (flusso di rilascio)`. *Resource owner*: `gabrieleforestieri0912-lab`. *Expiration*: la più lunga che accetti (massimo un anno): segna la scadenza in calendario, perché alla scadenza il flusso si ferma con l'errore «Manca il segreto RELEASES_TOKEN» o con un 401.
+3. *Repository access* → **Only select repositories** → solo `mech-simulator-releases`. Mai «All repositories».
+4. *Permissions* → *Repository permissions* → **Contents: Read and write**. Nient'altro (*Metadata: Read-only* viene aggiunto da solo).
+5. *Generate token* e copia subito il valore (si vede una volta sola).
+6. Nel repository del codice: *Settings* → *Secrets and variables* → *Actions* → *New repository secret*, nome esatto **`RELEASES_TOKEN`**, incolla il valore. Da riga di comando: `gh secret set RELEASES_TOKEN --repo gabrieleforestieri0912-lab/Mech_Simulator` (chiede il valore, che non resta nella cronologia della shell).
+
+Il token non va mai nel repository né in un messaggio. Se si perde o trapela: *Settings* → *Developer settings* → *Fine-grained tokens* → *Revoke*, ne crei uno nuovo e rifai il punto 6.
+
+#### Gli altri segreti del flusso (tutti facoltativi)
+
+Ogni segreto assente vuol dire «quella firma non c'è»: il flusso non si rompe mai. I nomi, in *Settings → Secrets and variables → Actions*:
+
+| Segreto | A cosa serve |
+| --- | --- |
+| `RELEASES_TOKEN` | **obbligatorio per pubblicare**: scrive nel repository dei pacchetti |
+| `CSC_LINK`, `CSC_KEY_PASSWORD` | certificato di firma di Windows (`.pfx` in base64 e la sua password) |
+| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE`, `AZURE_SIGNING_PUBLISHER` | firma di Windows con Azure Artifact Signing (alternativa al `.pfx`; se ci sono tutti e sette vince lei) |
+| `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD` | certificato «Developer ID Application» di Apple (`.p12` in base64 e la sua password) |
+| `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | notarizzazione di macOS (servono tutti e tre, oltre al certificato) |
+
+I segreti del certificato Mac hanno il prefisso `MAC_` perché `CSC_LINK` e `CSC_KEY_PASSWORD` sono già quelli di Windows e i due certificati sono file diversi; il flusso li passa a electron-builder con i nomi giusti.
+
+#### Prima di taggare la 1.12.0
+
+Sul ramo `main`, con tutto già unito:
+
+1. `LICENSE`: sostituisci `[DA COMPILARE]` con il nome del titolare del copyright (il controllo di rilascio si ferma finché c'è).
+2. Chiave pubblica e pagina di acquisto: vedi [Prima di taggare una versione](#prima-di-taggare-una-versione) (`node tools/licenze/controlla-rilascio.mjs`).
+3. `node tools/rilascio/controlla-rilascio.mjs` esce con 0 (licenza compilata, `build.publish` e `DOWNLOAD_PAGE` sul repository dei pacchetti).
+4. `RELEASES_TOKEN` creato (sopra). Se manca o non scrive, il job `release` si ferma con un errore chiaro, ma solo dopo aver costruito tutto: meglio averlo prima.
+5. `npm run typecheck`, `npm test`, `npm run build` verdi; `package.json` ha `version` `1.12.0` e il changelog ha la sezione `[1.12.0]`.
+6. Prova generale degli aggiornamenti in locale, senza GitHub (vedi [Provare gli aggiornamenti](#provare-gli-aggiornamenti)): conviene farla prima, perché una volta pubblicata la 1.12.0 i simulatori con la 1.11.0 la scaricano da soli entro poche ore.
+
+#### Pubblicare la 1.12.0, passo per passo
+
+```bash
+git checkout main && git pull
+git tag v1.12.0
+git push origin v1.12.0
+```
+
+Il flusso parte da solo: costruisce Windows, macOS e Linux, prepara impronte e note, poi i job `release` e `transizione` creano ciascuno la Release `v1.12.0`, nel proprio repository. Si segue con `gh run watch --repo gabrieleforestieri0912-lab/Mech_Simulator` o dalla scheda *Actions*. Per provare tutto senza pubblicare nulla: un ramo che comincia per `ci/` costruisce i tre pacchetti e si ferma lì.
+
+Controlli a pubblicazione fatta (devono rispondere uguale sui due repository):
+
+```bash
+gh release view v1.12.0 --repo gabrieleforestieri0912-lab/mech-simulator-releases --json assets --jq '.assets[].name'
+gh release view v1.12.0 --repo gabrieleforestieri0912-lab/Mech_Simulator --json assets --jq '.assets[].name'
+# Dovrebbero esserci: Mech-Simulator-Setup.exe, -Portable.exe, -mac-arm64.dmg, -mac-x64.dmg, .AppImage,
+# SHA256SUMS.txt, latest.yml, Mech-Simulator-Setup.exe.blockmap, latest-linux.yml
+
+# Il file che i simulatori leggono, e che sia lo stesso nei due posti:
+curl -sL https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest/download/latest.yml
+curl -sL https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/latest.yml
+```
+
+Se il job `transizione` fallisce (o il flusso non c'è), si copia a mano la Release dal repository dei pacchetti a quello del codice. Serve `gh` con un accesso che scriva in entrambi (`gh auth login`):
+
+```bash
+mkdir pacchetti-1.12.0 && cd pacchetti-1.12.0
+gh release download v1.12.0 --repo gabrieleforestieri0912-lab/mech-simulator-releases
+gh release view v1.12.0 --repo gabrieleforestieri0912-lab/mech-simulator-releases --json body --jq .body > note.md
+GH_TOKEN=$(gh auth token) bash ../tools/rilascio/pubblica-release.sh gabrieleforestieri0912-lab/Mech_Simulator v1.12.0 .
+```
+
+Lo stesso script, con l'altro repository, serve a rimettere una Release nel repository dei pacchetti. Se la Release esiste già, sostituisce i file invece di fallire. Per pubblicare tutto a mano senza il flusso: `npm run dist` su ognuno dei tre sistemi, poi lo stesso script (servono anche `SHA256SUMS.txt` e `note.md`).
+
+#### Dopo la 1.12.0
+
+- Le versioni successive: aggiorna `version` (`npm version 1.12.1 --no-git-tag-version`) e il changelog, commit, poi `git tag v1.12.1 && git push origin v1.12.1`. Va solo nel repository dei pacchetti (il job `transizione` si salta perché l'etichetta non è `v1.12.0`). I nomi dei file non cambiano, così i collegamenti `releases/latest/download/…` portano sempre all'ultima.
+- **Togliere la transizione e chiudere il codice**, non prima di 2–4 settimane: da GitHub non si vede quanti utenti hanno aggiornato (il simulatore non manda nulla), ma `gh api repos/gabrieleforestieri0912-lab/Mech_Simulator/releases --jq '.[] | {tag_name, scaricamenti: [.assets[] | {name, download_count}]}'` mostra i download di ogni file e dà un'idea di come sta andando.
+  1. Cancella il job `transizione` da `.github/workflows/release.yml`. Il `README.md` va già bene: i collegamenti di download puntano al repository dei pacchetti.
+  2. Aggiorna `homepage` e `bugs` in `package.json` (puntano ancora al repository del codice) con il sito del progetto.
+  3. Solo allora, da GitHub: repository del codice → *Settings* → *Danger Zone* → *Change visibility* → *Make private*; oppure `gh repo edit gabrieleforestieri0912-lab/Mech_Simulator --visibility private --accept-visibility-change-consequences`. Resta pubblico, per sempre, quello che altri hanno già copiato (fork, cloni) della parte MIT fino alla 1.11.0: non si può ritirare, ed è previsto da [LICENSE-MIT-fino-alla-1.11.0.txt](../LICENSE-MIT-fino-alla-1.11.0.txt). Le Actions di un repository privato consumano i minuti inclusi nel piano (su GitHub un minuto di Windows vale 2, uno di macOS 10): una Release sui tre sistemi ne usa un paio di centinaia, da confrontare con la quota del piano.
+  4. Il `RELEASES_TOKEN` continua a funzionare: il repository dei pacchetti resta pubblico.
+
+#### Provare gli aggiornamenti
+
+Il simulatore controlla solo quando è impacchettato (in sviluppo l'aggiornamento è spento) e ignora le pre-release: le prove si fanno con gli installatori veri, su un Windows pulito (una macchina virtuale con un'istantanea da ripristinare, o un secondo computer), mai sul computer di sviluppo con i dati veri in `%APPDATA%\aegis-mechbay`.
+
+**Prova generale locale, prima di pubblicare (meccanismo, non GitHub).** Costruisci due versioni con un indirizzo di prova al posto di GitHub e servile da una cartella:
+
+```bash
+# 1. installatore «vecchio» (1.12.0), che cerca gli aggiornamenti in locale invece che su GitHub
+PROVA_AGGIORNAMENTI_URL=http://localhost:8080/ npx electron-builder --config tools/rilascio/electron-builder.config.cjs --win nsis --publish never -c.directories.output=release/vecchio
+# 2. alza `version` in package.json a 1.12.1 (poi rimettila!) e rifai la costruzione in release/nuovo
+PROVA_AGGIORNAMENTI_URL=http://localhost:8080/ npx electron-builder --config tools/rilascio/electron-builder.config.cjs --win nsis --publish never -c.directories.output=release/nuovo
+# 3. servi release/nuovo (Setup.exe, .blockmap, latest.yml) su http://localhost:8080 con un server di file qualsiasi,
+#    ad esempio `python -m http.server 8080` dentro quella cartella
+```
+
+`PROVA_AGGIORNAMENTI_URL` è letta solo da `tools/rilascio/electron-builder.config.cjs` e il flusso di rilascio non la imposta mai. Installa quello vecchio sulla macchina pulita (se `localhost` non è raggiungibile da lì, usa l'indirizzo del computer con il server al posto di `localhost`, sia nella costruzione sia nell'indirizzo) e controlla che compaia l'avviso della versione nuova, che «Aggiorna» la installi e riapra il simulatore, e che la partita salvata resti. Non cambia nulla nel repository: `release/` è ignorata da git; ricordati solo di rimettere `version`.
+
+**Prova 1.11.0 → 1.12.0 (la transizione vera).** Subito dopo la pubblicazione (le versioni vecchie controllano entro 4 ore, e all'avvio):
+
+1. Sulla macchina pulita installa la 1.11.0 dal repository del codice: `gh release download v1.11.0 --repo gabrieleforestieri0912-lab/Mech_Simulator --pattern Mech-Simulator-Setup.exe`, poi eseguilo. Avvialo e crea una partita salvata.
+2. Riavvia il simulatore (ogni avvio controlla): entro qualche minuto compare la notifica *Mech Simulator 1.12.0 è disponibile* e il pulsante *Aggiorna* in alto. Il file scaricato sta in `%LOCALAPPDATA%\aegis-mechbay-updater\pending`.
+3. *Aggiorna* (o chiudi il simulatore): si installa in silenzio e il simulatore riparte. Controlla la versione in Opzioni e che la partita ci sia ancora.
+4. Controlla l'indirizzo scritto nel nuovo: `type "%LOCALAPPDATA%\Programs\Mech Simulator\resources\app-update.yml"` deve dire `repo: mech-simulator-releases`. Se dice `Mech_Simulator`, la 1.12.0 è sbagliata: vedi il ripristino qui sotto.
+
+**Prova 1.12.0 → versione successiva.** Con la 1.12.0 installata (dall'aggiornamento di sopra o da zero) pubblica la 1.12.1 (anche una prova: un cambio da niente, `git tag v1.12.1`): deve comparire sullo stesso percorso, scaricata dal repository dei pacchetti, con la 1.12.1 che si installa e riparte. Con la 1.12.1 solo nel repository dei pacchetti e non nell'altro si vede anche che la strada nuova funziona da sola.
+
+Portatile, macOS e Linux fuori da AppImage avvisano soltanto: la notifica (o *Aggiorna*) apre `DOWNLOAD_PAGE`, che deve portare alle Release del repository dei pacchetti.
+
+#### Ripristino (se qualcosa va storto)
+
+- **Una Release difettosa prima che gli utenti l'abbiano scaricata**: nascondila subito. `gh release edit v1.12.0 --prerelease --repo <repository>` la toglie da `releases/latest` (e quindi dagli aggiornamenti: `electron-updater` ignora le pre-release), `gh release delete v1.12.0 --repo <repository> --cleanup-tag` la cancella del tutto. Si fa su entrambi i repository.
+- **Dopo che alcuni hanno già scaricato la versione difettosa**: il simulatore non torna indietro da solo (non scende mai di versione). Si pubblica una versione corretta con un numero più alto (1.12.1): chi ha installato quella difettosa la riceve al prossimo controllo.
+- **La 1.12.0 uscita con l'indirizzo degli aggiornamenti sbagliato** (cioè `app-update.yml` che non dice `mech-simulator-releases`): quei simulatori cercano ancora nel repository del codice, quindi funzionano solo finché resta pubblico e riceve le Release. Rimedio: pubblica la 1.12.1 corretta in **entrambi** i repository (estendi a quell'etichetta la condizione del job `transizione`) e **non rendere privato il codice** finché la prova 1.11.0 → 1.12.0 qui sopra non ha confermato l'indirizzo. `tools/rilascio/controlla-rilascio.mjs` lo verifica già prima della costruzione.
+- **Il token `RELEASES_TOKEN` trapelato o scaduto**: revocalo e ricrealo (sopra); le Release già pubblicate non cambiano.
+- **Il flusso si ferma a metà**: riprova (`gh run rerun --failed`); lo script di pubblicazione sostituisce i file di una Release già creata invece di fallire.
+
+### Firma del codice
+
+La firma è pronta ma spenta: si accende quando nell'ambiente di `npm run dist` (le variabili sono gli stessi segreti del flusso, vedi sopra) ci sono i dati giusti. La scelta la fa `tools/rilascio/electron-builder.config.cjs`, che riscrive il campo `build` di `package.json` per quel sistema e scrive in console cosa ha deciso. Senza segreti il risultato è quello di sempre; `node tools/rilascio/electron-builder.config.cjs` mostra la scelta per l'ambiente di adesso senza costruire nulla. I segreti non vanno mai nel repository. Non si è potuto provare una firma vera: non ci sono certificati.
+
+**Windows.** Senza firma Windows mostra l'avviso di SmartScreen: non è un virus, è la mancanza di un editore verificato, e dal codice non si toglie. Un certificato fatto in casa non serve. Due cose da sapere: dal 2023 le autorità non vendono più certificati per il codice come semplice file `.pfx` (la chiave deve stare su un dispositivo o in un servizio protetto), quindi in pratica si compra una firma «nel cloud»; e la reputazione di SmartScreen si costruisce con il tempo e i download, anche con un certificato OV, e dal 2024 un certificato EV non la dà più subito. Le strade (prezzi indicativi, da confermare sui siti: cambiano spesso):
+
+| Strada | Pro | Contro | Ordine di prezzo |
+| --- | --- | --- | --- |
+| **Azure Artifact Signing** (già «Trusted Signing», Microsoft) | molto economica, nessun token fisico, pensata per la firma da CI, supportata da electron-builder (`win.azureSignOptions`) | l'identità si verifica per un'attività registrata (disponibilità e requisiti di anzianità cambiano: controlla se una ditta individuale europea è ammessa), serve un abbonamento Azure | circa 10 USD al mese (piano base) |
+| **SSL.com** (OV, firma nel cloud con eSigner) | si vende ad aziende e ditte individuali europee, automatizzabile da CI | costa di più e la firma da CI passa da uno strumento loro, non da un campo di electron-builder (serve uno script `win.signtoolOptions.sign`) | circa 130–300 USD l'anno |
+| **Certum** (codice standard o EV, firma nel cloud SimplySign) | autorità europea (Polonia), prezzi bassi, ben conosciuta fra gli sviluppatori italiani | la firma richiede un'autorizzazione dal telefono a ogni sessione: difficile da automatizzare, si firma di solito a mano dal proprio computer | circa 100–250 EUR l'anno |
+| **Microsoft Store** (MSIX) | firma Microsoft, nessun avviso, registrazione economica | un pacchetto diverso (`appx`), l'aggiornamento passa dallo Store, non da `electron-updater`: cambia tutto il discorso di questo capitolo | pochi euro una tantum |
+
+Per l'automazione in `npm run dist` bastano due vie, già pronte nella configurazione:
+
+- **Azure Artifact Signing**: crea l'account e il profilo di certificato in Azure, crea una registrazione di applicazione (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`) con il ruolo di firmatario sul profilo, e metti nei segreti `AZURE_SIGNING_ENDPOINT` (l'indirizzo dell'area scelta), `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE` e `AZURE_SIGNING_PUBLISHER` (il nome dell'editore, identico a quello del certificato). Con tutti e sette presenti la configurazione imposta `win.azureSignOptions`; con anche `CSC_LINK`, vince Azure.
+- **Certificato in un file** (`CSC_LINK`, `CSC_KEY_PASSWORD`): per chi riceve ancora un `.pfx` esportabile o usa un servizio che lo consegna. In locale bastano le stesse due variabili nell'ambiente prima di `npm run dist`.
+
+Per le altre firme nel cloud (SSL.com, Certum) servirebbe `win.signtoolOptions.sign` con un piccolo script che chiami il loro strumento: non c'è finché non si sceglie il servizio.
+
+**macOS.** L'app si firma con un certificato «Developer ID Application» (programma Apple Developer, 99 USD l'anno, intestato a una persona o a un'attività) e si **notarizza** da Apple; senza notarizzazione macOS la blocca comunque al primo avvio. Con il certificato nei segreti (`MAC_CSC_LINK`: il `.p12` esportato dal Portachiavi, in base64 con `base64 -i certificato.p12`; `MAC_CSC_KEY_PASSWORD`) la configurazione toglie `mac.identity`, accende il hardened runtime e usa gli entitlements `build/entitlements.mac.plist` (app) e `build/entitlements.mac.inherit.plist` (processi figli), che dichiarano il minimo di Electron: `com.apple.security.cs.allow-jit` e `com.apple.security.cs.allow-unsigned-executable-memory`, perché V8 genera codice al volo. Con in più `APPLE_ID` (l'ID Apple), `APPLE_APP_SPECIFIC_PASSWORD` (una password per le app, da appleid.apple.com → Accesso e sicurezza) e `APPLE_TEAM_ID` (il codice a dieci caratteri del tuo team, nella pagina *Membership* di developer.apple.com) electron-builder consegna l'app ad Apple e ne allega il biglietto (notarytool). Se manca il certificato la build resta ad hoc come prima (hardened runtime spento, perché con la firma ad hoc rifiuterebbe i framework di Electron); se il certificato c'è e i dati Apple mancano o sono incompleti, l'app è firmata ma non notarizzata e un avviso lo dice. Le note della Release dicono se l'app è notarizzata (`xcrun stapler validate`). Limiti: non si è potuto provare né la firma né la notarizzazione; e l'aggiornamento automatico su macOS resta spento (il simulatore avvisa e apre `DOWNLOAD_PAGE`): per accenderlo servirebbe, oltre alla firma, anche la destinazione `zip` per il Mac e `latest-mac.yml` fra i file della Release, oggi assenti.
+
+**Linux.** AppImage senza firma, come prima.
 
 ## 8. Licenza (prova e chiavi)
 
@@ -298,7 +452,7 @@ Crea `.licenze-segrete/privata.pem` e riscrive `electron/chiavePubblica.ts` con 
 
 ### Prima di taggare una versione
 
-Genera la coppia (sopra), registra `electron/chiavePubblica.ts` e imposta `PAGINA_ACQUISTO` in `src/lib/licenza.ts`; il rilascio si ferma altrimenti. Il flusso `.github/workflows/release.yml` lancia, sulle etichette `v*`, `node tools/licenze/controlla-rilascio.mjs`, che fallisce con un messaggio se `CHIAVE_PUBBLICA_PEM` o `PAGINA_ACQUISTO` sono vuote: un'app costruita così, spinta dall'aggiornamento automatico a tutti gli installati, dopo 7 giorni li bloccherebbe senza via d'uscita. Lo stesso comando si può lanciare a mano prima di taggare (esce con 0 e una riga se va bene, con 1 e l'elenco dei problemi altrimenti).
+Genera la coppia (sopra), registra `electron/chiavePubblica.ts` e imposta `PAGINA_ACQUISTO` in `src/lib/licenza.ts`; il rilascio si ferma altrimenti. Il flusso `.github/workflows/release.yml` lancia, sulle etichette `v*`, `node tools/rilascio/controlla-rilascio.mjs` (licenza compilata e aggiornamenti puntati al repository giusto) e `node tools/licenze/controlla-rilascio.mjs`, che fallisce con un messaggio se `CHIAVE_PUBBLICA_PEM` o `PAGINA_ACQUISTO` sono vuote: un'app costruita così, spinta dall'aggiornamento automatico a tutti gli installati, dopo 7 giorni li bloccherebbe senza via d'uscita. Lo stesso comando si può lanciare a mano prima di taggare (esce con 0 e una riga se va bene, con 1 e l'elenco dei problemi altrimenti).
 
 ### Emettere una chiave
 
@@ -369,11 +523,11 @@ Idee coerenti con l'architettura attuale, in ordine di rapporto valore/costo:
 1. **Altri test automatici** (oggi in `tests/`) per `computeBuildStats`, `bayLocalToWorld` e classificazione GPU.
 2. **Proiettili fisici opzionali**: corpi Rapier a massa ridotta per urti con pareti e bersaglio.
 3. **Suoni di allarme** per le build critiche.
-4. **Firma del codice** e pacchetti per macOS e Linux.
+4. **Firma del codice**: preparata e spenta (vedi [Firma del codice](#firma-del-codice)), serve comprare i certificati.
 5. **Localizzazione** IT/EN con un dizionario centralizzato.
 6. **Accessibilità**: focus visibile, navigazione da tastiera completa, riduzione del motion.
 7. **Modalità sfida**: budget di costo/massa e obiettivi di collaudo.
 
 ## 11. Licenza del repository e contributi
 
-Licenza MIT (vedi [LICENSE](../LICENSE)). Prima di una PR: typecheck, build e checklist sopra. Vedi [CONTRIBUTING.md](../CONTRIBUTING.md).
+Dalla versione 1.12.0 il codice è **proprietario**: `LICENSE` è un avviso di diritti riservati (il nome del titolare è ancora `[DA COMPILARE]` e il rilascio si ferma finché c'è), e il programma è concesso in licenza d'uso, non venduto. Le versioni fino alla 1.11.0 inclusa restano sotto licenza MIT per sempre: il testo è in [LICENSE-MIT-fino-alla-1.11.0.txt](../LICENSE-MIT-fino-alla-1.11.0.txt), e chiunque le abbia già ricevute può continuare a usarle secondo quei termini. Il campo `license` di `package.json` è `SEE LICENSE IN LICENSE`. Le licenze di terzi (librerie, caratteri, modelli, suoni) sono in `THIRD-PARTY-NOTICES.txt`, generato da `tools/licenze-terze/genera.mjs` e distribuito con l'installatore. I contributi esterni non si accettano più, salvo accordo scritto del titolare: vedi [CONTRIBUTING.md](../CONTRIBUTING.md). Chi lavora sul progetto con il permesso del titolare segue comunque typecheck, build e la checklist qui sopra.

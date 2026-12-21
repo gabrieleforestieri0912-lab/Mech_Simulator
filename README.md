@@ -6,9 +6,9 @@ Officina, montaggio e missioni di mech bipedi con fisica reale
 
 Electron 45 · React 18 · Three.js 0.170 · React Three Fiber 8 · Rapier 1.5 · TypeScript 5.6
 
-**[Scarica per Windows](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-Setup.exe)** · [versione portatile](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-Portable.exe)
+**[Scarica per Windows](https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest/download/Mech-Simulator-Setup.exe)** · [versione portatile](https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest/download/Mech-Simulator-Portable.exe)
 
-**macOS:** [Mac con processore Apple](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-mac-arm64.dmg) · [Mac Intel](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator-mac-x64.dmg) · **Linux:** [AppImage](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/Mech-Simulator.AppImage) · [tutte le versioni](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases)
+**macOS:** [Mac con processore Apple](https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest/download/Mech-Simulator-mac-arm64.dmg) · [Mac Intel](https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest/download/Mech-Simulator-mac-x64.dmg) · **Linux:** [AppImage](https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest/download/Mech-Simulator.AppImage) · [tutte le versioni](https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases)
 
 </div>
 
@@ -384,7 +384,7 @@ Dettagli e possibili estensioni in [docs/sviluppo.md](docs/sviluppo.md#10-roadma
 
 ## Repository
 
-Il codice è pubblico su GitHub: [`Mech_Simulator`](https://github.com/gabrieleforestieri0912-lab/Mech_Simulator).
+Dalla versione 1.12.0 il codice è proprietario (vedi [Licenza](#licenza)) e il repository del codice è destinato a diventare privato. I pacchetti e gli aggiornamenti si pubblicano nel repository [`mech-simulator-releases`](https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases). Le istruzioni qui sotto servono a chi lavora sul progetto con il permesso del titolare.
 
 ```bash
 git clone https://github.com/gabrieleforestieri0912-lab/Mech_Simulator.git
@@ -399,7 +399,7 @@ Il repository non contiene `node_modules`, `out/` né artefatti di build: si rig
 
 ## Licenza
 
-Rilasciato sotto licenza **MIT**. Vedi [LICENSE](LICENSE).
+Mech Simulator è un software proprietario: tutti i diritti sono riservati e il programma è concesso in licenza d'uso, non venduto (vedi [LICENSE](LICENSE) e il contratto di licenza d'uso incluso nell'installatore). Le versioni **fino alla 1.11.0 inclusa** sono state pubblicate sotto licenza MIT e restano sotto licenza MIT per sempre: il testo è in [LICENSE-MIT-fino-alla-1.11.0.txt](LICENSE-MIT-fino-alla-1.11.0.txt). Le licenze delle librerie, dei caratteri, dei modelli e dei suoni di terzi sono in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 I modelli 3D vengono da Sketchfab con licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) e sono ridotti per il simulatore: l'elicottero «Boeing CH-47 Chinook Military Transport Aircraft» e il caccia «Grumman F-14 Tomcat Fighter Jet» di Muhamad Mirza Arrafi, operai e piloti da «Workmen» di Dakta.Grower.Nzl. Fonti e modifiche in [src/assets/models/CREDITS.md](src/assets/models/CREDITS.md).
 

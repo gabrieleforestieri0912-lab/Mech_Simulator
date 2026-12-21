@@ -2,7 +2,9 @@ import { app, BrowserWindow, ipcMain, Notification, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { flushSaves } from './flush'
 
-const DOWNLOAD_PAGE = 'https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest'
+// Il repository dei soli pacchetti (stesso di build.publish in package.json: tools/rilascio/controlla-rilascio.mjs lo controlla).
+// Il repository del codice non c'entra più: diventerà privato.
+const DOWNLOAD_PAGE = 'https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest'
 const CHECK_EVERY_MS = 4 * 3600 * 1000
 
 /**

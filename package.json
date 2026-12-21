@@ -4,7 +4,7 @@
   "description": "Mech Simulator: officina e missioni di mech bipedi (Electron + React Three Fiber + Rapier)",
   "main": "./out/main/index.js",
   "author": "Mech Simulator",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "repository": {
     "type": "git",
@@ -34,8 +34,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "esbuild tests/azienda.test.ts tests/marcia.test.ts tests/combattimento.test.ts tests/collaboratori.test.ts tests/compagni.test.ts tests/battaglia.test.ts tests/fps.test.ts tests/licenza.test.ts tests/errori.test.ts tests/economia.test.ts tests/impostazioni.test.ts tests/guida.test.ts tests/orbita.test.ts tests/detriti.test.ts tests/collisioni.test.ts tests/pilota.test.ts tests/autopilota.test.ts tests/stazione.test.ts tests/mappa.test.ts tests/chiaviServer.test.ts --bundle --platform=node --alias:@=./src --outdir=out/tests --out-extension:.js=.cjs --define:__APP_VERSION__=0 --log-level=warning --log-override:empty-import-meta=silent && node out/tests/azienda.test.cjs && node out/tests/marcia.test.cjs && node out/tests/combattimento.test.cjs && node out/tests/collaboratori.test.cjs && node out/tests/compagni.test.cjs && node out/tests/battaglia.test.cjs && node out/tests/fps.test.cjs && node out/tests/licenza.test.cjs && node out/tests/errori.test.cjs && node out/tests/economia.test.cjs && node out/tests/guida.test.cjs && node out/tests/impostazioni.test.cjs && node out/tests/orbita.test.cjs && node out/tests/detriti.test.cjs && node out/tests/collisioni.test.cjs && node out/tests/pilota.test.cjs && node out/tests/autopilota.test.cjs && node out/tests/stazione.test.cjs && node out/tests/mappa.test.cjs && node out/tests/chiaviServer.test.cjs",
     "build": "npm run typecheck && electron-vite build",
-    "dist": "npm run build && electron-builder --publish never",
-    "preview": "electron-vite preview"
+    "dist": "npm run build && node tools/licenze-terze/genera.mjs && electron-builder --config tools/rilascio/electron-builder.config.cjs --publish never",
+    "preview": "electron-vite preview",
+    "licenze-terze": "node tools/licenze-terze/genera.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.2",
@@ -78,6 +79,16 @@
       "!out/tests",
       "!out/test.cjs",
       "!node_modules"
+    ],
+    "extraResources": [
+      {
+        "from": "THIRD-PARTY-NOTICES.txt",
+        "to": "THIRD-PARTY-NOTICES.txt"
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      }
     ],
     "npmRebuild": false,
     "win": {
@@ -138,7 +149,7 @@
     "publish": {
       "provider": "github",
       "owner": "gabrieleforestieri0912-lab",
-      "repo": "Mech_Simulator"
+      "repo": "mech-simulator-releases"
     }
   }
 }

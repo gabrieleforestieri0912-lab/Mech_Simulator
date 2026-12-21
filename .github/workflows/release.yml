@@ -1,6 +1,12 @@
-# Costruisce il simulatore per Windows, macOS e Linux e allega i pacchetti a una Release.
+# Costruisce il simulatore per Windows, macOS e Linux e pubblica i pacchetti in una Release del repository dei pacchetti.
 # Parte quando si pubblica un'etichetta di versione: git tag v1.2.0 && git push origin v1.2.0
 # Un ramo che comincia per ci/ costruisce i tre pacchetti senza pubblicare nulla: serve a provare il flusso.
+#
+# Dove finiscono i pacchetti (docs/sviluppo.md, «Pubblicare le versioni e gli aggiornamenti»):
+#   - gabrieleforestieri0912-lab/mech-simulator-releases: ogni versione, con il segreto RELEASES_TOKEN (job «release»).
+#   - questo repository, solo per la 1.12.0: la Release di transizione, con il GITHUB_TOKEN (job «transizione»).
+#     I simulatori fino alla 1.11.0 cercano gli aggiornamenti qui: la 1.12.0 deve esserci perché li ricevano,
+#     e la 1.12.0 stessa cerca poi nel repository dei pacchetti. Quando la transizione è finita il job si toglie.
 name: Release
 
 on:
@@ -8,8 +14,9 @@ on:
     tags: ['v*']
     branches: ['ci/**']
 
+# Il minimo per tutti; il job «transizione» chiede di scrivere i suoi Contents da solo.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -33,6 +40,7 @@ jobs:
             files: |
               release/Mech-Simulator-mac-arm64.dmg
               release/Mech-Simulator-mac-x64.dmg
+              release/firma-mac.txt
           - name: linux
             os: ubuntu-latest
             files: |
@@ -58,19 +66,48 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: node tools/licenze/controlla-rilascio.mjs
 
+      # Niente «[DA COMPILARE]» nella licenza e aggiornamenti puntati al repository dei pacchetti.
+      - name: La licenza d'uso e gli aggiornamenti sono pronti
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node tools/rilascio/controlla-rilascio.mjs
+
       - run: npm ci
       - run: npm test
-      # Il certificato è di Windows: senza, le due variabili sono vuote e gli eseguibili restano non firmati.
+
+      # La firma si decide in tools/rilascio/electron-builder.config.cjs: ogni segreto assente o vuoto vuol dire
+      # «quella firma non c'è» e la costruzione prosegue senza, mai un errore.
+      #
+      # Windows: certificato in un file (CSC_LINK, CSC_KEY_PASSWORD) oppure Azure Artifact Signing (AZURE_*).
       - name: Costruisce i pacchetti (Windows)
         if: matrix.name == 'windows'
         run: npm run dist
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-      # Su macOS l'app prende una firma locale (ad hoc), senza cercare certificati: una variabile
-      # del certificato vuota verrebbe presa per il percorso di un file.
-      - name: Costruisce i pacchetti (macOS e Linux)
-        if: matrix.name != 'windows'
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          AZURE_SIGNING_PUBLISHER: ${{ secrets.AZURE_SIGNING_PUBLISHER }}
+
+      # macOS: con il certificato «Developer ID Application» (MAC_CSC_LINK, .p12 in base64) l'app è firmata con il
+      # hardened runtime; con in più le tre variabili di Apple è anche notarizzata. Senza certificato resta la firma
+      # locale (ad hoc), senza cercare certificati nel portachiavi del computer. I segreti del certificato Mac hanno un
+      # nome a parte (MAC_CSC_*) perché CSC_LINK e CSC_KEY_PASSWORD sono già quelli del certificato di Windows.
+      - name: Costruisce i pacchetti (macOS)
+        if: matrix.name == 'macos'
+        run: npm run dist
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Costruisce i pacchetti (Linux)
+        if: matrix.name == 'linux'
         run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
@@ -79,6 +116,18 @@ jobs:
         if: matrix.name == 'windows'
         run: powershell -NoProfile -Command "(Get-AuthenticodeSignature release/Mech-Simulator-Setup.exe).Status" | tr -d '\r' > release/firma.txt
 
+      # «notarizzata» se Apple ha rilasciato il biglietto dell'app, altrimenti «adhoc»: serve alle note della Release.
+      - name: Stato della notarizzazione di macOS
+        if: matrix.name == 'macos'
+        run: |
+          app=$(find release -maxdepth 2 -name "Mech Simulator.app" -print -quit)
+          if [ -n "$app" ] && xcrun stapler validate "$app" > /dev/null 2>&1; then
+            echo notarizzata > release/firma-mac.txt
+          else
+            echo adhoc > release/firma-mac.txt
+          fi
+          cat release/firma-mac.txt
+
       - uses: actions/upload-artifact@v7
         with:
           name: pacchetti-${{ matrix.name }}
@@ -86,24 +135,30 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  release:
-    name: Pubblica la Release
+  # Le impronte e il testo della Release, uguali per ogni repository in cui si pubblica.
+  note:
+    name: Prepara le note della Release
     needs: build
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           pattern: pacchetti-*
           path: release
           merge-multiple: true
 
-      - name: Pubblica la Release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Impronte e note
         run: |
           cd release
           sha256sum Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe Mech-Simulator-mac-arm64.dmg Mech-Simulator-mac-x64.dmg Mech-Simulator.AppImage > SHA256SUMS.txt
+          # Le novità di questa versione, dal registro delle modifiche (il repository del codice sarà privato: il link non basterebbe).
+          versione="${GITHUB_REF_NAME#v}"
+          awk -v v="$versione" 'BEGIN { dentro = 0 } /^## \[/ { if (index($0, "## [" v "]") == 1) { dentro = 1; next } else if (dentro) exit } dentro' ../CHANGELOG.md > novita.md
           {
             echo "### Windows 10 o 11 a 64 bit"
             echo "**Mech-Simulator-Setup.exe** installa il simulatore con il collegamento sul desktop e si aggiorna da solo."
@@ -116,17 +171,89 @@ jobs:
             echo
             echo "### macOS 12 o successivo"
             echo "**Mech-Simulator-mac-arm64.dmg** per i Mac con processore Apple (M1 e successivi), **Mech-Simulator-mac-x64.dmg** per i Mac Intel. Apri il file e trascina Mech Simulator in Applicazioni."
-            echo "L'app non è firmata da uno sviluppatore Apple: al primo avvio macOS la blocca. Apri *Impostazioni di Sistema → Privacy e sicurezza* e scegli *Apri comunque*, oppure da Terminale: \`xattr -dr com.apple.quarantine \"/Applications/Mech Simulator.app\"\`. Gli aggiornamenti si scaricano da questa pagina: il simulatore avvisa quando ce n'è uno."
+            if [ "$(cat firma-mac.txt)" = notarizzata ]; then
+              echo "L'app è firmata da uno sviluppatore Apple e notarizzata: si apre senza passaggi in più. Gli aggiornamenti si scaricano da questa pagina: il simulatore avvisa quando ce n'è uno."
+            else
+              echo "L'app non è firmata da uno sviluppatore Apple: al primo avvio macOS la blocca. Apri *Impostazioni di Sistema → Privacy e sicurezza* e scegli *Apri comunque*, oppure da Terminale: \`xattr -dr com.apple.quarantine \"/Applications/Mech Simulator.app\"\`. Gli aggiornamenti si scaricano da questa pagina: il simulatore avvisa quando ce n'è uno."
+            fi
             echo
             echo "### Linux a 64 bit"
             echo "**Mech-Simulator.AppImage**: rendilo eseguibile (\`chmod +x Mech-Simulator.AppImage\`) e avvialo. Si aggiorna da solo. Su alcune distribuzioni serve \`libfuse2\`."
             echo
             echo "In SHA256SUMS.txt ci sono le impronte per controllare i download."
-            echo
-            echo "Novità: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
+            if [ -s novita.md ]; then
+              echo
+              echo "### Novità"
+              cat novita.md
+            fi
           } > note.md
-          # latest.yml e latest-linux.yml sono ciò che il simulatore installato legge per sapere che c'è una versione nuova.
-          gh release create "$GITHUB_REF_NAME" \
-            Mech-Simulator-Setup.exe Mech-Simulator-Portable.exe Mech-Simulator-mac-arm64.dmg Mech-Simulator-mac-x64.dmg Mech-Simulator.AppImage \
-            SHA256SUMS.txt latest.yml Mech-Simulator-Setup.exe.blockmap latest-linux.yml \
-            --repo "$GITHUB_REPOSITORY" --title "Mech Simulator ${GITHUB_REF_NAME#v}" --notes-file note.md
+          # Le liste di verifica non vanno in giro: restano solo i file da pubblicare.
+          rm -f firma.txt firma-mac.txt novita.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pacchetti-note
+          path: |
+            release/SHA256SUMS.txt
+            release/note.md
+          if-no-files-found: error
+          retention-days: 3
+
+  # Destinazione di ogni versione: il repository dei soli pacchetti, da cui il simulatore si aggiorna.
+  # Serve il segreto RELEASES_TOKEN: un token a grana fine con il permesso «Contents: Read and write»
+  # sul solo repository mech-simulator-releases (docs/sviluppo.md, «Creare il segreto RELEASES_TOKEN»).
+  release:
+    name: Pubblica nel repository dei pacchetti
+    needs: [build, note]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pacchetti-*
+          path: release
+          merge-multiple: true
+
+      - name: Pubblica la Release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Manca il segreto RELEASES_TOKEN (Settings → Secrets and variables → Actions): vedi docs/sviluppo.md, «Creare il segreto RELEASES_TOKEN»."
+            exit 1
+          fi
+          bash tools/rilascio/pubblica-release.sh gabrieleforestieri0912-lab/mech-simulator-releases "$GITHUB_REF_NAME" release
+
+  # TRANSIZIONE, SOLO PER LA 1.12.0 (da togliere dopo): i simulatori fino alla 1.11.0 leggono gli aggiornamenti dalle
+  # Release di questo repository, finché è pubblico. La 1.12.0 va quindi anche qui, con gli stessi file del repository
+  # dei pacchetti; le versioni successive no. Il GITHUB_TOKEN basta: scrive in questo stesso repository.
+  # Una volta che gli utenti sono passati alla 1.12.0 (almeno 2-4 settimane) si può togliere questo job e rendere il
+  # repository privato: vedi docs/sviluppo.md, «Pubblicare le versioni e gli aggiornamenti».
+  transizione:
+    name: Transizione 1.12.0 (Release anche in questo repository)
+    needs: [build, note]
+    if: startsWith(github.ref, 'refs/tags/') && github.ref_name == 'v1.12.0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pacchetti-*
+          path: release
+          merge-multiple: true
+
+      - name: Pubblica la Release di transizione
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/rilascio/pubblica-release.sh "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" release

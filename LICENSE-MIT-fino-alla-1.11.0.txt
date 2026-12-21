@@ -1,0 +1,34 @@
+Licenza MIT delle versioni fino alla 1.11.0 inclusa
+=================================================
+
+Le versioni di Mech Simulator fino alla 1.11.0 inclusa sono state pubblicate sotto la
+licenza MIT riportata qui sotto, e restano sotto licenza MIT per sempre: chi le ha
+ricevute può continuare a usarle, copiarle, modificarle e distribuirle secondo questi
+termini, anche dopo il cambio di licenza.
+
+Le versioni successive alla 1.11.0 (dalla 1.12.0 in avanti) NON sono coperte da questa
+licenza: valgono i termini del file LICENSE e del contratto di licenza d'uso.
+
+-------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 Gabriele Forestieri
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

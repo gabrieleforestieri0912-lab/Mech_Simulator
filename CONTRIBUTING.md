@@ -1,6 +1,8 @@
 # Contributing
 
-Grazie per l'interesse. Il progetto è un simulatore desktop dimostrativo, non un servizio in produzione: le PR piccole e verificabili sono le benvenute.
+Grazie per l'interesse. Dalla versione 1.12.0 Mech Simulator è un software proprietario (vedi [LICENSE](LICENSE)) e **non accetta più contributi esterni**, a meno che il titolare non li concordi per iscritto prima. Se vuoi proporre una modifica, scrivi prima aprendo una segnalazione: senza un accordo scritto una pull request non verrà esaminata né integrata. Grazie della comprensione.
+
+Il resto di questo file è per chi lavora sul progetto con il permesso del titolare.
 
 ## Prima di iniziare
 
@@ -42,4 +44,4 @@ Vedi [docs/sviluppo.md#10-roadmap-tecnica](docs/sviluppo.md#roadmap-tecnica): te
 
 ## Licenza
 
-Contribuendo accetti che il codice sia rilasciato sotto licenza MIT (vedi [LICENSE](LICENSE)).
+Il codice è proprietario e protetto da diritti d'autore (vedi [LICENSE](LICENSE)). Un contributo concordato per iscritto viene integrato solo con un accordo che ne regola la cessione o la licenza al titolare. Le versioni fino alla 1.11.0 inclusa restano sotto licenza MIT ([LICENSE-MIT-fino-alla-1.11.0.txt](LICENSE-MIT-fino-alla-1.11.0.txt)).
