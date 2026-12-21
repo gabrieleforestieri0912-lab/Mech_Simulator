@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { StatoLicenza } from '@/lib/licenza'
 import { backup, exportSave, listSaves, loadSave, newGame, parseSave, restoreIfMissing, saveLive, writeSave, type SaveEntry } from '@/lib/saves'
 import { useAudioStore } from '@/store/useAudioStore'
 import { useHangarStore } from '@/store/useHangarStore'
+import { useLicenzaStore } from '@/store/useLicenzaStore'
 import { useRoomStore } from '@/store/useRoomStore'
 import { ACTION_LABEL, FPS_CHOICES, isReserved, keyName, useSettingsStore, type FpsLimit, type PilotAction } from '@/store/useSettingsStore'
 import { CloseIcon } from './icons'
+import { ChiaveForm } from './LicenzaScreen'
 import { KeyHint, SectionLabel } from './primitives'
 
 const TABS = [
@@ -44,6 +47,7 @@ export function OptionsPanel() {
             </div>
           )}
           {shown === 'saves' ? <Saves /> : <Controls />}
+          {shown === 'saves' && window.aegis ? <Licenza /> : null}
         </div>
       </section>
     </div>
@@ -145,6 +149,34 @@ function Saves() {
       </div>
       <p className="text-label text-fg-3">A ogni avvio, e prima di caricare, importare o ricominciare, l'app tiene da sola una copia della partita in corso. Restano le ultime cinque.</p>
     </div>
+  )
+}
+
+function descrivi(stato: StatoLicenza | null): string {
+  if (stato === null) return 'Controllo in corso'
+  switch (stato.tipo) {
+    case 'prova':
+      return `Prova: ${stato.giorniRimasti === 1 ? '1 giorno rimasto' : `${stato.giorniRimasti} giorni rimasti`}`
+    case 'attiva':
+      return 'Licenza attiva'
+    case 'scaduta':
+      return 'Prova finita'
+    case 'da-verificare':
+      return 'Licenza da verificare'
+    case 'revocata':
+      return 'Licenza revocata'
+  }
+}
+
+/** Stato della licenza e campo per inserire una chiave in qualunque momento; solo nell'app, dove la licenza esiste. */
+function Licenza() {
+  const stato = useLicenzaStore((state) => state.stato)
+  return (
+    <section className="mt-4 space-y-3" aria-label="Licenza">
+      <div className="divider" />
+      <SectionLabel right={descrivi(stato)}>Licenza</SectionLabel>
+      <ChiaveForm />
+    </section>
   )
 }
 

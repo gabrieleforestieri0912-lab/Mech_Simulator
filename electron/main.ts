@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { flushSaves } from './flush'
+import { attivaChiave, statoCorrente } from './licenza'
 import { startUpdates } from './updates'
 
 const isDev = !app.isPackaged
@@ -62,6 +63,19 @@ ipcMain.handle('saves:write', async (_event, id: unknown, text: unknown) => {
   await rename(`${path}.tmp`, path)
 })
 ipcMain.handle('saves:remove', (_event, id: unknown) => rm(savePath(id), { force: true }))
+
+/* Licenza: la finestra chiede lo stato e manda la chiave incollata; file, firma e coda stanno in ./licenza. */
+ipcMain.handle('licenza:stato', () => statoCorrente(app.getPath('userData'), Date.now()))
+ipcMain.handle('licenza:attiva', async (_event, testo: unknown) => {
+  // Il testo arriva dalla pagina: se non è una stringa è una chiave sbagliata, non un errore del programma.
+  if (typeof testo !== 'string') return { ok: false, motivo: 'formato' } as const
+  try {
+    return await attivaChiave(app.getPath('userData'), testo, Date.now())
+  } catch {
+    // Chiave valida ma file non scrivibile: attivaChiave rifiuta, e la finestra deve saperlo.
+    return { ok: false, motivo: 'scrittura' } as const
+  }
+})
 
 function createWindow(): void {
   const win = new BrowserWindow({

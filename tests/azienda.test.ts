@@ -14,6 +14,7 @@ Object.assign(globalThis, { localStorage, window: { localStorage } })
 async function main(): Promise<void> {
   const { useHangarStore: hangar } = await import('@/store/useHangarStore')
   const { useCompanyStore: company } = await import('@/store/useCompanyStore')
+  const { useLicenzaStore: licenza } = await import('@/store/useLicenzaStore')
   const { missionBus } = await import('@/field/fieldState')
   const { splashEnemies } = await import('@/field/damage')
   const { field } = await import('@/field/fieldState')
@@ -176,6 +177,17 @@ async function main(): Promise<void> {
     company.setState({ clearance: 4, reputation: 59, loans: [{ id: 99, lenderId: 'orbital', taken: 0, due: 1e6, amountDue: 1, status: 'open' }] })
     company.getState().repayLoan(99)
     assert.equal(company.getState().titanLicense, true)
+  })
+  check('a licenza bloccata la missione non parte, a prova in corso sì', () => {
+    for (const stato of [{ tipo: 'scaduta' }, { tipo: 'da-verificare' }, { tipo: 'revocata' }] as const) {
+      licenza.setState({ stato })
+      company.getState().requestMission(1)
+      assert.equal(bay(1).testMode, false)
+    }
+    licenza.setState({ stato: { tipo: 'prova', giorniRimasti: 3 } })
+    company.getState().requestMission(1)
+    assert.equal(bay(1).testMode, true)
+    licenza.setState({ stato: null })
   })
   check('la missione chiude i pannelli aperti', () => {
     company.getState().setView('market')

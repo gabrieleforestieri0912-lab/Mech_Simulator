@@ -14,7 +14,9 @@ import {
   valutaLicenza,
   type DatiChiave,
   type InputLicenza,
+  type StatoLicenza,
 } from '@/lib/licenza'
+import { licenzaBloccata, useLicenzaStore } from '@/store/useLicenzaStore'
 
 /* Stato della licenza, prova di 7 giorni e chiavi firmate: `npm test`. */
 
@@ -400,6 +402,91 @@ async function main(): Promise<void> {
     assert.equal((await leggiFile(cartella)).chiave, testo)
   })
   console.log('ok  chiamate sovrapposte: messe in coda, la chiave resta salvata')
+
+  await provaNegozio()
+}
+
+/** Il negozio della finestra con un `window.aegis.licenza` finto, come lo darebbe Electron. */
+async function provaNegozio(): Promise<void> {
+  const globale = globalThis as { window?: unknown }
+  const riparti = (): void => useLicenzaStore.setState({ stato: null })
+
+  // Anteprima nel browser: nessun `window` o nessun `aegis`, quindi niente stato e niente blocco.
+  riparti()
+  delete globale.window
+  await useLicenzaStore.getState().carica()
+  assert.equal(useLicenzaStore.getState().stato, null)
+  assert.equal(licenzaBloccata(), false)
+  assert.equal(await useLicenzaStore.getState().attiva('qualsiasi'), 'Non riesco a controllare la chiave.')
+  globale.window = {}
+  await useLicenzaStore.getState().carica()
+  assert.equal(useLicenzaStore.getState().stato, null)
+  assert.equal(licenzaBloccata(), false)
+  console.log('ok  negozio: senza window.aegis lo stato resta nullo e nulla blocca')
+
+  // carica() copia lo stato del processo principale; bloccato solo quando la licenza lo è.
+  let statoFinto: StatoLicenza = { tipo: 'scaduta' }
+  let risposta: unknown = { ok: false, motivo: 'firma' }
+  const viste: string[] = []
+  globale.window = {
+    aegis: {
+      licenza: {
+        stato: async () => statoFinto,
+        attiva: async (testo: string) => {
+          viste.push(testo)
+          if (risposta instanceof Error) throw risposta
+          return risposta
+        },
+      },
+    },
+  }
+  riparti()
+  await useLicenzaStore.getState().carica()
+  assert.deepEqual(useLicenzaStore.getState().stato, { tipo: 'scaduta' })
+  assert.equal(licenzaBloccata(), true)
+  for (const tipo of ['da-verificare', 'revocata'] as const) {
+    statoFinto = { tipo }
+    await useLicenzaStore.getState().carica()
+    assert.equal(licenzaBloccata(), true)
+  }
+  for (const libero of [{ tipo: 'prova', giorniRimasti: 5 }, { tipo: 'attiva' }] as const) {
+    statoFinto = libero
+    await useLicenzaStore.getState().carica()
+    assert.deepEqual(useLicenzaStore.getState().stato, libero)
+    assert.equal(licenzaBloccata(), false)
+  }
+  console.log('ok  negozio: carica() mette lo stato e licenzaBloccata() lo segue')
+
+  // Chiave rifiutata: messaggio per il campo, stato invariato. Ogni motivo ha il suo testo.
+  statoFinto = { tipo: 'scaduta' }
+  await useLicenzaStore.getState().carica()
+  const messaggi = new Set<string>()
+  for (const motivo of ['formato', 'firma', 'versione', 'scrittura'] as const) {
+    risposta = { ok: false, motivo }
+    const messaggio = await useLicenzaStore.getState().attiva('  chiave incollata  ')
+    assert.equal(typeof messaggio, 'string')
+    assert.match(messaggio as string, motivo === 'scrittura' ? /licenza/ : /chiave/)
+    messaggi.add(messaggio as string)
+    assert.deepEqual(useLicenzaStore.getState().stato, { tipo: 'scaduta' })
+    assert.equal(licenzaBloccata(), true)
+  }
+  assert.equal(messaggi.size, 4)
+  assert.equal(viste[0], '  chiave incollata  ')
+
+  // Il processo principale che lancia un errore: messaggio generico, stato invariato.
+  risposta = new Error('ipc caduto')
+  assert.equal(await useLicenzaStore.getState().attiva('x'), 'Non riesco a controllare la chiave.')
+  assert.deepEqual(useLicenzaStore.getState().stato, { tipo: 'scaduta' })
+  console.log('ok  negozio: chiave rifiutata, messaggio in italiano e stato invariato')
+
+  // Chiave accettata: nessun messaggio, lo stato diventa quello restituito e il blocco cade.
+  risposta = { ok: true, stato: { tipo: 'attiva' } }
+  assert.equal(await useLicenzaStore.getState().attiva('chiave-buona'), null)
+  assert.deepEqual(useLicenzaStore.getState().stato, { tipo: 'attiva' })
+  assert.equal(licenzaBloccata(), false)
+  console.log('ok  negozio: chiave accettata, stato attiva e nessun blocco')
+
+  delete globale.window
 }
 
 main().catch((errore: unknown) => {

@@ -1,10 +1,18 @@
 /// <reference types="vite/client" />
 
+import type { StatoLicenza } from '@/lib/licenza'
+
 /** Versione nuova: `ready` se è già scaricata e pronta da installare. */
 export interface AppUpdate {
   version: string
   ready: boolean
 }
+
+/** Perché una chiave non è stata accettata: `scrittura` se è valida ma la licenza non si è potuta salvare. */
+export type MotivoRifiuto = 'formato' | 'firma' | 'versione' | 'scrittura'
+
+/** Risposta di `licenza.attiva`: lo stato nuovo, o il motivo del rifiuto. */
+export type EsitoAttivazione = { ok: true; stato: StatoLicenza } | { ok: false; motivo: MotivoRifiuto }
 
 /**
  * Minimal bridge exposed by electron/preload.ts. In browser preview the object
@@ -30,6 +38,10 @@ export interface AegisHostInfo {
     get: () => Promise<{ hz: number; unlocked: boolean }>
     /** Al prossimo avvio l'app aspetta o no lo schermo. */
     unlock: (on: boolean) => Promise<void>
+  }
+  licenza: {
+    stato: () => Promise<StatoLicenza>
+    attiva: (testo: string) => Promise<EsitoAttivazione>
   }
   update: {
     get: () => Promise<AppUpdate | null>

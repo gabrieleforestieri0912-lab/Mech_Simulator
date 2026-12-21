@@ -40,6 +40,7 @@ import type { BayId, EquipSlot, Loadout, MountId, PaintScheme, Part } from '@/ty
 import { MAX_PART_LEVEL, upgradeQuote } from '@/data/crew'
 import { useCrewStore } from './useCrewStore'
 import { firstFreeMount, useHangarStore } from './useHangarStore'
+import { licenzaBloccata } from './useLicenzaStore'
 import { useRoomStore } from './useRoomStore'
 
 /* ============================================================================
@@ -628,6 +629,8 @@ export const useCompanyStore = create<CompanyState>()(
           const bay = hangar.bays[bayId - 1]
           if (!bay) return
           if (!bay.testMode) {
+            // A prova finita o licenza da rinnovare non si parte: vale anche per le partenze in squadra e dai pulsanti.
+            if (licenzaBloccata()) return
             if (!squad && useRoomStore.getState().status !== 'off') {
               notify('warning', SQUAD_HOLD)
               return

@@ -3,6 +3,7 @@ import { HangarScene } from './components/3d/HangarScene'
 import { BootScreen } from './components/ui/BootScreen'
 import { HangarHub } from './components/ui/HangarHub'
 import { HelpOverlay } from './components/ui/HelpOverlay'
+import { LicenzaScreen } from './components/ui/LicenzaScreen'
 import { CompanyPanel } from './components/ui/CompanyPanel'
 import { ThumbnailStudio } from './components/thumbs/ThumbnailStudio'
 import { EmptyBayCard } from './components/ui/EmptyBayCard'
@@ -21,6 +22,7 @@ import { loading } from './store/useBootStore'
 import { useHangarStore } from './store/useHangarStore'
 import { useAudioStore } from './store/useAudioStore'
 import { useCompanyStore } from './store/useCompanyStore'
+import { licenzaBloccata, useLicenzaStore } from './store/useLicenzaStore'
 import { nextQualityPreference, useQualityStore } from './store/useQualityStore'
 import { useScreen, useSettingsStore } from './store/useSettingsStore'
 
@@ -54,6 +56,8 @@ function useKeyboardShortcuts() {
         return
       }
       if (!store.booted || loading()) return
+      // Con la schermata della licenza sopra, i tasti non devono far giocare dietro.
+      if (licenzaBloccata()) return
       if (event.code === 'KeyP') {
         options.setOpen(!options.open)
         return
@@ -128,6 +132,8 @@ export function App() {
   useCompanyClock()
   useStartupBackup()
   useScreen()
+  // Lo stato della licenza si legge una volta, all'avvio.
+  useEffect(() => void useLicenzaStore.getState().carica(), [])
   useSquad()
   useMateLink()
   // In panoramica la fila dei mecha ha tutto lo schermo: i pannelli tornano scegliendo una baia.
@@ -163,6 +169,7 @@ export function App() {
       <OptionsPanel />
       <ThumbnailStudio />
       <BootScreen />
+      <LicenzaScreen />
     </div>
   )
 }
