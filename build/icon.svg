@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Mech Simulator</title>
+  <!-- Fondo pieno a bordi arrotondati (blu notte), esagono neutro, monogramma M con la V in ambra. -->
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="#15243B"/>
+  <polygon points="512,128 828,310 828,714 512,896 196,714 196,310" fill="#EEF2F7" stroke="#EEF2F7" stroke-width="24" stroke-linejoin="round"/>
+  <rect x="310" y="342" width="96" height="340" fill="#15243B"/>
+  <rect x="618" y="342" width="96" height="340" fill="#15243B"/>
+  <polygon points="406,342 512,508 618,342 618,490 540,626 484,626 406,490" fill="#F2A413"/>
+</svg>
