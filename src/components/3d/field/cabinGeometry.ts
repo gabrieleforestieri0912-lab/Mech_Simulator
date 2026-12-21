@@ -284,7 +284,7 @@ const RIM = { top: [0.8, 0.6, 0.56], waist: [0.92, -0.27, 0.78], knee: [0.9, -0.
  */
 function windscreen(style: ChassisStyle): Solid[] {
   const solids: Solid[] = []
-  const heavy = { bastion: 0.1, stiletto: 0.05, colossus: 0.12, citadel: 0.085 }[style as string] ?? 0.075
+  const heavy = 0.075
   for (const s of [-1, 1]) {
     const at = ([x, y, z]: Vec3): Vec3 => [s * x, y, z]
     solids.push(
@@ -294,11 +294,8 @@ function windscreen(style: ChassisStyle): Solid[] {
       // Guarnizione di gomma fra cornice e vetro.
       beam([s * (RIM.waist[0] - heavy * 0.5), RIM.waist[1], RIM.waist[2]], [s * (RIM.top[0] - heavy * 0.5), RIM.top[1], RIM.top[2]], 0.018, 0.05, RUBBER)
     )
-    if (style === 'colossus') solids.push(rod([s * 0.9, -0.2, 0.7], [s * 0.78, 0.55, 0.48], 0.022, METAL, 10))
-    if (style === 'citadel') solids.push(beam([s * 0.87, -0.24, 0.76], [s * 0.755, 0.56, 0.55], 0.012, 0.03, METAL))
   }
   solids.push(beam([-RIM.top[0], RIM.top[1], RIM.top[2]], RIM.top, 0.09, 0.1, SHELL), beam([-RIM.toe[0], RIM.toe[1], RIM.toe[2]], RIM.toe, 0.07, 0.07, SHELL))
-  if (style === 'bastion') solids.push(prism({ bottom: [1.5, 0.05], top: [1.4, 0.06], height: 0.12 }, [0, 0.62, 0.62], SHELL, [0.45, 0, 0]))
   return solids
 }
 

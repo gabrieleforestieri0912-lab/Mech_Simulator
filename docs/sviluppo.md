@@ -56,7 +56,7 @@ Non ci sono ESLint né Prettier. La qualità è garantita da:
 - **Funzioni pure** per la logica di dominio (`computeBuildStats`, `bayLocalToWorld`, formatter).
 - **Zustand** per lo stato condiviso; niente prop drilling oltre il necessario.
 - **Componenti R3F** piccoli e con responsabilità chiara: scena, modello, parte, FX.
-- **Nessun asset binario**: texture e decal sono procedurali.
+- **Asset binari solo per i modelli**: texture e decal sono procedurali; i mech, i veicoli e il resto vengono da `src/assets/models` (autori e licenze in `CREDITS.md`). Nuovi mech si preparano con `tools/modelli` (vedi il suo README).
 - **Nessuna dipendenza nuova** senza motivo: il bundle è già pesante (Three + Rapier).
 - **Interfaccia sobria**: superfici grigie, un solo accento giallo, niente bagliori né gradienti. I colori `ok` / `warn` / `crit` indicano solo uno stato.
 - **Scena a 60 fps**: prima di aggiungere una luce, un effetto o un materiale nuovo leggi [rendering-e-prestazioni.md](rendering-e-prestazioni.md) e misura prima e dopo.

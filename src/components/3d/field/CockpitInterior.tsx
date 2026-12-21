@@ -95,7 +95,7 @@ function Cabin() {
   const bayId = useHangarStore((state) => state.activeBay)
   // La cabina è quella del mech guidato: anche di uno rubato.
   const rideChassis = useRideStore((state) => state.ride?.loadout.chassisId)
-  const style = useHangarStore((state) => getChassis(rideChassis ?? state.bays[state.activeBay - 1]?.loadout.chassisId)?.style ?? 'bastion')
+  const style = useHangarStore((state) => getChassis(rideChassis ?? state.bays[state.activeBay - 1]?.loadout.chassisId)?.style ?? 'model')
   const figures = usePilotPoses()
   // Busto e gambe che il pilota vede sotto di sé hanno i colori di chi siede in quel mech.
   const pilot = useHangarStore((state) => getPilot(state.bays[state.activeBay - 1]?.loadout.pilotId))

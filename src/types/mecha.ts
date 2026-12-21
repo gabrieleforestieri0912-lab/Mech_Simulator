@@ -19,11 +19,8 @@ export type WeaponVisual =
 export type WeaponSize = 'light' | 'medium' | 'heavy'
 export type DamageType = 'kinetic' | 'explosive' | 'energy'
 export type ArmStyle = 'heavy' | 'medium' | 'light' | 'brawler'
-export type ChassisStyle =
-  | 'bastion' | 'stiletto' | 'colossus' | 'warden' | 'citadel'
-  | 'harrier' | 'broadside' | 'breacher'
-  /** Scafo che viene da un modello 3D importato (vedi `skin`). */
-  | 'model'
+/** Ogni scafo è un modello 3D intero (vedi `skin`). */
+export type ChassisStyle = 'model'
 
 /** Mech importato da un modello 3D, tagliato nei pezzi rigidi del rig (`data/skins.ts`). */
 export type SkinId = 'ironclad' | 'battle' | 'tl22' | 'riot' | 'arctic' | 'x10' | 'military' | 'ragno2'

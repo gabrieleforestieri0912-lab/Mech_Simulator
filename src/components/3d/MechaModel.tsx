@@ -10,7 +10,6 @@ import { gravityScale } from '@/sim/ballistics'
 import type { BayId, Loadout, MountId, WeaponPart } from '@/types/mecha'
 import { ArmModel } from './parts/ArmModel'
 import { ChassisModel } from './parts/ChassisModel'
-import { ElectronicsModel } from './parts/ElectronicsModel'
 import { LegsModel } from './parts/LegsModel'
 import { useTorsoInertia } from './parts/motion'
 import { Segment } from './StaticBatch'
@@ -51,7 +50,6 @@ export const MechaModel = memo(function MechaModel({ loadout, bayId, rig, pose, 
   const palette = useMemo(() => getPalette(loadout.paint), [loadout.paint])
   const chassis = getChassis(loadout.chassisId)
   const legs = getLegs(loadout.legsId)
-  const electronics = getElectronics(loadout.electronicsId)
 
   if (!chassis || !legs) return <PlaceholderFrame bayId={bayId} />
   const design = rig.design
@@ -62,7 +60,6 @@ export const MechaModel = memo(function MechaModel({ loadout, bayId, rig, pose, 
       <UpperBody pose={pose} pivot={design.hipHeight}>
         {/* Il reattore è dentro lo scafo: non si disegna. */}
         <ChassisModel chassis={chassis} rig={design} palette={palette} callsign={loadout.callsign} pose={pose} />
-        {electronics && !chassis.skin && <ElectronicsModel electronics={electronics} rig={design} palette={palette} />}
 
         {DORSAL_MOUNTS.map((mount) => {
           const hardpoint = chassis.hardpoints.find((entry) => entry.id === mount)

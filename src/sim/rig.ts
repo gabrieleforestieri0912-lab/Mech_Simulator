@@ -141,20 +141,8 @@ const ARM_FORE_ANGLE = 1.36
 /** L'arma del braccio è appesa sotto l'avambraccio. */
 const ARM_WEAPON_DROP = 0.34
 
-const PROW_LENGTH: Record<ChassisPart['style'], number> = {
-  bastion: 0.55,
-  stiletto: 0.95,
-  colossus: 0.45,
-  warden: 0.6,
-  // Stessa sporgenza del colossus: la cittadella cambia la sagoma, non le misure.
-  citadel: 0.45,
-  // Muso lungo e affilato del predone, prua corta della bordata, sperone dello sfondatore.
-  harrier: 1.1,
-  broadside: 0.4,
-  breacher: 0.85,
-  // Lo scafo importato ha il suo muso: la prua serve solo a mettere la cabina sul davanti.
-  model: 0.5
-}
+/** Lo scafo importato ha il suo muso: la prua serve solo a mettere la cabina sul davanti. */
+const PROW_LENGTH = 0.5
 
 const BIPED_HIP_SPREAD = 0.36
 const BIPED_FOOT_CENTER_Z = 0.1
@@ -368,13 +356,13 @@ function designGeometry(resolved: ResolvedLoadout): Geometry {
     bottomY,
     centerY: bottomY + height / 2,
     deckY: bottomY + height,
-    prowLength: depth * PROW_LENGTH[chassis?.style ?? 'bastion'],
-    style: chassis?.style ?? 'bastion'
+    prowLength: depth * PROW_LENGTH,
+    style: 'model'
   }
 
   const armRigs = arms ? ([-1, 1] as Side[]).map((side) => buildArm(side, arms, hull, chassis)) : []
   // La bordata porta le armi dorsali sulle ali dello scafo, larghe sui fianchi.
-  const inset = chassis?.style === 'broadside' ? PYLON_INSET_WIDE : PYLON_INSET
+  const inset = PYLON_INSET
   // Lo scafo importato ha le sue armi dorsali: il perno è quello del modello.
   const skinHull = chassis?.skin ? SKINS[chassis.skin] : undefined
   const pylon = (side: Side): Vec3 =>
@@ -547,17 +535,7 @@ export interface CockpitFrame {
  * cabina ne esce come una parte sola: sopra il naso nei caccia, sul muso tozzo nella
  * cupola, dentro il tamburo nella torretta, sulla plancia rialzata nella cittadella.
  */
-const COCKPIT_SEAT: Record<ChassisPart['style'], { forward: number; up: number }> = {
-  bastion: { forward: 0.5, up: 0.46 },
-  stiletto: { forward: 0.3, up: 0.5 },
-  colossus: { forward: 0.38, up: 0.5 },
-  warden: { forward: 0.12, up: 0.42 },
-  citadel: { forward: 0.32, up: 0.5 },
-  harrier: { forward: 0.26, up: 0.52 },
-  broadside: { forward: 0.3, up: 0.38 },
-  breacher: { forward: 0.1, up: 0.56 },
-  model: { forward: 0.9, up: 0.55 }
-}
+const COCKPIT_SEAT = { forward: 0.9, up: 0.55 }
 
 /**
  * La cabina sta sul davanti dello scafo, sotto le armi dorsali: è la faccia del
@@ -567,6 +545,6 @@ export function cockpitFrame(hull: MechRig['hull']): CockpitFrame {
   const span = hull.width * 0.46
   const length = hull.depth * 0.4 + hull.prowLength * 0.5
   const rise = hull.height * 0.4
-  const seat = COCKPIT_SEAT[hull.style]
+  const seat = COCKPIT_SEAT
   return { position: [0, hull.bottomY + hull.height * seat.up, hull.depth / 2 + hull.prowLength * seat.forward], span, length, rise }
 }

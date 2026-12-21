@@ -120,7 +120,7 @@ export const MECH_CATALOG: MechOffer[] = [
     id: 'ferrum-bordata',
     model: 'Bordata FB-5',
     maker: 'Ferrum Atlas',
-    description: 'Fuoco di supporto: mortaio a grappolo e mitragliatrice rotante sulle ali, plasma a carica in mano',
+    description: 'Fuoco di supporto accovacciato, con cannoni lunghi: mortaio a grappolo e mitragliatrice rotante sulle spalle, plasma a carica in mano',
     mechClass: 'standard',
     leadDays: 6,
     loadout: {
@@ -139,7 +139,7 @@ export const MECH_CATALOG: MechOffer[] = [
     id: 'korvax-cuneo',
     model: 'Cuneo KX-6',
     maker: 'Korvax Heavy Industries',
-    description: 'Sfondatore pesante con lo sperone sul muso: razzo pesante, mitragliatrice rotante e lanciafiamme',
+    description: 'Sfondatore pesante dietro il grande scudo X-10: razzo pesante, mitragliatrice rotante e lanciafiamme',
     mechClass: 'standard',
     leadDays: 8,
     loadout: {

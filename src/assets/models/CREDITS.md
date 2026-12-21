@@ -164,3 +164,24 @@ Modifiche rispetto agli originali: tolta la base piatta del cementificio, portat
 a misura (il cementificio lungo circa 56 metri, il serbatoio alto 15), semplificati
 a circa 20.000 e 9.000 triangoli e con le texture sostituite dal loro colore nei
 vertici; riuniti in un solo file da 1,7 MB. Stanno nelle piazze della mappa.
+
+## battle.glb, tl22.glb, riot.glb, arctic.glb, x10.glb, military.glb, ragno2.glb
+
+Sette mech forniti da chi ha creato il progetto, scaricati come file `.glb`. **Autore e licenza da verificare**: i file non
+portano con sé né l'uno né l'altra, e il loro nome originale non basta a risalirvi. Vanno completati qui prima di distribuire
+il simulatore.
+
+| File | File di partenza | Nel simulatore |
+| --- | --- | --- |
+| `battle.glb` | `battle_mech.glb` | NOMAD-4 BRUISER, MK-4 STRIDER, RAPTOR |
+| `tl22.glb` | `mech_tl-22.glb` | AEGIS-7 TL-22, CORVUS-8 TL-22, GHOST V-BIPED, BULWARK |
+| `riot.glb` | `riot_mech_model.glb` | VIPER-9 RIOT, HERON R-BIPED, SERAPH |
+| `arctic.glb` | `arctic_bull_warrior_mech_robot_ready_for_gamedev.glb` | KODIAK-3 ARCTIC BULL, BASTION SIEGE, HYDRA, WARLORD-2 |
+| `x10.glb` | `heavy_combat_mech_robot_x-10_3d_model.glb` | TAURUS-6 X-10, ATLAS H-BIPED, AEGIR X-1, CITADEL-1 |
+| `military.glb` | `military_mech.glb` | SHRIKE-6 MILITARY, SCOUT L-BIPED, VIGIL M-3 |
+| `ragno2.glb` | `mech_model_2.glb` | ARACHNE Q-4 |
+
+Modifiche rispetto agli originali, fatte da `tools/modelli`: ognuno è tagliato nei pezzi rigidi del rig (scafo, coscia,
+stinco, piede, spalla, arma da braccio, lanciatore dorsale), con l'origine di ciascuno nella sua articolazione; la geometria è
+semplificata a circa 24.000-31.000 triangoli e le texture di colore sono ridotte a 1024 px in JPEG. Il mech X-10 passa prima da
+una saldatura dei vertici doppi (la sua geometria viene da un generatore automatico). Da 40-176 MB a 1-2 MB l'uno.
