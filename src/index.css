@@ -595,11 +595,12 @@
   }
 
   /* ----------------------------------------------------------------- notifica */
+  /* Sopra a tutto, schermata della licenza compresa (z 90): l'avviso «serve la licenza» deve potersi leggere. */
   .toast {
     position: fixed;
     top: 68px;
     left: 50%;
-    z-index: 60;
+    z-index: 95;
     display: flex;
     align-items: baseline;
     gap: 8px;

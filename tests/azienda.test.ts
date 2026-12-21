@@ -189,6 +189,30 @@ async function main(): Promise<void> {
     assert.equal(bay(1).testMode, true)
     licenza.setState({ stato: null })
   })
+  check('a licenza bloccata il rifiuto dice perché, anche per la partenza in squadra', () => {
+    const MESSAGGIO = 'Serve la licenza per partire: inseriscila nella schermata.'
+    for (const squad of [false, true]) {
+      for (const stato of [{ tipo: 'scaduta' }, { tipo: 'da-verificare' }, { tipo: 'revocata' }] as const) {
+        licenza.setState({ stato })
+        hangar.setState({ toast: null })
+        company.getState().requestMission(1, squad)
+        assert.equal(bay(1).testMode, false)
+        assert.equal(hangar.getState().toast?.message, MESSAGGIO)
+        assert.equal(hangar.getState().toast?.level, 'warning')
+      }
+    }
+    // Con licenza a posto nessun avviso di licenza; fuori dall'app (stato nullo) idem.
+    for (const stato of [{ tipo: 'prova', giorniRimasti: 3 }, { tipo: 'attiva' }, null] as const) {
+      licenza.setState({ stato })
+      hangar.setState({ toast: null })
+      company.getState().requestMission(1)
+      assert.notEqual(hangar.getState().toast?.message, MESSAGGIO)
+      assert.equal(bay(1).testMode, true)
+      company.getState().requestMission(1)
+      assert.equal(bay(1).testMode, false)
+    }
+    licenza.setState({ stato: null })
+  })
   check('la missione chiude i pannelli aperti', () => {
     company.getState().setView('market')
     hangar.getState().toggleDossier()

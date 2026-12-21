@@ -234,6 +234,8 @@ let leaveAskedAt = -Infinity
 
 /** Perché con una stanza aperta non si parte da soli. */
 export const SQUAD_HOLD = 'In squadra si parte insieme: dichiarati pronto'
+/** Avviso quando la partenza è rifiutata perché prova finita o licenza da rinnovare. */
+export const LICENZA_RICHIESTA = 'Serve la licenza per partire: inseriscila nella schermata.'
 
 /** Perché il mech della baia non può partire in missione o cambiare pezzi, se non può. */
 export function bayBlock(bayId: BayId, wear: BayWear | undefined, jobs: Job[], clock: number): string | null {
@@ -630,7 +632,10 @@ export const useCompanyStore = create<CompanyState>()(
           if (!bay) return
           if (!bay.testMode) {
             // A prova finita o licenza da rinnovare non si parte: vale anche per le partenze in squadra e dai pulsanti.
-            if (licenzaBloccata()) return
+            if (licenzaBloccata()) {
+              notify('warning', LICENZA_RICHIESTA)
+              return
+            }
             if (!squad && useRoomStore.getState().status !== 'off') {
               notify('warning', SQUAD_HOLD)
               return
