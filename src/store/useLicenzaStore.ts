@@ -20,6 +20,8 @@ const MESSAGGIO: Record<MotivoRifiuto, string> = {
 interface LicenzaStore {
   /** Nullo finché non è stato letto, e sempre nullo fuori dall'app. */
   stato: StatoLicenza | null
+  /** Vero quando `carica()` ha finito, bene o male: distingue «ancora in lettura» da «lettura non riuscita». */
+  caricata: boolean
   carica: () => Promise<void>
   /** `null` se la chiave è stata accettata, altrimenti il messaggio per il campo. */
   attiva: (testo: string) => Promise<string | null>
@@ -30,14 +32,16 @@ const ponte = () => (typeof window === 'undefined' ? undefined : window.aegis?.l
 
 export const useLicenzaStore = create<LicenzaStore>()((set) => ({
   stato: null,
+  caricata: false,
 
   carica: async () => {
     const licenza = ponte()
     if (!licenza) return
     try {
-      set({ stato: await licenza.stato() })
+      set({ stato: await licenza.stato(), caricata: true })
     } catch {
       // Senza risposta resta quello che c'era: meglio non bloccare chi ha pagato per un messaggio perso.
+      set({ caricata: true })
     }
   },
 

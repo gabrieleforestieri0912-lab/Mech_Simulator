@@ -152,8 +152,9 @@ function Saves() {
   )
 }
 
-function descrivi(stato: StatoLicenza | null): string {
-  if (stato === null) return 'Controllo in corso'
+function descrivi(stato: StatoLicenza | null, caricata: boolean, disponibile: boolean): string {
+  if (!disponibile) return 'Stato non disponibile'
+  if (stato === null) return caricata ? 'Stato non disponibile' : 'Controllo in corso'
   switch (stato.tipo) {
     case 'prova':
       return `Prova: ${stato.giorniRimasti === 1 ? '1 giorno rimasto' : `${stato.giorniRimasti} giorni rimasti`}`
@@ -171,10 +172,13 @@ function descrivi(stato: StatoLicenza | null): string {
 /** Stato della licenza e campo per inserire una chiave in qualunque momento; solo nell'app, dove la licenza esiste. */
 function Licenza() {
   const stato = useLicenzaStore((state) => state.stato)
+  const caricata = useLicenzaStore((state) => state.caricata)
+  // Un'app senza il messaggio della licenza (processo principale più vecchio della finestra) non risponderà mai.
+  const disponibile = window.aegis?.licenza !== undefined
   return (
     <section className="mt-4 space-y-3" aria-label="Licenza">
       <div className="divider" />
-      <SectionLabel right={descrivi(stato)}>Licenza</SectionLabel>
+      <SectionLabel right={descrivi(stato, caricata, disponibile)}>Licenza</SectionLabel>
       <ChiaveForm />
     </section>
   )

@@ -52,6 +52,12 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
 
+      # Con la chiave pubblica o la pagina di acquisto vuote l'aggiornamento automatico porterebbe a tutti
+      # un simulatore che dopo 7 giorni si blocca senza via d'uscita: il rilascio si ferma qui.
+      - name: La licenza è pronta (chiave pubblica e pagina di acquisto)
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node tools/licenze/controlla-rilascio.mjs
+
       - run: npm ci
       - run: npm test
       # Il certificato è di Windows: senza, le due variabili sono vuote e gli eseguibili restano non firmati.

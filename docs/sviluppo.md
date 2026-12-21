@@ -283,7 +283,7 @@ Fa la build e crea con electron-builder i pacchetti del sistema su cui gira; la 
 
 ## 8. Licenza (prova e chiavi)
 
-Il simulatore si prova 7 giorni dal primo avvio (`GIORNI_PROVA`), poi chiede una chiave di licenza. La chiave è un testo `MECH-<dati>.<firma>`: i dati (`id`, data di rilascio, email facoltativa) sono in base64url e leggibili da chiunque, la firma è Ed25519. Il programma la verifica da solo con la chiave pubblica incorporata in `electron/chiavePubblica.ts`: serve l'app, non la rete. La logica del tempo è in `src/lib/licenza.ts` (pura, provata da `tests/licenza.test.ts`); firma, verifica e file di stato in `electron/licenza.ts`; la finestra li interroga con i messaggi `licenza:stato` e `licenza:attiva` (`electron/main.ts`, `electron/preload.ts`). A prova finita `LicenzaScreen` copre il simulatore, le scorciatoie si fermano e `requestMission` rifiuta la partenza; in Opzioni → *Partite* c'è sempre la riga *Licenza*. Nel browser di sviluppo (`window.aegis` assente) il controllo non esiste.
+Il simulatore si prova 7 giorni dal primo avvio (`GIORNI_PROVA`), poi chiede una chiave di licenza. La chiave è un testo `MECH-<dati>.<firma>`: i dati (`id`, data di rilascio, email facoltativa) sono in base64url e leggibili da chiunque, la firma è Ed25519. Il programma la verifica da solo con la chiave pubblica incorporata in `electron/chiavePubblica.ts`: serve l'app, non la rete. La logica del tempo è in `src/lib/licenza.ts` (pura, provata da `tests/licenza.test.ts`); firma, verifica e file di stato in `electron/licenza.ts`; la finestra li interroga con i messaggi `licenza:stato` e `licenza:attiva` (`electron/main.ts`, `electron/preload.ts`). A prova finita `LicenzaScreen` copre il simulatore, le scorciatoie si fermano e `requestMission` rifiuta la partenza; in Opzioni → *Partite* c'è la riga *Licenza* (solo nell'app, non nell'anteprima del browser; il blocco si applica alla partenza, quindi una missione già iniziata non viene fermata). Nel browser di sviluppo (`window.aegis` assente) il controllo non esiste. Anche in sviluppo con `npm run dev` (cartella dei dati `aegis-mechbay`) la prova vale e dopo 7 giorni blocca: per continuare si cancella `licenza.json` in quella cartella (serve anche per le misure di fps sull'app di sviluppo). Mentre la schermata di blocco è sopra, l'orologio simulato dell'azienda non avanza.
 
 ### Prima della prima uscita: la coppia di chiavi
 
@@ -293,13 +293,19 @@ node tools/licenze/emetti.mjs --genera
 
 Crea `.licenze-segrete/privata.pem` e riscrive `electron/chiavePubblica.ts` con la chiave pubblica. **Va fatto una volta, prima della prima Release, e il file `electron/chiavePubblica.ts` va registrato nel repository**: finché contiene il segnaposto vuoto nessuna chiave risulta valida, e un'app costruita così non si sblocca più dopo la prova. Se `privata.pem` esiste già lo strumento si rifiuta; `--forza` la sostituisce e rende non valide tutte le chiavi già emesse.
 
+**Subito dopo, prima di emettere qualsiasi chiave, fai una copia offline di `.licenze-segrete/privata.pem`** (supporto fuori dal computer o gestore di password): è l'unico esemplare, e se si perde le chiavi già vendute restano valide ma non se ne possono emettere altre.
+
+### Prima di taggare una versione
+
+Genera la coppia (sopra), registra `electron/chiavePubblica.ts` e imposta `PAGINA_ACQUISTO` in `src/lib/licenza.ts`; il rilascio si ferma altrimenti. Il flusso `.github/workflows/release.yml` lancia, sulle etichette `v*`, `node tools/licenze/controlla-rilascio.mjs`, che fallisce con un messaggio se `CHIAVE_PUBBLICA_PEM` o `PAGINA_ACQUISTO` sono vuote: un'app costruita così, spinta dall'aggiornamento automatico a tutti gli installati, dopo 7 giorni li bloccherebbe senza via d'uscita. Lo stesso comando si può lanciare a mano prima di taggare (esce con 0 e una riga se va bene, con 1 e l'elenco dei problemi altrimenti).
+
 ### Emettere una chiave
 
 ```bash
 node tools/licenze/emetti.mjs --id cliente-0001 --email nome@esempio.it
 ```
 
-Stampa la chiave da consegnare (`--email` è facoltativa; `--id` è l'etichetta con cui la riconosci). Lo strumento compila `electron/licenza.ts` al volo, quindi serve `npm install`; prima di stampare riverifica la chiave e avverte se la pubblica in `electron/chiavePubblica.ts` non corrisponde alla privata che ha firmato, perché il programma la rifiuterebbe.
+Stampa la chiave da consegnare (`--email` è facoltativa; `--id` è l'etichetta con cui la riconosci). Lo strumento compila `electron/licenza.ts` al volo, quindi serve `npm install`; prima di stampare riverifica la chiave e avverte se la pubblica in `electron/chiavePubblica.ts` non corrisponde alla privata che ha firmato, perché il programma la rifiuterebbe. In quel caso **non stampa la chiave ed esce con errore**; `--forza` la stampa comunque dopo l'avviso.
 
 ### La chiave privata
 
@@ -307,7 +313,7 @@ Stampa la chiave da consegnare (`--email` è facoltativa; `--id` è l'etichetta 
 
 ### Provare con una coppia usa e getta
 
-`--genera` riscrive `electron/chiavePubblica.ts` anche con `--cartella`, quindi per provare senza toccare la coppia vera:
+`--genera` riscrive `electron/chiavePubblica.ts` anche con `--cartella`. **Prima registra (commit) la chiave pubblica vera**: altrimenti il `git checkout --` finale riporta il segnaposto vuoto e la chiave pubblica vera si perde. Non fare mai la prova con lavoro sulla chiave vera non registrato. Per provare senza toccare la coppia vera:
 
 ```bash
 node tools/licenze/emetti.mjs --genera --cartella C:/temp/prova-licenze
@@ -316,11 +322,11 @@ node tools/licenze/emetti.mjs --id prova --cartella C:/temp/prova-licenze
 git checkout -- electron/chiavePubblica.ts
 ```
 
-L'ultimo comando rimette la chiave pubblica registrata nel repository: il segnaposto vuoto prima della coppia vera, poi quella vera. Non registrare mai il file con la chiave usa e getta. Per vedere la schermata di prova finita basta ritoccare `primoAvvio` in `licenza.json` (millisecondi, più vecchio di 7 giorni) ed eventualmente cancellare `chiave`; per ricominciare la prova si cancella il file. Dove sta e cosa contiene: [dati-e-catalogo.md](dati-e-catalogo.md#licenza--licenzajson).
+L'ultimo comando rimette la chiave pubblica registrata nel repository: il segnaposto vuoto prima della coppia vera, poi quella vera. Non registrare mai il file con la chiave usa e getta. Finita la prova cancella anche il `licenza.json` usa e getta dalla cartella dei dati dell'app (contiene la chiave attivata con la coppia di prova), e non costruire mai una Release prima di aver ripristinato il file. Per vedere la schermata di prova finita basta ritoccare `primoAvvio` in `licenza.json` (millisecondi, più vecchio di 7 giorni) ed eventualmente cancellare `chiave`; per ricominciare la prova si cancella il file. Dove sta e cosa contiene: [dati-e-catalogo.md](dati-e-catalogo.md#licenza--licenzajson).
 
 ### Il controllo online è spento
 
-`CONTROLLO_ONLINE_ATTIVO` in `src/lib/licenza.ts` è `false`. Acceso, una chiave varrebbe `GIORNI_SENZA_RETE` (30) giorni dall'ultimo controllo riuscito e poi darebbe lo stato `da-verificare`. Non va acceso finché non c'è un server che faccia quel controllo: oggi nulla aggiorna `ultimoControllo` dopo l'attivazione e nulla imposta `revocata`, quindi chi ha pagato si ritroverebbe bloccato da un server che non c'è. Tenerlo spento significa che una chiave valida non scade e non si può revocare. `PAGINA_ACQUISTO` è vuota: finché lo è, la schermata non mostra il pulsante *Acquista*.
+`CONTROLLO_ONLINE_ATTIVO` in `src/lib/licenza.ts` è `false`. Acceso, una chiave varrebbe `GIORNI_SENZA_RETE` (30) giorni dall'ultimo controllo riuscito e poi darebbe lo stato `da-verificare`. Non va acceso finché non c'è un server che faccia quel controllo: oggi nulla aggiorna `ultimoControllo` dopo l'attivazione e nulla imposta `revocata`, quindi chi ha pagato si ritroverebbe bloccato da un server che non c'è. Tenerlo spento significa che una chiave valida non scade e non si può revocare. **Prima di accenderlo** il confronto con `ultimoControllo` deve usare l'ora vera del computer (non `max(ora, ultimoVisto)`): altrimenti un solo avvio con l'orologio molto avanti lascerebbe per sempre in `da-verificare` anche chi ha pagato (c'è un commento anche accanto alla costante). `PAGINA_ACQUISTO` è vuota: finché lo è, la schermata non mostra il pulsante *Acquista*.
 
 ### Limiti noti
 

@@ -71,8 +71,9 @@ ipcMain.handle('licenza:attiva', async (_event, testo: unknown) => {
   if (typeof testo !== 'string') return { ok: false, motivo: 'formato' } as const
   try {
     return await attivaChiave(app.getPath('userData'), testo, Date.now())
-  } catch {
+  } catch (errore) {
     // Chiave valida ma file non scrivibile: attivaChiave rifiuta, e la finestra deve saperlo.
+    console.error('Licenza: scrittura non riuscita', errore)
     return { ok: false, motivo: 'scrittura' } as const
   }
 })

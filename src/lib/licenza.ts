@@ -8,7 +8,11 @@
 export const GIORNI_PROVA = 7
 /** Giorni in cui una chiave vale senza rete, dall'ultimo controllo riuscito. */
 export const GIORNI_SENZA_RETE = 30
-/** Spento finché non c'è il server di controllo: senza server nessuno resta bloccato. */
+/**
+ * Spento finché non c'è il server di controllo: senza server nessuno resta bloccato.
+ * Prima di accenderlo: il confronto con `ultimoControllo` deve usare l'ora vera del computer, non max(ora, ultimoVisto);
+ * altrimenti un solo avvio con l'orologio molto avanti lascerebbe per sempre in `da-verificare` anche chi ha pagato.
+ */
 export const CONTROLLO_ONLINE_ATTIVO: boolean = false
 /** Indirizzo della pagina di acquisto; vuoto finché non esiste. */
 export const PAGINA_ACQUISTO = ''

@@ -56,7 +56,7 @@ function useKeyboardShortcuts() {
         return
       }
       if (!store.booted || loading()) return
-      // Con la schermata della licenza sopra, i tasti non devono far giocare dietro.
+      // Con la schermata della licenza sopra, i tasti non devono far partire il simulatore dietro.
       if (licenzaBloccata()) return
       if (event.code === 'KeyP') {
         options.setOpen(!options.open)

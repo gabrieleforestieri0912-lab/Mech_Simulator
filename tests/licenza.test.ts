@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -404,12 +405,13 @@ async function main(): Promise<void> {
   console.log('ok  chiamate sovrapposte: messe in coda, la chiave resta salvata')
 
   await provaNegozio()
+  await provaControlloRilascio()
 }
 
 /** Il negozio della finestra con un `window.aegis.licenza` finto, come lo darebbe Electron. */
 async function provaNegozio(): Promise<void> {
   const globale = globalThis as { window?: unknown }
-  const riparti = (): void => useLicenzaStore.setState({ stato: null })
+  const riparti = (): void => useLicenzaStore.setState({ stato: null, caricata: false })
 
   // Anteprima nel browser: nessun `window` o nessun `aegis`, quindi niente stato e niente blocco.
   riparti()
@@ -457,6 +459,23 @@ async function provaNegozio(): Promise<void> {
   }
   console.log('ok  negozio: carica() mette lo stato e licenzaBloccata() lo segue')
 
+  // Lettura fallita: lo stato resta nullo e non blocca, ma la finestra sa che il tentativo è finito (niente «Controllo in corso» per sempre).
+  const statoPrima = statoFinto
+  riparti()
+  assert.equal(useLicenzaStore.getState().caricata, false)
+  const finta = globale.window as { aegis: { licenza: { stato: () => Promise<StatoLicenza> } } }
+  const statoVero = finta.aegis.licenza.stato
+  finta.aegis.licenza.stato = async () => {
+    throw new Error('ipc caduto')
+  }
+  await useLicenzaStore.getState().carica()
+  assert.equal(useLicenzaStore.getState().stato, null)
+  assert.equal(useLicenzaStore.getState().caricata, true)
+  assert.equal(licenzaBloccata(), false)
+  finta.aegis.licenza.stato = statoVero
+  statoFinto = statoPrima
+  console.log('ok  negozio: carica() fallita, caricata vera, stato nullo e nessun blocco')
+
   // Chiave rifiutata: messaggio per il campo, stato invariato. Ogni motivo ha il suo testo.
   statoFinto = { tipo: 'scaduta' }
   await useLicenzaStore.getState().carica()
@@ -487,6 +506,53 @@ async function provaNegozio(): Promise<void> {
   console.log('ok  negozio: chiave accettata, stato attiva e nessun blocco')
 
   delete globale.window
+}
+
+/** `tools/licenze/controlla-rilascio.mjs` lanciato come dal flusso di rilascio, su file finti. */
+async function provaControlloRilascio(): Promise<void> {
+  const cartella = await mkdtemp(join(tmpdir(), 'mech-rilascio-'))
+  try {
+    const chiave = (valore: string): string => `/** commento */\nexport const CHIAVE_PUBBLICA_PEM = \`${valore}\`\n`
+    const licenza = (valore: string): string =>
+      `export const CONTROLLO_ONLINE_ATTIVO: boolean = false\nexport const PAGINA_ACQUISTO = '${valore}'\n`
+    const lancia = async (testoChiave: string, testoLicenza: string) => {
+      const fileChiave = join(cartella, 'chiavePubblica.ts')
+      const fileLicenza = join(cartella, 'licenza.ts')
+      await writeFile(fileChiave, testoChiave)
+      await writeFile(fileLicenza, testoLicenza)
+      return spawnSync(process.execPath, [join(process.cwd(), 'tools', 'licenze', 'controlla-rilascio.mjs'), fileChiave, fileLicenza], {
+        encoding: 'utf8',
+      })
+    }
+    const pem = '-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----\n'
+
+    const pronto = await lancia(chiave(pem), licenza('https://esempio.it/acquista'))
+    assert.equal(pronto.status, 0)
+    assert.match(pronto.stdout, /pronta/)
+
+    const senzaChiave = await lancia(chiave(''), licenza('https://esempio.it/acquista'))
+    assert.equal(senzaChiave.status, 1)
+    assert.match(senzaChiave.stderr, /CHIAVE_PUBBLICA_PEM/)
+    assert.doesNotMatch(senzaChiave.stderr, /PAGINA_ACQUISTO/)
+
+    const senzaPagina = await lancia(chiave(pem), licenza(''))
+    assert.equal(senzaPagina.status, 1)
+    assert.match(senzaPagina.stderr, /PAGINA_ACQUISTO/)
+    assert.doesNotMatch(senzaPagina.stderr, /CHIAVE_PUBBLICA_PEM/)
+
+    const tutteDue = await lancia(chiave(''), licenza(''))
+    assert.equal(tutteDue.status, 1)
+    assert.match(tutteDue.stderr, /CHIAVE_PUBBLICA_PEM/)
+    assert.match(tutteDue.stderr, /PAGINA_ACQUISTO/)
+
+    // Una costante che non si trova è un problema, non un via libera.
+    const illeggibile = await lancia('// niente\n', licenza('https://esempio.it/acquista'))
+    assert.equal(illeggibile.status, 1)
+    assert.match(illeggibile.stderr, /non trovo CHIAVE_PUBBLICA_PEM/)
+  } finally {
+    await rm(cartella, { recursive: true, force: true })
+  }
+  console.log('ok  controlla-rilascio: ferma chiave pubblica vuota e pagina di acquisto vuota')
 }
 
 main().catch((errore: unknown) => {

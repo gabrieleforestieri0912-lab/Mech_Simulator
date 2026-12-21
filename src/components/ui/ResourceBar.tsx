@@ -5,6 +5,7 @@ import { MATERIALS, MATERIAL_IDS, formatMaterial, type MaterialId } from '@/lib/
 import { Thumb } from '../thumbs/Thumb'
 import { formatSimDate, useCompanyStore, type CompanyView } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
+import { licenzaBloccata } from '@/store/useLicenzaStore'
 import { MissionBar } from './MissionBar'
 
 const SPEED_LABEL: Record<Speed, string> = { 0: 'Pausa', 1: '1×', 10: '10×' }
@@ -16,9 +17,13 @@ export function useCompanyClock() {
     let last = performance.now()
     const handle = window.setInterval(() => {
       const now = performance.now()
-      // Dopo la sospensione del computer il salto vale ore: senza tetto passerebbero mesi e scadrebbero i prestiti.
-      tick(Math.min(5, (now - last) / 1000))
+      const elapsed = (now - last) / 1000
+      // `last` avanza anche da bloccati: allo sblocco non deve arrivare un salto di tempo recuperato.
       last = now
+      // Con la schermata della licenza sopra l'azienda non va avanti: l'orologio simulato non corre dietro.
+      if (licenzaBloccata()) return
+      // Dopo la sospensione del computer il salto vale ore: senza tetto passerebbero mesi e scadrebbero i prestiti.
+      tick(Math.min(5, elapsed))
     }, 250)
     return () => window.clearInterval(handle)
   }, [tick])

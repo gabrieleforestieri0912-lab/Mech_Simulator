@@ -2,8 +2,9 @@
 //
 //   node tools/licenze/emetti.mjs --genera [--cartella <dir>] [--forza]
 //       crea la coppia di chiavi Ed25519: la privata in <dir>/privata.pem, la pubblica in electron/chiavePubblica.ts
-//   node tools/licenze/emetti.mjs --id <id> [--email <email>] [--cartella <dir>]
-//       stampa una chiave di licenza firmata con la privata
+//   node tools/licenze/emetti.mjs --id <id> [--email <email>] [--cartella <dir>] [--forza]
+//       stampa una chiave di licenza firmata con la privata; se la pubblica in electron/chiavePubblica.ts
+//       non è quella della privata, avverte, non stampa nulla ed esce con errore (--forza la stampa lo stesso)
 //
 // <dir> è `.licenze-segrete` (nella radice del progetto, ignorata da git) se non indicata.
 // La chiave privata non va mai nel repository né condivisa: chi la ha può emettere licenze.
@@ -104,6 +105,10 @@ async function emetti(opzioni) {
     console.error(
       'Attenzione: la chiave pubblica in electron/chiavePubblica.ts non corrisponde a questa privata: il programma rifiuterà la chiave.',
     )
+    if (!opzioni.forza) {
+      console.error('La chiave non è stata stampata. Usa --forza solo se sai di volerla emettere lo stesso.')
+      process.exit(1)
+    }
   }
   console.log(testo)
 }
@@ -116,6 +121,8 @@ if (opzioni.genera) {
   if (opzioni.id.trim() === '') errore('--id non può essere vuoto')
   await emetti(opzioni)
 } else {
-  console.error('Uso:\n  node tools/licenze/emetti.mjs --genera [--cartella <dir>] [--forza]\n  node tools/licenze/emetti.mjs --id <id> [--email <email>] [--cartella <dir>]')
+  console.error(
+    'Uso:\n  node tools/licenze/emetti.mjs --genera [--cartella <dir>] [--forza]\n  node tools/licenze/emetti.mjs --id <id> [--email <email>] [--cartella <dir>] [--forza]',
+  )
   process.exit(1)
 }
