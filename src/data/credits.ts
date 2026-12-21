@@ -1,10 +1,11 @@
 /* ============================================================================
- * Crediti dei modelli 3D
+ * Crediti dei modelli 3D e dei suoni
  * Un'unica fonte per la guida dell'app (`HelpOverlay.tsx`): la licenza CC BY
  * chiede il nome dell'autore, il titolo, il link alla licenza e la fonte dove
  * gli utenti li vedono. Il testo completo, con le modifiche fatte a ogni modello,
  * sta in `assets/models/CREDITS.md`; `tests/crediti.test.ts` controlla che ogni
- * `.glb` della cartella abbia qui la sua voce e là la sua sezione.
+ * `.glb` della cartella abbia qui la sua voce e là la sua sezione, e che ogni `.ogg`
+ * stia in un gruppo di `SOUND_CREDITS` (testo completo in `assets/sounds/CREDITS.md`).
  * ========================================================================== */
 
 export const CC_BY_URL = 'http://creativecommons.org/licenses/by/4.0/'
@@ -289,4 +290,87 @@ export const MODEL_CREDITS: ModelFileCredit[] = [
       }
     ]
   }
+]
+
+/* -------------------------------------------------------------------------- */
+/* Suoni                                                                      */
+/* -------------------------------------------------------------------------- */
+
+export const CC0_NAME = 'CC0'
+export const CC0_URL = 'https://creativecommons.org/publicdomain/zero/1.0/'
+export const CC_BY_3_NAME = 'CC BY 3.0'
+export const CC_BY_3_URL = 'https://creativecommons.org/licenses/by/3.0/'
+
+export interface SoundCredit {
+  /** Raccolta o titolo d'origine. */
+  title: string
+  author: string
+  /** Pagina d'origine. */
+  url: string
+  /** I file `.ogg` di `assets/sounds/` che ne vengono. */
+  files: string[]
+  license: 'CC0' | 'CC BY 3.0'
+}
+
+export const soundLicenseUrl = (credit: SoundCredit): string => (credit.license === 'CC0' ? CC0_URL : CC_BY_3_URL)
+
+export const SOUND_CREDITS: SoundCredit[] = [
+  { title: 'Rocket Launch Pack', author: 'dklon', url: 'https://opengameart.org/content/rocket-launch-pack', files: ['missile_1.ogg', 'missile_2.ogg'], license: 'CC BY 3.0' },
+  { title: 'Body Hitting Ground', author: 'dklon', url: 'https://opengameart.org/content/body-hitting-ground', files: ['body_fall_1.ogg', 'body_fall_2.ogg'], license: 'CC BY 3.0' },
+  { title: '4 projectile launches', author: 'Michel Baradari', url: 'https://opengameart.org/content/4-projectile-launches', files: ['missile_3.ogg'], license: 'CC BY 3.0' },
+  { title: '2 High Quality Explosions', author: 'Michel Baradari', url: 'https://opengameart.org/content/2-high-quality-explosions', files: ['explosion_big_1.ogg', 'explosion_small_1.ogg'], license: 'CC BY 3.0' },
+  { title: 'Footsteps on different surfaces', author: 'congusbongus (da «Robotic mechanic step sounds» di Lee Barkovich)', url: 'https://opengameart.org/content/footsteps-on-different-surfaces', files: ['step_mech_3.ogg'], license: 'CC BY 3.0' },
+  {
+    title: 'The Free Firearm Sound Library',
+    author: 'Ben Jaszczak, Brian Nelson, Kevin Heras e Matthew Nanney',
+    url: 'https://opengameart.org/content/the-free-firearm-sound-library',
+    files: ['rifle_1.ogg', 'rifle_2.ogg', 'pistol_1.ogg', 'pistol_2.ogg', 'shotgun_1.ogg', 'shotgun_2.ogg', 'cannon_2.ogg', 'cannon_3.ogg'],
+    license: 'CC0'
+  },
+  { title: 'Cannon fire', author: 'Thimras', url: 'https://opengameart.org/content/cannon-fire', files: ['cannon_1.ogg'], license: 'CC0' },
+  { title: 'Chunky Explosion', author: 'Joth', url: 'https://opengameart.org/content/chunky-explosion', files: ['explosion_big_2.ogg'], license: 'CC0' },
+  {
+    title: 'Sci-fi Sounds',
+    author: 'Kenney',
+    url: 'https://kenney.nl/assets/sci-fi-sounds',
+    files: ['explosion_small_2.ogg', 'laser_1.ogg', 'laser_2.ogg', 'hatch_open_1.ogg', 'hatch_close_1.ogg'],
+    license: 'CC0'
+  },
+  {
+    title: 'Impact Sounds',
+    author: 'Kenney',
+    url: 'https://kenney.nl/assets/impact-sounds',
+    files: ['impact_concrete_2.ogg', 'impact_concrete_3.ogg', 'step_boot_1.ogg', 'step_boot_2.ogg', 'step_boot_3.ogg', 'step_boot_4.ogg', 'step_mech_2.ogg', 'punch_1.ogg', 'punch_2.ogg'],
+    license: 'CC0'
+  },
+  {
+    title: 'RPG Audio',
+    author: 'Kenney',
+    url: 'https://kenney.nl/assets/rpg-audio',
+    files: ['knife_slash_1.ogg', 'knife_draw_1.ogg', 'empty_click_1.ogg', 'grenade_pin_1.ogg', 'pickup_1.ogg', 'pickup_2.ogg', 'bandage_1.ogg'],
+    license: 'CC0'
+  },
+  { title: 'Interface Sounds', author: 'Kenney', url: 'https://kenney.nl/assets/interface-sounds', files: ['ui_click_1.ogg', 'ui_click_2.ogg', 'ui_open_1.ogg', 'ui_close_1.ogg'], license: 'CC0' },
+  { title: 'S31-15 Shooting gallery; hitting metal targets.wav', author: 'craigsmith', url: 'https://freesound.org/people/craigsmith/sounds/675951/', files: ['impact_metal_1.ogg', 'impact_metal_2.ogg'], license: 'CC0' },
+  { title: 'S20-02 Rifle ricochets.wav', author: 'craigsmith', url: 'https://freesound.org/people/craigsmith/sounds/675955/', files: ['ricochet_1.ogg', 'ricochet_2.ogg'], license: 'CC0' },
+  { title: 'S38-30 Spaceship servo motors from 2010.wav', author: 'craigsmith', url: 'https://freesound.org/people/craigsmith/sounds/675726/', files: ['servo_1.ogg'], license: 'CC0' },
+  { title: 'bullet impacts', author: 'pushkin', url: 'https://freesound.org/people/pushkin/sounds/144444/', files: ['impact_metal_3.ogg'], license: 'CC0' },
+  { title: 'Whipper Snappers/Bullet Hits.wav', author: 'deleted_user_1371021', url: 'https://freesound.org/people/deleted_user_1371021/sounds/161001/', files: ['impact_concrete_1.ogg'], license: 'CC0' },
+  { title: 'Bullet Fly By', author: 'GO_s0unds123', url: 'https://freesound.org/people/GO_s0unds123/sounds/730351/', files: ['whiz_1.ogg', 'whiz_2.ogg'], license: 'CC0' },
+  { title: 'Whizzby', author: 'Daleonfire', url: 'https://freesound.org/people/Daleonfire/sounds/505238/', files: ['whiz_3.ogg'], license: 'CC0' },
+  { title: '42 Snow and Gravel Footsteps', author: 'Corsica_S, estratti da Iwan Gabovitch (qubodup)', url: 'https://opengameart.org/content/42-snow-and-gravel-footsteps', files: ['step_gravel_1.ogg', 'step_gravel_2.ogg', 'step_gravel_3.ogg'], license: 'CC0' },
+  { title: 'Mech Stomp / Step Sound', author: 'hc (da una registrazione di Iwan Gabovitch)', url: 'https://opengameart.org/content/mech-stomp-step-sound', files: ['step_mech_1.ogg'], license: 'CC0' },
+  { title: 'Swishes Sound Pack', author: 'artisticdude', url: 'https://opengameart.org/content/swishes-sound-pack', files: ['swing_1.ogg', 'swing_2.ogg'], license: 'CC0' },
+  {
+    title: 'Gun Reload Sounds',
+    author: 'SpringySpringo',
+    url: 'https://opengameart.org/content/gun-reload-sounds',
+    files: ['reload_out_1.ogg', 'reload_in_1.ogg', 'reload_out_2.ogg', 'reload_in_2.ogg', 'cock_1.ogg'],
+    license: 'CC0'
+  },
+  { title: 'Metal Interactions', author: 'qubodup', url: 'https://opengameart.org/content/metal-interactions', files: ['hatch_clank_1.ogg'], license: 'CC0' },
+  { title: 'Sci-Fi RTS War Unit Sounds', author: 'qubodup (fonti di Ferdinger)', url: 'https://opengameart.org/content/sci-fi-rts-war-unit-sounds', files: ['servo_2.ogg'], license: 'CC0' },
+  { title: 'Helicopter SFX', author: 'WuxiaScrub', url: 'https://opengameart.org/content/helicopter-sfx', files: ['rotor_loop.ogg'], license: 'CC0' },
+  { title: 'Sirens and Alarm Noise', author: 'aquinn', url: 'https://opengameart.org/content/sirens-and-alarm-noise', files: ['alarm_1.ogg'], license: 'CC0' },
+  { title: 'Male Grunt/Yelling sounds', author: 'HaelDB', url: 'https://opengameart.org/content/male-gruntyelling-sounds', files: ['grunt_1.ogg', 'grunt_2.ogg', 'grunt_3.ogg'], license: 'CC0' }
 ]

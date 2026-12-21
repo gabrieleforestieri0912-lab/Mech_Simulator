@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { keyName, useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
 import { useHangarStore } from '@/store/useHangarStore'
-import { CC_BY_NAME, CC_BY_URL, MODEL_CREDITS } from '@/data/credits'
+import { CC_BY_NAME, CC_BY_URL, MODEL_CREDITS, SOUND_CREDITS, soundLicenseUrl, type SoundCredit } from '@/data/credits'
 import { CloseIcon } from './icons'
 import { KeyHint } from './primitives'
 
@@ -217,8 +217,44 @@ export function HelpOverlay() {
               </li>
             ))}
           </ul>
+
+          <h3 className="label mt-4">Suoni</h3>
+          <p className="mt-2 text-body text-fg-2">
+            Gli effetti sonori vengono da OpenGameArt, Freesound e Kenney, ritagliati e normalizzati per il simulatore. Quelli con licenza
+            CC BY 3.0, che chiede l&apos;attribuzione, sono qui sotto; gli altri sono CC0 e stanno nell&apos;elenco ripiegabile.
+          </p>
+          <ul className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+            {SOUND_CREDITS.filter((credit) => credit.license !== 'CC0').map((credit) => (
+              <SoundCreditItem key={credit.url} credit={credit} />
+            ))}
+          </ul>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-body text-fg-2">Suoni in pubblico dominio (CC0)</summary>
+            <ul className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+              {SOUND_CREDITS.filter((credit) => credit.license === 'CC0').map((credit) => (
+                <SoundCreditItem key={credit.url} credit={credit} />
+              ))}
+            </ul>
+          </details>
         </div>
       </section>
     </div>
+  )
+}
+
+function SoundCreditItem({ credit }: { credit: SoundCredit }) {
+  return (
+    <li className="text-body text-fg-2">
+      <a className="underline" href={credit.url} target="_blank" rel="noreferrer">
+        «{credit.title}»
+      </a>{' '}
+      di {credit.author}{' '}
+      <span className="text-fg-3">
+        ·{' '}
+        <a className="underline" href={soundLicenseUrl(credit)} target="_blank" rel="noreferrer">
+          {credit.license}
+        </a>
+      </span>
+    </li>
   )
 }

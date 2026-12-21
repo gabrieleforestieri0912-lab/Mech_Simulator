@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { CC_BY_NAME, CC_BY_URL, MODEL_CREDITS } from '@/data/credits'
+import { CC_BY_NAME, CC_BY_URL, MODEL_CREDITS, SOUND_CREDITS } from '@/data/credits'
 
 /* Crediti dei modelli 3D: ogni .glb della cartella ha la sua sezione in CREDITS.md e la sua voce nei crediti dell'app. `npm test`. */
 
@@ -42,5 +42,29 @@ function creditsAreComplete(): void {
   console.log('ok  ogni credito ha titolo, autore, profilo, pagina e licenza CC BY 4.0, uguali in CREDITS.md')
 }
 
+function everySoundIsCredited(): void {
+  const dir = 'src/assets/sounds'
+  const sounds = readdirSync(dir).filter((name) => name.endsWith('.ogg')).sort()
+  const text = readFileSync(`${dir}/CREDITS.md`, 'utf8')
+  assert.ok(sounds.length >= 70, 'la cartella dei suoni è vuota o cambiata')
+  const credited = SOUND_CREDITS.flatMap((credit) => credit.files)
+  for (const sound of sounds) assert.ok(credited.includes(sound), `${sound}: manca in SOUND_CREDITS (src/data/credits.ts), quindi nei crediti dell'app`)
+  for (const file of credited) assert.ok(sounds.includes(file), `${file}: nei crediti ma non nella cartella`)
+  assert.equal(new Set(credited).size, credited.length, 'un suono è in due gruppi')
+  for (const credit of SOUND_CREDITS) {
+    const where = `${credit.files[0]} «${credit.title}»`
+    assert.ok(credit.title && credit.author && credit.files.length > 0, `${where}: titolo, autore e file`)
+    assert.match(credit.url, /^https:\/\//, `${where}: pagina d'origine`)
+    assert.ok(credit.license === 'CC0' || credit.license === 'CC BY 3.0', `${where}: licenza non commerciale o non ammessa`)
+    // I file del gruppo sono quelli del testo completo: stessa sezione, stessa pagina, stessa licenza.
+    const section = text.split(/^## /m).slice(1).find((part) => part.includes(`<${credit.url}>`) && credit.files.every((file) => part.split('\n', 1)[0].includes(file)))
+    assert.ok(section, `${where}: in CREDITS.md non c'è una sezione con questi file e questa pagina`)
+    assert.ok(section.includes(credit.license === 'CC0' ? 'licenza [CC0]' : 'licenza [CC BY 3.0]') || /doppia/.test(section), `${where}: la licenza non coincide con CREDITS.md`)
+  }
+  assert.ok(!/\bBY-NC|\bBY-ND|NonCommercial|NoDerivatives|\bCC BY-N/i.test(text), 'CREDITS.md dei suoni cita una licenza NC o ND: non si vende')
+  console.log(`ok  ${sounds.length} suoni, tutti nei crediti dell'app, solo CC0 e CC BY 3.0`)
+}
+
 everyModelIsCredited()
 creditsAreComplete()
+everySoundIsCredited()
