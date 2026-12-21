@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { getBayLayout } from '@/data/bays'
 import { FACADE_LIGHT, MAP_HALF, getFacadeTextures, projectFacadeUvs } from '@/field/fieldMap'
-import { useFieldStore, type MapId } from '@/field/fieldState'
+import { mapCentre, useFieldStore, type MapId } from '@/field/fieldState'
 import type { BayId } from '@/types/mecha'
 import { seeded } from '../city/cityGeometry'
 import { box, cone, cylinder, mergeSolids, rod, type Solid } from '../staticGeometry'
@@ -157,13 +156,14 @@ function cityOf(map: MapId): { facades: THREE.BufferGeometry; plain: THREE.Buffe
 
 export function FieldBackdrop({ bayId }: { bayId: BayId }) {
   const map = useFieldStore((state) => state.map)
-  const { position } = getBayLayout(bayId)
+  const pad = useFieldStore((state) => state.pad)
+  const centre = mapCentre(bayId, pad)
   const city = cityOf(map)
   const facade = getFacadeTextures()
   const far = useMemo(() => ({ hills: hills(), plumes: plumes(), smoke: plumeTexture() }), [])
 
   return (
-    <group position={[position[0], 0, position[2]]} name="backdrop">
+    <group position={[centre.x, 0, centre.z]} name="backdrop">
       {/* Terra fino alle colline; sotto il campo vero, che le sta sopra. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.06, 0]} renderOrder={4}>
         <circleGeometry args={[860, 48]} />

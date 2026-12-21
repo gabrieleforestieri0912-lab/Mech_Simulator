@@ -12,7 +12,7 @@ import { useHangarStore } from '@/store/useHangarStore'
 import type { ImpactEvent, ProjectileEvent, Vec3 } from '@/types/mecha'
 import { FxShaderKeeper, SparkBurst } from './FX'
 import { damagePlayer, locateHullHit, splashEnemies, splashPlayer, strikeEnemy } from '@/field/damage'
-import { field, pushMessage } from '@/field/fieldState'
+import { fellTarget, field } from '@/field/fieldState'
 import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/collision'
 import { blastFoot, creditFoot, hurtFoot, splinterFoot, strikesFoot } from '@/field/infantry'
 import { blastRival, hijack, hurtRival, rivalStruck } from '@/field/hijack'
@@ -137,13 +137,10 @@ function toBody(body: HitBody, point: THREE.Vector3): THREE.Vector3 {
 function fieldHit(body: HitBody | null | undefined, projectile: Projectile): 'target' | 'mech' | 'floor' {
   const data = (body?.userData ?? {}) as { kind?: string; id?: number; part?: string }
   if (!body || !data.kind) return 'floor'
+  // Il danno di un compagno lo conta il suo computer.
+  if (projectile.remote) return data.kind === 'target' ? 'target' : 'mech'
   if (data.kind === 'target') {
-    const target = field.targets.find((entry) => entry.id === data.id)
-    if (target?.alive) {
-      target.alive = false
-      const left = field.targets.filter((entry) => entry.alive).length
-      pushMessage(left > 0 ? `Bersaglio abbattuto, ne restano ${left}` : 'Tutti i bersagli abbattuti')
-    }
+    fellTarget(data.id ?? -1)
     return 'target'
   }
   if (data.kind === 'enemy') {
@@ -332,7 +329,8 @@ export function ProjectileSystem() {
     if (!ground) return false
     // Tempo di caduta delle bombette: da lì la velocità laterale che le porta entro `spread`.
     const fall = Math.max(0.4, ground.timeOfImpact / BOMBLET_DROP_SPEED)
-    for (let k = 0; k < cluster.count; k += 1) {
+    // Le bombette di un compagno arrivano dal suo computer.
+    for (let k = 0; k < cluster.count && !projectile.remote; k += 1) {
       const angle = (k / cluster.count) * Math.PI * 2 + Math.random() * 0.8
       const reach = (cluster.spread * (0.35 + Math.random() * 0.65)) / fall
       fireBus.emit({
@@ -408,7 +406,7 @@ export function ProjectileSystem() {
       }
     }
     // Il pilota rivale di un abbordaggio non ha un corpo fisico: i colpi dell'utente che gli passano addosso lo prendono.
-    if (projectile.owner === 'player' && hijack.rival && hijack.rival.stage !== 'down') {
+    if (projectile.owner === 'player' && !projectile.remote && hijack.rival && hijack.rival.stage !== 'down') {
       const reach = hit ? hit.timeOfImpact : distance
       footEnd.copy(projectile.position).addScaledVector(direction, reach)
       const at = rivalStruck(projectile.position, footEnd)
@@ -427,7 +425,7 @@ export function ProjectileSystem() {
       }
     }
     // Soldati e carri non hanno corpi fisici: un colpo che passa loro addosso li prende.
-    if (projectile.owner && field.units.length > 0) {
+    if (projectile.owner && !projectile.remote && field.units.length > 0) {
       const reach = hit ? hit.timeOfImpact : distance
       footEnd.copy(projectile.position).addScaledVector(direction, reach)
       const struck = unitStruck(projectile.position, footEnd, projectile.owner === 'enemy')
@@ -465,17 +463,17 @@ export function ProjectileSystem() {
     if (projectile.owner) {
       const body = hit.collider?.parent()
       const surface = fieldHit(body, projectile)
-      if (projectile.owner === 'player' && surface !== 'floor' && !projectile.support) field.stats.hits += 1
+      if (projectile.owner === 'player' && surface !== 'floor' && !projectile.support && !projectile.remote) field.stats.hits += 1
       // Muri, auto e container si danneggiano; un'esplosione colpisce tutto nel suo raggio.
       const blast = projectile.blast ?? 0
       if (surface === 'floor' || blast > 0) damageAt(projectile.position, projectile.damage, blast)
-      if (blast > 0 && projectile.owner === 'player') splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id)
+      if (blast > 0 && projectile.owner === 'player' && !projectile.remote) splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id)
       if (blast > 0 && projectile.splashPlayer && surface !== 'mech') splashPlayer(projectile.position, projectile.damage, blast, projectile.origin)
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
-      // Un'esplosione investe anche il pilota a piedi, se è vicino: anche quelle del suo mech.
-      if (blast > 0) blastFoot(projectile.position, projectile.damage, blast)
-      if (blast > 0) blastRival(projectile.position, projectile.damage, blast)
-      if (blast > 0) blastUnits(projectile.position, projectile.damage, blast)
+      // Un'esplosione investe anche il pilota a piedi, se è vicino: anche quelle del suo mech, non quelle dei compagni.
+      if (blast > 0 && !projectile.remote) blastFoot(projectile.position, projectile.damage, blast)
+      if (blast > 0 && !projectile.remote) blastRival(projectile.position, projectile.damage, blast)
+      if (blast > 0 && !projectile.remote) blastUnits(projectile.position, projectile.damage, blast)
       else if (projectile.owner === 'enemy') splinterFoot(projectile.position, projectile.damage)
       // Le fiamme lambiscono quello che toccano: niente scintille, solo fuoco.
       if (projectile.flame) {

@@ -15,6 +15,7 @@ import { OptionsPanel, useStartupBackup } from './components/ui/OptionsPanel'
 import { Toast } from './components/ui/Toast'
 import { TopBar } from './components/ui/TopBar'
 import { isBayId } from './data/bays'
+import { useMateLink } from './net/mates'
 import { useSquad } from './net/squad'
 import { useHangarStore } from './store/useHangarStore'
 import { useAudioStore } from './store/useAudioStore'
@@ -126,6 +127,7 @@ export function App() {
   useCompanyClock()
   useStartupBackup()
   useSquad()
+  useMateLink()
   // In panoramica la fila dei mecha ha tutto lo schermo: i pannelli tornano scegliendo una baia.
   const overview = useHangarStore((state) => state.cameraMode !== 'bay')
   // Durante il collaudo l'arsenale è bloccato: si toglie di mezzo e lascia vedere la corsia.

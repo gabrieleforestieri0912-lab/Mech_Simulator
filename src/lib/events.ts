@@ -8,7 +8,7 @@ import type { ImpactEvent, ProjectileEvent, Vec3 } from '@/types/mecha'
 
 type Listener<T> = (payload: T) => void
 
-function createEmitter<T>() {
+export function createEmitter<T>() {
   const listeners = new Set<Listener<T>>()
   return {
     on(listener: Listener<T>): () => void {

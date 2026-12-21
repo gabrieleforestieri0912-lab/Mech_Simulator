@@ -38,14 +38,15 @@ test('i messaggi non validi si scartano', () => {
   assert.equal(profileOf({ name: 'Ve\u0000ga\n' })?.name, 'Vega')
   assert.equal(profileOf({ busy: true })?.ready, false, 'in officina non si è pronti')
   assert.equal(profileOf({ ready: 'sì' }), null)
+  assert.equal(profileOf({ loadout: { x: 'a'.repeat(3000) } })?.loadout, null)
   assert.equal(parseServer('{"t":"room","code":"K7M4QX","you":1,"pilots":"x","setup":null,"started":false}'), null)
-  const room = { t: 'room', code: 'K7M4QX', you: 1, pilots: [{ seat: 1, host: true, name: 'Vega', callsign: 'WRAITH', ready: true, busy: false }], setup: { mode: 'raid', map: 'district', difficulty: 'hard' }, started: false }
+  const room = { t: 'room', code: 'K7M4QX', you: 1, pilots: [{ seat: 1, host: true, name: 'Vega', callsign: 'WRAITH', ready: true, busy: false, loadout: { chassisId: 'x' } }], setup: { mode: 'raid', map: 'district', difficulty: 'hard' }, started: false }
   assert.deepEqual(parseServer(JSON.stringify({ ...room, altro: 1 })), room)
   assert.equal(parseServer(JSON.stringify({ ...room, you: 2 })), null, 'il proprio posto deve esserci')
 })
 
 const fresh = (): RoomState => ({ code: 'K7M4QX', seats: [], setup: null, started: false })
-const ready = (name: string): ClientMessage => ({ t: 'profile', profile: { name, callsign: 'WRAITH', ready: true, busy: false } })
+const ready = (name: string): ClientMessage => ({ t: 'profile', profile: { name, callsign: 'WRAITH', ready: true, busy: false, loadout: null } })
 
 test('la stanza assegna i posti e rifiuta chi non può entrare', () => {
   const room = fresh()
@@ -120,7 +121,7 @@ class FakeSocket {
 }
 Object.assign(globalThis, { WebSocket: FakeSocket })
 const lastSocket = () => FakeSocket.all[FakeSocket.all.length - 1]
-const me: Profile = { name: 'Vega', callsign: 'WRAITH', ready: false, busy: false }
+const me: Profile = { name: 'Vega', callsign: 'WRAITH', ready: false, busy: false, loadout: null }
 const pilot = (seat: number, isReady: boolean): RoomPilot => ({ seat, host: seat === 1, ...me, ready: isReady })
 const roomOf = (pilots: RoomPilot[], extra: Partial<RoomSnapshot> = {}): RoomSnapshot => ({ t: 'room', code: 'K7M4QX', you: 1, pilots, setup: null, started: false, ...extra })
 const link = () => useRoomStore.getState()
@@ -161,10 +162,12 @@ test('uscire e rientrare: il vecchio collegamento non tocca la stanza nuova', ()
 })
 
 test('si può partire solo in due o più e tutti pronti', () => {
-  assert.equal(canStart(roomOf([pilot(1, true)])), false)
-  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, false)])), false)
-  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)])), true)
-  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)], { started: true })), false)
+  const setup: Setup = { mode: 'range', map: 'district', difficulty: 'easy' }
+  assert.equal(canStart(roomOf([pilot(1, true)], { setup })), false)
+  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, false)], { setup })), false)
+  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)], { setup })), true)
+  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)], { setup: { ...setup, mode: 'raid' } })), false, 'per ora solo il poligono')
+  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)], { setup, started: true })), false)
 })
 
 const flying = (id: number) => useHangarStore.getState().bays[id - 1].testMode
@@ -200,10 +203,12 @@ test('la stanza guida il compagno: missione scelta da chi ospita, pronto che cad
   assert.equal(said('setup').length, 0)
   const before = said('profile').length
   useHangarStore.getState().setActiveBay(2)
-  assert.deepEqual(said('profile').slice(before), [{ t: 'profile', profile: { name: 'Pilota', callsign: useHangarStore.getState().bays[1].loadout.callsign, ready: false, busy: false } }])
+  assert.deepEqual(said('profile').slice(before), [{ t: 'profile', profile: { name: 'Pilota', callsign: useHangarStore.getState().bays[1].loadout.callsign, ready: false, busy: false, loadout: JSON.parse(JSON.stringify(useHangarStore.getState().bays[1].loadout)) } }])
   lastSocket().receive(roomOf(two, { you: 2, setup, started: true }))
   assert.equal(flying(2), true)
+  assert.equal(useFieldStore.getState().pad, 1, 'la piazzola del posto 2')
   useCompanyStore.getState().requestMission(2)
+  assert.equal(useFieldStore.getState().pad, 0)
   lastSocket().receive(roomOf([...two], { you: 2, setup, started: true }))
   assert.equal(flying(2), false, 'chi è rientrato non riparte')
   assert.equal(said('end').length, 0)

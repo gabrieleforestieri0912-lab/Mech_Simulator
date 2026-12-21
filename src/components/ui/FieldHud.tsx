@@ -8,6 +8,7 @@ import { DEPOT_USES, DROP_SECONDS, ZONE_LABEL, detected, field, fieldLayout, use
 import { SCHEMATIC, ZONES, drawMap, partCondition, weaponStatus } from '@/field/instruments'
 import { formatDecimal, formatNumber } from '@/lib/format'
 import { formatLength, worldKmh } from '@/lib/scale'
+import { matePositions } from '@/net/mates'
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
 import { PilotBag, PilotPanel, PilotPrompts, PilotWeapon, RivalBar } from './PilotHud'
 
@@ -225,8 +226,8 @@ function Compass({ heading }: { heading: number }) {
     const label = wrapped % 45 === 0 ? CARDINALS[wrapped / 45] : major ? String(wrapped) : undefined
     ticks.push({ x, label, major })
   }
-  const marks: Array<{ x: number; kind: 'depot' | 'enemy' | 'target' }> = []
-  const add = (dx: number, dz: number, kind: 'depot' | 'enemy' | 'target') => {
+  const marks: Array<{ x: number; kind: 'depot' | 'enemy' | 'target' | 'mate' }> = []
+  const add = (dx: number, dz: number, kind: 'depot' | 'enemy' | 'target' | 'mate') => {
     let delta = bearing(dx, dz) - heading
     delta = ((delta + 540) % 360) - 180
     if (Math.abs(delta) < COMPASS_SPAN / 2) marks.push({ x: COMPASS_WIDTH / 2 + (delta / COMPASS_SPAN) * COMPASS_WIDTH, kind })
@@ -234,6 +235,7 @@ function Compass({ heading }: { heading: number }) {
   const p = field.player.position
   fieldLayout().depots.forEach((depot) => add(field.centre.x + depot.x - p.x, field.centre.z + depot.z - p.z, 'depot'))
   field.enemies.forEach((enemy) => detected(enemy) && add(enemy.position.x - p.x, enemy.position.z - p.z, 'enemy'))
+  for (const mate of matePositions()) add(mate.x - p.x, mate.z - p.z, 'mate')
   for (const index of standing()) {
     const print = fieldLayout().footprints[index]
     add(field.centre.x + print.x - p.x, field.centre.z + print.z - p.z, 'target')
@@ -255,6 +257,8 @@ function Compass({ heading }: { heading: number }) {
         {marks.map((mark, index) =>
           mark.kind === 'enemy' ? (
             <path key={index} d={`M ${mark.x - 5} 2 L ${mark.x + 5} 2 L ${mark.x} 9 Z`} className="hud-svg-enemy" />
+          ) : mark.kind === 'mate' ? (
+            <circle key={index} cx={mark.x} cy={6} r={4} className="hud-svg-mate" />
           ) : mark.kind === 'target' ? (
             <path key={index} d={`M ${mark.x} 1 L ${mark.x + 6} 6 L ${mark.x} 11 L ${mark.x - 6} 6 Z`} className="hud-svg-objective" />
           ) : (

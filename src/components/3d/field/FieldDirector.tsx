@@ -25,7 +25,9 @@ import {
   EJECT_THRESHOLD,
   ammoMassOf,
   field,
+  fellTarget,
   fieldLayout,
+  mapCentre,
   missionBus,
   pushMessage,
   resetRuntime,
@@ -34,6 +36,7 @@ import {
   type FieldResult
 } from '@/field/fieldState'
 import { computeBuildStats } from '@/lib/stats'
+import { mateClock, stepMates } from '@/net/mates'
 import { cockpitFrame, computeMechRig } from '@/sim/rig'
 import { EJECTION, ejectionPose } from '@/field/ejection'
 import { stepAutopilot } from '@/field/autopilot'
@@ -83,7 +86,8 @@ export function FieldDirector() {
     field.foot = createFoot(footStats(pilotId, pilotLevel(pilotId)))
     resetHijack()
     setHomeLoadout(bay.loadout)
-    field.centre.set(layout.position[0], 0, layout.position[2])
+    const centre = mapCentre(activeBay, store.pad)
+    field.centre.set(centre.x, 0, centre.z)
     const stats = computeBuildStats(bay.loadout)
     field.player.maxHp = Math.max(1, stats.totalArmor)
     field.player.hp = field.player.maxHp
@@ -168,6 +172,7 @@ export function FieldDirector() {
     if (!testing || store.phase === 'idle') return
     const delta = Math.min(rawDelta, 0.1)
     field.time += delta
+    stepMates(mateClock(), delta)
     stepEscort(delta)
     stepAir()
 
@@ -429,9 +434,7 @@ function tickCrush(delta: number): void {
   // Le sagome del poligono non fermano il mech: le travolge.
   for (const target of field.targets) {
     if (!target.alive || Math.hypot(target.position.x - player.position.x, target.position.z - player.position.z) > reach) continue
-    target.alive = false
-    const left = field.targets.filter((entry) => entry.alive).length
-    pushMessage(left > 0 ? `Bersaglio travolto, ne restano ${left}` : 'Tutti i bersagli abbattuti')
+    fellTarget(target.id, 'Bersaglio travolto')
     blastBus.emit({ position: [target.position.x, 1.5, target.position.z], power: 0.3, rubble: false, sound: 'crush' })
   }
   const hit = crushAt(player.position, reach, player.massKg / 1000, player.speed, delta)

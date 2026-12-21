@@ -8,10 +8,9 @@ import tankUrl from '@/assets/models/hovertank.glb?inline'
 import industryUrl from '@/assets/models/industry.glb?inline'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
-import { getBayLayout } from '@/data/bays'
 import { CAR_MODELS, FACADE_LIGHT, FACADE_TILE, GROUND_TILE, getCityGround, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids, type TankSpot } from '@/field/fieldMap'
 import { destruction, useDestruction, type StructureChange } from '@/field/destruction'
-import { field, fieldLayout, useFieldStore, type MapId } from '@/field/fieldState'
+import { field, fieldLayout, mapCentre, useFieldStore, type MapId } from '@/field/fieldState'
 import { spawnDebris, spawnPuffs } from '@/field/effects'
 import { getWeatheringTexture } from '@/lib/surfaces'
 import type { BayId } from '@/types/mecha'
@@ -56,7 +55,8 @@ interface FieldMapProps {
 }
 
 export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
-  const layout = getBayLayout(bayId)
+  const pad = useFieldStore((state) => state.pad)
+  const centre = mapCentre(bayId, pad)
   const mapId = useFieldStore((state) => state.map)
   const map = fieldLayout()
   const meshes = useMemo(() => blockMeshes(mapId), [mapId])
@@ -89,7 +89,7 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
   useEffect(() => () => ground.dispose(), [ground])
 
   return (
-    <group position={[layout.position[0], 0, layout.position[2]]} visible={visible || warm}>
+    <group position={[centre.x, 0, centre.z]} visible={visible || warm}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow renderOrder={3}>
         <planeGeometry args={[MAP_HALF * 2 + 80, MAP_HALF * 2 + 80]} />
         <meshLambertMaterial map={ground} color="#b5b1a6" />
@@ -280,8 +280,9 @@ function Targets() {
   const groups = useRef<Array<THREE.Group | null>>([])
   const bodies = useRef<Array<{ setNextKinematicTranslation: (v: { x: number; y: number; z: number }) => void } | null>>([])
 
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime
+  useFrame(() => {
+    // L'orologio della missione, non quello della scena: in squadra le sagome stanno nello stesso punto per tutti.
+    const t = field.time
     field.targets.forEach((target, index) => {
       const group = groups.current[index]
       if (target.rail && target.alive) {

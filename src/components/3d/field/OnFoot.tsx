@@ -117,7 +117,7 @@ interface PilotRig {
   flash: THREE.Sprite
 }
 
-function usePilotRig(palette: FigurePalette, pilotId: string | undefined): PilotRig {
+export function usePilotRig(palette: FigurePalette, pilotId: string | undefined): PilotRig {
   const poses = usePilotPoses()
   return useMemo(() => {
     const source = poses.fermo
@@ -158,7 +158,7 @@ const weaponPose = blankWeaponPose()
 const muzzleAt = new THREE.Vector3()
 
 /** Mette in posa una figura e la sua arma. `fallen` 0-1: quanto è già a terra. */
-function applyPose(rig: PilotRig, motion: PilotMotion, shotAt: number, fallen: number): void {
+export function applyPose(rig: PilotRig, motion: PilotMotion, shotAt: number, fallen: number): void {
   posePilot(rig.skeleton, motion, weaponPose)
   const held = motion.weapon === 'none' ? null : motion.weapon
   for (const id of Object.keys(rig.weapons) as FootWeaponId[]) {

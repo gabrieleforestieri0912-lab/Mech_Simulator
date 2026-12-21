@@ -64,6 +64,11 @@ export class Room extends DurableObject<Env> {
     // Gli altri mandano ping di continuo: basta guardare chi tace quando arriva un messaggio.
     for (const [other, entry] of [...this.lines]) if (now - entry.heardAt > SILENCE_MS) this.drop(other, entry, CLOSE.silent)
     const message = parseClient(data)
+    if (message?.t === 'field') {
+      const text = JSON.stringify({ t: 'field', from: seat, data: message.data })
+      for (const [other, entry] of this.lines) if (other !== seat) send(entry.socket, text)
+      return
+    }
     if (message && apply(this.room, seat, message)) this.broadcast()
   }
 
@@ -82,13 +87,15 @@ export class Room extends DurableObject<Env> {
   }
 
   private broadcast(): void {
-    for (const [seat, { socket }] of this.lines) {
-      try {
-        socket.send(JSON.stringify(snapshot(this.room, seat)))
-      } catch {
-        // Linea già caduta: la toglie il suo evento di chiusura, o il silenzio.
-      }
-    }
+    for (const [seat, { socket }] of this.lines) send(socket, JSON.stringify(snapshot(this.room, seat)))
+  }
+}
+
+function send(socket: WebSocket, text: string): void {
+  try {
+    socket.send(text)
+  } catch {
+    // Linea già caduta: la toglie il suo evento di chiusura, o il silenzio.
   }
 }
 

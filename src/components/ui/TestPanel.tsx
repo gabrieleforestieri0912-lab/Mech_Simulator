@@ -55,7 +55,7 @@ export function TestPanel() {
       <p className="label">Missione</p>
       <div className="seg mt-2 grid grid-cols-2" role="radiogroup" aria-label="Tipo di missione">
         {MISSIONS.map((entry) => (
-          <button key={entry.id} type="button" role="radio" aria-checked={mode === entry.id} className="seg-item" data-active={mode === entry.id} disabled={locked} onClick={() => setMode(entry.id)}>
+          <button key={entry.id} type="button" role="radio" aria-checked={mode === entry.id} className="seg-item" data-active={mode === entry.id} disabled={locked || (room !== null && entry.id !== 'range')} onClick={() => setMode(entry.id)}>
             {entry.label}
           </button>
         ))}

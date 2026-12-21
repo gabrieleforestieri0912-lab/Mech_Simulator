@@ -26,7 +26,7 @@ export function admit(room: RoomState, host: boolean, version: string): { seat: 
   }
   let free = 1
   while (room.seats.some((entry) => entry.seat === free)) free += 1
-  const seat: Seat = { seat: free, host, version, profile: { name: 'Pilota', callsign: 'Mech', ready: false, busy: false } }
+  const seat: Seat = { seat: free, host, version, profile: { name: 'Pilota', callsign: 'Mech', ready: false, busy: false, loadout: null } }
   room.seats.push(seat)
   room.seats.sort((a, b) => a.seat - b.seat)
   return { seat }

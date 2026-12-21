@@ -398,6 +398,8 @@ export interface ProjectileEvent {
    * dello sparo e conta nel suo libretto. 'grenade' è una granata lanciata a mano: non suona.
    */
   infantry?: 'carbine' | 'shotgun' | 'pistol' | 'knife' | 'grenade'
+  /** Colpo di un compagno di squadra, arrivato dalla rete: si vede e si sente, ma il danno lo conta il suo computer. */
+  remote?: boolean
   /** Sparato dal pilota rivale: i suoi colpi non toccano il proprio mech. */
   rival?: boolean
 }

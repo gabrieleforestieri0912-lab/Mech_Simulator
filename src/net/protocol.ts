@@ -13,6 +13,8 @@ export const MAX_RATE = 40
 export const SILENCE_MS = 10000
 export const PING_MS = 3000
 export const NAME_LIMIT = 20
+/** Caratteri di un equipaggiamento scritto in JSON. */
+const LOADOUT_LIMIT = 2048
 /** Senza I, L, O, 0 e 1: a voce e a schermo si confondono. */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const CODE_LENGTH = 6
@@ -37,6 +39,8 @@ export interface Profile {
   ready: boolean
   /** Il mech è in officina: non può partire. */
   busy: boolean
+  /** Pezzi e armi del mech. Li controlla chi li riceve (`net/packet.ts`): qui il catalogo non c'è. */
+  loadout: Record<string, unknown> | null
 }
 
 export interface RoomPilot extends Profile {
@@ -44,7 +48,14 @@ export interface RoomPilot extends Profile {
   host: boolean
 }
 
-export type ClientMessage = { t: 'profile'; profile: Profile } | { t: 'setup'; setup: Setup } | { t: 'start' } | { t: 'end' } | { t: 'ping' }
+export type ClientMessage = { t: 'profile'; profile: Profile } | { t: 'setup'; setup: Setup } | { t: 'start' } | { t: 'end' } | { t: 'ping' } | { t: 'field'; data: Fields }
+
+/** Dal campo: lo stato di un altro pilota, che il server inoltra senza guardarci dentro. */
+export interface FieldMessage {
+  t: 'field'
+  from: number
+  data: Fields
+}
 
 export interface RoomSnapshot {
   t: 'room'
@@ -89,7 +100,14 @@ function label(value: unknown, fallback: string): string {
 function profileFrom(value: unknown): Profile | null {
   const raw = fieldsOf(value)
   if (!raw || typeof raw.ready !== 'boolean' || typeof raw.busy !== 'boolean') return null
-  return { name: label(raw.name, 'Pilota'), callsign: label(raw.callsign, 'Mech'), ready: raw.ready && !raw.busy, busy: raw.busy }
+  const loadout = fieldsOf(raw.loadout)
+  return {
+    name: label(raw.name, 'Pilota'),
+    callsign: label(raw.callsign, 'Mech'),
+    ready: raw.ready && !raw.busy,
+    busy: raw.busy,
+    loadout: loadout && JSON.stringify(loadout).length <= LOADOUT_LIMIT ? loadout : null
+  }
 }
 
 function setupFrom(value: unknown): Setup | null {
@@ -108,6 +126,10 @@ export function parseClient(text: string): ClientMessage | null {
     const profile = profileFrom(raw.profile)
     return profile && { t: 'profile', profile }
   }
+  if (raw.t === 'field') {
+    const data = fieldsOf(raw.data)
+    return data && { t: 'field', data }
+  }
   if (raw.t === 'setup') {
     const setup = setupFrom(raw.setup)
     return setup && { t: 'setup', setup }
@@ -115,8 +137,12 @@ export function parseClient(text: string): ClientMessage | null {
   return null
 }
 
-export function parseServer(text: string): RoomSnapshot | null {
+export function parseServer(text: string): RoomSnapshot | FieldMessage | null {
   const raw = parseFields(text)
+  if (raw?.t === 'field') {
+    const data = fieldsOf(raw.data)
+    return data && Number.isInteger(raw.from) ? { t: 'field', from: raw.from as number, data } : null
+  }
   if (!raw || raw.t !== 'room' || typeof raw.code !== 'string' || typeof raw.started !== 'boolean' || !Array.isArray(raw.pilots)) return null
   const code = normalizeCode(raw.code)
   if (!code || raw.pilots.length > MAX_PILOTS) return null

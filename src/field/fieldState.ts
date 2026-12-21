@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { create } from 'zustand'
 import { getMountAvailability, resolveLoadout } from '@/data/partsCatalog'
+import { getBayLayout } from '@/data/bays'
 import type { MechRig } from '@/sim/rig'
-import type { Loadout, MountId, WeaponPart } from '@/types/mecha'
+import type { BayId, Loadout, MountId, WeaponPart } from '@/types/mecha'
 import { buildFieldLayout, type FieldLayout } from './fieldMap'
 import type { Difficulty, FieldMode, MapId } from './missions'
 import { SMOKE_CHARGES, type SmokeCloud } from './smoke'
@@ -252,6 +253,28 @@ export function detected(enemy: EnemyState): boolean {
 
 function fullZones(): Record<Zone, number> {
   return { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }
+}
+
+/** Piazzole di partenza sulla mappa, una per posto della squadra: libere da edifici e bersagli su entrambe le mappe. */
+export const PADS: Array<[x: number, z: number]> = [[0, 0], [-12, 0], [0, 14], [-12, 14]]
+
+/**
+ * Centro della mappa nel mondo. Il mech parte sempre dalla sua baia: a spostarsi è la
+ * mappa, così sgancio, elicotteri e fisica non sanno nulla delle piazzole.
+ */
+export function mapCentre(bayId: BayId, pad: number): { x: number; z: number } {
+  const [x, , z] = getBayLayout(bayId).position
+  const [px, pz] = PADS[pad] ?? PADS[0]
+  return { x: x - px, z: z - pz }
+}
+
+/** Abbatte un bersaglio del poligono, chiunque sia stato; se è già a terra non succede nulla. */
+export function fellTarget(id: number, what = 'Bersaglio abbattuto'): void {
+  const target = field.targets.find((entry) => entry.id === id)
+  if (!target?.alive) return
+  target.alive = false
+  const left = field.targets.filter((entry) => entry.alive).length
+  pushMessage(left > 0 ? `${what}, ne restano ${left}` : 'Tutti i bersagli abbattuti')
 }
 
 const layoutCache: Partial<Record<MapId, FieldLayout>> = {}
@@ -537,6 +560,8 @@ interface FieldStore {
   fuelLoad: number
   /** Kit di ricambi a bordo. */
   spareKits: number
+  /** Piazzola di partenza (`PADS`): in squadra ognuno ha la sua. */
+  pad: number
   phase: FieldPhase
   result: FieldResult | null
   setMode: (mode: FieldMode) => void
@@ -559,6 +584,7 @@ export const useFieldStore = create<FieldStore>((set) => ({
   ammoLoad: 1,
   fuelLoad: 1,
   spareKits: 2,
+  pad: 0,
   phase: 'idle',
   result: null,
   setMode: (mode) => set({ mode }),

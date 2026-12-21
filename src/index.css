@@ -847,6 +847,10 @@ polyline.elev-shape {
   fill: var(--accent);
 }
 
+.hud-svg-mate {
+  fill: #7fc8ff;
+}
+
 .hud-svg-enemy {
   fill: var(--crit);
 }

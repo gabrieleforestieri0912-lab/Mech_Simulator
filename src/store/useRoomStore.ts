@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { CLOSE, PING_MS, parseServer, type ClientMessage, type Profile, type RoomSnapshot } from '@/net/protocol'
+import { createEmitter } from '@/lib/events'
+import { CLOSE, PING_MS, parseServer, type ClientMessage, type FieldMessage, type Profile, type RoomSnapshot } from '@/net/protocol'
 
 /* ============================================================================
  * Collegamento alla stanza dei collaboratori
@@ -23,6 +24,9 @@ const REASONS: Record<number, string> = {
 export function closeReason(code: number): string {
   return REASONS[code] ?? 'Server dei collaboratori non raggiungibile. Il collaudo da solo funziona come sempre'
 }
+
+/** Pacchetti dal campo degli altri piloti: troppi per passare dallo store. */
+export const fieldLine = createEmitter<FieldMessage>()
 
 interface RoomStore {
   status: 'off' | 'connecting' | 'open'
@@ -68,10 +72,11 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
       ping = setInterval(() => get().send({ t: 'ping' }), PING_MS)
     }
     line.onmessage = ({ data }) => {
-      const room = socket === line && typeof data === 'string' ? parseServer(data) : null
-      if (!room) return
+      const message = socket === line && typeof data === 'string' ? parseServer(data) : null
+      if (message?.t === 'field') fieldLine.emit(message)
+      if (message?.t !== 'room') return
       clearTimeout(patience)
-      set({ status: 'open', room })
+      set({ status: 'open', room: message })
     }
     line.onclose = ({ code }) => lost(code)
   },

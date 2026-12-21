@@ -16,6 +16,7 @@ import { CockpitInterior } from './field/CockpitInterior'
 import { Enemies } from './field/Enemies'
 import { FieldCamera } from './field/FieldCamera'
 import { FieldEffects } from './field/FieldEffects'
+import { Mates } from './field/Mates'
 import { MissionSky } from './field/MissionSky'
 import { FieldDirector } from './field/FieldDirector'
 import { FieldBackdrop } from './field/FieldBackdrop'
@@ -151,6 +152,7 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
         <PhysicsStage />
         <FieldMap bayId={activeBay} visible={testing} solid={testing} />
         <Enemies />
+        <Mates />
         {/*
           * Il collaudo si svolge in città: gli altri mecha restano in hangar,
           * nascosti ma montati, così al ritorno non vanno rimontati né rifusi.

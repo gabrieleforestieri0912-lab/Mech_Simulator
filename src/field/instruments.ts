@@ -1,4 +1,5 @@
 import { formatLength, worldKmh } from '@/lib/scale'
+import { matePositions } from '@/net/mates'
 import { playerIntegrity } from './damage'
 import { destruction } from './destruction'
 import { MAP_HALF } from './fieldMap'
@@ -103,6 +104,12 @@ export function drawMap(ctx: CanvasRenderingContext2D, size: number): void {
     if (!detected(enemy)) continue
     ctx.beginPath()
     ctx.arc(toX(enemy.position.x), toY(enemy.position.z), 3.5 * unit, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.fillStyle = '#7fc8ff'
+  for (const mate of matePositions()) {
+    ctx.beginPath()
+    ctx.arc(toX(mate.x), toY(mate.z), 3.5 * unit, 0, Math.PI * 2)
     ctx.fill()
   }
   // Il mech, il raggio del radar e il cono dello sguardo.

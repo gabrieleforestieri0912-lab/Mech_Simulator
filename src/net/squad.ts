@@ -25,15 +25,20 @@ function blocked(): boolean {
 
 export function ownProfile(ready: boolean): Profile {
   const busy = blocked()
-  return { name: useSettingsStore.getState().pilotName.trim() || 'Pilota', callsign: activeBay().loadout.callsign, ready: ready && !busy, busy }
+  const { loadout } = activeBay()
+  return { name: useSettingsStore.getState().pilotName.trim() || 'Pilota', callsign: loadout.callsign, ready: ready && !busy, busy, loadout: { ...loadout } }
 }
 
 export function ownPilot(room: RoomSnapshot): RoomPilot | undefined {
   return room.pilots.find((pilot) => pilot.seat === room.you)
 }
 
+/**
+ * shortcut: in squadra solo il poligono; altrove gli ostili sarebbero diversi su ogni
+ * computer, finché non li decide chi ospita (fase 3 del progetto).
+ */
 export function canStart(room: RoomSnapshot): boolean {
-  return !room.started && room.pilots.length > 1 && room.pilots.every((pilot) => pilot.ready)
+  return !room.started && room.setup?.mode === 'range' && room.pilots.length > 1 && room.pilots.every((pilot) => pilot.ready)
 }
 
 export function host(): void {
@@ -88,6 +93,7 @@ export function linkSquad(): () => void {
       // Guida e opzioni aperte coprirebbero una missione che non si ferma.
       if (useHangarStore.getState().helpOpen) useHangarStore.getState().toggleHelp()
       useSettingsStore.getState().setOpen(false)
+      useFieldStore.setState({ pad: state.room.you - 1 })
       if (!testMode) useCompanyStore.getState().requestMission(id, true)
       if (!activeBay().testMode) closeMission()
     }),
@@ -97,6 +103,7 @@ export function linkSquad(): () => void {
       checkMech()
       const flying = (bays: typeof state.bays) => bays.some((bay) => bay.testMode)
       if (state.bays === before.bays || !flying(before.bays) || flying(state.bays)) return
+      useFieldStore.setState({ pad: 0 })
       closeMission()
       syncSetup()
     })
