@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Informativa sulla privacy · Mech Simulator</title>
+  <meta name="description" content="Informativa sulla privacy di Mech Simulator e del sito: cosa resta sul tuo computer, cosa passa da Stripe, quali connessioni di rete fa il programma.">
+  <meta name="theme-color" content="#16243d">
+  <link rel="stylesheet" href="stile.css">
+</head>
+<body>
+  <a class="salta" href="#principale">Vai al contenuto</a>
+
+  <header class="testata">
+    <div class="contenitore">
+      <a class="marchio" href="index.html" aria-label="Mech Simulator, pagina iniziale">
+        <svg viewBox="0 0 1024 1024" aria-hidden="true" focusable="false"><rect x="32" y="32" width="960" height="960" rx="224" fill="#15243B"/><polygon points="512,128 828,310 828,714 512,896 196,714 196,310" fill="#EEF2F7" stroke="#EEF2F7" stroke-width="24" stroke-linejoin="round"/><rect x="310" y="342" width="96" height="340" fill="#15243B"/><rect x="618" y="342" width="96" height="340" fill="#15243B"/><polygon points="406,342 512,508 618,342 618,490 540,626 484,626 406,490" fill="#F2A413"/></svg>
+        <span>Mech Simulator</span>
+      </a>
+      <nav aria-label="Principale">
+        <ul class="menu">
+          <li><a href="index.html">Sito</a></li>
+          <li><a href="termini.html">Condizioni di vendita</a></li>
+          <li><a href="licenza-eula.html">Licenza d'uso</a></li>
+          <li><a href="privacy.html" aria-current="page">Privacy</a></li>
+          <li><a href="rimborsi.html">Rimborsi</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="principale">
+    <div class="pagina-titolo">
+      <div class="contenitore">
+        <h1>Informativa sulla privacy</h1>
+        <p>Quali dati trattiamo, perché, per quanto tempo e quali diritti hai (GDPR).</p>
+      </div>
+    </div>
+    <div class="pagina-testo">
+      <div class="contenitore">
+        <div class="testo-lungo">
+          <p class="bozza" role="note">BOZZA: da far rivedere a un professionista prima della pubblicazione</p>
+          <nav class="indice" aria-label="Indice della pagina"><strong>In questa pagina</strong><ol><li><a href="#titolare">Titolare</a></li><li><a href="#sintesi">In breve</a></li><li><a href="#acquisto">Acquisto</a></li><li><a href="#chiave">Consegna della chiave</a></li><li><a href="#locali">Dati sul tuo computer</a></li><li><a href="#rete">Connessioni del programma</a></li><li><a href="#sito">Questo sito</a></li><li><a href="#conservazione">Conservazione</a></li><li><a href="#diritti">I tuoi diritti</a></li><li><a href="#modifiche">Modifiche</a></li></ol></nav>
+
+          <h2 id="titolare">1. Titolare del trattamento</h2>
+          <p>Il titolare è <span class="da-compilare">[DA COMPILARE: ragione sociale / nome, indirizzo, partita IVA, email]</span>. Per ogni richiesta sui tuoi dati: <a data-email href="index.html#contatti">indirizzo di assistenza in arrivo</a>.</p>
+
+          <h2 id="sintesi">2. In breve</h2>
+          <ul>
+            <li>Il programma <strong>non ha telemetria</strong>: non ci invia statistiche d'uso, identificativi, errori o dati personali.</li>
+            <li>Le tue partite, le impostazioni, lo stato della licenza e il registro degli errori stanno solo sul tuo computer.</li>
+            <li>Il programma si collega a Internet solo per controllare gli aggiornamenti e, se lo chiedi tu, per le stanze con altri piloti.</li>
+            <li>Il pagamento è gestito da Stripe: noi non vediamo i dati della tua carta.</li>
+            <li>Questo sito non usa cookie né strumenti di tracciamento.</li>
+          </ul>
+          <p>Questo è stato verificato leggendo il codice del programma: le uniche chiamate di rete sono quelle descritte nel punto 6.</p>
+          <p class="nota-titolare"><strong>Da confermare:</strong> se in futuro si aggiungono telemetria, un controllo online della licenza (già predisposto ma spento) o altri servizi, questa informativa va aggiornata prima del rilascio.</p>
+
+          <h2 id="acquisto">3. Dati dell'acquisto</h2>
+          <p>Quando compri, la pagina di pagamento è di Stripe. Stripe tratta i dati di pagamento (carta o altro metodo, indirizzo di fatturazione) come titolare autonomo, secondo la propria informativa, anche per antifrode e obblighi di legge; a noi non arrivano i numeri della carta. A noi arrivano il tuo nome, l'email, il paese e l'indirizzo di fatturazione se richiesto, l'importo, la data e l'identificativo del pagamento.</p>
+          <ul>
+            <li><strong>Finalità e basi giuridiche:</strong> eseguire il contratto e consegnarti la chiave (art. 6.1.b GDPR); adempiere obblighi fiscali e contabili (art. 6.1.c); dare assistenza, gestire rimborsi e prevenire abusi (legittimo interesse, art. 6.1.f).</li>
+            <li><strong>Destinatari:</strong> Stripe (pagamenti), i fornitori dei servizi che usiamo per consegnare la chiave e per la posta, e il commercialista, se presente. I dati possono essere trattati fuori dallo Spazio economico europeo con le garanzie previste da Stripe e dagli altri fornitori.</li>
+          </ul>
+          <p class="nota-titolare"><strong>Da confermare:</strong> elenca i fornitori reali e dove sono i dati una volta scelti (consegna della chiave, posta, fatturazione).</p>
+
+          <h2 id="chiave">4. Consegna della chiave</h2>
+          <p>Dopo il pagamento la chiave ti viene mostrata nella pagina di conferma. Viene generata da un piccolo servizio (Cloudflare Workers) che legge dalla sessione di pagamento di Stripe che il pagamento è andato a buon fine, firma la chiave e te la restituisce. La chiave contiene un identificativo, la data di rilascio e, se prevista, la tua email: sono dati leggibili da chiunque abbia il testo della chiave. <span class="da-compilare">[DA COMPILARE: se il servizio conserva un registro delle chiavi emesse, quali dati e per quanto tempo]</span></p>
+          <p class="nota-titolare"><strong>Da confermare:</strong> questo paragrafo descrive il meccanismo previsto: va allineato a come verrà realizzata davvero la consegna.</p>
+
+          <h2 id="locali">5. Dati che restano sul tuo computer</h2>
+          <p>Il programma scrive nella cartella dati dell'applicazione (<code>%APPDATA%\aegis-mechbay</code> su Windows, <code>~/Library/Application Support/aegis-mechbay</code> su macOS, <code>~/.config/aegis-mechbay</code> su Linux) e nello spazio locale del programma:</p>
+          <ul>
+            <li><strong>Partite e impostazioni:</strong> le tue partite, le build, il progresso dell'azienda e le opzioni (volumi, video, tasti e il nome del pilota che scegli).</li>
+            <li><strong><code>licenza.json</code>:</strong> la data del primo avvio, l'ultimo avvio visto, la chiave se l'hai inserita e le informazioni di controllo della licenza.</li>
+            <li><strong><code>errori.log</code>:</strong> un registro degli errori del programma (data, messaggio, traccia), fino a 512 KB; il nome utente nei percorsi è sostituito da <code>~</code>.</li>
+          </ul>
+          <p>Questi file non vengono inviati a noi. Se ci scrivi per un problema, allegare il registro o il rapporto di errore è una tua scelta. Per cancellare tutto basta eliminare la cartella dati: cancellando anche <code>licenza.json</code> la prova ricomincia e la chiave va inserita di nuovo.</p>
+
+          <h2 id="rete">6. Connessioni di rete del programma</h2>
+          <p>Abbiamo controllato il codice del programma (parti dell'interfaccia e del processo principale). Le uniche connessioni sono queste.</p>
+          <ul>
+            <li><strong>Controllo degli aggiornamenti.</strong> L'app installata (non quella di sviluppo) controlla all'avvio e a intervalli di circa quattro ore se esiste una versione più recente, interrogando le «Release» pubblicate su GitHub. GitHub riceve, come ogni richiesta web, l'indirizzo IP e i dati tecnici della richiesta (per esempio versione e sistema operativo) e li tratta secondo la propria informativa. Nessun dato personale nostro viene aggiunto. Se c'è una versione nuova, il programma la scarica (Windows installato e AppImage) o ti avvisa soltanto (versione portatile e macOS).</li>
+            <li><strong>Stanze con altri piloti.</strong> Solo se crei o entri in una stanza, il programma apre una connessione con un servizio di inoltro ospitato su Cloudflare Workers. Agli altri piloti della stanza vengono mandati il nome del pilota, il nominativo, la configurazione del mech e i dati della missione. Il servizio inoltra e non salva nulla, non ha un registro delle stanze e ha l'osservabilità disattivata; come ogni servizio di rete, vede tecnicamente l'indirizzo IP da cui ti colleghi, e il fornitore può trattarlo secondo la propria informativa. Il servizio limita i tentativi ripetuti. Se non usi le stanze, questa connessione non viene mai aperta.</li>
+            <li><strong>Collegamenti esterni.</strong> Un collegamento che scegli di aprire si apre nel tuo browser.</li>
+          </ul>
+          <p>Il programma non usa pubblicità, strumenti di analisi o tracciamento. Il controllo della licenza avviene sul tuo computer, senza rete.</p>
+
+          <h2 id="sito">7. Questo sito</h2>
+          <p>Il sito non usa cookie, non carica font, script o immagini da altri siti e non ha strumenti di analisi. Il fornitore dell'hosting (<span class="da-compilare">[DA COMPILARE: per esempio GitHub Pages o Cloudflare Pages]</span>) può registrare l'indirizzo IP dei visitatori nei log di funzionamento. Il collegamento di pagamento rimanda al sito di Stripe, che ha la sua informativa.</p>
+
+          <h2 id="conservazione">8. Per quanto tempo conserviamo i dati</h2>
+          <ul>
+            <li>Documenti contabili e fiscali dell'acquisto: per il periodo previsto dalla legge (in Italia in genere 10 anni).</li>
+            <li>Dati per assistenza e rimborsi (email, identificativo dell'acquisto, chiave emessa): <span class="da-compilare">[DA COMPILARE: per esempio «finché la licenza è in uso e fino a 24 mesi dopo l'ultimo contatto»]</span>.</li>
+          </ul>
+
+          <h2 id="diritti">9. I tuoi diritti</h2>
+          <p>Puoi chiedere l'accesso ai tuoi dati, la rettifica, la cancellazione, la limitazione, la portabilità e opporti al trattamento (artt. 15-22 GDPR) scrivendo a <a data-email href="index.html#contatti">indirizzo di assistenza in arrivo</a>. Puoi proporre reclamo al Garante per la protezione dei dati personali (<a href="https://www.garanteprivacy.it">garanteprivacy.it</a>). Il conferimento dei dati d'acquisto è necessario per concludere l'acquisto: senza, non possiamo consegnare la chiave. Non trattiamo i tuoi dati con processi decisionali automatizzati e non ci rivolgiamo ai minori di 14 anni.</p>
+
+          <h2 id="modifiche">10. Modifiche</h2>
+          <p>Se l'informativa cambia, pubblichiamo qui la nuova versione con la data. L'ultima modifica è del <span class="da-compilare">[DA COMPILARE: data]</span>.</p>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="contenitore">
+      <div>
+        <p><strong>Mech Simulator</strong>, simulatore di mech e guerra per PC.</p>
+        <p>Venditore: <span class="da-compilare">[DA COMPILARE: ragione sociale / nome, indirizzo, partita IVA, email]</span></p>
+        <p>Assistenza: <a data-email href="index.html#contatti">indirizzo in arrivo</a></p>
+      </div>
+      <nav aria-label="Informazioni legali">
+        <ul>
+          <li><a href="termini.html">Condizioni di vendita</a></li>
+          <li><a href="licenza-eula.html">Licenza d'uso</a></li>
+          <li><a href="privacy.html">Privacy</a></li>
+          <li><a href="rimborsi.html">Rimborsi</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="sito.js"></script>
+</body>
+</html>

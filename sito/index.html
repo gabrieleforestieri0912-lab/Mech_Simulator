@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mech Simulator: costruisci, collauda e porta in missione il tuo mech</title>
+  <meta name="description" content="Mech Simulator è un simulatore di mech e guerra per PC: monti il mech pezzo per pezzo, la fisica decide se sta in piedi, poi lo porti in missione. 7 giorni di prova gratuita, poi un acquisto unico con chiave di licenza.">
+  <meta name="theme-color" content="#16243d">
+  <link rel="stylesheet" href="stile.css">
+</head>
+<body>
+  <a class="salta" href="#principale">Vai al contenuto</a>
+
+  <header class="testata">
+    <div class="contenitore">
+      <a class="marchio" href="index.html" aria-label="Mech Simulator, pagina iniziale">
+        <svg viewBox="0 0 1024 1024" aria-hidden="true" focusable="false"><rect x="32" y="32" width="960" height="960" rx="224" fill="#15243B"/><polygon points="512,128 828,310 828,714 512,896 196,714 196,310" fill="#EEF2F7" stroke="#EEF2F7" stroke-width="24" stroke-linejoin="round"/><rect x="310" y="342" width="96" height="340" fill="#15243B"/><rect x="618" y="342" width="96" height="340" fill="#15243B"/><polygon points="406,342 512,508 618,342 618,490 540,626 484,626 406,490" fill="#F2A413"/></svg>
+        <span>Mech Simulator</span>
+      </a>
+      <nav aria-label="Principale">
+        <ul class="menu">
+          <li><a href="#cose">Cos'è</a></li>
+          <li><a href="#funzioni">Funzioni</a></li>
+          <li><a href="#requisiti">Requisiti</a></li>
+          <li><a href="#licenza">Licenza</a></li>
+          <li><a href="#faq">Domande</a></li>
+          <li><a href="#scarica">Scarica e acquista</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="principale">
+
+    <section class="eroe" aria-labelledby="titolo-eroe">
+      <div class="contenitore">
+        <div>
+          <p class="occhiello">Simulatore di mech e guerra per PC</p>
+          <h1 id="titolo-eroe">Mech Simulator</h1>
+          <p class="promessa">Monti il tuo mech pezzo per pezzo, la fisica decide se sta in piedi, poi lo porti in missione e guidi tu.</p>
+          <div class="azioni">
+            <a class="btn btn-primario" data-scarica data-testo="Prova gratis per 7 giorni" aria-disabled="true">Prova gratis: in arrivo</a>
+            <a class="btn btn-secondario" data-acquista data-testo="Acquista" aria-disabled="true">Acquista: in arrivo</a>
+          </div>
+          <p class="nota-eroe">7 giorni di prova con tutto sbloccato, senza carta e senza account. Poi si paga una volta sola e si inserisce una chiave: funziona anche senza Internet.</p>
+        </div>
+        <figure class="cornice">
+          <img src="img/hangar.jpg" width="1600" height="900" alt="L'hangar di Mech Simulator: il mech della baia 03 sulla sua piattaforma, con i ponteggi, gli operai e gli altri mech ai lati." fetchpriority="high">
+          <figcaption>L'hangar, dal simulatore in esecuzione.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="fatti" aria-label="In breve">
+      <div class="contenitore">
+        <ul>
+          <li><strong>7 giorni di prova</strong><span>Tutto sbloccato dal primo avvio.</span></li>
+          <li><strong>Un solo pagamento</strong><span>Nessun abbonamento: compri una chiave di licenza.</span></li>
+          <li><strong>Offline, senza account</strong><span>La chiave si verifica nel programma, senza accesso e senza rete.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="sezione chiara" id="cose" aria-labelledby="titolo-cose">
+      <div class="contenitore">
+        <div class="testata-sezione">
+          <p class="occhiello">Cos'è</p>
+          <h2 id="titolo-cose">Un'officina di mech con la fisica vera</h2>
+          <p class="introduzione">Mech Simulator è un'applicazione per computer in cui si monta, si controlla e si porta in missione un mech bipede costruito dentro un'officina militare. Lo scopo è rendere visibile il rapporto fra progetto e fisica.</p>
+        </div>
+        <div class="griglia tre">
+          <div class="scheda">
+            <h3>Ogni pezzo conta</h3>
+            <p>Telaio, gambe, braccia, reattore, elettronica e armi cambiano massa, potenza, baricentro e stabilità. Una build sovraccarica o sbilanciata può davvero ribaltarsi in hangar.</p>
+          </div>
+          <div class="scheda">
+            <h3>Dal montaggio alla missione</h3>
+            <p>Equipaggi i moduli dall'arsenale, leggi la diagnostica, scegli la missione. Un elicottero porta il mech sul campo e lo sgancia: da lì guidi e miri tu.</p>
+          </div>
+          <div class="scheda">
+            <h3>Un'azienda da far crescere</h3>
+            <p>Crediti, materiali, produzione, officina, mercato e piloti con esperienza: i mech danneggiati si riparano con ore e materiali, e i moduli migliori si sbloccano certificando i collaudi.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sezione" id="funzioni" aria-labelledby="titolo-funzioni">
+      <div class="contenitore">
+        <div class="testata-sezione">
+          <p class="occhiello">Funzioni</p>
+          <h2 id="titolo-funzioni">Cosa c'è dentro</h2>
+          <p class="introduzione">Solo ciò che il simulatore fa oggi.</p>
+        </div>
+        <div class="griglia tre">
+          <article class="scheda">
+            <h3>Costruttore di mech con fisica</h3>
+            <p>58 moduli (telai, gambe, braccia, armi, reattori, elettronica), sei livree e quattro attacchi per le armi. Massa, baricentro, carico strutturale, bilancio energetico e stabilità si calcolano sui componenti reali, con la simulazione Rapier a 60 Hz.</p>
+          </article>
+          <article class="scheda">
+            <h3>Hangar a sei baie</h3>
+            <p>Cinque baie standard e la baia del Titan, un mech di classe a sé alto quasi 29 metri. Operai, ponteggi, carroponte e piazzali attorno: un uomo arriva alla caviglia di un mech.</p>
+          </article>
+          <article class="scheda">
+            <h3>Vista della stazione</h3>
+            <p>Un tasto e l'inquadratura sale sopra tutta la base: piattaforme, torre di controllo, centrale a fusione, hangar gemelli, arena di prova e monorotaia.</p>
+          </article>
+          <article class="scheda">
+            <h3>Gestione dell'azienda</h3>
+            <p>Officina, potenziamenti dei pezzi fino al livello 6, mercato con tempi di consegna, prestiti, catalogo di mech finiti, nove piloti che migliorano con l'esperienza, droni di scorta e una nave appoggio.</p>
+          </article>
+          <article class="scheda">
+            <h3>Quattro modalità di missione</h3>
+            <p>Poligono, Scontro, Resistenza e Incursione, in un quartiere di città semidistrutto da 1,6 × 1,6 km, con vento, munizioni limitate, depositi e danni per zona.</p>
+          </article>
+          <article class="scheda">
+            <h3>Il pilota a piedi</h3>
+            <p>Puoi lanciare il pilota col paracadute e lasciare il mech al pilota automatico. A piedi hai una carabina e una salute tua, e gli ostili mirano a te quando sei più vicino del mech.</p>
+          </article>
+          <article class="scheda">
+            <h3>Distruzione e danni</h3>
+            <p>I palazzi perdono i piani alti e crollano in macerie, le esplosioni lanciano schegge. Il mech si danneggia a zone (struttura, nucleo, serbatoio, gambe, braccia) e le armi si inceppano o si fondono.</p>
+          </article>
+          <article class="scheda">
+            <h3>Prima o terza persona</h3>
+            <p>In prima persona sei seduto in una cabina 3D, con strumenti, allarmi e il vetro che si crepa. Con un tasto passi alla vista esterna.</p>
+          </article>
+          <article class="scheda">
+            <h3>Fino a quattro piloti insieme</h3>
+            <p>Una stanza con un codice di sei caratteri e la stessa missione per tutti, ognuno con il mech della propria azienda. Serve la connessione a Internet; da soli non serve.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="sezione chiara" id="schermate" aria-labelledby="titolo-schermate">
+      <div class="contenitore">
+        <div class="testata-sezione">
+          <p class="occhiello">Dal vivo</p>
+          <h2 id="titolo-schermate">Schermate dal simulatore</h2>
+          <p class="introduzione">Immagini vere, catturate dal programma in esecuzione.</p>
+        </div>
+        <div class="griglia due">
+          <figure class="cornice">
+            <img src="img/missione.jpg" width="1600" height="900" alt="La cabina in prima persona durante una missione nel poligono: bussola, strumenti sui braccioli, elicotteri nel cielo e la città davanti." loading="lazy">
+            <figcaption>In missione, in prima persona, nella modalità Poligono.</figcaption>
+          </figure>
+          <figure class="cornice">
+            <img src="img/stazione.jpg" width="1600" height="900" alt="La vista della stazione dall'alto: capannone, torre di controllo, centrale con le torri di raffreddamento, arena di prova e muro di cinta tra le montagne." loading="lazy">
+            <figcaption>La stazione vista dall'alto.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="sezione scura modalita" id="modalita" aria-labelledby="titolo-modalita">
+      <div class="contenitore">
+        <div class="testata-sezione">
+          <p class="occhiello">Missioni</p>
+          <h2 id="titolo-modalita">Quattro modi di scendere in campo</h2>
+        </div>
+        <div class="griglia quattro">
+          <div class="scheda">
+            <h3>Poligono</h3>
+            <p>17 bersagli piccoli, fissi e su rotaia. Per provare armi e mira.</p>
+          </div>
+          <div class="scheda">
+            <h3>Scontro</h3>
+            <p>Mech ostili guidati dal computer da eliminare, che pattugliano, ti cercano e sparano solo se ti vedono.</p>
+          </div>
+          <div class="scheda">
+            <h3>Resistenza</h3>
+            <p>Tre ondate di ostili sempre più numerose.</p>
+          </div>
+          <div class="scheda">
+            <h3>Incursione</h3>
+            <p>Tre edifici da demolire mentre gli ostili li difendono.</p>
+          </div>
+        </div>
+        <p class="piccolo" style="margin-top:1.5rem;color:var(--testo-tenue)">Un collaudo concluso con successo, senza espulsione del pilota e senza avvisi critici nella build, è «certificato»: paga crediti, materiali e reputazione, e fa avanzare l'accesso a moduli migliori.</p>
+      </div>
+    </section>
+
+    <section class="sezione chiara" id="requisiti" aria-labelledby="titolo-requisiti">
+      <div class="contenitore">
+        <div class="testata-sezione">
+          <p class="occhiello">Requisiti</p>
+          <h2 id="titolo-requisiti">Su che computer funziona</h2>
+          <p class="introduzione">Una scheda video dedicata dà 60 fotogrammi al secondo a risoluzione piena. Con una scheda integrata il simulatore gira, ma abbassa la risoluzione per restare fluido e nelle scene più pesanti si arriva a 41–55 fps.</p>
+        </div>
+        <div class="tabella-involucro">
+          <table>
+            <caption>Sistemi supportati</caption>
+            <tbody>
+              <tr><th scope="row">Windows</th><td>Windows 10 o 11 a 64 bit. Installatore oppure versione portatile (un solo file, senza installazione).</td></tr>
+              <tr><th scope="row">macOS</th><td>macOS 12 o successivo. Pacchetto per Mac con processore Apple e pacchetto per Mac Intel.</td></tr>
+              <tr><th scope="row">Linux</th><td>64 bit, in formato AppImage. Su alcune distribuzioni serve <code>libfuse2</code>.</td></tr>
+              <tr><th scope="row">Grafica</th><td>WebGL 2 funzionante e driver grafici aggiornati. Con due schede video il simulatore usa quella dedicata.</td></tr>
+              <tr><th scope="row">Rete</th><td>Non serve per usarlo da soli né per la licenza. Serve per le stanze con altri piloti e per il controllo degli aggiornamenti.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="avviso">
+          <p><strong>Come abbiamo misurato.</strong> I dati sulle prestazioni vengono da un solo computer portatile di riferimento, con scheda integrata Intel UHD e scheda dedicata GeForce RTX 3050, su Windows: 41–55 fps nelle scene più pesanti con la integrata, 60 pieni con la dedicata. Sul tuo computer il risultato può essere diverso. Il simulatore regola da solo la risoluzione; con <kbd>Q</kbd> si sceglie la qualità grafica. Non abbiamo ancora misure su macOS e Linux.</p>
+        </div>
+
+        <h3>Gli installatori non sono ancora firmati</h3>
+        <p>Il programma non ha ancora la firma digitale di un editore riconosciuto, quindi il sistema operativo mostra un avviso al primo avvio. Non vuol dire che il file sia corrotto: vuol dire che il sistema non conosce ancora l'editore. Scarica il simulatore solo dal collegamento di questa pagina.</p>
+        <div class="griglia tre">
+          <div class="scheda">
+            <h3>Windows</h3>
+            <p>Se compare «PC protetto da Windows» (SmartScreen), scegli <em>Ulteriori informazioni</em> e poi <em>Esegui comunque</em>.</p>
+          </div>
+          <div class="scheda">
+            <h3>macOS</h3>
+            <p>L'app non è firmata da uno sviluppatore Apple e al primo avvio viene bloccata. Apri <em>Impostazioni di Sistema</em>, poi <em>Privacy e sicurezza</em> e scegli <em>Apri comunque</em>. In alternativa, da Terminale: <code>xattr -dr com.apple.quarantine "/Applications/Mech Simulator.app"</code></p>
+          </div>
+          <div class="scheda">
+            <h3>Linux</h3>
+            <p>Rendi eseguibile il file con <code>chmod +x Mech-Simulator.AppImage</code> e avvialo.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sezione" id="licenza" aria-labelledby="titolo-licenza">
+      <div class="contenitore">
+        <div class="testata-sezione">
+          <p class="occhiello">Come funziona la licenza</p>
+          <h2 id="titolo-licenza">Prova, poi compri una volta</h2>
+        </div>
+        <ol class="passi">
+          <li>
+            <h3>Prova per 7 giorni</h3>
+            <p>Scarichi, installi e usi il simulatore completo per 7 giorni dal primo avvio, con tutto sbloccato. Non serve registrarsi né dare la carta.</p>
+          </li>
+          <li>
+            <h3>Compri una chiave</h3>
+            <p>Il pagamento è unico, senza abbonamento, e passa da Stripe. La chiave compare subito dopo il pagamento: copiala e conservala.</p>
+          </li>
+          <li>
+            <h3>La inserisci e basta</h3>
+            <p>Incolli la chiave nella schermata della licenza, o in Opzioni. Il programma la verifica da solo, anche senza Internet, senza account e senza accesso.</p>
+          </li>
+        </ol>
+        <div class="avviso scuro">
+          <p>Finita la prova, il simulatore chiede la chiave e non si parte in missione finché non la inserisci. I tuoi salvataggi restano sul tuo computer.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="sezione chiara" id="scarica" aria-labelledby="titolo-scarica">
+      <div class="contenitore">
+        <div class="testata-sezione">
+          <p class="occhiello">Scarica e acquista</p>
+          <h2 id="titolo-scarica">Comincia dalla prova</h2>
+        </div>
+        <div class="pannelli">
+          <div class="pannello">
+            <h3>Prova gratis per 7 giorni</h3>
+            <p>Il simulatore completo, tutto sbloccato. Scegli il file per il tuo sistema nella pagina di download.</p>
+            <ul>
+              <li>Windows: installatore o versione portatile</li>
+              <li>macOS: Mac con processore Apple o Mac Intel</li>
+              <li>Linux: AppImage</li>
+            </ul>
+            <a class="btn btn-primario" data-scarica data-testo="Vai al download" aria-disabled="true">Download: in arrivo</a>
+            <p class="piccolo" style="margin-top:1rem">Gli installatori non sono ancora firmati: leggi sopra come aprirli.</p>
+          </div>
+          <div class="pannello">
+            <h3>Licenza completa</h3>
+            <p class="prezzo"><span data-prezzo>Prezzo in arrivo</span></p>
+            <p class="piccolo">Pagamento unico, IVA inclusa. Una chiave di licenza, valida anche senza Internet.</p>
+            <ul>
+              <li>Nessun abbonamento e nessun account</li>
+              <li>Chiave mostrata subito dopo il pagamento</li>
+              <li>Pagamento gestito da Stripe</li>
+            </ul>
+            <a class="btn btn-primario" data-acquista data-testo="Acquista" aria-disabled="true">Acquista: in arrivo</a>
+            <p class="piccolo" style="margin-top:1rem">Acquistando accetti le <a href="termini.html">condizioni di vendita</a> e la <a href="licenza-eula.html">licenza d'uso</a>. Leggi anche la <a href="rimborsi.html">politica di rimborso</a>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sezione" id="faq" aria-labelledby="titolo-faq">
+      <div class="contenitore">
+        <div class="testata-sezione">
+          <p class="occhiello">Domande frequenti</p>
+          <h2 id="titolo-faq">Prima di comprare</h2>
+        </div>
+
+        <details>
+          <summary>Cosa succede dopo i 7 giorni di prova?</summary>
+          <p>Il simulatore mostra la schermata della licenza e non si parte più in missione finché non inserisci una chiave valida. I salvataggi restano sul tuo computer: quando inserisci la chiave riprendi da dove eri.</p>
+        </details>
+
+        <details>
+          <summary>Come ricevo la chiave?</summary>
+          <p>Subito dopo il pagamento, nella pagina di conferma. Copiala e conservala in un posto sicuro. La chiave è un testo che comincia con <code>MECH-</code>: si incolla nella schermata della licenza o in Opzioni, nella scheda delle partite.</p>
+        </details>
+
+        <details>
+          <summary>Ho perso la chiave. Cosa faccio?</summary>
+          <p>Scrivici all'indirizzo di assistenza (<a data-email href="#contatti">indirizzo in arrivo</a>) dall'email che hai usato per pagare, indicando la data dell'acquisto: ti rimandiamo la chiave. Se reinstalli il simulatore o cancelli la sua cartella dati, la chiave va inserita di nuovo, quindi conservala.</p>
+        </details>
+
+        <details>
+          <summary>Posso usare la chiave su due computer?</summary>
+          <p>Tecnicamente la chiave non è legata a un computer: il programma controlla solo la firma della chiave, non conta le installazioni e non chiede conferme a un server. Questo non cambia le condizioni di licenza: la licenza è concessa a chi acquista, per uso personale, e la chiave non si condivide con altri né si rivende. I dettagli sono nella <a href="licenza-eula.html">licenza d'uso</a>.</p>
+        </details>
+
+        <details>
+          <summary>Serve un account, o Internet?</summary>
+          <p>Nessun account e nessun accesso. Per usarlo da soli e per la licenza non serve Internet. La rete serve solo per le stanze con altri piloti e per sapere se è uscita una versione nuova.</p>
+        </details>
+
+        <details>
+          <summary>Posso avere un rimborso, o recedere dall'acquisto?</summary>
+          <p>Sì, nei casi descritti nella <a href="rimborsi.html">politica di rimborso</a> e nelle <a href="termini.html">condizioni di vendita</a>. In breve: per i contenuti digitali il diritto di recesso di 14 giorni previsto per i consumatori dell'Unione europea decade quando la chiave viene consegnata con il tuo consenso espresso; per questo esiste la prova gratuita di 7 giorni, da usare prima di comprare.</p>
+        </details>
+
+        <details>
+          <summary>E gli aggiornamenti?</summary>
+          <p>Le versioni nuove vengono pubblicate nella pagina di download. Il simulatore installato su Windows e l'AppImage di Linux si aggiornano da soli; la versione portatile e quella per macOS avvisano soltanto che c'è una versione nuova. Il programma non confronta la chiave con la versione: una chiave valida resta valida anche sulle versioni successive.</p>
+        </details>
+
+        <details>
+          <summary>Windows o macOS dicono che il programma non è sicuro.</summary>
+          <p>Gli installatori non sono ancora firmati con un certificato di un editore riconosciuto, e per questo il sistema mostra un avviso. I passaggi per aprirli sono nella sezione <a href="#requisiti">Requisiti</a>. Se non ti fidi, la prova gratuita non costa nulla.</p>
+        </details>
+
+        <details>
+          <summary>Quali dati raccogliete?</summary>
+          <p>Il simulatore non ha telemetria né statistiche: partite e impostazioni stanno sul tuo computer. Per l'acquisto, il pagamento è gestito da Stripe e a noi arrivano nome, email e conferma del pagamento. Tutti i dettagli sono nell'<a href="privacy.html">informativa sulla privacy</a>.</p>
+        </details>
+
+        <details id="contatti">
+          <summary>Come vi contatto?</summary>
+          <p>Scrivi a <a data-email href="#contatti">indirizzo di assistenza in arrivo</a>. Per un problema tecnico allega le ultime righe del file <code>errori.log</code> della cartella dati del simulatore: i nomi utente nei percorsi sono già sostituiti da <code>~</code>.</p>
+        </details>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="contenitore">
+      <div>
+        <p><strong>Mech Simulator</strong>, simulatore di mech e guerra per PC.</p>
+        <p>Venditore: <span class="da-compilare">[DA COMPILARE: ragione sociale / nome, indirizzo, partita IVA, email]</span></p>
+        <p>Assistenza: <a data-email href="#contatti">indirizzo in arrivo</a></p>
+      </div>
+      <nav aria-label="Informazioni legali">
+        <ul>
+          <li><a href="termini.html">Condizioni di vendita</a></li>
+          <li><a href="licenza-eula.html">Licenza d'uso</a></li>
+          <li><a href="privacy.html">Privacy</a></li>
+          <li><a href="rimborsi.html">Rimborsi</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="sito.js"></script>
+</body>
+</html>
