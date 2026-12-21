@@ -2,6 +2,11 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [Non rilasciato]
+
+### Corretto
+- **Chiusura immediata**: chiudendo mentre una missione si carica, la finestra restava aperta fino a due secondi e mezzo e la partita poteva non arrivare nel suo file. Ora sparisce subito e il salvataggio finisce dietro, con un'attesa massima di dieci secondi (`electron/main.ts`, `electron/flush.ts`).
+
 ## [1.9.0] — 2026-12-19
 
 ### Aggiunto

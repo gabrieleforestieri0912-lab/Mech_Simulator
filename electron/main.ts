@@ -79,6 +79,8 @@ function createWindow(): void {
     if (flushed || win.webContents.isCrashed()) return
     event.preventDefault()
     flushed = true
+    // Mentre carica una scena la pagina risponde anche dopo secondi: la finestra sparisce subito, il salvataggio finisce dietro.
+    win.hide()
     void flushSaves().finally(() => win.close())
   })
 
