@@ -533,7 +533,7 @@ function Demolition({ meshes }: { meshes: BlockMeshes[] }) {
         // Polvere e schegge dove il pezzo tocca terra.
         scratch.point.set(field.centre.x + piece.px + piece.slideX * t, 0.6, field.centre.z + piece.pz + piece.slideZ * t)
         spawnPuffs('dust', scratch.point, 1, { radius: 1.6, size: 3.2 + Math.min(4, piece.sink * 0.12), rise: 0.9, life: 9, alpha: 0.3 })
-        if (done && piece.sink > 1.5) spawnDebris(scratch.point, 3, 4.5, 0.45, { up: 0.7, spread: 1.6, life: 20 })
+        if (done && piece.sink > 1.5) spawnDebris(scratch.point, 3, 4.5, 0.45, { up: 0.7, spread: 1.6, life: 20, mix: 'building' })
       }
       if (done) piece.landed = true
       return !done

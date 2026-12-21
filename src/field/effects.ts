@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { DEBRIS_SHAPES, pickShape, type DebrisMix } from './debrisShapes'
 
 /* ============================================================================
  * Effetti della missione: detriti, polvere, fumo e fuoco
@@ -6,6 +7,8 @@ import * as THREE from 'three'
  * chiama le funzioni `spawn…`, e `FieldEffects` disegna i pool a ogni
  * fotogramma con poche mesh istanziate. I pool hanno una dimensione fissa:
  * quando sono pieni, il pezzo più vecchio lascia il posto al nuovo.
+ * I detriti hanno forme irregolari (vedi `debrisShapes.ts`): ogni pezzo
+ * porta l'indice della sua forma e il miscuglio dipende da ciò che si rompe.
  * ========================================================================== */
 
 export const DEBRIS_POOL = 420
@@ -20,7 +23,11 @@ export interface Debris {
   rotation: THREE.Euler
   spin: THREE.Vector3
   size: THREE.Vector3
+  /** Indice della forma in `DEBRIS_SHAPES`. */
+  shape: number
   shade: number
+  /** Da 0 a 1: per il metallo, quanto è ruggine invece di acciaio. */
+  tone: number
   age: number
   life: number
   resting: boolean
@@ -74,7 +81,9 @@ function makeDebris(): Debris {
     rotation: new THREE.Euler(),
     spin: new THREE.Vector3(),
     size: new THREE.Vector3(1, 1, 1),
+    shape: 0,
     shade: 1,
+    tone: 0,
     age: 0,
     life: 1,
     resting: false
@@ -122,10 +131,14 @@ function next<T extends { active: boolean }>(pool: T[], key: keyof typeof effect
 const scratch = new THREE.Vector3()
 const exhaust = new THREE.Vector3()
 
-/** Pezzi di cemento lanciati da `origin`: `speed` m/s, `size` m (il lato più lungo). */
-export function spawnDebris(origin: THREE.Vector3, count: number, speed: number, size: number, options: { up?: number; spread?: number; life?: number } = {}): void {
+/**
+ * Pezzi lanciati da `origin`: `speed` m/s, `size` m (il lato più lungo).
+ * `mix` dice che cosa si rompe e quindi che forme volano: di default cemento.
+ */
+export function spawnDebris(origin: THREE.Vector3, count: number, speed: number, size: number, options: { up?: number; spread?: number; life?: number; mix?: DebrisMix } = {}): void {
   const up = options.up ?? 0.6
   const spread = options.spread ?? 1
+  const mix = options.mix ?? 'concrete'
   for (let k = 0; k < count; k += 1) {
     const piece = next(effects.debris, 'debris')
     piece.active = true
@@ -138,9 +151,12 @@ export function spawnDebris(origin: THREE.Vector3, count: number, speed: number,
     piece.velocity.set(Math.cos(angle) * horizontal, speed * up * (0.4 + Math.random() * 0.9), Math.sin(angle) * horizontal)
     piece.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6)
     piece.spin.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9)
+    piece.shape = pickShape(mix, Math.random())
+    const [ax, ay, az] = DEBRIS_SHAPES[piece.shape].aspect
     const s = size * (0.35 + Math.random() * 0.65)
-    piece.size.set(s, s * (0.4 + Math.random() * 0.5), s * (0.6 + Math.random() * 0.4))
+    piece.size.set(s * ax * (0.85 + Math.random() * 0.3), s * ay * (0.85 + Math.random() * 0.3), s * az * (0.85 + Math.random() * 0.3))
     piece.shade = 0.55 + Math.random() * 0.45
+    piece.tone = Math.random()
   }
 }
 
@@ -249,7 +265,34 @@ export function explode(position: THREE.Vector3, power: number, rubble: boolean)
   spawnFlames(position, Math.round(10 * p), { radius: 0.9 * p, size: 2.6 * p, rise: 3, life: 0.55 })
   spawnPuffs('smoke', position, Math.round(5 * p), { radius: 1.2 * p, size: 3.2 * p, rise: 2.2, life: 9, alpha: 0.6 })
   spawnPuffs('dust', position, Math.round(4 * p), { radius: 1.5 * p, size: 3.5 * p, rise: 0.8, life: 5 })
-  if (rubble) spawnDebris(position, Math.round(10 * p), 9 * p, 0.45, { up: 0.8 })
+  if (rubble) spawnDebris(position, Math.round(10 * p), 9 * p, 0.45, { up: 0.8, mix: 'blast' })
+}
+
+const tilt = new THREE.Matrix4()
+
+/** Quanto il pezzo, così com'è ruotato, scende sotto il suo centro: metà dell'altezza della sua scatola. */
+export function halfHeight(piece: Pick<Debris, 'rotation' | 'size'>): number {
+  const e = tilt.makeRotationFromEuler(piece.rotation).elements
+  return 0.5 * (Math.abs(e[1]) * piece.size.x + Math.abs(e[5]) * piece.size.y + Math.abs(e[9]) * piece.size.z)
+}
+
+/** Porta un angolo nell'intervallo da -π a π. */
+function wrapAngle(angle: number): number {
+  return angle - Math.PI * 2 * Math.round(angle / (Math.PI * 2))
+}
+
+/** Un pezzo fermo si adagia: inclinazione che si spegne in pochi istanti, senza scatti, e il pezzo resta appoggiato. */
+function settleFlat(piece: Debris, delta: number): void {
+  // Già adagiato: la quota è quella giusta e non c'è altro da calcolare.
+  if (Math.abs(piece.rotation.x) + Math.abs(piece.rotation.z) === 0) return
+  const keep = Math.exp(-delta * 14)
+  piece.rotation.x = wrapAngle(piece.rotation.x) * keep
+  piece.rotation.z = wrapAngle(piece.rotation.z) * keep
+  if (Math.abs(piece.rotation.x) + Math.abs(piece.rotation.z) < 0.002) {
+    piece.rotation.x = 0
+    piece.rotation.z = 0
+  }
+  piece.position.y = halfHeight(piece)
 }
 
 /**
@@ -269,19 +312,20 @@ export function stepEffects(delta: number, wind: { direction: number; speed: num
       piece.active = false
       continue
     }
-    if (piece.resting) continue
+    if (piece.resting) {
+      settleFlat(piece, delta)
+      continue
+    }
     piece.velocity.y -= 9.81 * delta
     piece.position.addScaledVector(piece.velocity, delta)
     piece.rotation.x += piece.spin.x * delta
     piece.rotation.y += piece.spin.y * delta
     piece.rotation.z += piece.spin.z * delta
-    const floor = piece.size.y * 0.5
+    const floor = halfHeight(piece)
     if (piece.position.y < floor) {
       piece.position.y = floor
       if (Math.abs(piece.velocity.y) < 1.2) {
         piece.resting = true
-        piece.rotation.x = 0
-        piece.rotation.z = 0
       } else {
         piece.velocity.y *= -0.32
         piece.velocity.x *= 0.55
