@@ -3,15 +3,17 @@ import { useFrame } from '@react-three/fiber'
 import { CameraControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { getBayLayout } from '@/data/bays'
+import { resolveLoadout } from '@/data/partsCatalog'
 import { shakeBus } from '@/lib/events'
+import { computeMechRig } from '@/sim/rig'
 import { useHangarStore } from '@/store/useHangarStore'
-import type { MechClass, Vec3 } from '@/types/mecha'
+import type { BayId, MechClass } from '@/types/mecha'
+import { envelopeOf, eyeAt, orbitFor, type Orbit } from './orbit'
 
 /** Spostamento massimo della camera a scuotimento pieno, metri. */
 const SHAKE_AMPLITUDE = 0.32
 /** Lo scuotimento si esaurisce in circa mezzo secondo. */
 const SHAKE_DECAY = 2.2
-const UP = new THREE.Vector3(0, 1, 0)
 /**
  * Panoramica: la camera sta ferma in un punto davanti alla fila, all'altezza del
  * petto dei mech, e si gira soltanto. Da lì, ruotando lo sguardo, si vedono tutti
@@ -26,52 +28,20 @@ const OVERVIEW_POLAR: [number, number] = [1.12, 1.78]
 /** Distanza fra l'occhio e il punto attorno a cui gira: minima, così la camera ruota su se stessa. */
 const PIVOT = 0.01
 
-/**
- * Dove può arrivare la camera in una baia: si gira attorno al mech a distanza
- * fissa, senza avvicinarsi né allontanarsi. `swing` è quanto ci si può spostare
- * di lato dall'inquadratura.
- */
-interface Reach {
-  swing: number
-  polar: [number, number]
-}
-const REACH: Record<MechClass, Reach> = {
-  standard: { swing: Infinity, polar: [0.75, 1.54] },
-  // Dietro il Titan ci sono il portone e la parete: si guarda solo dal davanti.
-  titan: { swing: 1.25, polar: [0.85, 1.54] }
-}
 /** Velocità di rotazione attorno a un mech, e dello sguardo in panoramica (che gira al contrario: è la testa a voltarsi). */
 const ORBIT_SPEED = 0.9
 const LOOK_SPEED = 0.35
 /** `ACTION.NONE` di camera-controls: il tasto non fa nulla. */
 const NO_ACTION = 0
 
-interface View {
-  /** Posizione della camera rispetto alla baia, nel suo sistema di riferimento. */
-  offset: Vec3
-  lookAt: Vec3
-}
-
 /**
- * Inquadrature per classe di mecha.
- * - `bay`: a figura intera, di tre quarti e da vicino: il cartello della baia
- *   resta sotto il bordo dell'inquadratura, perché per farcelo stare la camera
- *   dovrebbe arretrare di un terzo. Il Titan si guarda dall'alto, passando
- *   sopra la fila davanti che altrimenti lo coprirebbe.
- * - `test`: alle spalle, in alto e di lato, così entrano nella stessa
- *   inquadratura il mecha e il bersaglio in fondo alla corsia.
+ * Da dove si entra in una baia: l'angolo dell'occhio rispetto al davanti del mech
+ * (0 = di fronte), di tre quarti dal lato del corridoio centrale. Il Titan si guarda
+ * un po' dall'altro lato, perché sulla sua sinistra c'è la baia 03 e dietro di lui il portone.
+ * Distanza, altezza e inclinazione non stanno qui: le dà l'ingombro del mech (`orbitFor`).
+ * Poi si gira liberamente di 360 gradi: nella sala del mech non ci sono pareti.
  */
-const VIEWS: Record<MechClass, { bay: View; test: View }> = {
-  standard: {
-    bay: { offset: [6.3, 4.9, 11.8], lookAt: [0, 3, 0] },
-    test: { offset: [10, 10.5, -12.5], lookAt: [0, 2.3, 7] }
-  },
-  titan: {
-    bay: { offset: [-8.5, 8.6, 22], lookAt: [-2, 5, 2] },
-    // Sotto condotte, lampade e carroponte, che nell'hangar ridotto sono bassi, e davanti alla parete di fondo.
-    test: { offset: [11, 12, -10.5], lookAt: [0, 3, 11] }
-  }
-}
+const HEADING: Record<MechClass, number> = { standard: 0.49, titan: -0.31 }
 
 /**
  * Regia: posizione e bersaglio della camera ruotano con la baia, così ogni
@@ -83,12 +53,42 @@ export function CameraRig() {
   const activeBay = useHangarStore((state) => state.activeBay)
   const cameraMode = useHangarStore((state) => state.cameraMode)
   const testMode = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
+  const loadout = useHangarStore((state) => state.bays[state.activeBay - 1]?.loadout)
+  // Il giro si misura sul mech che c'è: cambiando pezzi cambiano ingombro, distanza e altezza.
+  const orbit = useMemo<Orbit | null>(() => {
+    if (!loadout) return null
+    const resolved = resolveLoadout(loadout)
+    return orbitFor(envelopeOf(computeMechRig(loadout, resolved), resolved))
+  }, [loadout])
+  const orbitRef = useRef(orbit)
+  orbitRef.current = orbit
+  /** Il giro con cui si è inquadrato l'ultima volta: se poi cambia (un pezzo nuovo) si riadatta restando all'angolo in cui si guardava. */
+  const fitted = useRef<Orbit | null>(null)
+
+  /** Mette l'occhio sul giro, a un angolo e a un'inclinazione, con i limiti dell'ingombro. */
+  const placeOnOrbit = (controls: CameraControls, bay: number, orbitNow: Orbit, azimuth: number, polar: number): void => {
+    const [bx, , bz] = getBayLayout(bay as BayId).position
+    const [ex, ey, ez] = eyeAt(orbitNow, azimuth, THREE.MathUtils.clamp(polar, orbitNow.polar[0], orbitNow.polar[1]))
+    controls.azimuthRotateSpeed = ORBIT_SPEED
+    controls.polarRotateSpeed = ORBIT_SPEED
+    controls.minAzimuthAngle = -Infinity
+    controls.maxAzimuthAngle = Infinity
+    controls.minDistance = 0
+    controls.maxDistance = Infinity
+    controls.minPolarAngle = 0
+    controls.maxPolarAngle = Math.PI
+    void controls.setLookAt(bx + ex, ey, bz + ez, bx, orbitNow.centerY, bz, true)
+    controls.minDistance = orbitNow.distance
+    controls.maxDistance = orbitNow.distance
+    controls.minPolarAngle = orbitNow.polar[0]
+    controls.maxPolarAngle = orbitNow.polar[1]
+    fitted.current = orbitNow
+  }
 
   useEffect(() => {
     const controls = controlsRef.current
     if (!controls) return
     const layout = getBayLayout(activeBay)
-    const views = VIEWS[layout.mechClass]
     // Niente zoom e niente spostamenti: in hangar ci si gira e basta.
     controls.mouseButtons.wheel = NO_ACTION
     controls.mouseButtons.right = NO_ACTION
@@ -111,7 +111,6 @@ export function CameraRig() {
       controls.minAzimuthAngle = azimuth - swing
       controls.maxAzimuthAngle = azimuth + swing
     }
-    const [bx, , bz] = layout.position
 
     if (cameraMode === 'overview') {
       // Il punto attorno a cui si gira sta appena davanti all'occhio: trascinando si volta la testa.
@@ -122,18 +121,23 @@ export function CameraRig() {
     } else if (testMode) {
       // In missione la camera la guida il pilota (FieldCamera): la regia si fa da parte.
       return
-    } else {
-      // Di tre quarti dal lato del corridoio centrale: sullo sfondo resta la parete, non il Titan.
-      const view = views.bay
-      const mirror = bx > 0.5 ? -1 : 1
-      const offset = new THREE.Vector3(view.offset[0] * mirror, view.offset[1], view.offset[2]).applyAxisAngle(UP, layout.yaw)
-      const lookAt = new THREE.Vector3(...view.lookAt).applyAxisAngle(UP, layout.yaw)
-      const reach = REACH[layout.mechClass]
-      controls.azimuthRotateSpeed = ORBIT_SPEED
-      controls.polarRotateSpeed = ORBIT_SPEED
-      frame(reach.swing, reach.polar, new THREE.Vector3(bx + offset.x, offset.y, bz + offset.z), new THREE.Vector3(bx + lookAt.x, lookAt.y, bz + lookAt.z))
+    } else if (orbitRef.current) {
+      // Di tre quarti dal lato del corridoio centrale. Distanza, altezza e inclinazioni vengono dall'ingombro del mech;
+      // l'angolo è libero su tutto il giro.
+      const mirror = layout.position[0] > 0.5 ? -1 : 1
+      placeOnOrbit(controls, activeBay, orbitRef.current, HEADING[layout.mechClass] * mirror + layout.yaw, orbitRef.current.startPolar)
     }
+    // placeOnOrbit non dipende da nulla che cambi fra un'inquadratura e l'altra.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeBay, cameraMode, testMode])
+
+  // Un pezzo nuovo cambia l'ingombro: distanza e limiti si adattano, l'angolo resta quello in cui si sta guardando.
+  useEffect(() => {
+    const controls = controlsRef.current
+    if (!controls || !orbit || !fitted.current || fitted.current === orbit || cameraMode !== 'bay' || testMode) return
+    placeOnOrbit(controls, activeBay, orbit, controls.azimuthAngle, controls.polarAngle)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orbit])
 
   /*
    * Scuotimento: rinculi, impatti e cadute emettono un'intensità 0-1 che si
