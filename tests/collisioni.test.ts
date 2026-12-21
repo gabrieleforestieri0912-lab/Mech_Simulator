@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
-import { CAR_BOUNDS, CAR_MODELS, MAP_HALF, MODEL_BOUNDS, RUBBLE_MIN_TOP, STREET_LINES, buildFieldLayout, type FieldLayout } from '@/field/fieldMap'
+import { carBounds, carTemplate, carVariants, placeHash } from '@/components/3d/field/vehicles'
+import { CAR_MODELS, MAP_HALF, MODEL_BOUNDS, RUBBLE_MIN_TOP, STREET_LINES, buildFieldLayout, type FieldLayout } from '@/field/fieldMap'
 import { pickObjectives, type MapId } from '@/field/missions'
 import {
   WALKER_HEIGHT,
@@ -70,19 +71,46 @@ function glbBounds(file: string): Record<string, ModelBox> {
   return out
 }
 
-const carBox = glbBounds('cars')
+/** Le misure vere di una variante dell'auto disegnata in codice, lette dai suoi vertici (non da `carBounds`). */
+function carBox(model: string, variant: number): ModelBox {
+  const { position } = carTemplate(model, variant)
+  const box: ModelBox = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, top: 0 }
+  for (let i = 0; i < position.length; i += 3) {
+    box.minX = Math.min(box.minX, position[i])
+    box.maxX = Math.max(box.maxX, position[i])
+    box.minZ = Math.min(box.minZ, position[i + 2])
+    box.maxZ = Math.max(box.maxZ, position[i + 2])
+    box.top = Math.max(box.top, position[i + 1])
+  }
+  return box
+}
 const industryBox = glbBounds('industry')
 const tankBox = glbBounds('hovertank').hovertank
 const colossusBox = glbBounds('colossus').colossus
 
 test('le misure usate dalle collisioni sono quelle dei modelli', () => {
   const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.02, `${what}: ${a} contro ${b}`)
-  CAR_MODELS.forEach((name, index) => {
-    const box = carBox[name]
-    near(CAR_BOUNDS[index].hw, (box.maxX - box.minX) / 2, `${name} mezza larghezza`)
-    near(CAR_BOUNDS[index].hd, (box.maxZ - box.minZ) / 2, `${name} mezza lunghezza`)
-    near(CAR_BOUNDS[index].h, box.top, `${name} cima`)
-  })
+  // Le auto: l'ingombro dei solidi contiene ogni variante e la eccede di poco (le auto non sono perfettamente centrate sull'origine).
+  for (const name of CAR_MODELS) {
+    const bounds = carBounds(name)
+    let widest = 0
+    let longest = 0
+    let tallest = 0
+    for (let variant = 0; variant < carVariants(name); variant += 1) {
+      const box = carBox(name, variant)
+      assert.ok(
+        Math.max(-box.minX, box.maxX) <= bounds.hw + 1e-6 && Math.max(-box.minZ, box.maxZ) <= bounds.hd + 1e-6 && box.top <= bounds.h + 1e-6,
+        `${name}#${variant} esce dall'ingombro`
+      )
+      widest = Math.max(widest, box.maxX - box.minX)
+      longest = Math.max(longest, box.maxZ - box.minZ)
+      tallest = Math.max(tallest, box.top)
+    }
+    assert.ok(
+      bounds.hw * 2 - widest < 0.1 && bounds.hd * 2 - longest < 0.2 && Math.abs(bounds.h - tallest) < 1e-6,
+      `${name}: ingombro troppo largo (${bounds.hw * 2} x ${bounds.hd * 2} contro ${widest} x ${longest})`
+    )
+  }
   for (const [name, bounds] of [
     ['cement-works', industryBox['cement-works']],
     ['oil-tank', industryBox['oil-tank']],
@@ -165,7 +193,8 @@ function visibleObjects(layout: FieldLayout): Visible[] {
       objects.push(visibleBox(solid.geometry.type, (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, w, d, 0, b.maxY))
     }
     for (const car of block.cars) {
-      const box = carBox[CAR_MODELS[car.model]]
+      const model = CAR_MODELS[car.model]
+      const box = carBox(model, Math.floor(placeHash(car.x, car.z, 3) * carVariants(model)))
       const cx = (box.minX + box.maxX) / 2
       const cz = (box.minZ + box.maxZ) / 2
       // Il centro del modello ruota con l'auto (rotazione attorno a Y).

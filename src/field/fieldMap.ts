@@ -57,7 +57,7 @@ export interface Footprint {
 /**
  * Un oggetto solido della mappa che non è un palazzo: ciò che si vede e non si deve poter
  * attraversare. Niente di tutto questo crolla. Le auto stanno a parte (`CarSpot`): le misure
- * le dà `CAR_BOUNDS`. `fieldSolids` (`solids.ts`) li raccoglie tutti con le impronte, e da
+ * le dà `carBounds` (`vehicles.ts`, le stesse con cui si disegnano). `fieldSolids` (`solids.ts`) li raccoglie tutti con le impronte, e da
  * quell'unico elenco nascono i collider del mech e i muri contro cui urta il pilota a piedi.
  */
 export interface Obstacle {
@@ -153,20 +153,6 @@ export const MODEL_BOUNDS = {
   hovertank: { hw: 1.43, hd: 1.5, h: 1.63 },
   colossus: { hw: 2.85, hd: 2.76, h: 4.15 }
 } as const
-
-/** Auto e furgoni: mezza larghezza (X) e mezza lunghezza (Z) del modello e cima, nell'ordine di `CAR_MODELS`. */
-export const CAR_BOUNDS: Array<{ hw: number; hd: number; h: number }> = [
-  { hw: 0.2, hd: 0.485, h: 0.4 },
-  { hw: 0.25, hd: 0.63, h: 0.38 },
-  { hw: 0.25, hd: 0.59, h: 0.39 },
-  { hw: 0.25, hd: 0.65, h: 0.39 },
-  { hw: 0.25, hd: 0.58, h: 0.3 },
-  { hw: 0.26, hd: 0.655, h: 0.4 },
-  { hw: 0.3, hd: 0.58, h: 0.47 },
-  { hw: 0.26, hd: 0.68, h: 0.52 },
-  { hw: 0.27, hd: 0.77, h: 0.51 },
-  { hw: 0.31, hd: 0.675, h: 0.51 }
-]
 
 /** Ingombri degli impianti: quelli dei modelli, a filo. */
 const INDUSTRY_FOOTPRINT = {

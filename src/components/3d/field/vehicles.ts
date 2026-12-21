@@ -407,6 +407,32 @@ export function carTemplate(model: string, variant = 0): CarTemplate {
   return template
 }
 
+/** Ingombro di un modello, unità: mezza larghezza (X), mezza lunghezza (Z) e cima, i più grandi fra le sue varianti, attorno all'origine dell'auto. */
+export interface CarBounds {
+  hw: number
+  hd: number
+  h: number
+}
+
+const boundsCache = new Map<string, CarBounds>()
+
+/** Le misure dell'auto disegnate qui sopra sono l'unica sorgente: disegno e solidi di collisione (`solids.ts`) le leggono da qui. */
+export function carBounds(model: string): CarBounds {
+  const known = boundsCache.get(model)
+  if (known) return known
+  const bounds: CarBounds = { hw: 0, hd: 0, h: 0 }
+  for (let variant = 0; variant < carVariants(model); variant += 1) {
+    const { position } = carTemplate(model, variant)
+    for (let i = 0; i < position.length; i += 3) {
+      bounds.hw = Math.max(bounds.hw, Math.abs(position[i]))
+      bounds.h = Math.max(bounds.h, position[i + 1])
+      bounds.hd = Math.max(bounds.hd, Math.abs(position[i + 2]))
+    }
+  }
+  boundsCache.set(model, bounds)
+  return bounds
+}
+
 export interface CarPlacement {
   model: string
   variant: number

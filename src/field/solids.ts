@@ -1,4 +1,5 @@
-import { CAR_BOUNDS, MAP_HALF, type FieldLayout, type Obstacle } from './fieldMap'
+import { carBounds } from '@/components/3d/field/vehicles'
+import { CAR_MODELS, MAP_HALF, type FieldLayout, type Obstacle } from './fieldMap'
 
 /* ============================================================================
  * I solidi della mappa
@@ -91,7 +92,7 @@ export function fieldSolids(layout: FieldLayout): FieldSolids {
   })
   for (const block of layout.blocks) {
     for (const car of block.cars) {
-      const bounds = CAR_BOUNDS[car.model]
+      const bounds = carBounds(CAR_MODELS[car.model])
       list.push({
         source: 'car',
         x: car.x,
