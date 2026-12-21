@@ -13,5 +13,5 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["electron.vite.config.ts", "electron/**/*.ts", "src/lib/licenza.ts"]
+  "include": ["electron.vite.config.ts", "electron/**/*.ts", "src/lib/licenza.ts", "src/lib/errorReport.ts"]
 }
