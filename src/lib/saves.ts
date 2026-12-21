@@ -118,7 +118,9 @@ export async function backup(): Promise<void> {
   const file = snapshot('Copia automatica')
   if (!file || !window.aegis) return
   const autos = (await listSaves()).filter((entry) => entry.auto && entry.id !== LIVE_ID)
-  if (autos[0]?.file.company === file.company && autos[0].file.hangar === file.hangar) return
+  const last = autos[0]?.file
+  // Anche l'equipaggio (piloti, potenziamenti, droni): una copia più vecchia senza equipaggio vale come vuota.
+  if (last && last.company === file.company && last.hangar === file.hangar && (last.crew ?? null) === (file.crew ?? null)) return
   await window.aegis.saves.write(newId(true), JSON.stringify(file))
   for (const old of autos.slice(AUTO_KEEP - 1)) await window.aegis.saves.remove(old.id)
 }
@@ -129,7 +131,7 @@ let lastLive = ''
 export async function saveLive(): Promise<void> {
   const file = snapshot('Ultima sessione')
   if (!file || !window.aegis) return
-  const signature = file.hangar + file.company + (file.builds ?? '')
+  const signature = file.hangar + file.company + (file.builds ?? '') + (file.crew ?? '')
   if (signature === lastLive) return
   await window.aegis.saves.write(LIVE_ID, JSON.stringify(file))
   lastLive = signature

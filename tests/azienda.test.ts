@@ -245,6 +245,72 @@ async function main(): Promise<void> {
     assert.throws(() => parseSave('{"app":"altro"}'))
     assert.throws(() => parseSave('non json'))
   })
+  {
+    // La copia su disco: la firma con cui si decide se riscrivere deve vedere anche l'equipaggio.
+    const files = new Map<string, string>()
+    let writes = 0
+    const aegis = {
+      saves: {
+        list: async () => [...files].map(([id, text]) => ({ id, text })),
+        write: async (id: string, text: string) => void (writes += 1, files.set(id, text)),
+        remove: async (id: string) => void files.delete(id)
+      }
+    }
+    Object.assign((globalThis as unknown as { window: object }).window, { aegis })
+    const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 4))
+    const { saveLive, backup } = await import('@/lib/saves')
+    const reset = () => {
+      company.setState(company.getInitialState(), true)
+      hangar.setState(hangar.getInitialState(), true)
+      crew.setState(crew.getInitialState(), true)
+      files.clear()
+      writes = 0
+    }
+    const fresh = async (run: () => Promise<void>) => {
+      reset()
+      await run()
+    }
+    const ritocchi: Array<[string, () => void]> = [
+      ['un potenziamento', () => crew.setState({ partLevels: { 'wpn-raffica-l12': 3 } })],
+      ['un pilota in più', () => crew.setState({ pilots: { ...crew.getState().pilots, conti: { xp: 7 } } })],
+      ['un drone comprato', () => crew.setState({ droneStock: { ...crew.getState().droneStock, gun: 1 } })]
+    ]
+
+    await fresh(async () => {
+      await saveLive()
+      await saveLive()
+      assert.equal(writes, 1, 'due chiamate identiche scrivono una volta sola')
+      for (const [nome, cambia] of ritocchi) {
+        const prima = writes
+        cambia()
+        await saveLive()
+        assert.equal(writes, prima + 1, `saveLive: ${nome} riscrive la copia`)
+        await saveLive()
+        assert.equal(writes, prima + 1, `saveLive: dopo ${nome} una chiamata identica non riscrive`)
+      }
+    })
+    console.log('ok  saveLive: l\'equipaggio entra nella firma')
+
+    await fresh(async () => {
+      await backup()
+      await pause()
+      await backup()
+      assert.equal(writes, 1, 'due copie identiche scrivono una volta sola')
+      for (const [nome, cambia] of ritocchi) {
+        const prima = writes
+        cambia()
+        await pause()
+        await backup()
+        assert.equal(writes, prima + 1, `backup: ${nome} fa una copia nuova`)
+        await pause()
+        await backup()
+        assert.equal(writes, prima + 1, `backup: dopo ${nome} una chiamata identica non scrive`)
+      }
+    })
+    console.log("ok  backup: l'equipaggio entra nel confronto")
+    reset()
+    delete (globalThis as unknown as { window: { aegis?: unknown } }).window.aegis
+  }
   for (const map of ['district', 'industrial'] as const) {
     check('lo storico delle missioni si salva, si ricarica e ha un tetto', () => {
     eject(2)
