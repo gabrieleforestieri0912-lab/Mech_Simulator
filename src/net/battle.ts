@@ -3,7 +3,7 @@ import { sound } from '@/audio/engine'
 import { enemyFrom } from '@/components/3d/field/enemyRoster'
 import { downEnemy, strikeEnemy } from '@/field/damage'
 import { damageAt, destruction, matchStructures } from '@/field/destruction'
-import { field, pushMessage, useFieldStore } from '@/field/fieldState'
+import { field, fieldLayout, pushMessage, useFieldStore } from '@/field/fieldState'
 import { WAVES, WAVE_BREAK, missionOf } from '@/field/missions'
 import { launchSmoke, showCloud } from '@/field/smoke'
 import { hurtUnit } from '@/field/units'
@@ -100,7 +100,7 @@ export function applyWorld(world: WorldState, sent: number): void {
     shown = roster
     history = []
     // Prima gli obiettivi: le bandiere si montano con lo schieramento.
-    field.objectives = world.objectives
+    field.objectives = world.objectives.filter((index) => fieldLayout().footprints[index])
     muster(world)
   }
   history.push({ sent, world })

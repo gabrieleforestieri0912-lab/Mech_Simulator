@@ -21,7 +21,7 @@ import { SegmentBatching } from '../StaticBatch'
 import { ENEMY_BAY } from '@/net/mates'
 import { leading } from '@/net/role'
 import { battleOn } from '@/field/mission'
-import { activePilots, choosePilot, nearestPilot, pilotKey } from '@/field/squad'
+import { choosePilot, marksFrom, nearestPilot } from '@/field/squad'
 import { moveBody } from '../mecha/moveBody'
 import { ENEMY_PROJECTILE_QUERY, TARGET_GROUPS } from '../mecha/collision'
 import { MISSILE_LAUNCH_FRACTION } from '../mecha/useFireControl'
@@ -104,7 +104,7 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
   const pose = useMemo(() => createLegPose(rig?.legs.length ?? 2, sag / (rig?.scale ?? 1)), [rig, sag])
   const weapons = useMemo<WeaponState[]>(() => enemyWeapons(enemy), [enemy])
   const signature = useMemo(() => JSON.stringify(enemy.loadout), [enemy.loadout])
-  const memory = useRef({ sightAt: 0, visible: false, pilot: null as string | null, last: { x: enemy.position.x, z: enemy.position.z, heading: enemy.heading }, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1, turnAt: 0, retreatUntil: -1, tilt: 0, tiltRate: 0, side: 1, speed: 0, course: new THREE.Vector3() })
+  const memory = useRef({ sightAt: 0, visible: false, pilot: null as number | null, last: { x: enemy.position.x, z: enemy.position.z, heading: enemy.heading }, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1, turnAt: 0, retreatUntil: -1, tilt: 0, tiltRate: 0, side: 1, speed: 0, course: new THREE.Vector3() })
   const gait = useMemo(() => createGait(rig?.legs.length ?? 2), [rig])
   const scratch = useMemo(
     () => ({
@@ -221,21 +221,21 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     const fighting = battleOn()
     const eye = scratch.origin.set(enemy.position.x, rig.hull.centerY, enemy.position.z)
     // I piloti in campo: chi è sceso a terra conta da solo, e il mech che ha lasciato fermo non conta più.
-    const pilots = activePilots().filter((pilot) => pilot.manned)
+    const pilots = marksFrom(eye)
     if (fighting && field.time - memo.sightAt > SIGHT_INTERVAL) {
       memo.sightAt = field.time
       const seen = choosePilot(eye, memo.pilot, pilots, ({ at }) => eye.distanceTo(at) < SIGHT_RANGE && !smokeBlocks(field.smoke, eye, at, field.time) && clear(eye, at))
       memo.visible = seen !== null
       if (seen) {
-        memo.pilot = pilotKey(seen)
+        memo.pilot = seen.seat
         enemy.spottedAt = field.time
       }
     }
-    const chosen = pilots.find((pilot) => pilotKey(pilot) === memo.pilot)
+    const chosen = pilots.find((pilot) => pilot.seat === memo.pilot)
     // Chi mirava a un pilota che non c'è più smette subito, e ne cerca un altro.
     if (!chosen) memo.visible = false
     const pilot = (memo.visible ? chosen : null) ?? nearestPilot(eye, pilots)
-    const target = scratch.to.copy(pilot?.at ?? eye)
+    const target = pilot ? scratch.to.copy(pilot.at) : scratch.to.copy(field.player.position).setY(field.player.position.y + (field.playerRig?.hull.centerY ?? 3))
     const distance = eye.distanceTo(target)
     const hunted = memo.visible || field.time - enemy.spottedAt < 6
     const integrity = enemy.hp / enemy.maxHp

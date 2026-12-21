@@ -17,8 +17,6 @@ export interface FieldPilot {
   manned: boolean
 }
 
-export const pilotKey = (pilot: FieldPilot): string => `${pilot.seat}${pilot.onFoot ? 'p' : ''}`
-
 export function activePilots(): FieldPilot[] {
   const pilots: FieldPilot[] = []
   const { phase } = useFieldStore.getState()
@@ -43,12 +41,22 @@ export function activePilots(): FieldPilot[] {
 /** Un altro pilota diventa il bersaglio solo se è più vicino di almeno un quarto: chi oscilla fra due non spara a nessuno. */
 const SWITCH = 0.75
 
+/** A chi può mirare un mech ostile: un punto per pilota, il mech che va da solo o lui a piedi, il più vicino dei due. */
+export function marksFrom(from: THREE.Vector3): FieldPilot[] {
+  const bySeat = new Map<number, FieldPilot>()
+  for (const pilot of activePilots()) {
+    const other = bySeat.get(pilot.seat)
+    if (pilot.manned && (!other || pilot.at.distanceTo(from) < other.at.distanceTo(from))) bySeat.set(pilot.seat, pilot)
+  }
+  return [...bySeat.values()]
+}
+
 /** Il pilota visibile più vicino, con un poco di costanza verso quello di prima. */
-export function choosePilot(from: THREE.Vector3, current: string | null, pilots: FieldPilot[], visible: (pilot: FieldPilot) => boolean): FieldPilot | null {
+export function choosePilot(from: THREE.Vector3, current: number | null, pilots: FieldPilot[], visible: (pilot: FieldPilot) => boolean): FieldPilot | null {
   const seen = pilots.filter(visible)
   if (seen.length === 0) return null
   const nearest = nearestPilot(from, seen)!
-  const kept = seen.find((pilot) => pilotKey(pilot) === current)
+  const kept = seen.find((pilot) => pilot.seat === current)
   return kept && nearest.at.distanceTo(from) > kept.at.distanceTo(from) * SWITCH ? kept : nearest
 }
 

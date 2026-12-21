@@ -25,6 +25,8 @@ import { leading } from './role'
 /** Ritardo con cui si mostrano i compagni, secondi: copre gli scatti della rete. */
 export const DELAY = 0.12
 const SEND_EVERY = 1 / 15
+/** Richieste per pacchetto: le altre aspettano la conferma delle prime. Così il pacchetto resta lontano dal limite. */
+const CLAIMS_SENT = 100
 const KEPT = 20
 /** Finiti i pacchetti il mech prosegue per tanto, poi si ferma. */
 const COAST = 0.25
@@ -122,9 +124,12 @@ export function view(mate: Mate, now: number, out: MateView): boolean {
 }
 const scratch = new THREE.Vector3()
 
+/** Oltre questo ritardo l'orologio non si rincorre: si salta. Capita ai computer lenti, che perdono fotogrammi. */
+const CLOCK_JUMP = 1
+
 /** L'orologio della missione, avvicinato a quello di chi ospita. Nello sgancio chi è indietro recupera subito. */
 export function syncClock(time: number, hostTime: number, delta: number, dropping: boolean): number {
-  if (dropping && hostTime > time) return hostTime
+  if (hostTime > time + (dropping ? 0 : CLOCK_JUMP)) return hostTime
   const slew = CLOCK_SLEW * delta
   return time + THREE.MathUtils.clamp(hostTime - time, -slew, slew)
 }
@@ -162,7 +167,7 @@ export function collect(now: number): MatePacket {
     down: field.targets.filter((target) => !target.alive).map((target) => target.id),
     shots: outbox.shots.map((shot) => ({ ...shot, origin: toMap(shot.origin), velocity: shot.velocity.map(round) as Vec3, target: shot.target && toMap(shot.target) })),
     flashes: [...outbox.flashes],
-    claims: leading() ? [] : pendingClaims(),
+    claims: leading() ? [] : pendingClaims().slice(0, CLAIMS_SENT),
     world: leading() ? writeWorld([...outbox.hostile.values()]) : null
   }
   outbox.shots = []
@@ -258,6 +263,19 @@ function hear(from: number, data: Record<string, unknown>): void {
   if (packet.shots.length + packet.flashes.length + (packet.world?.flashes.length ?? 0) > 0) mate.pending.push(packet)
 }
 
+/** Alla partenza, prima di schierare gli ostili: chi c'è in squadra, e nessun residuo della missione di prima. */
+export function musterMates(): void {
+  const { room } = useRoomStore.getState()
+  outbox.shots = []
+  outbox.flashes.clear()
+  outbox.hostile.clear()
+  resetClaims()
+  resetBattle()
+  mates.clear()
+  for (const pilot of room?.pilots ?? []) if (pilot.seat !== room?.you) mates.set(pilot.seat, createMate(pilot.seat, pilot.name, cleanLoadout(pilot.loadout)))
+  publish()
+}
+
 export function linkMates(): () => void {
   const flying = () => useFieldStore.getState().phase !== 'idle' && useRoomStore.getState().room !== null
   const stops = [
@@ -282,15 +300,6 @@ export function linkMates(): () => void {
         publish()
         return
       }
-      if (before.phase !== 'idle' || !room) return
-      outbox.shots = []
-      outbox.flashes.clear()
-      outbox.hostile.clear()
-      resetClaims()
-      resetBattle()
-      mates.clear()
-      for (const pilot of room.pilots) if (pilot.seat !== room.you) mates.set(pilot.seat, createMate(pilot.seat, pilot.name, cleanLoadout(pilot.loadout)))
-      publish()
     }),
     useRoomStore.subscribe(({ room }, before) => {
       // La linea caduta è la nostra: lo dice già l'avviso del collegamento.

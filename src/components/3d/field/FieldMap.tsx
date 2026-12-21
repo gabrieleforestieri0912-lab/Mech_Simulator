@@ -252,6 +252,8 @@ function ParkedTanks({ tanks }: { tanks: TankSpot[] }) {
 
 /** Bandiera arancio sul tetto degli edifici da demolire; cade con l'edificio. */
 function Objectives() {
+  // Chi non ospita riceve gli obiettivi dopo la partenza, con lo schieramento.
+  useFieldStore((state) => state.roster)
   const down = useDestruction((state) => state.down)
   return (
     <>

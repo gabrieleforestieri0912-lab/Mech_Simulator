@@ -5,7 +5,7 @@ import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
 import { getBayLayout } from '@/data/bays'
 import { PADS, fellTarget, field, mapCentre, useFieldStore } from '@/field/fieldState'
 import { fireBus, shotBus } from '@/lib/events'
-import { blankView, collect, createMate, linkMates, mates, receive, mateClock, stepMates, syncClock, view, useMates } from '@/net/mates'
+import { blankView, collect, createMate, linkMates, mates, receive, mateClock, musterMates, stepMates, syncClock, view, useMates } from '@/net/mates'
 import { cleanLoadout, parsePacket, type MatePacket } from '@/net/packet'
 import { parseClient, parseServer, type RoomPilot } from '@/net/protocol'
 import { fieldLine, useRoomStore } from '@/store/useRoomStore'
@@ -120,6 +120,7 @@ test('se i pacchetti mancano prosegue poco, si ferma, e dopo tre secondi sparisc
 test("l'orologio segue chi ospita senza strappi e senza tornare indietro", () => {
   assert.ok(Math.abs(syncClock(10, 10.5, 1 / 60, false) - (10 + 0.1 / 60)) < 1e-9)
   assert.ok(syncClock(10, 9, 1 / 60, false) > 10 - 1 / 60, 'rallenta, ma il fotogramma resta in avanti')
+  assert.equal(syncClock(10, 13, 1 / 60, false), 13, 'un computer lento non resta indietro per sempre')
   assert.equal(syncClock(3, 5, 1 / 60, true), 5, 'nello sgancio si recupera subito')
   assert.equal(syncClock(5, 3, 1 / 60, true) < 5, true)
 })
@@ -133,6 +134,7 @@ test('i colpi propri partono una volta, quelli ricevuti non rimbalzano', () => {
   field.centre.set(centre.x, 0, centre.z)
   field.targets = [3, 5, 7].map((id) => ({ id, base: new THREE.Vector3(), position: new THREE.Vector3(), alive: true }))
   field.messages = []
+  musterMates()
   useFieldStore.setState({ phase: 'combat' })
   assert.deepEqual(useMates.getState().seats, [2])
 
@@ -183,6 +185,7 @@ test('chi si scollega sparisce, e finita la missione non resta nessuno', () => {
   const pilot = (seat: number): RoomPilot => ({ seat, host: seat === 1, name: `P${seat}`, callsign: 'X', ready: true, busy: false, loadout: null })
   const room = { t: 'room' as const, code: 'K7M4QX', you: 1, pilots: [pilot(1), pilot(2), pilot(3)], setup: null, started: true }
   useRoomStore.setState({ status: 'open', room })
+  musterMates()
   useFieldStore.setState({ phase: 'drop' })
   assert.deepEqual(useMates.getState().seats, [2, 3])
   useRoomStore.setState({ room: { ...room, pilots: [pilot(1), pilot(3)] } })

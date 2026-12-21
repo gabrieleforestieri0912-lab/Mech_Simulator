@@ -302,7 +302,7 @@ export function ProjectileSystem() {
       setProjectiles((current) => {
         if (current.length < MAX_PROJECTILES) return [...current, projectile]
         // Al completo cede il più vecchio dei compagni: il danno dei propri si conta solo qui.
-        const oldest = Math.max(0, current.findIndex((entry) => entry.remote))
+        const oldest = Math.max(0, current.findIndex((entry) => entry.remote && entry.owner === 'player'))
         return [...current.filter((_, index) => index !== oldest), projectile]
       })
     })
@@ -495,7 +495,7 @@ export function ProjectileSystem() {
       if (blast > 0 && !(projectile.remote && projectile.owner === 'player')) blastFoot(projectile.position, projectile.damage, blast)
       if (blast > 0 && !projectile.remote) blastRival(projectile.position, projectile.damage, blast)
       if (blast > 0 && !projectile.remote) blastUnits(projectile.position, projectile.damage, blast)
-      else if (projectile.owner === 'enemy') splinterFoot(projectile.position, projectile.damage)
+      else if (projectile.owner === 'enemy' && blast <= 0) splinterFoot(projectile.position, projectile.damage)
       // Le fiamme lambiscono quello che toccano: niente scintille, solo fuoco.
       if (projectile.flame) {
         spawnFlames(projectile.position, 2, { radius: 0.5, size: 1.6, rise: 1.2, life: 0.4 })

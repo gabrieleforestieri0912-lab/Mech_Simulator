@@ -8,7 +8,7 @@ import { damageAt, destruction, resetDestruction } from '@/field/destruction'
 import { field, fieldLayout, useFieldStore } from '@/field/fieldState'
 import { outcomeOf, type BattleTally } from '@/field/mission'
 import { enemyCount } from '@/field/missions'
-import { activePilots, choosePilot, pilotKey, type FieldPilot } from '@/field/squad'
+import { activePilots, choosePilot, marksFrom, type FieldPilot } from '@/field/squad'
 import { hurtUnit, spawnUnits } from '@/field/units'
 import { applyClaim, applyWorld, moveWorld, resetBattle, writeWorld } from '@/net/battle'
 import { acceptClaims, acknowledged, claim, confirmClaims, pendingClaims, resetClaims } from '@/net/claims'
@@ -85,7 +85,7 @@ test('la battaglia arriva uguale su un computer con la mappa in un altro punto',
   assert.deepEqual(world, wire(before))
   play(2)
   emptyField(-6)
-  applyWorld(world, 1)
+  applyWorld({ ...world, objectives: [...world.objectives, 99999] }, 1)
   moveWorld(1)
   assert.deepEqual(wire(writeWorld()), { ...wire(before), acks: [] })
   assert.ok(destruction.structures[7].down)
@@ -186,12 +186,14 @@ test('un deposito usato e non ancora confermato resta scalato', () => {
 test('i colpi ostili e la battaglia si accettano solo da chi ospita', () => {
   play(1)
   setTheField(0)
-  const shot = { bayId: 1, origin: [0, 5, 0], velocity: [0, 0, 100], gravityScale: 0, damage: 10, momentum: 10, color: '#fff', size: 1, kind: 'ballistic', owner: 'enemy', homingSeat: 2 }
+  const shot = { bayId: 1, origin: [0, 5, 0], velocity: [0, 0, 100], gravityScale: 0, damage: 10, momentum: 10, color: '#fff', size: 1, kind: 'ballistic', owner: 'enemy', homingSeat: 2, splashPlayer: true, falloff: [30, 120], longRange: { from: 90, factor: 1.25 }, shieldBonus: 1.6 }
   const raw = wire({ ...collect(1), shots: [shot], world: writeWorld() })
   assert.equal(parsePacket(raw)!.world, null)
   assert.equal(parsePacket(raw)!.shots[0].owner, 'player')
   assert.equal(parsePacket(raw, true)!.shots[0].owner, 'enemy')
-  assert.equal(parsePacket(raw, true)!.shots[0].homingSeat, 2)
+  const heard = parsePacket(raw, true)!.shots[0]
+  assert.deepEqual([heard.homingSeat, heard.falloff, heard.longRange, heard.shieldBonus, heard.splashPlayer], [2, [30, 120], { from: 90, factor: 1.25 }, 1.6, true])
+  assert.equal(parsePacket(raw)!.shots[0].splashPlayer, undefined, 'un compagno non può ferire con gli scoppi')
   assert.equal(parsePacket(wire({ ...raw, world: { wave: 'x' } }), true)!.world, null, 'una battaglia rotta non butta il pacchetto')
   assert.equal(parsePacket(wire({ ...raw, claims: [{ k: 'enemy', n: 1, id: 0, wave: 0, zone: 'core', damage: -5 }, { k: 'unit', n: 2, id: 0.5, damage: 1 }] }))!.claims.length, 0)
   const full = { ...raw, shots: Array(64).fill({ ...shot, target: [1, 2, 3], blast: 3 }), claims: Array.from({ length: 50 }, (_, n) => ({ k: 'enemy', n: n + 1, id: 1, wave: 0, zone: 'structure', mount: 'leftShoulder', damage: 123.456, from: [100.123, 5.123, 100.123], shieldBonus: 1.5 })), world: { ...raw.world!, units: Array(24).fill(raw.world!.units[0]), fallen: Array.from({ length: 100 }, (_, k) => k) } }
@@ -202,28 +204,32 @@ const at = (seat: number, z: number, onFoot = false): FieldPilot => ({ seat, at:
 const eye = new THREE.Vector3(0, 3, 0)
 
 test("l'ostile mira al pilota visibile più vicino, senza oscillare", () => {
-  const pick = (current: string | null, pilots: FieldPilot[], hidden: number[] = []) => {
+  const pick = (current: number | null, pilots: FieldPilot[], hidden: number[] = []) => {
     const found = choosePilot(eye, current, pilots, (entry) => !hidden.includes(entry.seat))
-    return found && pilotKey(found)
+    return found && found.seat
   }
-  assert.equal(pick(null, [at(1, 100), at(2, 60)]), '2')
-  assert.equal(pick('1', [at(1, 100), at(2, 80)]), '1')
-  assert.equal(pick('1', [at(1, 100), at(2, 74)]), '2')
-  assert.equal(pick('1', [at(2, 80), at(3, 90)]), '2', 'chi mirava a uno che non c’è più ne sceglie un altro')
-  assert.equal(pick('1', [at(1, 50), at(2, 80)], [1]), '2')
-  assert.equal(pick('1', [at(1, 50)], [1]), null)
+  assert.equal(pick(null, [at(1, 100), at(2, 60)]), 2)
+  assert.equal(pick(1, [at(1, 100), at(2, 80)]), 1)
+  assert.equal(pick(1, [at(1, 100), at(2, 74)]), 2)
+  assert.equal(pick(1, [at(2, 80), at(3, 90)]), 2, 'chi mirava a uno che non c’è più ne sceglie un altro')
+  assert.equal(pick(1, [at(1, 50), at(2, 80)], [1]), 2)
+  assert.equal(pick(1, [at(1, 50)], [1]), null)
 })
 
 test('da soli i bersagli sono quelli di sempre: il mech, o il pilota a terra', () => {
   play(0)
   field.foot.active = false
-  assert.deepEqual(activePilots().map(pilotKey), ['1'])
+  const marks = (from: THREE.Vector3) => marksFrom(from).map((entry) => (entry.onFoot ? 'pilota' : 'mech'))
+  field.player.position.set(0, 0, 0)
+  field.foot.position.set(0, 0, 40)
+  assert.equal(activePilots().length, 1)
   field.foot.active = true
   field.foot.hp = field.foot.stats.maxHp
   field.autopilot = false
-  assert.deepEqual(activePilots().filter((entry) => entry.manned).map(pilotKey), ['1p'], 'il mech fermo non conta')
+  assert.deepEqual(marks(at(1, -50).at), ['pilota'], 'il mech fermo non conta')
   field.autopilot = true
-  assert.deepEqual(activePilots().filter((entry) => entry.manned).map(pilotKey), ['1', '1p'])
+  assert.deepEqual(marks(at(1, -50).at), ['mech'], 'il più vicino dei due')
+  assert.deepEqual(marks(at(1, 90).at), ['pilota'])
   field.foot.active = false
   field.autopilot = false
 })

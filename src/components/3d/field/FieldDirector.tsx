@@ -37,7 +37,7 @@ import {
 } from '@/field/fieldState'
 import { computeBuildStats } from '@/lib/stats'
 import { claim } from '@/net/claims'
-import { mateClock, mateFighters, mates, stepMates } from '@/net/mates'
+import { mateClock, mateFighters, mates, musterMates, stepMates } from '@/net/mates'
 import { inSquad, leading } from '@/net/role'
 import { battleOn, outcomeOf } from '@/field/mission'
 import type { Loadout } from '@/types/mecha'
@@ -88,6 +88,7 @@ export function FieldDirector() {
     const bay = useHangarStore.getState().bays[activeBay - 1]
     const layout = getBayLayout(activeBay)
     resetRuntime()
+    musterMates()
     // Il pilota a piedi con le statistiche di chi siede su questo mech, e nessun abbordaggio in corso.
     const pilotId = pilotOfBay(activeBay)
     field.foot = createFoot(footStats(pilotId, pilotLevel(pilotId)))
@@ -179,7 +180,7 @@ export function FieldDirector() {
 
   /** Il pilota non combatte più. Da soli finisce la missione; in squadra si aspettano gli altri. */
   const retire = (result: FieldResult) => {
-    if (!inSquad()) {
+    if (!inSquad() || field.outcome) {
       report(result)
       return
     }
@@ -197,10 +198,11 @@ export function FieldDirector() {
     stepEscort(delta)
     stepAir()
     if (battleOn()) stepBattle(delta, crew(useHangarStore.getState().bays[missionBay.current - 1].loadout))
-    if (!reported.current && field.outcome) report(retired.current ?? (store.phase === 'ejecting' ? 'ejected' : field.outcome === 'won' ? 'won' : 'aborted'))
-    else if (!reported.current && field.abandoned) {
-      pushMessage('Chi ospitava è uscito: missione interrotta', 'critical')
-      report(retired.current ?? 'aborted')
+    // Chi si sta espellendo finisce prima il volo: il suo rapporto parte da `retire`.
+    if (!reported.current && field.outcome && store.phase !== 'ejecting') report(retired.current ?? (field.outcome === 'won' ? 'won' : 'aborted'))
+    else if (!reported.current && field.abandoned && !field.outcome) {
+      pushMessage('La stanza si è chiusa: missione interrotta', 'critical')
+      report(retired.current ?? (store.phase === 'ejecting' ? 'ejected' : 'aborted'))
     }
     if (useFieldStore.getState().phase !== store.phase) return
 

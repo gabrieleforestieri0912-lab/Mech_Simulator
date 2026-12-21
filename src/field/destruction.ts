@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { create } from 'zustand'
 import { blastBus } from '@/lib/events'
-import { leading } from '@/net/role'
+import { inSquad, leading } from '@/net/role'
 import { addFire, spawnDebris, spawnPuffs } from './effects'
 import type { Footprint } from './fieldMap'
 import { field, fieldLayout, pushMessage } from './fieldState'
@@ -135,7 +135,8 @@ function settle(index: number, print: Footprint, state: StructureState, mine: bo
 function collapse(index: number, print: Footprint, mine: boolean): void {
   const state = destruction.structures[index]
   state.down = true
-  if (mine) field.stats.buildings += 1
+  // In squadra il conto è di tutti: chi ha dato il colpo di grazia lo sa solo chi conduce la battaglia.
+  if (mine || inSquad()) field.stats.buildings += 1
   destruction.changes.push({ index, kind: 'collapse', cut: 0, at: field.time })
   const size = Math.min(1.5, (print.w * print.d * print.h) / 2000)
   const base = centre(print, 2).clone()

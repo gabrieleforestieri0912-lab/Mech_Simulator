@@ -155,6 +155,10 @@ function shotFrom(value: unknown, hostile: boolean): ProjectileEvent | null {
   const color = typeof raw.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(raw.color) ? raw.color : null
   if (!origin || !velocity || !kind || gravityScale === null || damage === null || momentum === null || size === null || !color) return null
   const cluster = fieldsOf(raw.cluster)
+  const falloff = numbers(raw.falloff, 2, 5000)
+  const far = fieldsOf(raw.longRange)
+  const farFrom = within(far.from, 0, 5000)
+  const factor = within(far.factor, 0, 10)
   const infantry = (['carbine', 'shotgun', 'pistol', 'knife', 'grenade'] as const).find((id) => id === raw.infantry)
   return {
     bayId: 1,
@@ -170,7 +174,11 @@ function shotFrom(value: unknown, hostile: boolean): ProjectileEvent | null {
     owner: hostile && raw.owner === 'enemy' ? 'enemy' : 'player',
     remote: true,
     support: raw.support === true || undefined,
-    splashPlayer: raw.splashPlayer === true || undefined,
+    splashPlayer: (hostile && raw.splashPlayer === true) || undefined,
+    // Il danno lo conta chi è colpito: servono la caduta con la distanza e il bonus contro gli scudi.
+    falloff: (falloff as [number, number] | null) ?? undefined,
+    longRange: farFrom !== null && factor !== null ? { from: farFrom, factor } : undefined,
+    shieldBonus: within(raw.shieldBonus, 0, 10) ?? undefined,
     homingSeat: whole(raw.homingSeat, 1, 4) ?? undefined,
     target: (numbers(raw.target, 3, REACH) as Vec3 | null) ?? undefined,
     blast: within(raw.blast, 0, 30) ?? undefined,

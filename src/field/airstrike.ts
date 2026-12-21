@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { fireBus } from '@/lib/events'
-import { leading, ownSeat } from '@/net/role'
+import { computeBuildStats } from '@/lib/stats'
+import { mates } from '@/net/mates'
+import { inSquad, leading, ownSeat } from '@/net/role'
 import type { Vec3 } from '@/types/mecha'
 import { spawnPuffs } from './effects'
 import { field, pushMessage, useFieldStore, type AirFlight } from './fieldState'
@@ -79,12 +81,12 @@ const muzzle = new THREE.Vector3()
 
 function launch(): void {
   const store = useFieldStore.getState()
+  const side = Math.random() < HOSTILE_CHANCE[store.difficulty] ? 'hostile' : 'ally'
   // Un pilota a caso fra quelli nel mech: da soli è sempre lo stesso.
   const pilots = activePilots().filter((pilot) => !pilot.onFoot)
-  const marked = pilots[Math.floor(Math.random() * pilots.length)]
+  const marked = pilots.length > 1 ? pilots[Math.floor(Math.random() * pilots.length)] : pilots[0]
   const seat = marked?.seat ?? ownSeat()
   const player = { position: marked?.at ?? field.player.position }
-  const side = Math.random() < HOSTILE_CHANCE[store.difficulty] ? 'hostile' : 'ally'
   const alive = field.enemies.filter((enemy) => enemy.alive)
   if (side === 'ally' && alive.length > 0) {
     // Il punto battuto è l'ostile più vicino al pilota: è lì che si combatte.
@@ -118,6 +120,12 @@ function launch(): void {
   else pushMessage(targets.length > 0 ? `Pattuglia alleata in arrivo da ${from}: razzi sugli ostili` : `Pattuglia alleata in transito da ${from}`, 'info')
 }
 
+/** Corazza del mech di quel posto: il razzo toglie una quota della sua. */
+function armorOf(seat: number): number {
+  const mate = mates.get(seat)
+  return mate ? computeBuildStats(mate.loadout).totalArmor : field.player.maxHp
+}
+
 /** Un razzo dal caccia `index`: a ricerca sull'ostile se la pattuglia è alleata, sul punto se è ostile. */
 function release(flight: AirFlight, index: number, shot: number): void {
   const wing = shot % 2 === 0 ? -1 : 1
@@ -146,7 +154,7 @@ function release(flight: AirFlight, index: number, shot: number): void {
     origin: muzzle.toArray() as Vec3,
     velocity: aim.sub(muzzle).normalize().lerp(flight.direction, 0.35).normalize().multiplyScalar(ROCKET_CRUISE * LAUNCH_FRACTION).toArray() as Vec3,
     gravityScale: 0,
-    damage: flight.side === 'ally' ? ALLY_DAMAGE : Math.max(40, field.player.maxHp * share),
+    damage: flight.side === 'ally' ? ALLY_DAMAGE : Math.max(40, armorOf(flight.seat) * share),
     momentum: 5200,
     color: '#ffb46a',
     size: 0.42,
@@ -166,7 +174,8 @@ export function stepAir(): void {
   const air = field.air
   const flight = air.flight
   if (!flight) {
-    if (leading() && battleOn() && field.time >= air.nextAt) launch()
+    // Da soli niente caccia se il mech è fuori combattimento e il pilota è rimasto a piedi.
+    if (leading() && battleOn() && field.time >= air.nextAt && (inSquad() || field.player.hp > 0)) launch()
     return
   }
   // Chi segue la battaglia vede passare i caccia; i razzi arrivano da chi la conduce.
