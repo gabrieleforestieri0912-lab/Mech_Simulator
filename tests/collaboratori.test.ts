@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { CLOSE, normalizeCode, parseClient, parseServer, showCode, type ClientMessage } from '@/net/protocol'
+import { CLOSE, normalizeCode, parseClient, parseServer, showCode, type ClientMessage, type Profile, type RoomPilot, type RoomSnapshot } from '@/net/protocol'
+import { RELAY_URL, closeReason, useRoomStore } from '@/store/useRoomStore'
 import { admit, apply, dismiss, overRate, snapshot, type RoomState } from '../server/src/room'
 
 /* Stanza dei collaboratori: messaggi, regole del server, collegamento, partenza: `npm test`. */
@@ -79,4 +80,76 @@ test('il limite di messaggi scatta al quarantunesimo nello stesso secondo', () =
   for (let k = 0; k < 40; k += 1) assert.equal(overRate(stamps, 1000), false)
   assert.equal(overRate(stamps, 1000), true)
   assert.equal(overRate(stamps, 2001), false)
+})
+
+/** Socket finto: si apre, riceve e cade a comando. */
+class FakeSocket {
+  static all: FakeSocket[] = []
+  static OPEN = 1
+  readyState = 0
+  sent: unknown[] = []
+  onopen: (() => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  onclose: ((event: { code: number }) => void) | null = null
+  constructor(readonly url: string) {
+    FakeSocket.all.push(this)
+  }
+  send(text: string) {
+    this.sent.push(JSON.parse(text))
+  }
+  close() {
+    this.readyState = 3
+  }
+  open() {
+    this.readyState = 1
+    this.onopen?.()
+  }
+  receive(message: object) {
+    this.onmessage?.({ data: JSON.stringify(message) })
+  }
+  drop(code: number) {
+    this.readyState = 3
+    this.onclose?.({ code })
+  }
+}
+Object.assign(globalThis, { WebSocket: FakeSocket })
+const lastSocket = () => FakeSocket.all[FakeSocket.all.length - 1]
+const me: Profile = { name: 'Vega', callsign: 'WRAITH', ready: false, busy: false }
+const pilot = (seat: number, isReady: boolean): RoomPilot => ({ seat, host: seat === 1, ...me, ready: isReady })
+const roomOf = (pilots: RoomPilot[], extra: Partial<RoomSnapshot> = {}): RoomSnapshot => ({ t: 'room', code: 'K7M4QX', you: 1, pilots, setup: null, started: false, ...extra })
+const link = () => useRoomStore.getState()
+
+test('aperto il collegamento parte il profilo e arriva la stanza', () => {
+  link().open({ code: 'K7M4QX' }, '1.9.0', me)
+  assert.equal(lastSocket().url, `${RELAY_URL}/join/K7M4QX?v=1.9.0`)
+  assert.equal(link().status, 'connecting')
+  lastSocket().open()
+  assert.deepEqual(lastSocket().sent[0], { t: 'profile', profile: me })
+  lastSocket().onmessage?.({ data: 'non è json' })
+  assert.equal(link().room, null)
+  lastSocket().receive(roomOf([pilot(1, false)]))
+  assert.equal(link().status, 'open')
+  assert.equal(link().room?.code, 'K7M4QX')
+})
+
+test('la caduta della linea si spiega e libera la stanza', () => {
+  lastSocket().drop(1006)
+  assert.equal(link().status, 'off')
+  assert.equal(link().room, null)
+  assert.equal(link().error, closeReason(1006))
+  assert.notEqual(closeReason(4403), closeReason(1006))
+})
+
+test('uscire e rientrare: il vecchio collegamento non tocca la stanza nuova', () => {
+  link().open('host', '1.9.0', me)
+  const old = lastSocket()
+  link().leave()
+  assert.equal(link().error, null, 'uscire di propria volontà non è un errore')
+  link().open('host', '1.9.0', me)
+  old.receive(roomOf([pilot(1, false)]))
+  old.drop(4410)
+  assert.equal(link().status, 'connecting')
+  assert.equal(link().error, null)
+  link().leave()
+  assert.equal(link().status, 'off')
 })

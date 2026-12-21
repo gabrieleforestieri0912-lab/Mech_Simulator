@@ -62,9 +62,12 @@ interface SettingsStore {
   open: boolean
   /** Moltiplicatore della sensibilità di mouse e levetta, 0,25-3. */
   sensitivity: number
+  /** Nome mostrato ai collaboratori; vuoto finché non lo si sceglie. */
+  pilotName: string
   bindings: Record<PilotAction, string>
   setOpen: (open: boolean) => void
   setSensitivity: (sensitivity: number) => void
+  setPilotName: (pilotName: string) => void
   /** Assegna il tasto; se lo usa già un'altra azione le due si scambiano. */
   bind: (action: PilotAction, code: string) => void
   resetBindings: () => void
@@ -75,6 +78,7 @@ export const useSettingsStore = create<SettingsStore>()(
     (set, get) => ({
       open: false,
       sensitivity: 1,
+      pilotName: '',
       bindings: DEFAULT_BINDINGS,
       setOpen: (open) => {
         // Il pannello si usa col puntatore: in missione va liberato.
@@ -82,6 +86,7 @@ export const useSettingsStore = create<SettingsStore>()(
         set({ open })
       },
       setSensitivity: (sensitivity) => set({ sensitivity }),
+      setPilotName: (pilotName) => set({ pilotName }),
       bind: (action, code) => {
         const { bindings } = get()
         const next = { ...bindings, [action]: code }
@@ -94,7 +99,7 @@ export const useSettingsStore = create<SettingsStore>()(
     }),
     {
       name: 'mechsim.settings.v1',
-      partialize: ({ sensitivity, bindings }) => ({ sensitivity, bindings }),
+      partialize: ({ sensitivity, pilotName, bindings }) => ({ sensitivity, pilotName, bindings }),
       merge: (saved, current) => {
         const stored = (saved ?? {}) as Partial<SettingsStore>
         const bindings = { ...stored.bindings } as Partial<Record<PilotAction, string>>
@@ -103,7 +108,7 @@ export const useSettingsStore = create<SettingsStore>()(
           if (bindings.left === DEFAULT_BINDINGS.strafeLeft) delete bindings.left
           if (bindings.right === DEFAULT_BINDINGS.strafeRight) delete bindings.right
         }
-        return { ...current, sensitivity: stored.sensitivity ?? 1, bindings: { ...DEFAULT_BINDINGS, ...bindings } }
+        return { ...current, sensitivity: stored.sensitivity ?? 1, pilotName: stored.pilotName ?? '', bindings: { ...DEFAULT_BINDINGS, ...bindings } }
       }
     }
   )
