@@ -38,7 +38,7 @@ Leggi almeno:
 
 ## Aree aperte
 
-Vedi [docs/sviluppo.md#roadmap-tecnica](docs/sviluppo.md#roadmap-tecnica): test automatici, danno da mischia, audio, packaging, localizzazione, accessibilità.
+Vedi [docs/sviluppo.md#10-roadmap-tecnica](docs/sviluppo.md#roadmap-tecnica): test automatici, danno da mischia, audio, packaging, localizzazione, accessibilità.
 
 ## Licenza
 

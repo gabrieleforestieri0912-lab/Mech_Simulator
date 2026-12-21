@@ -370,7 +370,7 @@ Il progetto è **completo e utilizzabile** come simulatore/portfolio, ma non è 
 - I salvataggi sono locali (`localStorage` più i file delle partite), senza cloud né account. Versione di sviluppo e app installata hanno partite in corso separate, ma vedono gli stessi file.
 - Il gamepad comanda solo in missione: l'hangar si usa con mouse e tastiera.
 
-Dettagli e possibili estensioni in [docs/sviluppo.md](docs/sviluppo.md#roadmap-tecnica).
+Dettagli e possibili estensioni in [docs/sviluppo.md](docs/sviluppo.md#10-roadmap-tecnica).
 
 ---
 
