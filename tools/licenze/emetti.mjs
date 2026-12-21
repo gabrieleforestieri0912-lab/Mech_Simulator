@@ -6,13 +6,15 @@
 //       stampa una chiave di licenza firmata con la privata; se la pubblica in electron/chiavePubblica.ts
 //       non è quella della privata, avverte, non stampa nulla ed esce con errore (--forza la stampa lo stesso)
 //
-// <dir> è `.licenze-segrete` (nella radice del progetto, ignorata da git) se non indicata.
+// <dir> è `.licenze-segrete` (nella radice del progetto, ignorata da git) se non indicata; se è dentro il repository
+// e git non la ignora, lo strumento avverte.
 // La chiave privata non va mai nel repository né condivisa: chi la ha può emettere licenze.
 import { build } from 'esbuild'
+import { spawnSync } from 'node:child_process'
 import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const radice = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -42,6 +44,22 @@ function leggiArgomenti(argv) {
   return opzioni
 }
 
+/**
+ * Avvisa (senza fermarsi) se la cartella della chiave privata sta dentro il repository e git non la ignora:
+ * un `git add .` la metterebbe nella storia, e da lì non si toglie più. Fuori dal repository non dice nulla.
+ */
+function avvisaSeNelRepository(cartella) {
+  const dentro = relative(radice, cartella)
+  if (dentro === '' || dentro.startsWith('..') || isAbsolute(dentro)) return
+  const file = join(cartella, 'privata.pem')
+  const esito = spawnSync('git', ['check-ignore', '-q', '--', file], { cwd: radice, stdio: 'ignore' })
+  if (esito.status === 0) return
+  const motivo = esito.status === 1 ? 'git non la ignora' : 'non riesco a controllare se git la ignora'
+  console.error(
+    `Attenzione: ${cartella} sta dentro il repository e ${motivo}: la chiave privata finirebbe nella storia con un \`git add\`. Usa una cartella fuori dal repository o aggiungila a .gitignore.`,
+  )
+}
+
 /** Compila `electron/licenza.ts` al volo (come `npm run compagni`) e ne carica le funzioni. */
 async function caricaFirma() {
   const cartellaTemp = mkdtempSync(join(tmpdir(), 'mech-licenze-'))
@@ -62,6 +80,7 @@ async function caricaFirma() {
 }
 
 function genera(opzioni) {
+  avvisaSeNelRepository(opzioni.cartella)
   const fileChiave = join(opzioni.cartella, 'privata.pem')
   if (existsSync(fileChiave) && !opzioni.forza) {
     errore(
@@ -88,6 +107,7 @@ function genera(opzioni) {
 }
 
 async function emetti(opzioni) {
+  avvisaSeNelRepository(opzioni.cartella)
   const fileChiave = join(opzioni.cartella, 'privata.pem')
   if (!existsSync(fileChiave)) errore(`manca ${fileChiave}: crea prima la coppia con --genera`)
   const privataPem = readFileSync(fileChiave, 'utf8')

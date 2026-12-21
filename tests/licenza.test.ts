@@ -507,6 +507,7 @@ async function main(): Promise<void> {
 
   await provaNegozio()
   await provaControlloRilascio()
+  await provaAvvisoCartella()
 }
 
 /** Il negozio della finestra con un `window.aegis.licenza` finto, come lo darebbe Electron. */
@@ -654,6 +655,34 @@ async function provaControlloRilascio(): Promise<void> {
     await rm(cartella, { recursive: true, force: true })
   }
   console.log('ok  controlla-rilascio: ferma chiave pubblica vuota e pagina di acquisto vuota')
+}
+
+/** `emetti.mjs` avverte se la cartella della chiave privata sta nel repository e git non la ignora. Senza `privata.pem` esce prima di scrivere qualsiasi cosa. */
+async function provaAvvisoCartella(): Promise<void> {
+  const lancia = (cartella?: string) =>
+    spawnSync(
+      process.execPath,
+      [join(process.cwd(), 'tools', 'licenze', 'emetti.mjs'), '--id', 'prova', ...(cartella ? ['--cartella', cartella] : [])],
+      { encoding: 'utf8' },
+    )
+  // Dentro il repository e non ignorata: avviso, poi l'errore normale di chi non ha ancora la coppia.
+  const dentro = lancia(join(process.cwd(), 'cartella-non-ignorata-di-prova'))
+  assert.equal(dentro.status, 1)
+  assert.match(dentro.stderr, /sta dentro il repository/)
+  assert.match(dentro.stderr, /manca .*privata\.pem/)
+  // La cartella predefinita è ignorata da git: nessun avviso.
+  const predefinita = lancia()
+  assert.doesNotMatch(predefinita.stderr, /sta dentro il repository/)
+  // Fuori dal repository: nessun avviso.
+  const fuori = await mkdtemp(join(tmpdir(), 'mech-fuori-'))
+  try {
+    const esterna = lancia(fuori)
+    assert.doesNotMatch(esterna.stderr, /sta dentro il repository/)
+    assert.match(esterna.stderr, /manca .*privata\.pem/)
+  } finally {
+    await rm(fuori, { recursive: true, force: true })
+  }
+  console.log('ok  emetti: avvisa se la cartella della chiave è nel repository e non ignorata')
 }
 
 main().catch((errore: unknown) => {
