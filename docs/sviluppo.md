@@ -178,7 +178,7 @@ npx electron . --user-data-dir=C:/percorso/a
 npx electron . --user-data-dir=C:/percorso/b
 ```
 
-L'app cerca il server su `ws://localhost:8787`; un altro indirizzo si imposta con `VITE_RELAY_URL` al momento della build.
+In sviluppo l'app cerca il server su `ws://localhost:8787`, nella build usa quello pubblico (`PUBLIC_RELAY` in `useRoomStore.ts`). Un altro indirizzo si impone con `VITE_RELAY_URL` al momento della build: per provare la build con il server locale, `VITE_RELAY_URL=ws://localhost:8787 npm run build`.
 
 ### Sonda del fotogramma
 

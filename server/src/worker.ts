@@ -13,6 +13,7 @@ const SWEEP_MS = 15000
 interface Env {
   ROOM: DurableObjectNamespace<Room>
   ENTRY_LIMIT: RateLimit
+  HOST_LIMIT: RateLimit
 }
 
 interface Line {
@@ -157,7 +158,7 @@ export default {
     const [, action, text] = url.pathname.split('/')
     const known = action === 'host' ? !text : action === 'join' && Boolean(text)
     if (!known || request.headers.get('Upgrade') !== 'websocket') return new Response(null, { status: 404 })
-    const { success } = await env.ENTRY_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'locale' })
+    const { success } = await (action === 'host' ? env.HOST_LIMIT : env.ENTRY_LIMIT).limit({ key: request.headers.get('CF-Connecting-IP') ?? 'locale' })
     if (!success) return refuse(CLOSE.abuse)
 
     const enter = (path: string, code: string) => {

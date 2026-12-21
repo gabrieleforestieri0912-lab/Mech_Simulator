@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { canStart, host, join, ownPilot, setReady } from '@/net/squad'
 import { NAME_LIMIT, showCode } from '@/net/protocol'
 import { useHangarStore } from '@/store/useHangarStore'
-import { useRoomStore } from '@/store/useRoomStore'
+import { RELAY_URL, useRoomStore } from '@/store/useRoomStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { Dot } from './primitives'
 
@@ -103,6 +103,7 @@ function SquadRoom() {
   }
 
   const connecting = status === 'connecting'
+  const offline = RELAY_URL === ''
   const choose = (next: boolean) => {
     setJoining(next)
     setMistake(null)
@@ -120,6 +121,7 @@ function SquadRoom() {
           className="seg-item"
           aria-pressed={!joining && connecting}
           data-active={!joining && connecting}
+          disabled={offline}
           onClick={() => {
             choose(false)
             host()
@@ -127,7 +129,7 @@ function SquadRoom() {
         >
           Ospita
         </button>
-        <button type="button" className="seg-item" aria-pressed={joining} data-active={joining} onClick={() => choose(true)}>
+        <button type="button" className="seg-item" aria-pressed={joining} data-active={joining} disabled={offline} onClick={() => choose(true)}>
           Unisciti
         </button>
       </div>
@@ -147,7 +149,7 @@ function SquadRoom() {
         </form>
       ) : null}
       <p role="status" className="mt-2 text-label text-fg-2 empty:hidden">
-        {connecting ? 'Collegamento in corso…' : problem}
+        {offline ? 'Il server dei collaboratori non è ancora online' : connecting ? 'Collegamento in corso…' : problem}
       </p>
     </section>
   )

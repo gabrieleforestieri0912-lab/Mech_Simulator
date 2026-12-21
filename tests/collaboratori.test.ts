@@ -7,7 +7,7 @@ import { mates, musterMates } from '@/net/mates'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
-import { RELAY_URL, closeReason, useRoomStore } from '@/store/useRoomStore'
+import { RELAY_URL, closeReason, relayUrl, useRoomStore } from '@/store/useRoomStore'
 import { admit, apply, dismiss, expired, pace, snapshot, type RoomState, type Stamp } from '../server/src/room'
 
 /* Stanza dei collaboratori: messaggi, regole del server, collegamento, partenza: `npm test`. */
@@ -303,4 +303,10 @@ test('mentre ci si collega non si parte da soli', () => {
   useCompanyStore.getState().requestMission(2)
   assert.equal(flying(2), false)
   link().leave()
+})
+
+test("l'indirizzo del server: in sviluppo il proprio computer, nell'app quello pubblico", () => {
+  assert.equal(relayUrl(true), 'ws://localhost:8787')
+  assert.equal(relayUrl(false, 'wss://prova.example'), 'wss://prova.example')
+  assert.ok(relayUrl(false) === '' || relayUrl(false).startsWith('wss://'), 'nell’app compilata mai il proprio computer, e solo cifrato')
 })

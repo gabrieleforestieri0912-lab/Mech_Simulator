@@ -8,8 +8,15 @@ import { CLOSE, PING_MS, parseServer, type ClientMessage, type FieldMessage, typ
  * `net/squad.ts`. Senza stanza non si apre nessuna connessione.
  * ========================================================================== */
 
-/** In locale risponde `npm run relay`; l'indirizzo pubblico arriva con la pubblicazione del server. */
-export const RELAY_URL: string = import.meta.env?.VITE_RELAY_URL ?? 'ws://localhost:8787'
+/** Server pubblico delle stanze; vuoto finché non è online. */
+const PUBLIC_RELAY = ''
+
+/** In sviluppo risponde `npm run relay`; `VITE_RELAY_URL` impone un altro indirizzo. */
+export function relayUrl(dev: boolean, override?: string): string {
+  return override ?? (dev ? 'ws://localhost:8787' : PUBLIC_RELAY)
+}
+
+export const RELAY_URL: string = relayUrl(import.meta.env?.DEV ?? true, import.meta.env?.VITE_RELAY_URL)
 const OPEN_TIMEOUT_MS = 8000
 
 const REASONS: Record<number, string> = {

@@ -5,6 +5,14 @@
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
   // Sul piano gratuito gli oggetti devono essere di tipo SQLite, anche se qui non si salva nulla.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  // Venti ingressi al minuto per indirizzo: provare codici a caso non porta da nessuna parte.
-  "ratelimits": [{ "name": "ENTRY_LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }]
+  // Per indirizzo, al minuto: venti ingressi, così provare codici a caso non porta da nessuna parte,
+  // e cinque stanze aperte, perché ognuna consuma la quota di tutti.
+  "ratelimits": [
+    { "name": "ENTRY_LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "HOST_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  // Nessun registro: conterrebbe gli indirizzi di chi si collega.
+  "observability": { "enabled": false }
 }
