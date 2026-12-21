@@ -75,6 +75,63 @@ async function main(): Promise<void> {
     crew.getState().trainPilot('maran')
     assert.equal(company.getState().credits, paid)
   })
+  check('tempo: «Avanti di 12 ore» corre come il tempo normale, senza moltiplicatori', () => {
+    const state = () => company.getState()
+    assert.ok(!('speed' in state()) && !('setSpeed' in state()), 'nessuna velocità del tempo nello store')
+    // Il tempo normale: un secondo reale sono SIM_MINUTES_PER_SECOND minuti, sempre.
+    const start = state().clock
+    state().tick(10)
+    assert.equal(state().clock - start, 120, '10 s reali = 120 minuti simulati')
+    // Dodici ore, esatte, e due chiamate di fila ne fanno ventiquattro.
+    const t0 = state().clock
+    state().advanceHours(12)
+    assert.equal(state().clock - t0, 12 * 60)
+    state().advanceHours(12)
+    assert.equal(state().clock - t0, 24 * 60)
+    state().advanceHours(0)
+    state().advanceHours(-3)
+    assert.equal(state().clock - t0, 24 * 60, 'ore non positive non fanno nulla')
+    // Le scadenze lungo il tragitto si compiono, quelle dopo no.
+    const now = state().clock
+    const materials = { steel: 7, titanium: 0, electronics: 0, actuators: 0, cells: 0 }
+    const steel = state().materials.steel
+    company.setState({
+      jobs: [
+        { id: 900, kind: 'delivery', label: 'entro 12 ore', start: now, end: now + 11 * 60, materials },
+        { id: 901, kind: 'delivery', label: 'dopo 12 ore', start: now, end: now + 13 * 60, materials }
+      ],
+      loans: [
+        { id: 902, lenderId: 'fornitore', taken: now - 600, due: now + 12 * 60, amountDue: 1000, status: 'open' },
+        { id: 903, lenderId: 'altro', taken: now - 600, due: now + 13 * 60, amountDue: 2000, status: 'open' }
+      ],
+      credits: 50_000
+    })
+    state().advanceHours(12)
+    assert.deepEqual(state().jobs.map((job) => job.id), [901], 'il lavoro che scade entro 12 ore è consegnato, l\'altro no')
+    assert.equal(state().materials.steel, steel + 7)
+    assert.equal(state().loans.find((loan) => loan.id === 902)?.status, 'paid', 'la scadenza dentro le 12 ore si salda')
+    assert.equal(state().credits, 49_000, 'si paga solo il dovuto di quel prestito (gli interessi sono già nel dovuto)')
+    assert.equal(state().loans.find((loan) => loan.id === 903)?.status, 'open', 'la scadenza dopo le 12 ore resta aperta')
+    state().advanceHours(12)
+    assert.equal(state().jobs.length, 0)
+    assert.equal(state().loans.find((loan) => loan.id === 903)?.status, 'paid')
+    assert.equal(state().credits, 47_000)
+  })
+  {
+    company.setState(company.getInitialState(), true)
+    for (const speed of [0, 10, 5, 'veloce']) {
+      const old = { ...JSON.parse(JSON.stringify({ ...company.getInitialState(), view: null, debrief: null })), speed, clock: 5000 }
+      saved.set('aegis.mechbay.company.v1', JSON.stringify({ state: old, version: 1 }))
+      await company.persist.rehydrate()
+      assert.equal(company.getState().clock, 5000)
+      assert.ok(!('speed' in company.getState()), `velocità ${String(speed)} scartata`)
+      const before = company.getState().clock
+      company.getState().tick(2)
+      assert.equal(company.getState().clock - before, 24, 'dopo il caricamento il tempo corre a velocità normale (anche da pausa)')
+    }
+    saved.delete('aegis.mechbay.company.v1')
+    console.log('ok  tempo: un salvataggio con velocità salvata diversa da 1 si carica alla velocità normale')
+  }
   check('potenziamenti: preventivo, ore di officina e livello per tutto il modello', () => {
     crew.setState(crew.getInitialState(), true)
     company.setState({ materials: { steel: 500, titanium: 50_000, electronics: 500, actuators: 500, cells: 500 } })

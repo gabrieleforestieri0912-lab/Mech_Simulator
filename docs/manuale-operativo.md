@@ -306,7 +306,7 @@ Il suono arriva dalla direzione in cui sta la sua sorgente rispetto alla camera,
 
 ## 10. Azienda: tempo, materiali, produzione, prestiti
 
-La seconda barra in alto mostra la **data simulata** (un giorno ogni due minuti; *Pausa*, *1×*, *10×*, e *Avanti* per saltare al prossimo evento), i crediti, i cinque materiali, la reputazione e il livello d'accesso. A destra apre i pannelli **Mercato**, **Officina**, **Prestiti** e **Licenze**; `Esc` li chiude.
+La seconda barra in alto mostra la **data simulata** (un giorno ogni due minuti, sempre alla stessa velocità; il pulsante *Avanti di 12 ore* porta il tempo avanti di mezza giornata simulata, compiendo lavori e scadenze lungo il tragitto), i crediti, i cinque materiali, la reputazione e il livello d'accesso. A destra apre i pannelli **Mercato**, **Officina**, **Prestiti** e **Licenze**; `Esc` li chiude.
 
 - **Montare un modulo**: dall'arsenale. Se è in magazzino si monta subito. Altrimenti va **prodotto**: la scheda dice tempo e costo della manodopera; servono i materiali della sua distinta e il livello d'accesso. Quando è pronto si monta da solo sul mecha per cui l'hai ordinato. Un modulo smontato torna in magazzino.
 - **Ripristina** e **Carica** funzionano solo se i pezzi che mancano al mecha sono in magazzino.

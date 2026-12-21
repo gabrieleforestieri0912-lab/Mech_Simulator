@@ -355,7 +355,7 @@ Poi, in app:
 - [ ] cambio baia durante il test → interruzione pulita;
 - [ ] vista panoramica e ritorno;
 - [ ] collaudo: la scena passa alla città e torna all'hangar al termine, gli altri mecha ricompaiono;
-- [ ] produzione di un modulo dall'arsenale: materiali e crediti scendono, *Avanti* lo completa e lo monta;
+- [ ] produzione di un modulo dall'arsenale: materiali e crediti scendono, *Avanti di 12 ore* (premuto quanto serve) lo completa e lo monta;
 - [ ] mecha senza armi: compare il segnale rosso di divieto, sparisce montando un'arma;
 - [ ] qualità auto / alta / bassa;
 - [ ] guida `H` e chiusura `Esc`;
