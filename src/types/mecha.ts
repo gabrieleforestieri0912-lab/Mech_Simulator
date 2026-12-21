@@ -26,7 +26,7 @@ export type ChassisStyle =
   | 'model'
 
 /** Mech importato da un modello 3D, tagliato nei pezzi rigidi del rig (`data/skins.ts`). */
-export type SkinId = 'ironclad'
+export type SkinId = 'ironclad' | 'battle' | 'tl22' | 'riot' | 'arctic' | 'x10' | 'military' | 'ragno2'
 
 export type PaintScheme = 'gunmetal' | 'arctic' | 'crimson' | 'olive' | 'void' | 'desert'
 

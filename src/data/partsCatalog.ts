@@ -37,119 +37,126 @@ function shoulderHardpoints(size: HardpointDef['size']): HardpointDef[] {
 export const CHASSIS_PARTS: ChassisPart[] = [
   {
     id: 'chassis-aegis-7',
-    name: 'AEGIS-7 BASTION',
+    name: 'AEGIS-7 TL-22',
     manufacturer: 'AEGIS DYNAMICS',
     category: 'chassis',
     tier: 'III',
     description:
-      'Telaio d\'assalto modulare. Piastre a strati, gabbia di sopravvivenza rinforzata e quattro hardpoint di serie. Lo standard operativo della Fonderia.',
+      'Telaio d\'assalto mimetico verde-bruno, accovacciato: due cannoni lunghi sotto gli spallacci e due coppie di canne gemelle sul dorso, incorporate. Dal modello 3D «mech_tl-22».',
     weight: 8200,
     power: -1.4,
     armor: 3400,
     cost: 245000,
-    style: 'bastion',
-    silhouette: { torso: [1.9, 1.7, 1.15], head: 'visor' },
-    hardpoints: shoulderHardpoints('heavy')
+    style: 'model',
+    silhouette: { torso: [2.08, 1.71, 3.21], head: 'visor' },
+    hardpoints: shoulderHardpoints('heavy'),
+    skin: 'tl22'
   },
   {
     id: 'chassis-viper-9',
-    name: 'VIPER-9 STILETTO',
+    name: 'VIPER-9 RIOT',
     manufacturer: 'KESTREL SYSTEMS',
     category: 'chassis',
     tier: 'II',
     description:
-      'Telaio da ricognizione a profilo basso. Corazza leggera, avionica ridondante, agilità superiore. Sacrifica la protezione per la mobilità.',
+      'Telaio leggero da ricognizione, alto e snello, in mimetica sabbia: due lanciamissili a quattro tubi sulle spalle, incorporati. Dal modello 3D «riot_mech».',
     weight: 5400,
     power: -0.8,
     armor: 1900,
     cost: 168000,
-    style: 'stiletto',
+    style: 'model',
     // Telaio leggero: tutta la macchina è più piccola, tre o quattro piani invece di cinque.
     frameScale: 0.72,
-    silhouette: { torso: [1.5, 1.5, 0.95], head: 'sensor' },
-    hardpoints: shoulderHardpoints('medium')
+    silhouette: { torso: [1.01, 2.1, 1.59], head: 'visor' },
+    hardpoints: shoulderHardpoints('medium'),
+    skin: 'riot'
   },
   {
     id: 'chassis-titan-3',
-    name: 'KODIAK-3 COLOSSUS',
+    name: 'KODIAK-3 ARCTIC BULL',
     manufacturer: 'AEGIS DYNAMICS',
     category: 'chassis',
     tier: 'IV',
     description:
-      'Nucleo da assedio. Volume interno triplo, corazzatura a doppio strato e hardpoint capaci di sostenere artiglierie pesanti. Lento, inarrestabile.',
+      'Telaio pesante dal muso cornuto: due cassoni missilistici sulle spalle, incorporati, e le mitragliatrici rotanti sui fianchi. Dal modello 3D «Arctic Bull Warrior».',
     weight: 12800,
     power: -2.2,
     armor: 5200,
     cost: 410000,
-    style: 'colossus',
-    silhouette: { torso: [2.5, 2.0, 1.4], head: 'command' },
-    hardpoints: shoulderHardpoints('heavy')
+    style: 'model',
+    silhouette: { torso: [1.8, 2.17, 2.85], head: 'visor' },
+    hardpoints: shoulderHardpoints('heavy'),
+    skin: 'arctic'
   },
   {
     id: 'chassis-nomad-4',
-    name: 'NOMAD-4 WARDEN',
+    name: 'NOMAD-4 BRUISER',
     manufacturer: 'ORBITAL FOUNDRIES',
     category: 'chassis',
     tier: 'II',
     description:
-      'Telaio da presidio e pattugliamento. Bilanciamento eccellente, vani modulari rapidamente riconfigurabili e sensori a lungo raggio.',
+      'Telaio da presidio a guscio massiccio: busto largo e basso, spalle alte che reggono una mitragliatrice e un cannone lungo. Sensori a lungo raggio e vani modulari. Viene da un modello 3D intero («battle_mech»).',
     weight: 6800,
     power: -1.0,
     armor: 2600,
     cost: 197000,
-    style: 'warden',
-    silhouette: { torso: [1.75, 1.62, 1.05], head: 'visor' },
-    hardpoints: shoulderHardpoints('medium')
+    style: 'model',
+    silhouette: { torso: [2.96, 2.85, 3.36], head: 'visor' },
+    hardpoints: shoulderHardpoints('medium'),
+    skin: 'battle'
   },
   {
     id: 'chassis-shrike-6',
-    name: 'SHRIKE-6 HARRIER',
+    name: 'SHRIKE-6 MILITARY',
     manufacturer: 'KESTREL SYSTEMS',
     category: 'chassis',
     tier: 'II',
     description:
-      'Telaio da incursione. Un cuneo stretto proteso in avanti, con la trave di coda a fare da contrappeso: poca corazza, sagoma sottile, attacchi leggeri.',
+      'Telaio da incursione: busto a scudo grigio-nero con strisce arancio e spalle larghe. Dal modello 3D «military_mech».',
     weight: 4600,
     power: -0.7,
     armor: 1600,
     cost: 152000,
-    style: 'harrier',
+    style: 'model',
     // Telaio leggero come il Viper: tutta la macchina è più piccola.
     frameScale: 0.72,
-    silhouette: { torso: [1.3, 1.3, 1.0], head: 'sensor' },
-    hardpoints: shoulderHardpoints('light')
+    silhouette: { torso: [3.08, 2.75, 3.48], head: 'visor' },
+    hardpoints: shoulderHardpoints('light'),
+    skin: 'military'
   },
   {
     id: 'chassis-corvus-8',
-    name: 'CORVUS-8 BROADSIDE',
+    name: 'CORVUS-8 TL-22',
     manufacturer: 'ORBITAL FOUNDRIES',
     category: 'chassis',
     tier: 'III',
     description:
-      'Telaio da fuoco di supporto. Scafo basso e largo a T: le armi dorsali stanno sulle ali, lontane fra loro, e la cabina resta incassata dietro la prua corta.',
+      'Telaio di supporto mimetico: gusci larghi sulle spalle, cannoni lunghi e canne gemelle sul dorso, incorporati. Dal modello 3D «mech_tl-22».',
     weight: 7600,
     power: -1.2,
     armor: 2900,
     cost: 228000,
-    style: 'broadside',
-    silhouette: { torso: [2.6, 1.2, 1.55], head: 'visor' },
-    hardpoints: shoulderHardpoints('medium')
+    style: 'model',
+    silhouette: { torso: [2.08, 1.71, 3.21], head: 'visor' },
+    hardpoints: shoulderHardpoints('medium'),
+    skin: 'tl22'
   },
   {
     id: 'chassis-taurus-6',
-    name: 'TAURUS-6 BREACHER',
+    name: 'TAURUS-6 X-10',
     manufacturer: 'BASTION ARMS',
     category: 'chassis',
     tier: 'IV',
     description:
-      'Telaio da sfondamento. Gobba corazzata sulla schiena, petto a piastre inclinate e uno sperone d\'acciaio sul muso: fatto per arrivare addosso al nemico e restarci.',
+      'Telaio da sfondamento: corazza squadrata color bronzo scuro, due fari sul petto e un\'antenna sul dorso. Dal modello 3D «heavy combat mech X-10».',
     weight: 11200,
     power: -1.9,
     armor: 4800,
     cost: 352000,
-    style: 'breacher',
-    silhouette: { torso: [2.3, 1.75, 1.7], head: 'command' },
-    hardpoints: shoulderHardpoints('heavy')
+    style: 'model',
+    silhouette: { torso: [1.71, 1.95, 1.55], head: 'visor' },
+    hardpoints: shoulderHardpoints('heavy'),
+    skin: 'x10'
   },
   {
     id: 'chassis-ironclad-gr1',
@@ -167,6 +174,23 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     skin: 'ironclad',
     silhouette: { torso: [1.6, 1.4, 1.5], head: 'visor' },
     hardpoints: shoulderHardpoints('medium')
+  },
+  {
+    id: 'chassis-arachne-q4',
+    name: 'ARACHNE Q-4 CARAPACE',
+    manufacturer: 'KORVAX HEAVY INDUSTRIES',
+    category: 'chassis',
+    tier: 'III',
+    description:
+      'Carapace da quadrupede con due cannoni lunghi sul dorso, incorporati: sono le sue armi dorsali. Pensato per reggersi su quattro zampe a X; dal modello 3D «mech_model_2».',
+    weight: 9000,
+    power: -1.4,
+    armor: 3600,
+    cost: 268000,
+    style: 'model',
+    skin: 'ragno2',
+    silhouette: { torso: [2.69, 2.05, 4.03], head: 'visor' },
+    hardpoints: shoulderHardpoints('heavy')
   }
 ]
 
@@ -182,17 +206,18 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'III',
     description:
-      'Bipede pesante con attuatori idraulici gemelli e piedi ad alta aderenza. Il punto di riferimento per carichi fino a 26 tonnellate.',
+      'Bipede d\'assalto con cosce squadrate e dischi alle articolazioni, piedi larghi. Dal modello 3D «heavy combat mech X-10».',
     weight: 4200,
     power: -1.8,
     armor: 1800,
     cost: 132000,
     legType: 'biped',
-    maxLoad: 26000,
-    stability: 88,
-    hipHeight: 2.32,
-    supportWidth: 2.1,
-    supportDepth: 1.5
+    maxLoad: 40000,
+    stability: 98,
+    hipHeight: 2.24,
+    supportWidth: 2.6,
+    supportDepth: 1.7,
+    skin: 'x10',
   },
   {
     id: 'legs-scout-biped',
@@ -201,17 +226,18 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'I',
     description:
-      'Bipede leggero ad alta escursione. Giunti in fibra di carbonio e sospensioni attive: veloce, ma con margine di carico ridotto.',
+      'Bipede basso e tozzo, con cosce a botte e piedi a tre artigli. Dal modello 3D «military_mech».',
     weight: 2600,
     power: -1.0,
     armor: 1000,
     cost: 74000,
     legType: 'biped',
-    maxLoad: 15000,
-    stability: 72,
-    hipHeight: 2.15,
-    supportWidth: 1.75,
-    supportDepth: 1.3
+    maxLoad: 32000,
+    stability: 90,
+    hipHeight: 1.55,
+    supportWidth: 2.61,
+    supportDepth: 1.38,
+    skin: 'military',
   },
   {
     id: 'legs-bastion-biped',
@@ -220,7 +246,7 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'IV',
     description:
-      'Bipede da assedio con piedi larghi a quattro artigli e doppi ammortizzatori. Regge 36 tonnellate su due gambe, con un appoggio da piattaforma.',
+      'Bipede pesante a ginocchio rivolto all\'indietro, con cosce a S e piedi larghi: regge un busto da assedio. Dal modello 3D «Arctic Bull Warrior».',
     weight: 6400,
     power: -2.6,
     armor: 2500,
@@ -228,9 +254,10 @@ export const LEGS_PARTS: LegsPart[] = [
     legType: 'biped',
     maxLoad: 36000,
     stability: 92,
-    hipHeight: 2.2,
-    supportWidth: 2.6,
-    supportDepth: 1.9
+    hipHeight: 2.21,
+    supportWidth: 1.92,
+    supportDepth: 1.8,
+    skin: 'arctic',
   },
   {
     id: 'legs-mk4-strider',
@@ -239,7 +266,7 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'III',
     description:
-      'Bipede da presidio a passo corto e baricentro basso: anca bassa, piedi larghi, attuatori sovradimensionati. Lento, ma quasi impossibile da sbilanciare.',
+      'Bipede da presidio a passo corto e baricentro basso: cosce a botte, piedi larghi ad artigli, attuatori sovradimensionati. Lento, ma quasi impossibile da sbilanciare. Dal modello 3D «battle_mech».',
     weight: 6200,
     power: -2.4,
     armor: 2800,
@@ -247,9 +274,10 @@ export const LEGS_PARTS: LegsPart[] = [
     legType: 'biped',
     maxLoad: 34000,
     stability: 94,
-    hipHeight: 1.95,
-    supportWidth: 2.5,
-    supportDepth: 1.85
+    hipHeight: 1.41,
+    supportWidth: 2.63,
+    supportDepth: 1.35,
+    skin: 'battle'
   },
   {
     id: 'legs-ghost-biped',
@@ -258,7 +286,7 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'II',
     description:
-      'Bipede stealth con smorzatori acustici e articolazioni a bassa firma. Buon compromesso tra carico, silenziosità e stabilità.',
+      'Bipede a zampa digitigrada con tre segmenti e grandi giunti a ingranaggio: sta accovacciato e regge bene un busto armato. Dal modello 3D «mech_tl-22».',
     weight: 3600,
     power: -1.4,
     armor: 1400,
@@ -266,9 +294,10 @@ export const LEGS_PARTS: LegsPart[] = [
     legType: 'biped',
     maxLoad: 20000,
     stability: 80,
-    hipHeight: 2.45,
-    supportWidth: 1.85,
-    supportDepth: 1.4
+    hipHeight: 3.19,
+    supportWidth: 2.44,
+    supportDepth: 2.05,
+    skin: 'tl22',
   },
   {
     id: 'legs-heron-reverse',
@@ -277,17 +306,18 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'II',
     description:
-      'Bipede a zampa inversa: il ginocchio piega all\'indietro e la falcata è lunga. Il più veloce in rettilineo, ma regge poco carico e scarta male di lato.',
+      'Bipede leggero a zampa digitigrada: ginocchio in avanti e garretto, piedi piccoli a pattino. Alto e snello. Dal modello 3D «riot_mech».',
     weight: 2400,
     power: -1.1,
     armor: 950,
     cost: 92000,
-    legType: 'reverse',
-    maxLoad: 14000,
-    stability: 66,
-    hipHeight: 2.4,
-    supportWidth: 1.6,
-    supportDepth: 1.45
+    legType: 'biped',
+    maxLoad: 24000,
+    stability: 96,
+    hipHeight: 2.39,
+    supportWidth: 2.6,
+    supportDepth: 1.6,
+    skin: 'riot',
   },
   {
     id: 'legs-ironclad-gr1',
@@ -309,6 +339,26 @@ export const LEGS_PARTS: LegsPart[] = [
     supportWidth: 3.1,
     supportDepth: 1.63,
     skin: 'ironclad'
+  },
+  {
+    id: 'legs-arachne-q4',
+    name: 'ARACHNE Q-4 QUAD',
+    manufacturer: 'KORVAX HEAVY INDUSTRIES',
+    category: 'legs',
+    tier: 'III',
+    description:
+      'Quattro zampe articolate a X, con anche a cupola e stinchi a traliccio. Un passo largo e un appoggio enorme: regge carichi pesanti e non si ribalta. Dal modello 3D «mech_model_2».',
+    weight: 7600,
+    power: -2.3,
+    armor: 3000,
+    cost: 212000,
+    legType: 'quad',
+    maxLoad: 36000,
+    stability: 96,
+    hipHeight: 2.3,
+    supportWidth: 4.6,
+    supportDepth: 3.72,
+    skin: 'ragno2'
   }
 ]
 
@@ -324,14 +374,15 @@ export const ARMS_PARTS: ArmsPart[] = [
     category: 'arms',
     tier: 'III',
     description:
-      'Braccia da assalto con spallacci corazzati e smorzatori di rinculo. Pensate per sostenere cannoni pesanti senza perdere precisione.',
+      'Spallacci corazzati con la culla dei cannoni lunghi: l\'arma montata spara dalla canna del modello. Dal modello 3D «mech_tl-22».',
     weight: 3200,
     power: -1.1,
     armor: 1200,
     cost: 98000,
     style: 'heavy',
     length: 1.9,
-    recoilAbsorb: 0.82
+    recoilAbsorb: 0.82,
+    skin: 'tl22'
   },
   {
     id: 'arms-ironclad-gr1',
@@ -357,14 +408,15 @@ export const ARMS_PARTS: ArmsPart[] = [
     category: 'arms',
     tier: 'II',
     description:
-      'Braccia modulari multiruolo. Buon compromesso tra peso, protezione e libertà di puntamento. Compatibili con la maggior parte dell\'arsenale.',
+      'Braccia massicce da busto: a destra una mitragliatrice rotante, a sinistra un cannone lungo con il suo tamburo. Dal modello 3D «battle_mech»; l\'arma montata spara dalla canna del modello.',
     weight: 2100,
     power: -0.6,
     armor: 700,
     cost: 62000,
     style: 'medium',
     length: 1.75,
-    recoilAbsorb: 0.64
+    recoilAbsorb: 0.64,
+    skin: 'battle'
   },
   {
     id: 'arms-seraph',
@@ -373,14 +425,15 @@ export const ARMS_PARTS: ArmsPart[] = [
     category: 'arms',
     tier: 'I',
     description:
-      'Braccia da precisione in lega leggera. Puntamento rapido e ingombro minimo, ma scarsa capacità di assorbire il rinculo.',
+      'Braccia da ricognizione: su ognuna una coppia di cannoni coassiali con la loro cassetta munizioni e una pinna-scudo. Dal modello 3D «riot_mech».',
     weight: 1400,
     power: -0.4,
     armor: 500,
     cost: 39000,
     style: 'light',
     length: 1.65,
-    recoilAbsorb: 0.52
+    recoilAbsorb: 0.52,
+    skin: 'riot'
   },
   {
     id: 'arms-hydra',
@@ -389,14 +442,66 @@ export const ARMS_PARTS: ArmsPart[] = [
     category: 'arms',
     tier: 'IV',
     description:
-      'Braccia da mischia con avambracci rinforzati e pistoni a doppia azione. Progettate per reggere lame termiche e impatti diretti.',
+      'Spalle con il disco e la culla delle mitragliatrici rotanti a sei canne, con tamburo e nastro. Dal modello 3D «Arctic Bull Warrior».',
     weight: 2800,
     power: -0.9,
     armor: 1500,
     cost: 113000,
     style: 'brawler',
     length: 1.85,
-    recoilAbsorb: 0.7
+    recoilAbsorb: 0.7,
+    skin: 'arctic'
+  },
+  {
+    id: 'arms-arachne-q4',
+    name: 'ARACHNE Q-4 SIDE MOUNTS',
+    manufacturer: 'KORVAX HEAVY INDUSTRIES',
+    category: 'arms',
+    tier: 'III',
+    description:
+      'Il quadrupede non ha braccia: due affusti fissi sul fronte del carapace, in basso, reggono anche le armi pesanti. Dal modello 3D «mech_model_2».',
+    weight: 1500,
+    power: -0.5,
+    armor: 900,
+    cost: 54000,
+    style: 'heavy',
+    length: 1.2,
+    recoilAbsorb: 0.7,
+    skin: 'ragno2'
+  },
+  {
+    id: 'arms-vigil-m3',
+    name: 'VIGIL M-3 ARMS',
+    manufacturer: 'MERIDIAN DYNAMICS',
+    category: 'arms',
+    tier: 'II',
+    description:
+      'Braccia da incursione dal modello 3D «military_mech»: a destra un blocco con la mitragliatrice a tre canne, a sinistra un serbatoio cilindrico con una lancia sottile.',
+    weight: 1900,
+    power: -0.6,
+    armor: 650,
+    cost: 58000,
+    style: 'light',
+    length: 1.65,
+    recoilAbsorb: 0.6,
+    skin: 'military'
+  },
+  {
+    id: 'arms-aegir-x1',
+    name: 'AEGIR X-1 ARMS',
+    manufacturer: 'KORVAX HEAVY INDUSTRIES',
+    category: 'arms',
+    tier: 'III',
+    description:
+      'Braccia pesanti dal modello 3D «heavy combat mech X-10»: da un lato il grande scudo con la sigla X-10, dall\'altro una mitragliatrice rotante sull\'avambraccio.',
+    weight: 3000,
+    power: -0.9,
+    armor: 1500,
+    cost: 96000,
+    style: 'heavy',
+    length: 1.85,
+    recoilAbsorb: 0.8,
+    skin: 'x10'
   }
 ]
 
@@ -908,9 +1013,10 @@ const TITAN_CHASSIS: ChassisPart[] = [
     power: -5.5,
     armor: 14500,
     cost: 1480000,
-    style: 'citadel',
-    silhouette: { torso: [2.35, 1.95, 1.5], head: 'command' },
-    hardpoints: shoulderHardpoints('heavy')
+    style: 'model',
+    silhouette: { torso: [1.71, 1.95, 1.55], head: 'visor' },
+    hardpoints: shoulderHardpoints('heavy'),
+    skin: 'x10'
   },
   {
     id: 'chassis-titan-warlord',
@@ -925,9 +1031,10 @@ const TITAN_CHASSIS: ChassisPart[] = [
     power: -4.6,
     armor: 11500,
     cost: 1210000,
-    style: 'bastion',
-    silhouette: { torso: [2.05, 1.85, 1.3], head: 'visor' },
-    hardpoints: shoulderHardpoints('heavy')
+    style: 'model',
+    silhouette: { torso: [1.8, 2.17, 2.85], head: 'visor' },
+    hardpoints: shoulderHardpoints('heavy'),
+    skin: 'arctic'
   }
 ]
 
@@ -948,9 +1055,10 @@ const TITAN_LEGS: LegsPart[] = [
     legType: 'biped',
     maxLoad: 115000,
     stability: 90,
-    hipHeight: 2.4,
-    supportWidth: 2.35,
-    supportDepth: 1.65
+    hipHeight: 2.24,
+    supportWidth: 2.2,
+    supportDepth: 1.3,
+    skin: 'x10'
   },
   {
     id: 'legs-titan-strider',
@@ -968,9 +1076,10 @@ const TITAN_LEGS: LegsPart[] = [
     legType: 'biped',
     maxLoad: 140000,
     stability: 95,
-    hipHeight: 2.1,
-    supportWidth: 2.9,
-    supportDepth: 2.0
+    hipHeight: 2.21,
+    supportWidth: 1.92,
+    supportDepth: 1.8,
+    skin: 'arctic'
   }
 ]
 
@@ -990,7 +1099,8 @@ const TITAN_ARMS: ArmsPart[] = [
     cost: 410000,
     style: 'heavy',
     length: 1.95,
-    recoilAbsorb: 0.88
+    recoilAbsorb: 0.88,
+    skin: 'x10'
   },
   {
     id: 'arms-titan-reaver',
@@ -1007,7 +1117,8 @@ const TITAN_ARMS: ArmsPart[] = [
     cost: 335000,
     style: 'brawler',
     length: 2.0,
-    recoilAbsorb: 0.66
+    recoilAbsorb: 0.66,
+    skin: 'arctic'
   }
 ]
 

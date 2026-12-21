@@ -309,7 +309,8 @@ function WalkerLeg({ skin, leg, foot, variant, look, materials, pose }: WalkerLe
   }
 
   if (skin) {
-    const s = skinSide(side)
+    // Quattro zampe: ogni gamba ha i suoi pezzi, numerati; con due gambe, uno per lato.
+    const s = variant === 'crab' ? `q${leg.index}` : skinSide(side)
     return (
       <group ref={hipRef} position={leg.hip} rotation={[0, leg.yaw, 0]}>
         <OnFrame run={drive} />
@@ -673,7 +674,7 @@ export function LegsModel({ legs, rig, palette, pose }: LegsModelProps) {
   return (
     <group name={`legs-${legs.id}`}>
       {/* Le gambe importate non hanno un bacino loro: sta nello scafo del modello. */}
-      {quad ? <QuadCarriage legs={legs} rig={rig} materials={materials} /> : legs.skin ? null : <BipedPelvis legs={legs} rig={rig} materials={materials} />}
+      {legs.skin ? null : quad ? <QuadCarriage legs={legs} rig={rig} materials={materials} /> : <BipedPelvis legs={legs} rig={rig} materials={materials} />}
       {rig.legs.map((leg) => (
         <WalkerLeg key={leg.index} skin={legs.skin} leg={leg} foot={rig.foot} variant={variant} look={look} materials={materials} pose={pose} />
       ))}

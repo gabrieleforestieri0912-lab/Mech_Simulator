@@ -5,7 +5,7 @@ import type { BayId, BayState, Loadout } from '@/types/mecha'
 export const DEFAULT_LOADOUTS: Record<BayId, Loadout> = {
   1: {
     chassisId: 'chassis-aegis-7',
-    legsId: 'legs-atlas-biped',
+    legsId: 'legs-ghost-biped',
     armsId: 'arms-bulwark',
     reactorId: 'reactor-atlas-fusion',
     electronicsId: 'elx-aegis-fc3',
@@ -21,7 +21,7 @@ export const DEFAULT_LOADOUTS: Record<BayId, Loadout> = {
   },
   2: {
     chassisId: 'chassis-viper-9',
-    legsId: 'legs-scout-biped',
+    legsId: 'legs-heron-reverse',
     armsId: 'arms-seraph',
     reactorId: 'reactor-viper-cold',
     electronicsId: 'elx-kestrel-r2',
@@ -64,14 +64,14 @@ export const DEFAULT_LOADOUTS: Record<BayId, Loadout> = {
     role: 'Presidio'
   },
   5: {
-    chassisId: 'chassis-viper-9',
-    legsId: 'legs-ghost-biped',
-    armsId: 'arms-bulwark',
+    chassisId: 'chassis-arachne-q4',
+    legsId: 'legs-arachne-q4',
+    armsId: 'arms-arachne-q4',
     reactorId: 'reactor-atlas-fusion',
     electronicsId: 'elx-orbital-ew4',
     weapons: {
       leftShoulder: 'wpn-falco-m40',
-      rightShoulder: 'wpn-falco-l20',
+      rightShoulder: 'wpn-falco-m40',
       leftHand: 'wpn-maglio-p8'
     },
     paint: 'void',

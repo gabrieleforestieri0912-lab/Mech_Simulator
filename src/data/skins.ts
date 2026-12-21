@@ -1,5 +1,6 @@
 import type { SkinId, Vec3 } from '@/types/mecha'
 import type { LegKinematics } from '@/sim/legKinematics'
+import generated from './skinRigs.json'
 
 /* ============================================================================
  * Mech importati
@@ -23,17 +24,31 @@ export interface SkinRig {
     toeZ: number
     heelZ: number
   }
+  /**
+   * Quattro zampe: per ogni gamba, nell'ordine del rig (0 davanti-sinistra, 1 davanti-destra, 2 dietro-sinistra,
+   * 3 dietro-destra), dove sta l'anca e dove appoggia il piede (x, z) e le misure della sua catena. Ogni gamba ha i
+   * suoi pezzi `thigh-q0`, `shin-q0`, `foot-q0`...: non hanno lato, perché davanti e dietro sono diverse.
+   */
+  quad?: Array<{ hip: [number, number]; foot: [number, number]; kinematics: LegKinematics }>
+  quadFoot?: { length: number; width: number; toe: number; heel: number }
   /** Perno della spalla, nel sistema del mech. */
   shoulder: Vec3
-  /** Perno dell'arma da braccio rispetto alla spalla, e lunghezza fino alla volata. */
+  /**
+   * Perno dell'arma da braccio rispetto alla spalla. Se il modello ha la sua arma (`gunMuzzle`, lunghezza
+   * fino alla volata) è il pezzo `gun`; altrimenti l'arma montata è disegnata in codice su questo perno.
+   */
   gun: Vec3
-  gunMuzzle: number
-  /** Perno dell'arma dorsale, e volata rispetto al perno. */
+  gunMuzzle?: number
+  /** Perno dell'arma dorsale e, se il modello ha il suo lanciatore, la volata rispetto al perno (pezzo `pod`). */
   pod: Vec3
-  podMuzzle: Vec3
+  podMuzzle?: Vec3
 }
 
-export const SKINS: Record<SkinId, SkinRig> = {
+/** I modelli tagliati da `tools/modelli` (`npm run install-skin`) scrivono le loro misure in `skinRigs.json`. */
+const CUT = generated as unknown as Partial<Record<SkinId, SkinRig>>
+
+export const SKINS = {
+  ...CUT,
   // «Mech gameready» di Dmitriev Nikita (CC BY 4.0), ridotto a 0,354 unità per unità del modello.
   ironclad: {
     bottomY: 2.6,
@@ -52,7 +67,7 @@ export const SKINS: Record<SkinId, SkinRig> = {
     pod: [1.112, 3.894, 0.312],
     podMuzzle: [0, 0.124, 1.274]
   }
-}
+} as Record<SkinId, SkinRig>
 
 /** Il lato del modello su cui sta un pezzo: `p` per +X, `n` per −X. */
 export function skinSide(side: number): 'p' | 'n' {

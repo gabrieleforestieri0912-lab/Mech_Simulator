@@ -1,0 +1,323 @@
+{
+  "battle": {
+    "bottomY": 2.15,
+    "legs": {
+      "hipX": 1.18,
+      "kinematics": {
+        "thigh": 0.75,
+        "shin": 0.78,
+        "meta": 0.001,
+        "metaPitch": 1,
+        "ankleHeight": 0.42
+      },
+      "ankleZ": -0.197,
+      "toeZ": 0.775,
+      "heelZ": -0.575
+    },
+    "shoulder": [
+      2,
+      3.1,
+      -0.6
+    ],
+    "gun": [
+      0.13,
+      0.1,
+      1.1
+    ],
+    "gunMuzzle": 2.009,
+    "pod": [
+      1,
+      4.55,
+      -0.5
+    ]
+  },
+  "ragno2": {
+    "bottomY": 2.55,
+    "quad": [
+      {
+        "hip": [
+          -0.85,
+          0.35
+        ],
+        "foot": [
+          -2.3,
+          1.86
+        ],
+        "kinematics": {
+          "thigh": 1.488,
+          "shin": 1.538,
+          "meta": 0.001,
+          "metaPitch": 1,
+          "ankleHeight": 0.36
+        }
+      },
+      {
+        "hip": [
+          0.85,
+          0.35
+        ],
+        "foot": [
+          2.3,
+          1.86
+        ],
+        "kinematics": {
+          "thigh": 1.488,
+          "shin": 1.538,
+          "meta": 0.001,
+          "metaPitch": 1,
+          "ankleHeight": 0.36
+        }
+      },
+      {
+        "hip": [
+          -0.85,
+          -0.35
+        ],
+        "foot": [
+          -2.3,
+          -1.86
+        ],
+        "kinematics": {
+          "thigh": 1.488,
+          "shin": 1.538,
+          "meta": 0.001,
+          "metaPitch": 1,
+          "ankleHeight": 0.36
+        }
+      },
+      {
+        "hip": [
+          0.85,
+          -0.35
+        ],
+        "foot": [
+          2.3,
+          -1.86
+        ],
+        "kinematics": {
+          "thigh": 1.488,
+          "shin": 1.538,
+          "meta": 0.001,
+          "metaPitch": 1,
+          "ankleHeight": 0.36
+        }
+      }
+    ],
+    "quadFoot": {
+      "length": 0.57,
+      "width": 0.448,
+      "toe": 0.467,
+      "heel": 0.251
+    },
+    "legs": {
+      "hipX": 0.85,
+      "kinematics": {
+        "thigh": 1.488,
+        "shin": 1.538,
+        "meta": 0.001,
+        "metaPitch": 1,
+        "ankleHeight": 0.36
+      },
+      "ankleZ": 0,
+      "toeZ": 0.467,
+      "heelZ": -0.251
+    },
+    "shoulder": [
+      1.1,
+      3,
+      0.6
+    ],
+    "gun": [
+      0,
+      -0.1,
+      0.3
+    ],
+    "pod": [
+      0.35,
+      3.4,
+      -0.1
+    ],
+    "podMuzzle": [
+      0,
+      0.877,
+      2.71
+    ]
+  },
+  "military": {
+    "bottomY": 2.25,
+    "legs": {
+      "hipX": 1.18,
+      "kinematics": {
+        "thigh": 1.131,
+        "shin": 0.56,
+        "meta": 0.001,
+        "metaPitch": 1,
+        "ankleHeight": 0.42
+      },
+      "ankleZ": -0.577,
+      "toeZ": 0.788,
+      "heelZ": -0.589
+    },
+    "shoulder": [
+      1.55,
+      3.3,
+      0.05
+    ],
+    "gun": [
+      0.59,
+      0.25,
+      1.1
+    ],
+    "gunMuzzle": 1.967,
+    "pod": [
+      0.6,
+      4.4,
+      -0.45
+    ]
+  },
+  "arctic": {
+    "bottomY": 2.83,
+    "legs": {
+      "hipX": 0.96,
+      "kinematics": {
+        "thigh": 1.357,
+        "shin": 0.959,
+        "meta": 0.001,
+        "metaPitch": 1,
+        "ankleHeight": 0.5,
+        "bend": -1
+      },
+      "ankleZ": 0.051,
+      "toeZ": 0.999,
+      "heelZ": -0.8
+    },
+    "shoulder": [
+      1.07,
+      3.89,
+      0.76
+    ],
+    "gun": [
+      0.58,
+      -0.59,
+      -0.02
+    ],
+    "gunMuzzle": 2.078,
+    "pod": [
+      1.22,
+      4.13,
+      0.69
+    ],
+    "podMuzzle": [
+      0,
+      0.105,
+      1.132
+    ]
+  },
+  "riot": {
+    "bottomY": 2.79,
+    "legs": {
+      "hipX": 0.75,
+      "kinematics": {
+        "thigh": 1.17,
+        "shin": 1.306,
+        "meta": 0.001,
+        "metaPitch": 1,
+        "ankleHeight": 0.46
+      },
+      "ankleZ": -0.015,
+      "toeZ": 0.677,
+      "heelZ": -0.476
+    },
+    "shoulder": [
+      0.42,
+      3.7,
+      -0.1
+    ],
+    "gun": [
+      0.68,
+      -0.38,
+      -0.02
+    ],
+    "gunMuzzle": 1.503,
+    "pod": [
+      0.645,
+      4.24,
+      -0.25
+    ],
+    "podMuzzle": [
+      0,
+      0.023,
+      0.659
+    ]
+  },
+  "x10": {
+    "bottomY": 3.05,
+    "legs": {
+      "hipX": 0.72,
+      "kinematics": {
+        "thigh": 1.383,
+        "shin": 1.126,
+        "meta": 0.001,
+        "metaPitch": 1,
+        "ankleHeight": 0.43
+      },
+      "ankleZ": 0.028,
+      "toeZ": 0.751,
+      "heelZ": -0.552
+    },
+    "shoulder": [
+      0.95,
+      3.55,
+      -0.2
+    ],
+    "gun": [
+      0.13,
+      -0.43,
+      0.15
+    ],
+    "gunMuzzle": 1.667,
+    "pod": [
+      0.5,
+      4.1,
+      -0.6
+    ]
+  },
+  "tl22": {
+    "bottomY": 3.29,
+    "legs": {
+      "hipX": 0.71,
+      "kinematics": {
+        "thigh": 1.892,
+        "shin": 1.459,
+        "meta": 0.001,
+        "metaPitch": 1,
+        "ankleHeight": 0.36,
+        "bend": -1
+      },
+      "ankleZ": 0.292,
+      "toeZ": 1.125,
+      "heelZ": -0.926
+    },
+    "shoulder": [
+      1.05,
+      3.85,
+      -0.24
+    ],
+    "gun": [
+      0.17,
+      -0.3,
+      0.4
+    ],
+    "gunMuzzle": 2.655,
+    "pod": [
+      0.44,
+      4.76,
+      -0.34
+    ],
+    "podMuzzle": [
+      0,
+      0.199,
+      1.094
+    ]
+  }
+}

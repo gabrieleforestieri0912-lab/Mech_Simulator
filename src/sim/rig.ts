@@ -223,15 +223,19 @@ function bipedUndercarriage(part: LegsPart): Undercarriage {
 
 function quadUndercarriage(part: LegsPart): Undercarriage {
   const { hipHeight: h, supportWidth: sw, supportDepth: sd } = part
-  const kinematics: LegKinematics = { thigh: h * 0.51, shin: h * 0.78, meta: h * 0.15, metaPitch: 1.4, ankleHeight: 0.2 }
+  // Quattro zampe importate: anche, piedi e catene sono quelli del modello, gamba per gamba.
+  const skin = part.skin ? SKINS[part.skin] : undefined
+  const defaults: LegKinematics = { thigh: h * 0.51, shin: h * 0.78, meta: h * 0.15, metaPitch: 1.4, ankleHeight: 0.2 }
   const legs: LegRig[] = []
   const pads: PadRig[] = []
   for (const front of [1, -1]) {
     for (const side of [-1, 1] as Side[]) {
       const index = legs.length
-      const hip: Vec3 = [side * QUAD_HIP[0], h, front * QUAD_HIP[1]]
-      const footX = (side * sw) / 2
-      const footZ = (front * sd) / 2
+      const model = skin?.quad?.[index]
+      const kinematics = model?.kinematics ?? defaults
+      const hip: Vec3 = model ? [model.hip[0], h, model.hip[1]] : [side * QUAD_HIP[0], h, front * QUAD_HIP[1]]
+      const footX = model ? model.foot[0] : (side * sw) / 2
+      const footZ = model ? model.foot[1] : (front * sd) / 2
       pads.push({ x: footX, z: footZ, leg: index })
       legs.push({
         index,
@@ -250,7 +254,7 @@ function quadUndercarriage(part: LegsPart): Undercarriage {
     legs,
     pads,
     support: { minX: -sw / 2, maxX: sw / 2, minZ: -sd / 2, maxZ: sd / 2 },
-    foot: { length: 0.9, width: 0.7, toe: 0.45, heel: 0.45 }
+    foot: skin?.quadFoot ?? { length: 0.9, width: 0.7, toe: 0.45, heel: 0.45 }
   }
 }
 
@@ -309,7 +313,7 @@ function buildArm(side: Side, arms: ArmsPart, hull: HullRig, chassis: ChassisPar
     ? add(onSide(skinHull.shoulder, side), [0, hull.bottomY - skinHull.bottomY, 0])
     : [side * (hull.width / 2 + SHOULDER_OUTSET), hull.bottomY + hull.height * SHOULDER_LEVEL, 0]
   // Braccia importate: l'arma è appesa al perno del modello, non sotto un avambraccio.
-  const gun = arms.skin ? onSide(SKINS[arms.skin].gun, side) : undefined
+  const gun = arms.skin ? onSide(SKINS[arms.skin].gun, side) : undefined // il perno c'è sempre; il pezzo `gun` solo se il modello ha l'arma
   return {
     side,
     pivot,

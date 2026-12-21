@@ -49,7 +49,7 @@ export const MECH_CATALOG: MechOffer[] = [
     leadDays: 4,
     loadout: {
       chassisId: 'chassis-viper-9',
-      legsId: 'legs-scout-biped',
+      legsId: 'legs-heron-reverse',
       armsId: 'arms-seraph',
       reactorId: 'reactor-viper-cold',
       electronicsId: 'elx-kestrel-r2',
@@ -68,7 +68,7 @@ export const MECH_CATALOG: MechOffer[] = [
     leadDays: 6,
     loadout: {
       chassisId: 'chassis-aegis-7',
-      legsId: 'legs-atlas-biped',
+      legsId: 'legs-ghost-biped',
       armsId: 'arms-bulwark',
       reactorId: 'reactor-atlas-fusion',
       electronicsId: 'elx-aegis-fc3',
@@ -82,7 +82,7 @@ export const MECH_CATALOG: MechOffer[] = [
     id: 'korvax-bastione',
     model: 'Bastione KX-4',
     maker: 'Korvax Heavy Industries',
-    description: "Bipede d'assedio con mortaio e lanciamissili, piedi larghi da piattaforma",
+    description: "Bipede d'assedio dal muso cornuto: cassoni missilistici sulle spalle, mortaio e mitragliatrice rotante, ginocchia all'indietro (modello Arctic Bull Warrior)",
     mechClass: 'standard',
     leadDays: 8,
     loadout: {
@@ -101,13 +101,13 @@ export const MECH_CATALOG: MechOffer[] = [
     id: 'meridian-sr3',
     model: 'SR-3 Scorridore',
     maker: 'Meridian Dynamics',
-    description: 'Incursore leggero a zampa inversa: corre più di tutti e brucia da vicino con il lanciafiamme',
+    description: 'Incursore basso e tozzo a tre artigli per piede, con il lanciafiamme per il corpo a corpo (modello military_mech)',
     mechClass: 'standard',
     leadDays: 4,
     loadout: {
       chassisId: 'chassis-shrike-6',
-      legsId: 'legs-heron-reverse',
-      armsId: 'arms-seraph',
+      legsId: 'legs-scout-biped',
+      armsId: 'arms-vigil-m3',
       reactorId: 'reactor-viper-cold',
       electronicsId: 'elx-kestrel-r2',
       weapons: { rightHand: 'wpn-vampa-f6', leftShoulder: 'wpn-raffica-l12' },
@@ -125,8 +125,8 @@ export const MECH_CATALOG: MechOffer[] = [
     leadDays: 6,
     loadout: {
       chassisId: 'chassis-corvus-8',
-      legsId: 'legs-atlas-biped',
-      armsId: 'arms-raptor',
+      legsId: 'legs-ghost-biped',
+      armsId: 'arms-bulwark',
       reactorId: 'reactor-atlas-fusion',
       electronicsId: 'elx-aegis-fc3',
       weapons: { leftShoulder: 'wpn-sciame-g12', rightShoulder: 'wpn-raffica-m24', rightHand: 'wpn-folgore-e5' },
@@ -144,8 +144,8 @@ export const MECH_CATALOG: MechOffer[] = [
     leadDays: 8,
     loadout: {
       chassisId: 'chassis-taurus-6',
-      legsId: 'legs-bastion-biped',
-      armsId: 'arms-hydra',
+      legsId: 'legs-atlas-biped',
+      armsId: 'arms-aegir-x1',
       reactorId: 'reactor-helios-antimatter',
       electronicsId: 'elx-aegis-fc3',
       weapons: { rightShoulder: 'wpn-ariete-h1', leftShoulder: 'wpn-raffica-m24', rightHand: 'wpn-vampa-f6', leftHand: 'wpn-falco-m40' },
@@ -171,6 +171,25 @@ export const MECH_CATALOG: MechOffer[] = [
       paint: 'gunmetal',
       callsign: 'IRONCLAD',
       role: 'Linea'
+    }
+  },
+  {
+    id: 'korvax-aracnide',
+    model: 'Aracnide Q-4',
+    maker: 'Korvax Heavy Industries',
+    description: 'Quadrupede a quattro zampe a X con due cannoni lunghi sul dorso: appoggio enorme, impossibile da rovesciare (modello mech_model_2)',
+    mechClass: 'standard',
+    leadDays: 8,
+    loadout: {
+      chassisId: 'chassis-arachne-q4',
+      legsId: 'legs-arachne-q4',
+      armsId: 'arms-arachne-q4',
+      reactorId: 'reactor-helios-antimatter',
+      electronicsId: 'elx-aegis-fc3',
+      weapons: { leftShoulder: 'wpn-dardo-c11', rightShoulder: 'wpn-dardo-c11', leftHand: 'wpn-raffica-m24', rightHand: 'wpn-raffica-m24' },
+      paint: 'desert',
+      callsign: 'ARACNIDE',
+      role: 'Assalto a quattro zampe'
     }
   },
   {

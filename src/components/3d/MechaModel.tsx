@@ -69,12 +69,12 @@ export const MechaModel = memo(function MechaModel({ loadout, bayId, rig, pose, 
           if (!hardpoint) return null
           const weapon = getWeapon(loadout.weapons[mount])
           // Scafo importato: l'arma dorsale è il lanciatore del modello, che brandeggia e spara da sé.
-          if (chassis.skin) {
+          if (chassis.skin && SKINS[chassis.skin].podMuzzle) {
             const side = mount === 'leftShoulder' ? -1 : 1
             return (
               <WeaponMount key={mount} bare position={design.mounts[mount].position} aim={design.mounts[mount].aim} palette={palette} aimAt={aimAt} slotName={weaponSlotName(bayId, mount)} muzzleSpeed={fallingSpeed(weapon)}>
                 <SkinPiece skin={chassis.skin} piece={`pod-${skinSide(side)}`} />
-                {weapon ? <SkinMuzzle name={muzzleName(bayId, mount)} position={SKINS[chassis.skin].podMuzzle} color={weapon.tracerColor} /> : null}
+                {weapon ? <SkinMuzzle name={muzzleName(bayId, mount)} position={SKINS[chassis.skin].podMuzzle ?? [0, 0, 0]} color={weapon.tracerColor} /> : null}
               </WeaponMount>
             )
           }
@@ -143,14 +143,14 @@ export const MechaArm = memo(function MechaArm({ loadout, bayId, rig, arm, aimAt
 
   const drawn = rig.design.arms.find((entry) => entry.side === arm.side) ?? arm
 
-  if (arms.skin) {
+  if (arms.skin && SKINS[arms.skin].gunMuzzle) {
     // L'arma da braccio è quella del modello: si punta con il servo e spara dalla sua canna.
     return (
       <Segment scale={rig.scale}>
         <ArmModel arms={arms} rig={drawn} palette={palette}>
           <WeaponMount bare aim={rig.mounts[mount].aim} palette={palette} aimAt={aimAt} limits={HAND_LIMITS} slotName={weaponSlotName(bayId, mount)} muzzleSpeed={fallingSpeed(weapon)}>
             <SkinPiece skin={arms.skin} piece={`gun-${skinSide(arm.side)}`} />
-            {weapon ? <SkinMuzzle name={muzzleName(bayId, mount)} position={[0, 0, SKINS[arms.skin].gunMuzzle]} color={weapon.tracerColor} /> : null}
+            {weapon ? <SkinMuzzle name={muzzleName(bayId, mount)} position={[0, 0, SKINS[arms.skin].gunMuzzle ?? 0]} color={weapon.tracerColor} /> : null}
           </WeaponMount>
         </ArmModel>
       </Segment>

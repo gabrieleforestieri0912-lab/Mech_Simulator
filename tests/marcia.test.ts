@@ -207,7 +207,7 @@ function knockdown(bayId: BayId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { 
 }
 
 /** I mech da provare: quelli di fabbrica delle sei baie e quelli nuovi del catalogo, ciascuno con la baia della sua classe. */
-const NEW_OFFERS = ['meridian-sr3', 'ferrum-bordata', 'korvax-cuneo', 'ferrum-ironclad']
+const NEW_OFFERS = ['korvax-aracnide', 'meridian-sr3', 'ferrum-bordata', 'korvax-cuneo', 'ferrum-ironclad']
 const FLEET: { bay: BayId; loadout: Loadout }[] = [
   ...([1, 2, 3, 4, 5, 6] as BayId[]).map((bay) => ({ bay, loadout: DEFAULT_LOADOUTS[bay] })),
   ...MECH_CATALOG.filter((offer) => NEW_OFFERS.includes(offer.id)).map((offer) => ({ bay: 1 as BayId, loadout: offer.loadout }))
@@ -228,6 +228,8 @@ async function main(): Promise<void> {
     const base = DEFAULT_LOADOUTS[bay]
     for (const chassis of partsFor('chassis', mechClass)) {
       for (const legs of partsFor('legs', mechClass)) {
+        // Il quadrupede vuole il suo carapace, e il carapace le sue quattro zampe.
+        if ((legs.id === 'legs-arachne-q4') !== (chassis.id === 'chassis-arachne-q4')) continue
         const loadout = { ...base, chassisId: chassis.id, legsId: legs.id, weapons: { ...base.weapons } }
         const run = march(bay, undefined, loadout)
         const report = `${chassis.name} su ${legs.name}: ${run.speed.toFixed(1)} m/s${run.fallen ? ', caduto' : ''}`
@@ -236,7 +238,7 @@ async function main(): Promise<void> {
     }
   }
   // Uno scafo leggero sulle gambe pesanti con il reattore piccolo: cadeva nei cali di potenza.
-  const underpowered = { ...DEFAULT_LOADOUTS[5], legsId: 'legs-atlas-biped', reactorId: 'reactor-viper-cold', weapons: { ...DEFAULT_LOADOUTS[5].weapons } }
+  const underpowered = { ...DEFAULT_LOADOUTS[5], chassisId: 'chassis-viper-9', armsId: 'arms-bulwark', legsId: 'legs-atlas-biped', reactorId: 'reactor-viper-cold', weapons: { ...DEFAULT_LOADOUTS[5].weapons } }
   const weak = march(5, undefined, underpowered)
   assert.ok(!weak.fallen && weak.speed > 1.5, `reattore in deficit: ${weak.speed.toFixed(1)} m/s${weak.fallen ? ', caduto' : ''}`)
   console.log('ok  ogni scafo su ogni paio di gambe cammina, anche sovraccarico o con il reattore in deficit')
@@ -276,6 +278,8 @@ async function main(): Promise<void> {
   for (const { loadout } of FLEET) {
     const rig = computeMechRig(loadout)
     const { callsign } = loadout
+    // Le due gambe di un bipede: il quadrupede trotta a diagonali e ha una prova sua (marcia, urti, rialzo).
+    if (rig.legs.length !== 2) continue
     for (const [name, forward, aside, turn] of [
       ['avanti', 6, 0, 0],
       ['indietro', -2, 0, 0],

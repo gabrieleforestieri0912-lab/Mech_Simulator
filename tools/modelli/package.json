@@ -1,0 +1,12 @@
+{
+  "name": "mech-simulator-modelli",
+  "private": true,
+  "type": "module",
+  "description": "Taglia i modelli 3D scaricati nei pezzi rigidi del rig (vedi README.md)",
+  "dependencies": {
+    "@gltf-transform/core": "4.2.0",
+    "@gltf-transform/extensions": "4.2.0",
+    "meshoptimizer": "0.22.0",
+    "sharp": "0.34.1"
+  }
+}

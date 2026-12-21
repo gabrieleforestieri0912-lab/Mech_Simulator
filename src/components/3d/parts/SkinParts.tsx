@@ -3,6 +3,13 @@ import { useFrame, type GroupProps } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import ironcladUrl from '@/assets/models/ironclad.glb?inline'
+import battleUrl from '@/assets/models/battle.glb?inline'
+import tl22Url from '@/assets/models/tl22.glb?inline'
+import riotUrl from '@/assets/models/riot.glb?inline'
+import arcticUrl from '@/assets/models/arctic.glb?inline'
+import x10Url from '@/assets/models/x10.glb?inline'
+import militaryUrl from '@/assets/models/military.glb?inline'
+import ragno2Url from '@/assets/models/ragno2.glb?inline'
 import { shotBus } from '@/lib/events'
 import { getGlowTexture } from '@/lib/textures'
 import type { SkinId } from '@/types/mecha'
@@ -16,7 +23,16 @@ import { UNBATCHED } from '../StaticBatch'
  * statico: ha le sue texture e le sue UV, che il batch rifarebbe da capo.
  * ========================================================================== */
 
-const SKIN_URLS: Record<SkinId, string> = { ironclad: ironcladUrl }
+const SKIN_URLS: Record<SkinId, string> = {
+  ironclad: ironcladUrl,
+  battle: battleUrl,
+  tl22: tl22Url,
+  riot: riotUrl,
+  arctic: arcticUrl,
+  x10: x10Url,
+  military: militaryUrl,
+  ragno2: ragno2Url
+}
 
 for (const url of Object.values(SKIN_URLS)) useGLTF.preload(url)
 
