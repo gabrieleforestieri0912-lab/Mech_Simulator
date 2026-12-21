@@ -360,11 +360,94 @@ export function StaticBatch({ signature, children, group }: StaticBatchProps & {
   )
 }
 
+/* --------------------------------------------------------------------------
+ * Figura articolata
+ * Un batch per segmento e per materiale fa un centinaio di mesh, il doppio con
+ * le ombre. Per un mech che si guarda soltanto si fondono tutti in una mesh
+ * per materiale, con i segmenti come ossa: si muove uguale e costa dieci volte
+ * meno. shortcut: un segmento nascosto (un'arma sganciata) resta a schermo;
+ * serve un osso a scala zero il giorno che un compagno potrà perdere pezzi.
+ * ------------------------------------------------------------------------ */
+
+/** Un pezzo rigido ha un osso solo: three.js ne legge quattro per vertice, e sulla grafica integrata si sente. */
+function singleBone(shader: { vertexShader: string }): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <skinbase_vertex>', 'mat4 bone = bindMatrixInverse * getBoneMatrix( skinIndex.x ) * bindMatrix;')
+    .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( bone ) * objectNormal;')
+    .replace('#include <skinning_vertex>', 'transformed = ( bone * vec4( transformed, 1.0 ) ).xyz;')
+}
+
+const skinnedMaterials = new WeakMap<THREE.Material, THREE.Material>()
+/** Copia per le mesh con ossa: con lo stesso materiale su mesh diverse three.js ricontrollerebbe il programma a ogni disegno. */
+function skinned(material: THREE.Material): THREE.Material {
+  let variant = skinnedMaterials.get(material)
+  if (!variant) {
+    variant = material.clone()
+    variant.onBeforeCompile = (shader, renderer) => {
+      material.onBeforeCompile(shader, renderer)
+      singleBone(shader)
+    }
+    variant.customProgramCacheKey = () => `${material.customProgramCacheKey()}-osso`
+    skinnedMaterials.set(material, variant)
+  }
+  return variant
+}
+
+const skinnedDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
+skinnedDepth.onBeforeCompile = singleBone
+
+/** Fonde i batch dei segmenti sotto `root` e nasconde gli originali. */
+function fuseSegments(root: THREE.Group): THREE.SkinnedMesh[] {
+  const bones: THREE.Object3D[] = []
+  const groups = new Map<THREE.Material, { castShadow: boolean; geometries: THREE.BufferGeometry[] }>()
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh
+    if (!mesh.isMesh || !mesh.userData[BATCH_OUTPUT] || !mesh.parent) return
+    let bone = bones.indexOf(mesh.parent)
+    if (bone < 0) bone = bones.push(mesh.parent) - 1
+    const geometry = mesh.geometry.clone()
+    const count = geometry.attributes.position.count
+    const index = new Uint16Array(count * 4)
+    const weight = new Float32Array(count * 4)
+    for (let i = 0; i < count; i += 1) {
+      index[i * 4] = bone
+      weight[i * 4] = 1
+    }
+    geometry.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4))
+    geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4))
+    const material = mesh.material as THREE.Material
+    const group = groups.get(material) ?? { castShadow: mesh.castShadow, geometries: [] }
+    group.geometries.push(geometry)
+    groups.set(material, group)
+    mesh.visible = false
+  })
+  // La geometria è già nel sistema del suo segmento: l'osso la porta dritta nel mondo.
+  const skeleton = new THREE.Skeleton(bones as THREE.Bone[], bones.map(() => new THREE.Matrix4()))
+  const sphere = new THREE.Sphere()
+  return [...groups].flatMap(([material, { castShadow, geometries }]) => {
+    const geometry = mergeGeometries(geometries, false)
+    for (const part of geometries) part.dispose()
+    if (!geometry) return []
+    const mesh = new THREE.SkinnedMesh(geometry, skinned(material))
+    mesh.bindMode = THREE.DetachedBindMode
+    mesh.bind(skeleton, new THREE.Matrix4())
+    mesh.matrixAutoUpdate = false
+    mesh.matrixWorldAutoUpdate = false
+    mesh.castShadow = castShadow
+    mesh.receiveShadow = true
+    mesh.customDepthMaterial = skinnedDepth
+    mesh.boundingSphere = sphere
+    return [mesh]
+  })
+}
+
 const SegmentContext = createContext<BatchGroup | null>(null)
 
 interface SegmentBatchingProps extends StaticBatchProps {
   /** Tutti i segmenti sono fusi e a schermo. */
   onReady?: () => void
+  /** Fonde anche i segmenti fra loro, in una figura articolata: raggio che la contiene, dalla radice. */
+  fused?: number
 }
 
 /**
@@ -373,7 +456,7 @@ interface SegmentBatchingProps extends StaticBatchProps {
  * fusione finita: chi monta questo componente tiene a schermo il modello
  * precedente fino a `onReady`.
  */
-export function SegmentBatching({ signature, onReady, children }: SegmentBatchingProps) {
+export function SegmentBatching({ signature, onReady, fused, children }: SegmentBatchingProps) {
   const wrapper = useRef<THREE.Group>(null)
   const shown = useRef(false)
   const notify = useRef(onReady)
@@ -398,6 +481,33 @@ export function SegmentBatching({ signature, onReady, children }: SegmentBatchin
       }
     }
   }, [signature])
+
+  const figure = useRef<THREE.SkinnedMesh[]>([])
+  useFrame(() => {
+    const root = wrapper.current
+    if (!fused || !root || !shown.current) return
+    if (figure.current.length === 0) {
+      figure.current = fuseSegments(root)
+      for (const mesh of figure.current) root.add(mesh)
+    }
+    // La sfera è una per tutte: segue il mech, così fuori campo non si disegna.
+    const sphere = figure.current[0]?.boundingSphere
+    if (sphere) {
+      sphere.radius = fused
+      root.getWorldPosition(sphere.center)
+    }
+  })
+  useEffect(
+    () => () => {
+      for (const mesh of figure.current) {
+        mesh.removeFromParent()
+        mesh.geometry.dispose()
+      }
+      figure.current[0]?.skeleton.dispose()
+      figure.current = []
+    },
+    []
+  )
 
   // Gli effetti dei segmenti sono già passati: se nessuno aspetta, non c'è nulla da fondere.
   useLayoutEffect(() => {

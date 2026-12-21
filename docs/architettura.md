@@ -131,7 +131,7 @@ In campo ognuno comanda il proprio mech e manda il suo stato agli altri 15 volte
 
 - `net/packet.ts`: che cosa c'è nel pacchetto, e il controllo di quello che arriva. Un equipaggiamento sconosciuto diventa un mech di serie. Le coordinate sono rispetto al centro della mappa, che ognuno ha in un punto diverso.
 - `net/mates.ts`: i compagni. Si mostrano con 120 ms di ritardo, interpolando fra due pacchetti; l'orologio e il vento seguono chi ospita. I bersagli abbattuti viaggiano come elenco completo e si uniscono.
-- `field/Mates.tsx`: li disegna, come corpi cinematici. I colpi li attraversano.
+- `field/Mates.tsx`: li disegna, come corpi cinematici. I colpi li attraversano. Con `fused` su `SegmentBatching` tutto il mech diventa una figura articolata, una mesh per materiale con i segmenti come ossa: con tre compagni che camminano le chiamate di disegno scendono da circa 795 a 326.
 - Un colpo ricevuto porta `remote`: vola, si sente e danneggia gli edifici, ma non conta danni né statistiche, e non viene rispedito.
 - `PADS` e `mapCentre` in `fieldState.ts`: le piazzole affiancate. Il mech parte sempre dalla sua baia, a spostarsi è la mappa.
 

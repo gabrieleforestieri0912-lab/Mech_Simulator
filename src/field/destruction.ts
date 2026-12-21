@@ -76,7 +76,7 @@ function centre(print: Footprint, y: number): THREE.Vector3 {
 }
 
 /** Danno a una struttura; `point` è dove l'ha presa, in coordinate del mondo. */
-export function damageStructure(index: number, damage: number, point?: THREE.Vector3): void {
+export function damageStructure(index: number, damage: number, point?: THREE.Vector3, mine = true): void {
   const state = destruction.structures[index]
   const print = fieldLayout().footprints[index]
   // Senza i suoi solidi (i container dei depositi) non si saprebbe cosa far crollare: resta in piedi.
@@ -109,13 +109,13 @@ export function damageStructure(index: number, damage: number, point?: THREE.Vec
     spawnPuffs('dust', top, 5, { radius: Math.min(print.w, print.d) * 0.4, size: 4, rise: 0.4, life: 8, alpha: 0.3 })
     blastBus.emit({ position: top.toArray() as [number, number, number], power: 0.6, rubble: true, sound: 'collapse' })
   }
-  if (state.hp <= 0) collapse(index, print)
+  if (state.hp <= 0) collapse(index, print, mine)
 }
 
-function collapse(index: number, print: Footprint): void {
+function collapse(index: number, print: Footprint, mine: boolean): void {
   const state = destruction.structures[index]
   state.down = true
-  field.stats.buildings += 1
+  if (mine) field.stats.buildings += 1
   destruction.changes.push({ index, kind: 'collapse', cut: 0, at: field.time })
   const size = Math.min(1.5, (print.w * print.d * print.h) / 2000)
   const base = centre(print, 2).clone()
@@ -136,8 +136,8 @@ function removeCollider(index: number): void {
   useDestruction.setState({ version: current.version + 1, down })
 }
 
-/** Colpo o esplosione in `point` (mondo): danno pieno all'edificio colpito, decrescente nel raggio. */
-export function damageAt(point: THREE.Vector3, damage: number, radius = 0): void {
+/** Colpo o esplosione in `point` (mondo): danno pieno all'edificio colpito, decrescente nel raggio. `mine`: conta nel rapporto. */
+export function damageAt(point: THREE.Vector3, damage: number, radius = 0, mine = true): void {
   const x = point.x - field.centre.x
   const z = point.z - field.centre.z
   const prints = fieldLayout().footprints
@@ -149,7 +149,7 @@ export function damageAt(point: THREE.Vector3, damage: number, radius = 0): void
     const distance = distanceTo(print, x, z)
     if (distance > reach) continue
     const falloff = radius > 0 ? 1 - (distance / reach) * 0.7 : 1
-    damageStructure(index, damage * falloff, local.copy(point))
+    damageStructure(index, damage * falloff, local.copy(point), mine)
   }
 }
 

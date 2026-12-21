@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { CLOSE, CODE_ALPHABET, CODE_LENGTH, MAX_PACKET, SILENCE_MS, normalizeCode, parseClient } from '../../src/net/protocol'
-import { admit, apply, dismiss, overRate, snapshot, type RoomState } from './room'
+import { admit, apply, dismiss, pace, snapshot, type RoomState } from './room'
 
 /* ============================================================================
  * Server dei collaboratori: una stanza, un oggetto
@@ -56,7 +56,8 @@ export class Room extends DurableObject<Env> {
   private hear(seat: number, line: Line, data: string | ArrayBuffer): void {
     if (this.lines.get(seat) !== line) return
     const now = Date.now()
-    if (typeof data !== 'string' || data.length > MAX_PACKET || overRate(line.stamps, now)) {
+    const rate = pace(line.stamps, now)
+    if (typeof data !== 'string' || data.length > MAX_PACKET || rate === 'abuse') {
       this.drop(seat, line, CLOSE.abuse)
       return
     }
@@ -65,6 +66,8 @@ export class Room extends DurableObject<Env> {
     for (const [other, entry] of [...this.lines]) if (now - entry.heardAt > SILENCE_MS) this.drop(other, entry, CLOSE.silent)
     const message = parseClient(data)
     if (message?.t === 'field') {
+      // Lo stato dopo dice tutto anche di quello saltato, tranne che uno se n'è andato.
+      if (rate === 'skip' && !message.data.gone) return
       const text = JSON.stringify({ t: 'field', from: seat, data: message.data })
       for (const [other, entry] of this.lines) if (other !== seat) send(entry.socket, text)
       return

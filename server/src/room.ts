@@ -1,4 +1,4 @@
-import { CLOSE, MAX_PILOTS, MAX_RATE, type ClientMessage, type Profile, type RoomSnapshot, type Setup } from '../../src/net/protocol'
+import { CLOSE, MAX_FLOOD, MAX_PILOTS, MAX_RATE, type ClientMessage, type Profile, type RoomSnapshot, type Setup } from '../../src/net/protocol'
 
 /* Regole della stanza, senza rete: chi entra, chi esce, quando si parte. */
 
@@ -68,9 +68,9 @@ export function snapshot(room: RoomState, you: number): RoomSnapshot {
   return { t: 'room', code: room.code, you, pilots: room.seats.map(({ seat, host, profile }) => ({ seat, host, ...profile })), setup: room.setup, started: room.started }
 }
 
-/** Segna un messaggio all'istante `now`; true se nell'ultimo secondo sono troppi. */
-export function overRate(stamps: number[], now: number): boolean {
+/** Segna un messaggio all'istante `now`: oltre il ritmo si saltano gli stati dal campo, molto oltre si chiude. */
+export function pace(stamps: number[], now: number): 'ok' | 'skip' | 'abuse' {
   while (stamps.length > 0 && now - stamps[0] >= 1000) stamps.shift()
   stamps.push(now)
-  return stamps.length > MAX_RATE
+  return stamps.length > MAX_FLOOD ? 'abuse' : stamps.length > MAX_RATE ? 'skip' : 'ok'
 }

@@ -7,7 +7,7 @@ import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { RELAY_URL, closeReason, useRoomStore } from '@/store/useRoomStore'
-import { admit, apply, dismiss, overRate, snapshot, type RoomState } from '../server/src/room'
+import { admit, apply, dismiss, pace, snapshot, type RoomState } from '../server/src/room'
 
 /* Stanza dei collaboratori: messaggi, regole del server, collegamento, partenza: `npm test`. */
 
@@ -82,11 +82,14 @@ test('si parte solo in due o più, tutti pronti, e solo se lo dice chi ospita', 
   assert.ok(room.seats.every((seat) => !seat.profile.ready), 'al rientro ci si dichiara di nuovo pronti')
 })
 
-test('il limite di messaggi scatta al quarantunesimo nello stesso secondo', () => {
+test('oltre il ritmo si saltano gli stati, molto oltre si chiude', () => {
   const stamps: number[] = []
-  for (let k = 0; k < 40; k += 1) assert.equal(overRate(stamps, 1000), false)
-  assert.equal(overRate(stamps, 1000), true)
-  assert.equal(overRate(stamps, 2001), false)
+  for (let k = 0; k < 40; k += 1) assert.equal(pace(stamps, 1000), 'ok')
+  // Dieci secondi di pacchetti arrivati insieme dopo un vuoto di rete: nessuno viene cacciato.
+  for (let k = 0; k < 150; k += 1) assert.equal(pace(stamps, 1000), 'skip')
+  for (let k = 0; k < 10; k += 1) pace(stamps, 1000)
+  assert.equal(pace(stamps, 1000), 'abuse')
+  assert.equal(pace(stamps, 2001), 'ok')
 })
 
 /** Socket finto: si apre, riceve e cade a comando. */

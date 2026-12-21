@@ -5,7 +5,7 @@ import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
 import { getBayLayout } from '@/data/bays'
 import { PADS, fellTarget, field, mapCentre, useFieldStore } from '@/field/fieldState'
 import { fireBus, shotBus } from '@/lib/events'
-import { blankView, collect, createMate, linkMates, mates, receive, stepMates, syncClock, view, useMates } from '@/net/mates'
+import { blankView, collect, createMate, linkMates, mates, receive, mateClock, stepMates, syncClock, view, useMates } from '@/net/mates'
 import { cleanLoadout, parsePacket, type MatePacket } from '@/net/packet'
 import { parseClient, parseServer, type RoomPilot } from '@/net/protocol'
 import { fieldLine, useRoomStore } from '@/store/useRoomStore'
@@ -150,6 +150,9 @@ test('i colpi propri partono una volta, quelli ricevuti non rimbalzano', () => {
   const off = fireBus.on((event) => heard.push(event))
   const data = JSON.parse(JSON.stringify(packetAt(1, 5, { shots: [{ ...shot, target: [0, 1, 9] }], down: [3, 5] })))
   fieldLine.emit({ t: 'field', from: 2, data })
+  assert.equal(heard.length, 0, 'parte quando il mech a schermo arriva a quel punto')
+  stepMates(mateClock() + 0.2, 1 / 60)
+  collect(2.5)
   assert.equal(heard.length, 1)
   assert.ok(heard[0].remote)
   assert.deepEqual(heard[0].origin, [centre.x + 1, 2, centre.z + 3])
@@ -185,6 +188,10 @@ test('chi si scollega sparisce, e finita la missione non resta nessuno', () => {
   useRoomStore.setState({ room: { ...room, pilots: [pilot(1), pilot(3)] } })
   assert.deepEqual(useMates.getState().seats, [3])
   assert.equal(field.messages[0].text, 'P2 si è scollegato')
+  const said = field.messages.length
+  useRoomStore.setState({ room: null })
+  assert.deepEqual(useMates.getState().seats, [])
+  assert.equal(field.messages.length, said, 'se cade la nostra linea non si accusano gli altri')
   useFieldStore.setState({ phase: 'idle' })
   assert.deepEqual(useMates.getState().seats, [])
   useRoomStore.getState().leave()

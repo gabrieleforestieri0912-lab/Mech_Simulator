@@ -95,7 +95,9 @@ export function linkSquad(): () => void {
       useSettingsStore.getState().setOpen(false)
       useFieldStore.setState({ pad: state.room.you - 1 })
       if (!testMode) useCompanyStore.getState().requestMission(id, true)
-      if (!activeBay().testMode) closeMission()
+      if (activeBay().testMode) return
+      useFieldStore.setState({ pad: 0 })
+      closeMission()
     }),
     useFieldStore.subscribe(syncSetup),
     useCompanyStore.subscribe(checkMech),

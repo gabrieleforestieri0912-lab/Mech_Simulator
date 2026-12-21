@@ -44,6 +44,29 @@ export function Mates() {
   )
 }
 
+/** Oltre questa velocità il corpo non spinge: è una correzione della rete, non un passo. */
+const PUSH_SPEED = 12
+/** Oltre questo scarto il corpo si sposta di colpo invece di inseguire. */
+const SNAP = 3
+
+/**
+ * Porta il corpo dove si vede il mech. Un corpo cinematico trasmette a chi tocca la velocità
+ * con cui si sposta: un salto della rete scaglierebbe via il mech del pilota.
+ */
+function moveBody(body: RapierRigidBody | null, to: THREE.Vector3, shown: boolean, delta: number): void {
+  if (!body) return
+  const from = body.translation()
+  const dx = to.x - from.x
+  const dz = to.z - from.z
+  const distance = Math.hypot(dx, dz)
+  if (!shown || distance > SNAP) {
+    body.setTranslation({ x: to.x, y: 0, z: to.z }, true)
+    return
+  }
+  const share = Math.min(1, (PUSH_SPEED * delta) / Math.max(1e-6, distance))
+  body.setNextKinematicTranslation({ x: from.x + dx * share, y: 0, z: from.z + dz * share })
+}
+
 function MateMech({ mate }: { mate: Mate }) {
   const { loadout } = mate
   const rig = useMemo(() => computeMechRig(loadout, resolveLoadout(loadout)), [loadout])
@@ -68,11 +91,9 @@ function MateMech({ mate }: { mate: Mate }) {
     const was = seen.shown
     seen.shown = view(mate, mateClock(), seen)
     group.visible = seen.shown
-    // Finché non è in campo il suo corpo sta sottoterra, dove non ferma nessuno.
-    if (!seen.shown) {
-      body.current?.setNextKinematicTranslation({ x: 0, y: -100, z: 0 })
-      return
-    }
+    // Finché non è in campo il suo corpo non ferma nessuno.
+    if (body.current?.isEnabled() !== seen.shown) body.current?.setEnabled(seen.shown)
+    if (!seen.shown) return
     const { position, heading, vx, vz, integrity } = seen
     // Dalle coordinate della mappa al mondo di questo computer.
     position.x += field.centre.x
@@ -89,7 +110,7 @@ function MateMech({ mate }: { mate: Mate }) {
     })
     group.position.copy(position)
     group.rotation.set(0, heading, 0)
-    body.current?.setNextKinematicTranslation({ x: position.x, y: 0, z: position.z })
+    moveBody(body.current, position, was, delta)
     body.current?.setNextKinematicRotation(spin.setFromAxisAngle(UP, heading))
     spawnDamageSmoke(position, heading, rig.hull, integrity, delta)
     if (Math.hypot(vx, vz) > 0.4 && Math.floor(field.time * 8) !== Math.floor((field.time - delta) * 8)) spawnExhaust(position, heading, rig.hull, 0.6)
@@ -104,7 +125,7 @@ function MateMech({ mate }: { mate: Mate }) {
         <CuboidCollider args={[hull.width * 0.45, hull.bottomY / 2, hull.depth * 0.4]} position={[0, hull.bottomY / 2, 0]} collisionGroups={FENCE_GROUPS} />
       </RigidBody>
       <group ref={visual} visible={false} name={`mate-${mate.seat}`}>
-        <SegmentBatching signature={signature}>
+        <SegmentBatching signature={signature} fused={rig.height * 1.3}>
           <MechaModel loadout={loadout} bayId={mateBay(mate.seat)} rig={rig} pose={pose} aimAt={aim} />
         </SegmentBatching>
         <NamePlate name={mate.name} height={rig.height + 1.1} seen={seen} />
@@ -180,7 +201,7 @@ function NamePlate({ name, height, seen }: { name: string; height: number; seen:
   })
 
   return (
-    <sprite position={[0, height, 0]} scale={[0.11, 0.0275, 1]} renderOrder={9}>
+    <sprite position={[0, height, 0]} scale={[0.17, 0.0425, 1]} renderOrder={9}>
       <spriteMaterial map={texture} transparent depthTest={false} depthWrite={false} sizeAttenuation={false} toneMapped={false} fog={false} />
     </sprite>
   )

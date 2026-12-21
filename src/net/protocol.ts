@@ -9,6 +9,8 @@ export const MAX_PILOTS = 4
 export const MAX_PACKET = 65536
 /** Messaggi al secondo per pilota. */
 export const MAX_RATE = 40
+/** Oltre questi la linea si chiude. Più alto di dieci secondi di pacchetti: dopo un vuoto arrivano tutti insieme. */
+export const MAX_FLOOD = 200
 /** Senza messaggi per tanto il pilota è considerato uscito. */
 export const SILENCE_MS = 10000
 export const PING_MS = 3000

@@ -38,6 +38,8 @@ export interface Mate {
   /** Scarto fra il nostro orologio e il suo, con il viaggio più breve visto finora. */
   lag: number
   heardAt: number
+  /** Spari ricevuti, da far partire quando il mech a schermo arriva a quell'istante. */
+  pending: Array<Pick<MatePacket, 'sent' | 'shots' | 'flashes'>>
 }
 
 export interface MateView {
@@ -64,7 +66,7 @@ export function mateBay(seat: number): BayId {
 }
 
 export function createMate(seat: number, name: string, loadout: Loadout): Mate {
-  return { seat, name, loadout, packets: [], lag: Infinity, heardAt: -Infinity }
+  return { seat, name, loadout, packets: [], lag: Infinity, heardAt: -Infinity, pending: [] }
 }
 
 export function receive(mate: Mate, packet: MatePacket, now: number): void {
@@ -157,8 +159,21 @@ export function collect(now: number): MatePacket {
 /** Secondi veri: l'orologio della missione rallenta con i fotogrammi, questo no. */
 export const mateClock = () => performance.now() / 1000
 
+/** Fa partire i colpi dei compagni insieme al loro mech, che si vede con un attimo di ritardo. */
+function releaseShots(now: number): void {
+  for (const mate of mates.values()) {
+    while (mate.pending.length > 0 && mate.pending[0].sent <= now - mate.lag - DELAY) {
+      const { shots, flashes } = mate.pending.shift()!
+      const bayId = mateBay(mate.seat)
+      for (const mount of flashes) shotBus.emit(muzzleName(bayId, mount))
+      for (const shot of shots) fireBus.emit({ ...shot, bayId, origin: toWorld(shot.origin), target: shot.target && toWorld(shot.target) })
+    }
+  }
+}
+
 /** Un passo della squadra: si segue l'orologio di chi ospita e si manda il proprio stato. */
 export function stepMates(now: number, delta: number): void {
+  releaseShots(now)
   const { room, send } = useRoomStore.getState()
   if (!room) return
   const host = room.pilots.find((pilot) => pilot.host)
@@ -203,8 +218,7 @@ function hear(from: number, data: Record<string, unknown>): void {
   if (!packet) return
   receive(mate, packet, mateClock())
   for (const id of packet.down) fellTarget(id, `${mate.name} ha abbattuto un bersaglio`)
-  for (const mount of packet.flashes) shotBus.emit(muzzleName(mateBay(from), mount))
-  for (const shot of packet.shots) fireBus.emit({ ...shot, bayId: mateBay(from), origin: toWorld(shot.origin), target: shot.target && toWorld(shot.target) })
+  if (packet.shots.length + packet.flashes.length > 0) mate.pending.push(packet)
 }
 
 export function linkMates(): () => void {
@@ -235,7 +249,14 @@ export function linkMates(): () => void {
       publish()
     }),
     useRoomStore.subscribe(({ room }) => {
-      for (const mate of [...mates.values()]) if (!room?.pilots.some((pilot) => pilot.seat === mate.seat)) removeMate(mate, `${mate.name} si è scollegato`)
+      // La linea caduta è la nostra: lo dice già l'avviso del collegamento.
+      if (!room) {
+        if (mates.size === 0) return
+        mates.clear()
+        publish()
+        return
+      }
+      for (const mate of [...mates.values()]) if (!room.pilots.some((pilot) => pilot.seat === mate.seat)) removeMate(mate, `${mate.name} si è scollegato`)
     })
   ]
   return () => stops.forEach((stop) => stop())

@@ -7,18 +7,19 @@ import type { BayId, MountId, ProjectileEvent } from '../../src/types/mecha'
 
 /* ============================================================================
  * Compagni finti, per provare la squadra da soli e misurare i fotogrammi:
- *   npm run compagni -- K7M-4QX [quanti] [--ritardo 150]
+ *   npm run compagni -- K7M-4QX [quanti] [--ritardo 150] [--muti]
  * Entrano nella stanza, si dichiarano pronti e in campo camminano in cerchio
- * sparando a raffiche. Non abbattono nulla: i bersagli restano a chi prova.
+ * sparando a raffiche (con --muti camminano soltanto). Non abbattono nulla: i bersagli restano a chi prova.
  * ========================================================================== */
 
 const args = process.argv.slice(2)
 const flag = args.indexOf('--ritardo')
 const delay = flag >= 0 ? Number(args.splice(flag, 2)[1]) : 0
+const silent = args.includes('--muti')
 const code = normalizeCode(args[0] ?? '')
 const count = Math.min(3, Math.max(1, Number(args[1] ?? 3)))
 if (!code || !Number.isFinite(delay) || !Number.isFinite(count)) {
-  console.error('Uso: npm run compagni -- K7M-4QX [quanti, 1-3] [--ritardo millisecondi]')
+  console.error('Uso: npm run compagni -- K7M-4QX [quanti, 1-3] [--ritardo millisecondi] [--muti]')
   process.exit(1)
 }
 const relay = process.env.VITE_RELAY_URL ?? 'ws://localhost:8787'
@@ -72,7 +73,7 @@ function enlist({ name, bay, centre }: (typeof CREW)[number]): void {
     const shots: ProjectileEvent[] = []
     const flashes: MountId[] = []
     // Tre secondi di fuoco, tre di pausa.
-    if (time > DROP && time % 6 < 3) {
+    if (!silent && time > DROP && time % 6 < 3) {
       for (const gun of weapons) {
         if (time < gun.next) continue
         gun.next = time + 1 / gun.weapon.rateOfFire

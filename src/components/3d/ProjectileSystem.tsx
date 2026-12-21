@@ -205,6 +205,21 @@ function burnFlame(projectile: Projectile): void {
   if (grown > 0.6 && Math.random() < 0.3) spawnPuffs('smoke', projectile.position, 1, { radius: 0.4, size: 1.6, rise: 1.4, life: 1.6, alpha: 0.25, shade: 0.35 })
 }
 
+/* Geometrie e materiali dei traccianti, condivisi: crearli a ogni colpo costa più che disegnarli. */
+const TRACER_ROD = new THREE.CylinderGeometry(1, 0.6, 1, 6)
+const TRACER_TIP = new THREE.SphereGeometry(1, 6, 6)
+const tracerMaterials = new Map<string, THREE.MeshBasicMaterial>()
+function tracerMaterial(color: string): THREE.MeshBasicMaterial {
+  let material = tracerMaterials.get(color)
+  if (!material) {
+    // I colori arrivano anche dalla rete: un tetto evita di accumularne senza fine.
+    if (tracerMaterials.size >= 64) tracerMaterials.clear()
+    material = new THREE.MeshBasicMaterial({ color })
+    tracerMaterials.set(color, material)
+  }
+  return material
+}
+
 const Tracer = memo(function Tracer({ projectile }: { projectile: Projectile }) {
   const energy = projectile.kind === 'energy'
   const length = energy ? 2.8 : projectile.kind === 'missile' ? 0.5 : 1.1
@@ -220,15 +235,9 @@ const Tracer = memo(function Tracer({ projectile }: { projectile: Projectile }) 
   if (projectile.flame) return <group ref={attach} position={projectile.position} />
   return (
     <group ref={attach} position={projectile.position}>
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[radius, radius * 0.6, length, 6]} />
-        <meshBasicMaterial color={projectile.color} />
-      </mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]} scale={[radius, length, radius]} geometry={TRACER_ROD} material={tracerMaterial(projectile.color)} />
       {!energy && (
-        <mesh position={[0, 0, -length * 0.6]}>
-          <sphereGeometry args={[radius * 1.8, 6, 6]} />
-          <meshBasicMaterial color={projectile.color} />
-        </mesh>
+        <mesh position={[0, 0, -length * 0.6]} scale={radius * 1.8} geometry={TRACER_TIP} material={tracerMaterial(projectile.color)} />
       )}
     </group>
   )
@@ -283,7 +292,12 @@ export function ProjectileSystem() {
         passed: false,
         travel: 0
       }
-      setProjectiles((current) => [...current.slice(1 - MAX_PROJECTILES), projectile])
+      setProjectiles((current) => {
+        if (current.length < MAX_PROJECTILES) return [...current, projectile]
+        // Al completo cede il più vecchio dei compagni: il danno dei propri si conta solo qui.
+        const oldest = Math.max(0, current.findIndex((entry) => entry.remote))
+        return [...current.filter((_, index) => index !== oldest), projectile]
+      })
     })
     const stopImpact = impactBus.on((event: ImpactEvent) => {
       sequence += 1
@@ -466,7 +480,7 @@ export function ProjectileSystem() {
       if (projectile.owner === 'player' && surface !== 'floor' && !projectile.support && !projectile.remote) field.stats.hits += 1
       // Muri, auto e container si danneggiano; un'esplosione colpisce tutto nel suo raggio.
       const blast = projectile.blast ?? 0
-      if (surface === 'floor' || blast > 0) damageAt(projectile.position, projectile.damage, blast)
+      if (surface === 'floor' || blast > 0) damageAt(projectile.position, projectile.damage, blast, !projectile.remote)
       if (blast > 0 && projectile.owner === 'player' && !projectile.remote) splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id)
       if (blast > 0 && projectile.splashPlayer && surface !== 'mech') splashPlayer(projectile.position, projectile.damage, blast, projectile.origin)
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
