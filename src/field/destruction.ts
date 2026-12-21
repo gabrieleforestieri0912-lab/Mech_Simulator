@@ -85,7 +85,7 @@ export function damageStructure(index: number, damage: number, point?: THREE.Vec
   // Senza i suoi solidi (i container dei depositi) non si saprebbe cosa far crollare: resta in piedi.
   if (!state || !print || state.down || !print.parts) return
   state.hp -= damage * STRUCTURE_FACTOR
-  if (point && damage > 60) spawnDebris(point, Math.min(6, 1 + Math.floor(damage / 120)), 5, 0.3, { up: 0.7, spread: 0.4 })
+  if (point && damage > 60) spawnDebris(point, Math.min(6, 1 + Math.floor(damage / 120)), 5, 0.3, { up: 0.7, spread: 0.4, mix: print.kind === 'building' ? 'building' : 'metal' })
   settle(index, print, state, mine)
 }
 
@@ -109,7 +109,7 @@ function settle(index: number, print: Footprint, state: StructureState, mine: bo
       state.down = true
       destruction.changes.push({ index, kind: 'collapse', cut: 0, at: field.time })
       const at = centre(print, 0.8)
-      spawnDebris(at, 10, 5, 0.5, { up: 0.8, spread: 1.2 })
+      spawnDebris(at, 10, 5, 0.5, { up: 0.8, spread: 1.2, mix: 'metal' })
       spawnPuffs('dust', at, 3, { radius: 1.5, size: 2.5 })
       blastBus.emit({ position: at.toArray() as [number, number, number], power: 0.5, rubble: true, sound: 'crush' })
       removeCollider(index)
@@ -125,7 +125,7 @@ function settle(index: number, print: Footprint, state: StructureState, mine: bo
     const cut = print.h * (wanted === 1 ? 0.72 : 0.45)
     destruction.changes.push({ index, kind: 'crumble', cut, at: field.time })
     const top = centre(print, cut + 1)
-    spawnDebris(top, 34, 4, 0.4, { up: 0.3, spread: Math.min(print.w, print.d) * 0.6 })
+    spawnDebris(top, 34, 4, 0.4, { up: 0.3, spread: Math.min(print.w, print.d) * 0.6, mix: 'building' })
     spawnPuffs('dust', top, 5, { radius: Math.min(print.w, print.d) * 0.4, size: 4, rise: 0.4, life: 8, alpha: 0.3 })
     blastBus.emit({ position: top.toArray() as [number, number, number], power: 0.6, rubble: true, sound: 'collapse' })
   }
@@ -143,7 +143,7 @@ function collapse(index: number, print: Footprint, mine: boolean): void {
   // Il palazzo viene giù in due o tre secondi: polvere che si allarga a terra, macerie che rotolano fuori.
   spawnPuffs('dust', base, Math.round(10 + size * 8), { radius: Math.max(print.w, print.d) * 0.6, size: 5, rise: 0.7, life: 10, alpha: 0.32 })
   // Le macerie restano a terra a lungo: è ciò che resta del palazzo.
-  spawnDebris(base, Math.round(70 + size * 70), 5, 0.7, { up: 0.5, spread: Math.max(print.w, print.d) * 0.7, life: 150 })
+  spawnDebris(base, Math.round(70 + size * 70), 5, 0.7, { up: 0.5, spread: Math.max(print.w, print.d) * 0.7, life: 150, mix: 'building' })
   if (Math.random() < 0.6) addFire(centre(print, 0.6).clone(), 40, 1.2)
   blastBus.emit({ position: base.toArray() as [number, number, number], power: 0.8 + size * 0.5, rubble: true, sound: 'collapse' })
   removeCollider(index)

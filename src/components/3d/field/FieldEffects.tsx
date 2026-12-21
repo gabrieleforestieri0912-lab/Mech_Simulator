@@ -2,14 +2,16 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { DEBRIS_POOL, FIRE_POOL, PUFF_POOL, effects, explode, resetEffects, spawnDebris, spawnPuffs, stepEffects } from '@/field/effects'
+import { DEBRIS_SHAPES, buildDebrisGeometry, type DebrisMaterial } from '@/field/debrisShapes'
 import { field, useFieldStore } from '@/field/fieldState'
 import { blastBus, impactBus, stepBus } from '@/lib/events'
 import { getWeatheringTexture } from '@/lib/surfaces'
 
 /* ============================================================================
  * Effetti a schermo, in missione e in hangar (vapore dei mech accesi)
- * Tre mesh istanziate: i detriti di cemento (scatole illuminate dal sole),
- * le nuvole di polvere e fumo (quadrati sempre rivolti alla camera, con una
+ * Mesh istanziate: i detriti (una per forma irregolare, otto in tutto, nello
+ * stesso serbatoio fisso di pezzi; cemento, metallo e vetro hanno ciascuno il
+ * suo materiale), le nuvole di polvere e fumo (quadrati sempre rivolti alla camera, con una
  * texture di nuvola) e le fiamme (stessa forma, in somma di luce). Ogni
  * fotogramma si riscrivono solo le istanze attive.
  * ========================================================================== */
@@ -127,6 +129,17 @@ function flameTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas)
 }
 
+/** Colore base di un pezzo per materiale: cemento grigio, acciaio con un po' di ruggine, vetro verdino. */
+function tintDebris(kind: DebrisMaterial, shade: number, tone: number, into: THREE.Color): THREE.Color {
+  if (kind === 'concrete') return into.setRGB(0.42 * shade, 0.4 * shade, 0.37 * shade)
+  if (kind === 'metal') {
+    // Un pezzo su tre è arrugginito, gli altri sono lamiera grigia.
+    const rust = Math.max(0, tone - 0.65) / 0.35
+    return into.setRGB((0.5 + 0.02 * rust) * shade, (0.52 - 0.25 * rust) * shade, (0.54 - 0.38 * rust) * shade)
+  }
+  return into.setRGB(0.6 * shade, 0.8 * shade, 0.82 * shade)
+}
+
 function instanced(geometry: THREE.BufferGeometry, count: number, attributes: string[]): THREE.BufferGeometry {
   const copy = geometry.clone()
   for (const name of attributes) copy.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(count), 1))
@@ -145,15 +158,19 @@ export function FieldEffects() {
 
 function EffectMeshes() {
   const camera = useThree((state) => state.camera)
-  const debrisMesh = useRef<THREE.InstancedMesh>(null)
+  const debrisMeshes = useRef<Array<THREE.InstancedMesh | null>>([])
   const puffMesh = useRef<THREE.InstancedMesh>(null)
   const flameMesh = useRef<THREE.InstancedMesh>(null)
 
   const assets = useMemo(() => {
     const quad = new THREE.PlaneGeometry(1, 1)
     return {
-      box: new THREE.BoxGeometry(1, 1, 1),
-      debrisMaterial: new THREE.MeshLambertMaterial({ color: '#ffffff', map: getWeatheringTexture() }),
+      debrisGeometries: DEBRIS_SHAPES.map((shape) => buildDebrisGeometry(shape.id)),
+      debrisMaterials: {
+        concrete: new THREE.MeshLambertMaterial({ color: '#ffffff', map: getWeatheringTexture() }),
+        metal: new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.55, roughness: 0.5, side: THREE.DoubleSide }),
+        glass: new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.1, roughness: 0.08, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true })
+      } satisfies Record<DebrisMaterial, THREE.Material>,
       puffGeometry: instanced(quad, PUFF_POOL, ['aAlpha', 'aSeed', 'aShade']),
       flameGeometry: instanced(quad, FIRE_POOL, ['aAlpha', 'aSeed', 'aShade']),
       puffMaterial: new THREE.ShaderMaterial({
@@ -175,10 +192,10 @@ function EffectMeshes() {
   }, [])
   useEffect(
     () => () => {
-      assets.box.dispose()
+      for (const geometry of assets.debrisGeometries) geometry.dispose()
+      for (const material of Object.values(assets.debrisMaterials)) material.dispose()
       assets.puffGeometry.dispose()
       assets.flameGeometry.dispose()
-      assets.debrisMaterial.dispose()
       // Le texture nelle uniform non le libera il materiale.
       ;(assets.puffMaterial.uniforms.map.value as THREE.Texture).dispose()
       ;(assets.flameMaterial.uniforms.map.value as THREE.Texture).dispose()
@@ -210,34 +227,47 @@ function EffectMeshes() {
 
   // Il colore per istanza deve esistere prima della prima compilazione del materiale.
   useLayoutEffect(() => {
-    const debris = debrisMesh.current
-    if (debris && !debris.instanceColor) debris.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS_POOL * 3), 3)
+    for (const debris of debrisMeshes.current) {
+      if (debris && !debris.instanceColor) debris.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS_POOL * 3), 3)
+    }
   }, [])
 
-  const scratch = useMemo(() => ({ matrix: new THREE.Matrix4(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(), colour: new THREE.Color() }), [])
+  const warm = useRef(3)
+  const scratch = useMemo(() => ({ matrix: new THREE.Matrix4(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(), colour: new THREE.Color(), counts: new Int32Array(DEBRIS_SHAPES.length) }), [])
 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.1)
     stepEffects(delta, useFieldStore.getState().phase === 'idle' ? STILL_AIR : field.wind)
-    const { matrix, quaternion, scale, colour } = scratch
+    const { matrix, quaternion, scale, colour, counts } = scratch
 
-    const debris = debrisMesh.current
-    if (debris) {
-      let count = 0
-      for (const piece of effects.debris) {
-        if (!piece.active) continue
-        // Gli ultimi due secondi il pezzo si fa piccolo e sparisce.
-        const fade = Math.min(1, (piece.life - piece.age) / 2)
-        quaternion.setFromEuler(piece.rotation)
-        matrix.compose(piece.position, quaternion, scale.copy(piece.size).multiplyScalar(fade))
-        debris.setMatrixAt(count, matrix)
-        debris.setColorAt(count, colour.setRGB(0.42 * piece.shade, 0.4 * piece.shade, 0.37 * piece.shade))
-        count += 1
-      }
-      debris.count = count
-      debris.instanceMatrix.needsUpdate = true
-      if (debris.instanceColor) debris.instanceColor.needsUpdate = true
+    const meshes = debrisMeshes.current
+    counts.fill(0)
+    for (const piece of effects.debris) {
+      if (!piece.active) continue
+      const mesh = meshes[piece.shape]
+      if (!mesh) continue
+      // Gli ultimi due secondi il pezzo si fa piccolo e sparisce.
+      const fade = Math.min(1, (piece.life - piece.age) / 2)
+      quaternion.setFromEuler(piece.rotation)
+      matrix.compose(piece.position, quaternion, scale.copy(piece.size).multiplyScalar(fade))
+      const slot = counts[piece.shape]
+      counts[piece.shape] = slot + 1
+      mesh.setMatrixAt(slot, matrix)
+      mesh.setColorAt(slot, tintDebris(DEBRIS_SHAPES[piece.shape].material, piece.shade, piece.tone, colour))
     }
+    for (let shape = 0; shape < meshes.length; shape += 1) {
+      const mesh = meshes[shape]
+      if (!mesh) continue
+      mesh.count = counts[shape]
+      // Una forma che non vola non costa nemmeno la preparazione del disegno. Nei primi fotogrammi
+      // restano tutte in scena, vuote, così i materiali si compilano subito e non a metà scontro.
+      mesh.visible = warm.current > 0 || counts[shape] > 0
+      if (counts[shape] === 0) continue
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
+
+    if (warm.current > 0) warm.current -= 1
 
     const cameraQuaternion = camera.quaternion
     const puffs = puffMesh.current
@@ -291,7 +321,17 @@ function EffectMeshes() {
 
   return (
     <>
-      <instancedMesh ref={debrisMesh} args={[assets.box, assets.debrisMaterial, DEBRIS_POOL]} frustumCulled={false} receiveShadow />
+      {DEBRIS_SHAPES.map((shape, index) => (
+        <instancedMesh
+          key={shape.id}
+          ref={(mesh) => {
+            debrisMeshes.current[index] = mesh
+          }}
+          args={[assets.debrisGeometries[index], assets.debrisMaterials[shape.material], DEBRIS_POOL]}
+          frustumCulled={false}
+          receiveShadow
+        />
+      ))}
       <instancedMesh ref={puffMesh} args={[assets.puffGeometry, assets.puffMaterial, PUFF_POOL]} frustumCulled={false} renderOrder={8} />
       <instancedMesh ref={flameMesh} args={[assets.flameGeometry, assets.flameMaterial, FIRE_POOL]} frustumCulled={false} renderOrder={9} />
     </>
