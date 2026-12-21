@@ -1,7 +1,7 @@
 // Controllo prima di una Release (usato anche da .github/workflows/release.yml): ferma una versione
 // che metterebbe in mano agli utenti una licenza impossibile da comprare o da sbloccare.
 //
-//   node tools/licenze/controlla-rilascio.mjs [<chiavePubblica.ts> [<licenza.ts>]]
+//   node tools/licenze/controlla-rilascio.mjs [<chiavePubblica.ts> [<licenza.ts> [<LICENSE>]]]
 //
 // Senza argomenti legge electron/chiavePubblica.ts e src/lib/licenza.ts. Esce con 0 se va tutto bene,
 // con 1 e un messaggio per ogni problema altrimenti. Non apre la rete e non compila nulla: legge i due file come testo.
@@ -42,10 +42,12 @@ export function controllaRilascio(testoChiave, testoLicenza, testoContratto) {
 
 function esegui() {
   const radice = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-  const [fileChiave = join(radice, 'electron', 'chiavePubblica.ts'), fileLicenza = join(radice, 'src', 'lib', 'licenza.ts')] =
-    process.argv.slice(2)
-  const fileContratto = join(radice, 'LICENSE')
-  const contratto = existsSync(fileContratto) ? readFileSync(fileContratto, 'utf8') : undefined
+  const argomenti = process.argv.slice(2)
+  const [fileChiave = join(radice, 'electron', 'chiavePubblica.ts'), fileLicenza = join(radice, 'src', 'lib', 'licenza.ts'), fileArgomentoContratto] =
+    argomenti
+  // Senza argomenti si controllano i file veri, LICENSE compresa; con i file passati a mano solo quelli (per le prove).
+  const fileContratto = argomenti.length === 0 ? join(radice, 'LICENSE') : fileArgomentoContratto
+  const contratto = fileContratto !== undefined && existsSync(fileContratto) ? readFileSync(fileContratto, 'utf8') : undefined
   const problemi = controllaRilascio(readFileSync(fileChiave, 'utf8'), readFileSync(fileLicenza, 'utf8'), contratto)
   if (problemi.length > 0) {
     console.error('Rilascio fermato: la licenza non è pronta.')
