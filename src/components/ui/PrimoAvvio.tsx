@@ -89,6 +89,7 @@ export function PrimoAvvio() {
   const scheda = useGuidaStore((state) => state.scheda)
   const vistaBaia = useHangarStore((state) => state.cameraMode === 'bay')
   const inCampo = useHangarStore((state) => state.bays.some((baia) => baia.testMode))
+  const stazione = useHangarStore((state) => state.cameraMode === 'station')
   const montate = useHangarStore(armiMontate)
   const inProduzione = useCompanyStore(armiInProduzione)
   const armi = `${montate}#${inProduzione}`
@@ -107,6 +108,10 @@ export function PrimoAvvio() {
     if (fatto && passo) useGuidaStore.getState().segna(passo.id)
   }, [fatto, passo])
 
+  // La scheda si vede solo dove ha senso: non nella vista della stazione (nessun controllo da evidenziare) né in missione, sopra la cabina,
+  // tranne il passo che invita a rientrare. I passi non si perdono: al rientro si riprende da quello giusto.
+  const mostra = visibile && passo !== null && !stazione && (!inCampo || passo.id === 'rientro')
+
   const schedaRef = useRef<HTMLElement>(null)
   const [anello, setAnello] = useState<Area | null>(null)
   const [aDestra, setADestra] = useState(false)
@@ -117,7 +122,7 @@ export function PrimoAvvio() {
 
   // Misura il controllo da evidenziare e sceglie il lato della scheda in modo che non lo copra.
   useEffect(() => {
-    if (!visibile || !passo) {
+    if (!mostra || !passo) {
       setAnello(null)
       return
     }
@@ -142,9 +147,9 @@ export function PrimoAvvio() {
     misura()
     const timer = window.setInterval(misura, MISURA_MS)
     return () => window.clearInterval(timer)
-  }, [visibile, passo, sinistra, sotto, alto])
+  }, [mostra, passo, sinistra, sotto, alto])
 
-  if (!visibile || !passo) return null
+  if (!mostra || !passo) return null
   const { numero, totale } = numeroPasso(passo)
 
   return (

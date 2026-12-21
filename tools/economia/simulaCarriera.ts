@@ -117,7 +117,6 @@ export async function simulaCarriera(opzioni: OpzioniCarriera = {}): Promise<Esi
     const critica = critico(id)
     company.getState().requestMission(id)
     if (!bay(id).testMode) throw new Error(`la missione in baia ${id} non è partita`)
-    company.setState({ speed: 1 })
     company.getState().tick(minutiPerMissione * 60)
     missionBus.emit({
       bayId: id,

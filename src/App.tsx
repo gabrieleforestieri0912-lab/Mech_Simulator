@@ -66,6 +66,8 @@ function useKeyboardShortcuts() {
         else if (useCompanyStore.getState().debrief !== null) useCompanyStore.getState().closeDebrief()
         else if (useCompanyStore.getState().view) useCompanyStore.getState().setView(null)
         else if (store.toast) store.dismissToast()
+        // Per ultimo: dalla vista della stazione Esc torna alla panoramica, come S, ma non dietro la schermata della licenza.
+        else if (store.cameraMode === 'station' && store.booted && !licenzaBloccata()) store.setCameraMode('overview')
         return
       }
       if (!store.booted || loading()) return

@@ -243,7 +243,8 @@ export function moveWalker(
   y: number,
   out: { x: number; z: number },
   radius = WALKER_RADIUS,
-  down?: ReadonlySet<number>
+  down?: ReadonlySet<number>,
+  mechOnly = false
 ): void {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / MAX_STEP))
   out.x = x
@@ -253,7 +254,7 @@ export function moveWalker(
     out.z += dz / steps
     out.x = Math.max(-WALK_LIMIT, Math.min(WALK_LIMIT, out.x))
     out.z = Math.max(-WALK_LIMIT, Math.min(WALK_LIMIT, out.z))
-    pushOut(solids, out, y, radius, down)
+    pushOut(solids, out, y, radius, down, mechOnly)
   }
 }
 
@@ -317,4 +318,69 @@ export function nearbySolids(solids: FieldSolids, x: number, z: number, radius: 
   const found: SolidBox[] = []
   near(solids, x, z, radius, (solid) => found.push(solid))
   return found
+}
+
+/** Raggio entro cui i collider dei solidi stanno nel mondo fisico attorno al mech, e raggio oltre cui si tolgono. Unità. */
+export const PROP_NEAR = 70
+export const PROP_KEEP = 95
+
+const extent = (solid: SolidBox): number => (solid.round ? solid.w / 2 : Math.hypot(solid.w, solid.d) / 2)
+
+/**
+ * Quali collider dei solidi (auto, chioschi, tralicci, casse, cisterne) aggiungere e togliere al mondo fisico
+ * perché ci siano quelli vicini al mech in (`x`, `z`): migliaia sempre presenti costerebbero a ogni passo
+ * fisico. Si aggiunge ciò che sta entro `PROP_NEAR` e si toglie ciò che è oltre `PROP_KEEP`: nella fascia fra i due
+ * non si cambia nulla, così un mech fermo sul confine di una cella non crea e distrugge forme a ogni passo.
+ * Con la velocità di un mech (una ventina di unità al secondo al massimo) la fascia è un paio di secondi di margine.
+ */
+export function planProps(solids: FieldSolids, live: Iterable<SolidBox>, x: number, z: number): { add: SolidBox[]; remove: SolidBox[] } {
+  const have = new Set(live)
+  const add: SolidBox[] = []
+  for (const solid of nearbySolids(solids, x, z, PROP_NEAR + 20)) {
+    if (!solid.mech || solid.footprint !== undefined || have.has(solid)) continue
+    if (Math.hypot(solid.x - x, solid.z - z) - extent(solid) <= PROP_NEAR) add.push(solid)
+  }
+  const remove: SolidBox[] = []
+  for (const solid of have) if (Math.hypot(solid.x - x, solid.z - z) - extent(solid) > PROP_KEEP) remove.push(solid)
+  return { add, remove }
+}
+
+/** Forme create o tolte per fotogramma quando il mech cambia zona: poche, perché il costo per fotogramma non salga. */
+export const PROP_BATCH = 60
+
+/**
+ * La finestra di collider attorno al mech: a ogni fotogramma dice quali creare e quali togliere (`PROP_BATCH` in
+ * tutto, ma la prima volta, con la finestra vuota, tutto subito: il mech non parte senza i suoi muri). Si
+ * ripianifica quando il mech cambia cella di dieci unità; dentro la stessa cella l'insieme resta quello.
+ */
+export class PropWindow {
+  private zone = ''
+  private adding: SolidBox[] = []
+  private removing: SolidBox[] = []
+
+  constructor(private readonly solids: FieldSolids) {}
+
+  step(x: number, z: number, live: ReadonlyMap<SolidBox, unknown>): { add: SolidBox[]; remove: SolidBox[] } {
+    const zone = `${Math.floor(x / 10)},${Math.floor(z / 10)}`
+    if (zone !== this.zone) {
+      this.zone = zone
+      const plan = planProps(this.solids, live.keys(), x, z)
+      this.adding = plan.add
+      this.removing = plan.remove
+    }
+    let budget = live.size === 0 ? Infinity : PROP_BATCH
+    const remove: SolidBox[] = []
+    const add: SolidBox[] = []
+    while (budget > 0 && this.removing.length > 0) {
+      remove.push(this.removing.pop() as SolidBox)
+      budget -= 1
+    }
+    while (budget > 0 && this.adding.length > 0) {
+      const item = this.adding.pop() as SolidBox
+      if (live.has(item)) continue
+      add.push(item)
+      budget -= 1
+    }
+    return { add, remove }
+  }
 }

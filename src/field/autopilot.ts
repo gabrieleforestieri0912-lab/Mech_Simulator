@@ -1,5 +1,7 @@
 import * as THREE from 'three'
-import { field, pushMessage } from './fieldState'
+import { field, fieldLayout, pushMessage } from './fieldState'
+import { MAP_HALF } from './fieldMap'
+import { fieldSolids, signedDistance, type FieldSolids } from './solids'
 
 /* ============================================================================
  * Pilota automatico
@@ -22,6 +24,237 @@ const FIRE_CONE = 0.3
 const TURN_GAIN = 2.2
 
 const goal = new THREE.Vector3()
+
+/* -------------------------------------------------------------------------- */
+/* Aggirare ciò che ferma il mech                                              */
+/* -------------------------------------------------------------------------- */
+
+/** Ingombro del mech per la strada libera, unità: mezza larghezza più un po' d'aria. */
+export const CLEARANCE = 2
+/** Lato di una cella della mappa delle strade libere, unità. */
+const CELL = 2
+const SIDE = Math.round((MAP_HALF * 2) / CELL)
+/** Ogni quanto si ricalcola il percorso, secondi, e quanto si deve spostare il bersaglio per ricalcolarlo prima. */
+const REPLAN = { seconds: 1.5, moved: 12 }
+/** Il punto da seguire è il più lontano del percorso, entro questa distanza, che si raggiunge in linea retta. */
+const LOOK = 26
+/** Se in questi secondi si è fatta meno strada di così, il mech è bloccato e fa un passo di lato. */
+const STUCK = { seconds: 1.2, distance: 1.2, sidestep: 1.6 }
+
+/** Stato della guida: il percorso, il lato del passo di lato e il controllo del blocco. */
+export interface Course {
+  side: 1 | -1
+  checkAt: number
+  x: number
+  z: number
+  sidestepUntil: number
+  /** Percorso come coppie x, z (coordinate della mappa), il punto già raggiunto e quando lo si è calcolato. */
+  route: number[]
+  reached: number
+  plannedAt: number
+  goalX: number
+  goalZ: number
+}
+
+export function newCourse(): Course {
+  return { side: 1, checkAt: -Infinity, x: 0, z: 0, sidestepUntil: -Infinity, route: [], reached: 0, plannedAt: -Infinity, goalX: 0, goalZ: 0 }
+}
+
+const grids = new WeakMap<FieldSolids, Uint8Array>()
+
+/** Le celle della mappa dove un mech largo `CLEARANCE` non passa: dentro o troppo vicino a un solido che lo ferma. */
+function blockedCells(solids: FieldSolids): Uint8Array {
+  const known = grids.get(solids)
+  if (known) return known
+  const blocked = new Uint8Array(SIDE * SIDE)
+  for (const solid of solids.list) {
+    if (!solid.mech) continue
+    const reach = (solid.round ? solid.w / 2 : Math.hypot(solid.w, solid.d) / 2) + CLEARANCE
+    const c0 = Math.max(0, Math.floor((solid.x - reach + MAP_HALF) / CELL))
+    const c1 = Math.min(SIDE - 1, Math.floor((solid.x + reach + MAP_HALF) / CELL))
+    const r0 = Math.max(0, Math.floor((solid.z - reach + MAP_HALF) / CELL))
+    const r1 = Math.min(SIDE - 1, Math.floor((solid.z + reach + MAP_HALF) / CELL))
+    for (let r = r0; r <= r1; r += 1) {
+      for (let c = c0; c <= c1; c += 1) {
+        if (!blocked[r * SIDE + c] && signedDistance(solid, -MAP_HALF + (c + 0.5) * CELL, -MAP_HALF + (r + 0.5) * CELL) < CLEARANCE) blocked[r * SIDE + c] = 1
+      }
+    }
+  }
+  grids.set(solids, blocked)
+  return blocked
+}
+
+const cellOf = (value: number): number => Math.max(0, Math.min(SIDE - 1, Math.floor((value + MAP_HALF) / CELL)))
+const centreOf = (cell: number): number => -MAP_HALF + (cell + 0.5) * CELL
+
+/** La cella libera più vicina a quella data (stessa se è libera): il bersaglio può stare sotto un'auto o contro un muro. */
+function nearestFree(blocked: Uint8Array, c: number, r: number): number {
+  for (let ring = 0; ring < 12; ring += 1) {
+    let best = -1
+    let bestDistance = Infinity
+    for (let dr = -ring; dr <= ring; dr += 1) {
+      for (let dc = -ring; dc <= ring; dc += 1) {
+        if (Math.max(Math.abs(dc), Math.abs(dr)) !== ring) continue
+        const cc = c + dc
+        const rr = r + dr
+        if (cc < 0 || rr < 0 || cc >= SIDE || rr >= SIDE || blocked[rr * SIDE + cc]) continue
+        if (dc * dc + dr * dr < bestDistance) {
+          bestDistance = dc * dc + dr * dr
+          best = rr * SIDE + cc
+        }
+      }
+    }
+    if (best >= 0) return best
+  }
+  return -1
+}
+
+/**
+ * Il percorso più corto fra due punti sulle celle libere (A* a otto direzioni), come coppie x, z. Parte
+ * anche da una cella occupata (il mech può toccare un'auto) e arriva alla cella libera più vicina al bersaglio.
+ * Vuoto se non c'è strada.
+ */
+export function planRoute(solids: FieldSolids, fromX: number, fromZ: number, toX: number, toZ: number): number[] {
+  const blocked = blockedCells(solids)
+  const start = cellOf(fromZ) * SIDE + cellOf(fromX)
+  const goal = nearestFree(blocked, cellOf(toX), cellOf(toZ))
+  if (goal < 0) return []
+  const goalC = goal % SIDE
+  const goalR = (goal - goalC) / SIDE
+  const cost = new Float32Array(SIDE * SIDE).fill(Infinity)
+  const from = new Int32Array(SIDE * SIDE).fill(-1)
+  const open: Array<[number, number]> = [[0, start]]
+  cost[start] = 0
+  const push = (item: [number, number]) => {
+    open.push(item)
+    let i = open.length - 1
+    while (i > 0) {
+      const parent = (i - 1) >> 1
+      if (open[parent][0] <= open[i][0]) break
+      ;[open[parent], open[i]] = [open[i], open[parent]]
+      i = parent
+    }
+  }
+  const pop = (): [number, number] => {
+    const top = open[0]
+    const last = open.pop() as [number, number]
+    if (open.length > 0) {
+      open[0] = last
+      let i = 0
+      for (;;) {
+        const l = 2 * i + 1
+        const r = l + 1
+        let m = i
+        if (l < open.length && open[l][0] < open[m][0]) m = l
+        if (r < open.length && open[r][0] < open[m][0]) m = r
+        if (m === i) break
+        ;[open[m], open[i]] = [open[i], open[m]]
+        i = m
+      }
+    }
+    return top
+  }
+  let found = false
+  for (let guard = 0; open.length > 0 && guard < SIDE * SIDE * 4; guard += 1) {
+    const [, current] = pop()
+    if (current === goal) {
+      found = true
+      break
+    }
+    const c = current % SIDE
+    const r = (current - c) / SIDE
+    for (let dr = -1; dr <= 1; dr += 1) {
+      for (let dc = -1; dc <= 1; dc += 1) {
+        if (dc === 0 && dr === 0) continue
+        const cc = c + dc
+        const rr = r + dr
+        if (cc < 0 || rr < 0 || cc >= SIDE || rr >= SIDE) continue
+        const next = rr * SIDE + cc
+        if (blocked[next]) continue
+        // Le diagonali non tagliano gli spigoli.
+        if (dc !== 0 && dr !== 0 && (blocked[r * SIDE + cc] || blocked[rr * SIDE + c])) continue
+        const total = cost[current] + (dc !== 0 && dr !== 0 ? 1.414 : 1)
+        if (total >= cost[next]) continue
+        cost[next] = total
+        from[next] = current
+        push([total + Math.hypot(goalC - cc, goalR - rr), next])
+      }
+    }
+  }
+  if (!found) return []
+  const route: number[] = []
+  for (let at = goal; at >= 0 && at !== start; at = from[at]) route.push(centreOf(at % SIDE), centreOf(Math.floor(at / SIDE)))
+  // Dal primo all'ultimo punto: le coppie sono state messe all'indietro.
+  const out: number[] = []
+  for (let i = route.length - 2; i >= 0; i -= 2) out.push(route[i], route[i + 1])
+  return out
+}
+
+/** Fra due punti c'è strada libera in linea retta (si guarda ogni cella)? */
+function clearLine(blocked: Uint8Array, x0: number, z0: number, x1: number, z1: number): boolean {
+  const steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / (CELL * 0.5))
+  for (let i = 1; i <= steps; i += 1) {
+    const t = i / steps
+    if (blocked[cellOf(z0 + (z1 - z0) * t) * SIDE + cellOf(x0 + (x1 - x0) * t)]) return false
+  }
+  return true
+}
+
+/**
+ * La direzione in cui andare, in coordinate della mappa, per arrivare a (`goalX`, `goalZ`) da (`x`, `z`) senza
+ * urtare nulla di ciò che ferma il mech: segue il percorso fra le strade libere, ricalcolato ogni poco e quando il
+ * bersaglio si sposta, e punta al tratto più lontano che si raggiunge in linea retta.
+ */
+export function steerTo(solids: FieldSolids, x: number, z: number, goalX: number, goalZ: number, course: Course, time: number): number {
+  const blocked = blockedCells(solids)
+  const straight = Math.atan2(goalX - x, goalZ - z)
+  if (clearLine(blocked, x, z, goalX, goalZ)) {
+    course.route = []
+    return straight
+  }
+  if (time - course.plannedAt > REPLAN.seconds || Math.hypot(goalX - course.goalX, goalZ - course.goalZ) > REPLAN.moved) {
+    course.route = planRoute(solids, x, z, goalX, goalZ)
+    course.reached = 0
+    course.plannedAt = time
+    course.goalX = goalX
+    course.goalZ = goalZ
+  }
+  const { route } = course
+  if (route.length === 0) return straight
+  // I punti già superati si lasciano indietro.
+  while (course.reached < route.length / 2 - 1 && Math.hypot(route[course.reached * 2] - x, route[course.reached * 2 + 1] - z) < CELL * 1.5) course.reached += 1
+  let pick = course.reached
+  for (let k = course.reached; k < route.length / 2; k += 1) {
+    if (Math.hypot(route[k * 2] - x, route[k * 2 + 1] - z) > LOOK) break
+    if (clearLine(blocked, x, z, route[k * 2], route[k * 2 + 1])) pick = k
+  }
+  return Math.atan2(route[pick * 2] - x, route[pick * 2 + 1] - z)
+}
+
+/** Il passo di lato da fare per uscire da un blocco: 0 se si cammina, ±1 per qualche istante se il mech è fermo contro qualcosa. */
+export function unstick(course: Course, x: number, z: number, time: number, walking: boolean): number {
+  if (time < course.sidestepUntil) return course.side
+  if (!walking) {
+    course.checkAt = time + STUCK.seconds
+    course.x = x
+    course.z = z
+    return 0
+  }
+  if (time >= course.checkAt) {
+    if (course.checkAt > 0 && Math.hypot(x - course.x, z - course.z) < STUCK.distance) {
+      course.side = course.side === 1 ? -1 : 1
+      course.sidestepUntil = time + STUCK.sidestep
+      // Il percorso era sbagliato o il mech è più largo del previsto: se ne cerca un altro.
+      course.plannedAt = -Infinity
+    }
+    course.checkAt = time + STUCK.seconds
+    course.x = x
+    course.z = z
+  }
+  return 0
+}
+
+const course = newCourse()
 
 /** Il bersaglio del pilota automatico: ostile, bersaglio del poligono, o nessuno. */
 function pickTarget(): { position: THREE.Vector3; height: number; enemy: number | null } | null {
@@ -64,13 +297,21 @@ export function stepAutopilot(): void {
   const distance = Math.hypot(dx, dz)
   const bearing = Math.atan2(dx, dz)
   const error = Math.atan2(Math.sin(bearing - player.heading), Math.cos(bearing - player.heading))
-  input.turn = THREE.MathUtils.clamp(error * TURN_GAIN, -1, 1)
-
   const keep = target ? KEEP.enemy : KEEP.pilot
-  if (Math.abs(error) < WALK_CONE) {
-    if (distance > keep + KEEP.slack) input.forward = 1
+  const wantsForward = distance > keep + KEEP.slack
+  // Auto, chioschi, tralicci e palazzi fermano il mech: si gira attorno a ciò che sta sulla strada, senza perdere di vista il bersaglio.
+  const mapX = player.position.x - field.centre.x
+  const mapZ = player.position.z - field.centre.z
+  const solids = fieldSolids(fieldLayout())
+  const heading = wantsForward ? steerTo(solids, mapX, mapZ, goal.x - field.centre.x, goal.z - field.centre.z, course, field.time) : bearing
+  const steer = Math.atan2(Math.sin(heading - player.heading), Math.cos(heading - player.heading))
+  input.turn = THREE.MathUtils.clamp(steer * TURN_GAIN, -1, 1)
+  if (Math.abs(steer) < WALK_CONE) {
+    if (wantsForward) input.forward = 1
     else if (target && distance < keep - KEEP.slack) input.forward = -0.6
   }
+  input.strafe = unstick(course, mapX, mapZ, field.time, input.forward !== 0) * 1
+  if (input.strafe !== 0) input.forward = 1
 
   if (!target) return
   // Le armi puntano il centro del bersaglio; i missili a ricerca lo agganciano.

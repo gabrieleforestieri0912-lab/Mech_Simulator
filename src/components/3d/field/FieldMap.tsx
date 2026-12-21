@@ -14,7 +14,8 @@ import { spawnDebris, spawnPuffs } from '@/field/effects'
 import { getWeatheringTexture } from '@/lib/surfaces'
 import { drawingHeld, useBootStore } from '@/store/useBootStore'
 import type { BayId } from '@/types/mecha'
-import { colliderSpec, fieldSolids, type SolidBox } from '@/field/solids'
+import type { Collider } from '@dimforge/rapier3d-compat'
+import { colliderSpec, fieldSolids, PropWindow, type FieldSolids, type SolidBox } from '@/field/solids'
 import { PROP_GROUPS, RANGE_TARGET_GROUPS, WORLD_GROUPS } from '../mecha/collision'
 import { mergeSolids } from '../staticGeometry'
 import { buildGroundGeometry, GROUND_STYLE, GROUND_TILE, getGroundTexture } from './groundTextures'
@@ -95,7 +96,7 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
   const map = fieldLayout()
   const meshes = useMemo(() => blockMeshes(mapId), [mapId])
   // Auto, chioschi, tralicci, casse e cisterne: solidi per il mech come i palazzi, da un elenco solo con quello del pilota.
-  const propSolids = useMemo(() => fieldSolids(fieldLayout()).list.filter((item) => item.mech && item.footprint === undefined), [mapId])
+  const propSolids = useMemo(() => fieldSolids(fieldLayout()), [mapId])
   // Gli edifici crollati non hanno più collider: ci si passa sopra.
   const down = useDestruction((state) => state.down)
   const facade = getFacadeTextures()
@@ -177,21 +178,19 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
 }
 
 /**
- * I collider fissi di ciò che non è un palazzo: un corpo solo con migliaia di forme, create a mano
- * perché un elemento React per ognuna costerebbe a ogni partenza. Stanno nel gruppo dei solidi
- * che fermano il mech e non i colpi né la camera.
+ * I collider di ciò che non è un palazzo (auto, chioschi, tralicci, casse, cisterne): un corpo fisso solo,
+ * con le forme create a mano e **solo quelle vicine al mech del giocatore** (`PropWindow`). Migliaia sempre
+ * presenti costavano a ogni passo fisico più di tutto il resto della scena; qui sono un centinaio, e si
+ * aggiornano quando il mech cambia zona. Stanno nel gruppo che ferma il mech e non i colpi né la camera.
  */
-function PropColliders({ centre, solids }: { centre: { x: number; z: number }; solids: SolidBox[] }) {
+function PropColliders({ centre, solids }: { centre: { x: number; z: number }; solids: FieldSolids }) {
   const { world, rapier } = useRapier()
+  const live = useRef<{ body: ReturnType<typeof world.createRigidBody>; shapes: Map<SolidBox, Collider>; window: PropWindow } | null>(null)
   useEffect(() => {
     const body = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(centre.x, 0, centre.z))
-    for (const item of solids) {
-      const spec = colliderSpec(item)
-      const desc = spec.shape === 'cuboid' ? rapier.ColliderDesc.cuboid(...spec.half) : rapier.ColliderDesc.cylinder(spec.half[1], spec.half[0])
-      desc.setTranslation(...spec.centre).setRotation({ x: 0, y: Math.sin(spec.yaw / 2), z: 0, w: Math.cos(spec.yaw / 2) }).setFriction(0.6).setCollisionGroups(PROP_GROUPS)
-      world.createCollider(desc, body)
-    }
+    live.current = { body, shapes: new Map(), window: new PropWindow(solids) }
     return () => {
+      live.current = null
       try {
         world.removeRigidBody(body)
       } catch {
@@ -199,6 +198,22 @@ function PropColliders({ centre, solids }: { centre: { x: number; z: number }; s
       }
     }
   }, [world, rapier, centre.x, centre.z, solids])
+  useFrame(() => {
+    const state = live.current
+    if (!state) return
+    const { add, remove } = state.window.step(field.player.position.x - centre.x, field.player.position.z - centre.z, state.shapes)
+    for (const item of remove) {
+      const shape = state.shapes.get(item)
+      if (shape) world.removeCollider(shape, false)
+      state.shapes.delete(item)
+    }
+    for (const item of add) {
+      const spec = colliderSpec(item)
+      const desc = spec.shape === 'cuboid' ? rapier.ColliderDesc.cuboid(...spec.half) : rapier.ColliderDesc.cylinder(spec.half[1], spec.half[0])
+      desc.setTranslation(...spec.centre).setRotation({ x: 0, y: Math.sin(spec.yaw / 2), z: 0, w: Math.cos(spec.yaw / 2) }).setFriction(0.6).setCollisionGroups(PROP_GROUPS)
+      state.shapes.set(item, world.createCollider(desc, state.body))
+    }
+  })
   return null
 }
 
@@ -259,8 +274,8 @@ const BURNT_TONE = 0.22
  * Auto, furgoni e pick-up abbandonati, disegnati in codice (`vehicles.ts`): cabina con i
  * vetri, ruote con il battistrada, fari, targhe e, sui furgoni e sui pick-up, il carico.
  * Per ogni gruppo di isolati una geometria sola, con il colore nei vertici: la scheda
- * video scarta i gruppi fuori inquadratura come per i palazzi. Solo da vedere: il mech ci
- * passa sopra.
+ * video scarta i gruppi fuori inquadratura come per i palazzi. Sono solidi: fermano il mech (collider
+ * vicini a lui, `PropColliders`) e il pilota a piedi (`solids.ts`).
  */
 function AbandonedCars({ mapId }: { mapId: MapId }) {
   const geometries = useMemo(() => {

@@ -66,7 +66,7 @@ export function CameraRig() {
   const fitted = useRef<Orbit | null>(null)
 
   /** Mette l'occhio sul giro, a un angolo e a un'inclinazione, con i limiti dell'ingombro. */
-  const placeOnOrbit = (controls: CameraControls, bay: number, orbitNow: Orbit, azimuth: number, polar: number): void => {
+  const placeOnOrbit = (controls: CameraControls, bay: number, orbitNow: Orbit, azimuth: number, polar: number, animate = true): void => {
     const [bx, , bz] = getBayLayout(bay as BayId).position
     const [ex, ey, ez] = eyeAt(orbitNow, azimuth, THREE.MathUtils.clamp(polar, orbitNow.polar[0], orbitNow.polar[1]))
     controls.azimuthRotateSpeed = ORBIT_SPEED
@@ -77,7 +77,7 @@ export function CameraRig() {
     controls.maxDistance = Infinity
     controls.minPolarAngle = 0
     controls.maxPolarAngle = Math.PI
-    void controls.setLookAt(bx + ex, ey, bz + ez, bx, orbitNow.centerY, bz, true)
+    void controls.setLookAt(bx + ex, ey, bz + ez, bx, orbitNow.centerY, bz, animate)
     controls.minDistance = orbitNow.distance
     controls.maxDistance = orbitNow.distance
     controls.minPolarAngle = orbitNow.polar[0]
@@ -85,9 +85,14 @@ export function CameraRig() {
     fitted.current = orbitNow
   }
 
+  /** Il primo posizionamento dopo il montaggio è un salto, non un volo: si esce dalla vista Stazione, da 218 m, mentre l'immagine si dissolve. */
+  const placedOnce = useRef(false)
+
   useEffect(() => {
     const controls = controlsRef.current
     if (!controls) return
+    const animate = placedOnce.current
+    placedOnce.current = true
     const layout = getBayLayout(activeBay)
     // Niente zoom e niente spostamenti: in hangar ci si gira e basta.
     controls.mouseButtons.wheel = NO_ACTION
@@ -103,7 +108,7 @@ export function CameraRig() {
       controls.maxAzimuthAngle = Infinity
       controls.minDistance = 0
       controls.maxDistance = Infinity
-      void controls.setLookAt(from.x, from.y, from.z, to.x, to.y, to.z, true)
+      void controls.setLookAt(from.x, from.y, from.z, to.x, to.y, to.z, animate)
       controls.minDistance = distance
       controls.maxDistance = distance
       controls.minPolarAngle = polar[0]
@@ -125,7 +130,7 @@ export function CameraRig() {
       // Di tre quarti dal lato del corridoio centrale. Distanza, altezza e inclinazioni vengono dall'ingombro del mech;
       // l'angolo è libero su tutto il giro.
       const mirror = layout.position[0] > 0.5 ? -1 : 1
-      placeOnOrbit(controls, activeBay, orbitRef.current, HEADING[layout.mechClass] * mirror + layout.yaw, orbitRef.current.startPolar)
+      placeOnOrbit(controls, activeBay, orbitRef.current, HEADING[layout.mechClass] * mirror + layout.yaw, orbitRef.current.startPolar, animate)
     }
     // placeOnOrbit non dipende da nulla che cambi fra un'inquadratura e l'altra.
     // eslint-disable-next-line react-hooks/exhaustive-deps

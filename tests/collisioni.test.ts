@@ -9,6 +9,8 @@ import {
   WALKER_HEIGHT,
   WALKER_RADIUS,
   WALK_LIMIT,
+  PROP_KEEP,
+  PropWindow,
   colliderSpec,
   fieldSolids,
   indexSolids,
@@ -437,6 +439,97 @@ async function mechTests(): Promise<void> {
       })
       assert.ok(checked > 150)
       assert.deepEqual(bad.slice(0, 5), [], `${bad.length} attraversamenti su ${checked} solidi`)
+    })
+    test(`${map}: con i collider solo vicini al mech (PropWindow) non si entra in nulla nemmeno attraversando le celle, e ne restano pochi`, () => {
+      const layout = layouts[map]
+      const index = fieldSolids(layout)
+      const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+      world.timestep = 1 / 60
+      world.createCollider(RAPIER.ColliderDesc.cuboid(400, 0.5, 400).setTranslation(0, -0.5, 0).setCollisionGroups(WORLD))
+      // I palazzi sono sempre nel mondo, come nell'app; i solidi minori vengono e vanno con la finestra.
+      for (const solid of index.list) {
+        if (solid.source !== 'footprint') continue
+        const spec = colliderSpec(solid)
+        world.createCollider(
+          RAPIER.ColliderDesc.cuboid(...spec.half)
+            .setTranslation(...spec.centre)
+            .setRotation({ x: 0, y: Math.sin(spec.yaw / 2), z: 0, w: Math.cos(spec.yaw / 2) })
+            .setCollisionGroups(WORLD)
+        )
+      }
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().lockRotations().setCanSleep(false))
+      world.createCollider(
+        RAPIER.ColliderDesc.cuboid(PROXY.half, PROXY.high / 2, PROXY.half)
+          .setTranslation(0, PROXY.high / 2, 0)
+          .setDensity(40)
+          .setFriction(0.4)
+          .setCollisionGroups(MECH),
+        body
+      )
+      const propBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
+      const shapes = new Map<SolidBox, RAPIER.Collider>()
+      const windowOf = new PropWindow(index)
+      const props = index.list.filter((solid) => solid.mech && solid.source !== 'footprint')
+      let most = 0
+      let worst = 0
+      let culprit = ''
+      let crossed = 0
+      for (let walk = 0; walk < 90; walk += 1) {
+        // Da un punto a caso verso un oggetto a caso, a passo di mech (10 unità al secondo): attraversa una decina di celle.
+        const target = props[(walk * 97) % props.length]
+        const angle = (walk * 2.399) % (Math.PI * 2)
+        const start = { x: target.x - Math.sin(angle) * 95, z: target.z - Math.cos(angle) * 95 }
+        if (Math.abs(start.x) > WALK_LIMIT || Math.abs(start.z) > WALK_LIMIT) continue
+        // Non si parte dentro un solido.
+        if (nearbySolids(index, start.x, start.z, PROXY.half + 6).some((solid) => solid.mech && signedDistance(solid, start.x, start.z) < PROXY.half * 1.5 + 0.5)) continue
+        body.setTranslation({ x: start.x, y: 0.02, z: start.z }, true)
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+        let lastZone = ''
+        for (let step = 0; step < 560; step += 1) {
+          const at = body.translation()
+          const zone = `${Math.floor(at.x / 10)},${Math.floor(at.z / 10)}`
+          if (zone !== lastZone) crossed += 1
+          lastZone = zone
+          const { add, remove } = windowOf.step(at.x, at.z, shapes)
+          for (const item of remove) {
+            world.removeCollider(shapes.get(item) as RAPIER.Collider, false)
+            shapes.delete(item)
+          }
+          for (const item of add) {
+            const spec = colliderSpec(item)
+            const desc = spec.shape === 'cuboid' ? RAPIER.ColliderDesc.cuboid(...spec.half) : RAPIER.ColliderDesc.cylinder(spec.half[1], spec.half[0])
+            shapes.set(
+              item,
+              world.createCollider(
+                desc
+                  .setTranslation(...spec.centre)
+                  .setRotation({ x: 0, y: Math.sin(spec.yaw / 2), z: 0, w: Math.cos(spec.yaw / 2) })
+                  .setCollisionGroups(PROP),
+                propBody
+              )
+            )
+          }
+          most = Math.max(most, shapes.size)
+          const heading = Math.atan2(target.x - at.x, target.z - at.z)
+          body.setLinvel({ x: Math.sin(heading) * 10, y: body.linvel().y, z: Math.cos(heading) * 10 }, true)
+          world.step()
+          if (step % 6 === 0) {
+            const now = body.translation()
+            for (const solid of nearbySolids(index, now.x, now.z, PROXY.half + 4)) {
+              if (!solid.mech) continue
+              const over = proxyDepth(solid, now.x, now.z) - Math.max(Math.max(solid.w, solid.d) * 0.05, 0.05)
+              if (over > worst) {
+                worst = over
+                culprit = `${solid.source} ${solid.x.toFixed(1)},${solid.z.toFixed(1)} walk ${walk} step ${step}`
+              }
+            }
+          }
+        }
+      }
+      assert.ok(crossed > 100, `${crossed} celle attraversate`)
+      assert.ok(most < 400, `${most} collider alla volta`)
+      assert.ok(worst <= 0.03, `entra in un solido per ${worst.toFixed(2)} oltre il 5% (${culprit})`)
+      assert.ok(PROP_KEEP > 0)
     })
   }
 }

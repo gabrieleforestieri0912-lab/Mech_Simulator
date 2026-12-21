@@ -180,7 +180,7 @@ export function footHealth(): number {
 
 /** Centro del corpo del pilota a piedi, nel mondo. */
 export function footCentre(out: THREE.Vector3): THREE.Vector3 {
-  return out.copy(field.foot.position).setY(EYE_HEIGHT * (field.foot.crouch ? 0.4 : 0.6))
+  return out.copy(field.foot.position).setY(field.foot.position.y + EYE_HEIGHT * (field.foot.crouch ? 0.4 : 0.6))
 }
 
 /** Velocità di marcia in questo istante, unità al secondo. */
@@ -503,7 +503,7 @@ export function throwGrenade(): void {
   const heading = foot.heading + field.look.yaw
   const pitch = THREE.MathUtils.clamp(field.look.pitch, -0.6, 0.9) + GRENADE.lift
   throwAt.set(Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), Math.cos(heading) * Math.cos(pitch))
-  const origin = new THREE.Vector3(foot.position.x, EYE_HEIGHT * 1.05, foot.position.z).addScaledVector(throwAt, 0.25)
+  const origin = new THREE.Vector3(foot.position.x, foot.position.y + EYE_HEIGHT * 1.05, foot.position.z).addScaledVector(throwAt, 0.25)
   fireBus.emit({
     bayId: 1,
     origin: origin.toArray() as [number, number, number],
