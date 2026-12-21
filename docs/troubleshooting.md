@@ -168,6 +168,37 @@ L'arsenale mostra solo la classe della baia aperta: moduli standard nelle baie 0
 ### Dopo il reload si torna in hangar
 È voluto: una missione non si salva a metà, il merge dello store azzera lo stato runtime. Mech danneggiati, lavori d'officina e acquisti in arrivo invece restano.
 
+## Errori e registro
+
+### Compare «Qualcosa è andato storto»
+Un componente ha lanciato un errore mentre si disegnava (anche dentro la scena 3D) e il simulatore si è fermato invece di restare nero. I salvataggi non sono stati toccati.
+- **Riprova** ridisegna il simulatore da capo; se l'errore dipendeva da qualcosa di passeggero, si torna dove eri.
+- **Copia il rapporto** mette negli appunti versione, pagina, messaggio e traccia dell'errore: incollalo in un messaggio a chi ti ha dato il simulatore. Il nome utente nei percorsi dei file è sostituito da `~`; non c'è altro di personale. Se gli appunti non sono disponibili, il rapporto compare in un campo da selezionare e copiare a mano.
+- Se «Riprova» riporta subito la stessa schermata, chiudi e riapri il simulatore; se si ripete, manda il rapporto.
+
+### Compare «La grafica si è interrotta, ripristino in corso…»
+La scheda video ha interrotto la scena (driver che si riavvia, scheda sotto stress, risparmio energetico). Di solito torna da sola in pochi secondi e la banda sparisce. Se dopo 8 secondi non è tornata, la banda propone **Riavvia il simulatore**: la partita in corso viene scritta su file prima di ricaricare. Se succede spesso aggiorna i driver della scheda video, o scegli *bassa* con `Q`.
+
+### La finestra si è fermata da sola
+Se il processo che disegna la finestra si ferma (memoria finita, driver grafico), l'app lo scrive nel registro e ricarica la finestra una volta. Se si ferma di nuovo entro un minuto non ricarica in ciclo: mostra una pagina che lo spiega, con **Riavvia il simulatore**. Le partite restano nei loro file.
+
+### Dov'è il registro degli errori
+Il file si chiama `errori.log` e sta nella cartella dati dell'app, la stessa che contiene la cartella `partite`:
+
+| Sistema | Cartella |
+| --- | --- |
+| Windows | `%APPDATA%\aegis-mechbay` |
+| macOS | `~/Library/Application Support/aegis-mechbay` |
+| Linux | `~/.config/aegis-mechbay` |
+
+```powershell
+explorer "$env:APPDATA\aegis-mechbay"
+```
+
+Una riga per evento, con la data in formato ISO (`2026-12-22T10:00:00.000Z`) e le righe della traccia unite da ` | `. Ci finiscono gli errori non gestiti della pagina, le schermate di errore, le interruzioni della grafica e i crash della finestra. Non supera i 512 KB: quando li raggiunge, riparte da un file nuovo tenendo le ultime righe. Per segnalare un problema allega le ultime righe (i nomi utente nei percorsi sono già sostituiti da `~`). Nel browser di sviluppo (senza Electron) il registro non esiste: gli errori restano nella console.
+
+Un avviso «Qualcosa non ha funzionato: il simulatore continua» compare quando un errore non blocca nulla; se ne mostra al massimo uno ogni 10 secondi, ma ogni errore finisce nel registro.
+
 ## Build e TypeScript
 
 ### `npm run typecheck` fallisce

@@ -115,6 +115,7 @@ damp(current, target, lambda, delta) // lerp esponenziale
 | comandi del pilota, gamepad e camera in missione | `FieldCamera.tsx`, `useSettingsStore.ts` |
 | missioni, difficoltà, mappe | `src/field/missions.ts`, `fieldMap.ts` |
 | partite salvate | `src/lib/saves.ts`, `ui/OptionsPanel.tsx`, `electron/main.ts` |
+| errori spiegati, registro `errori.log`, ripresa dopo un crash | `ui/ErrorBoundary.tsx`, `src/lib/errorReport.ts` (testo, puro), `src/lib/erroriFinestra.ts`, `store/useGraficaStore.ts` (grafica persa), `electron/registro.ts`, `electron/ripresa.ts`, `electron/main.ts` |
 | plancia | `ui/FieldHud.tsx` |
 | mech ostili | `field/Enemies.tsx`, `field/enemyRoster.ts` |
 | marcia comandata (accelerazione, virata) | `src/sim/suspensionSolver.ts` |
