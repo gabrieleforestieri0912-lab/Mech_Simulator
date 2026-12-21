@@ -373,7 +373,7 @@ A differenza degli altri, non sta nel `localStorage`: è un file nella cartella 
 | Campo | Significato |
 | --- | --- |
 | `primoAvvio` | primo avvio in assoluto, in millisecondi; da qui contano i 7 giorni di prova (`GIORNI_PROVA`) |
-| `ultimoVisto` | il momento più recente in cui il programma è stato avviato; il tempo non torna indietro, quindi vale il più recente fra l'ora del computer e questo |
+| `ultimoVisto` | il momento più recente in cui il programma è stato avviato; la prova non torna indietro, quindi vale il più recente fra l'ora del computer e questo (i 30 giorni senza rete di una chiave usano invece l'ora vera) |
 | `chiave` | il testo della chiave attivata, ripulito da spazi e caratteri invisibili; `null` in prova |
 | `ultimoControllo` | ultimo controllo riuscito, in millisecondi: oggi è il momento dell'attivazione. Conta solo con il controllo online acceso (`CONTROLLO_ONLINE_ATTIVO`), che è spento: sono i 30 giorni senza rete (`GIORNI_SENZA_RETE`) |
 | `revocata` | `true` blocca la licenza; nulla la imposta finché non c'è un server, e l'attivazione di una chiave la rimette a `false` |
