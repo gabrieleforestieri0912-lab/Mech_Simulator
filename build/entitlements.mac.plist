@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Il minimo che Electron chiede con il «hardened runtime» di macOS (obbligatorio per la notarizzazione).
+     Il motore JavaScript (V8) compila il codice al volo: servono JIT e memoria eseguibile non firmata.
+     Nessun accesso a camera, microfono, rete in ingresso o file dell'utente è dichiarato: il simulatore non li usa. -->
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+  </dict>
+</plist>
