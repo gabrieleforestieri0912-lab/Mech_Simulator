@@ -5,7 +5,7 @@
 //
 // Senza argomenti legge electron/chiavePubblica.ts e src/lib/licenza.ts. Esce con 0 se va tutto bene,
 // con 1 e un messaggio per ogni problema altrimenti. Non apre la rete e non compila nulla: legge i due file come testo.
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,7 +16,7 @@ function valoreCostante(testo, nome) {
 }
 
 /** I problemi che impediscono il rilascio, in italiano; lista vuota se si può pubblicare. */
-export function controllaRilascio(testoChiave, testoLicenza) {
+export function controllaRilascio(testoChiave, testoLicenza, testoContratto) {
   const problemi = []
   const chiave = valoreCostante(testoChiave, 'CHIAVE_PUBBLICA_PEM')
   if (chiave === null) {
@@ -34,6 +34,9 @@ export function controllaRilascio(testoChiave, testoLicenza) {
       'PAGINA_ACQUISTO in src/lib/licenza.ts è vuota: finita la prova gli utenti non avrebbero dove comprare la chiave. Imposta l\'indirizzo della pagina di acquisto.',
     )
   }
+  if (testoContratto !== undefined && testoContratto.includes('[DA COMPILARE')) {
+    problemi.push('LICENSE contiene ancora [DA COMPILARE]: scrivi il nome o la ragione sociale del titolare dei diritti.')
+  }
   return problemi
 }
 
@@ -41,7 +44,9 @@ function esegui() {
   const radice = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
   const [fileChiave = join(radice, 'electron', 'chiavePubblica.ts'), fileLicenza = join(radice, 'src', 'lib', 'licenza.ts')] =
     process.argv.slice(2)
-  const problemi = controllaRilascio(readFileSync(fileChiave, 'utf8'), readFileSync(fileLicenza, 'utf8'))
+  const fileContratto = join(radice, 'LICENSE')
+  const contratto = existsSync(fileContratto) ? readFileSync(fileContratto, 'utf8') : undefined
+  const problemi = controllaRilascio(readFileSync(fileChiave, 'utf8'), readFileSync(fileLicenza, 'utf8'), contratto)
   if (problemi.length > 0) {
     console.error('Rilascio fermato: la licenza non è pronta.')
     for (const problema of problemi) console.error(`  - ${problema}`)
