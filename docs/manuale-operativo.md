@@ -66,6 +66,7 @@ Ogni voce ai lati dice in una riga come stanno le cose (lavori in officina, pilo
 ### Barra in alto
 - **Schede delle baie**: `01`–`05` e `T`, con il nominativo del mecha. Un punto rosso segna la baia in collaudo. Cambiare baia interrompe il collaudo in corso.
 - **Apri il mech / Hangar** (tasto `O`): passa dalla vista dell'hangar alla schermata del mech selezionato.
+- **Stazione** (tasto `S`): la vista dell'intera base dall'alto, non solo del capannone. Vedi §6. Premuta di nuovo (o con **Hangar**, o con `O`) torna alla panoramica.
 - **Scheda** del mecha selezionato (tasto `D`).
 - **Guida** (tasto `H`).
 
@@ -269,6 +270,7 @@ In missione va il 25% più veloce degli altri mech e vira il 30% più piano.
 ## 6. Camera
 
 - **Panoramica**: da un punto fisso nel corridoio. Trascinando ti giri e vedi tutti e sei i mech; la camera non si sposta e non zooma.
+- **Stazione** (tasto `S` o pulsante **Stazione** in alto): la base intera vista dall'alto, in diagonale, con il tetto del capannone tolto e le pareti abbassate perché si veda dentro. Si vedono le piattaforme d'atterraggio con le navette, la torre di controllo, la centrale con le torri di raffreddamento, gli hangar gemelli, i portali di montaggio, l'arena di prova, la monorotaia e il muro di cinta. Trascina per girare, la rotella zooma, il tasto destro sposta la vista sul piazzale; la camera non scende mai sotto l'edificio più alto, quindi non entra nei muri né va sotto il pavimento. Sopra ogni baia c'è la sua sigla: un clic sulla sigla o sul mech apre la baia. `S` o **Hangar** riportano alla panoramica, che resta com'è.
 - **Vista baia**: di tre quarti e ravvicinata, dal lato libero dai pannelli. Per il Titan è più distante.
 - **Regia di collaudo**: entra da sola quando parte un test.
 - **Comandi manuali**: in una baia trascina per girare attorno al mech, a distanza fissa; il Titan si guarda solo dal davanti. Niente zoom. Con una baia aperta i mech che le starebbero davanti non si vedono.

@@ -8,6 +8,7 @@ import { KeyHint } from './primitives'
 const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['1', '6'], label: 'Seleziona una baia (6 è la Titan)' },
   { keys: ['O'], label: 'Schermata del mech o vista dell\'hangar' },
+  { keys: ['S'], label: "Vista dell'intera stazione dall'alto: trascina per girare, rotella per zoomare, clic su una baia per aprirla" },
   { keys: ['D'], label: 'Scheda del mecha selezionato' },
   { keys: ['T'], label: 'Parte in missione o rientra' },
   { keys: ['Q'], label: 'Qualità grafica: auto, alta, bassa' },

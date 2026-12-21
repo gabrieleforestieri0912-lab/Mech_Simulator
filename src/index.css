@@ -1631,3 +1631,64 @@ polyline.elev-shape {
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------------ stazione */
+/* Riga in basso della vista dell'intera stazione: come muoversi. */
+.station-hint {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  max-width: calc(100% - 32px);
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(20, 20, 21, 0.82);
+  color: var(--fg-2);
+  font-size: 13px;
+  line-height: 20px;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.station-hint-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg);
+}
+
+/* Etichetta di una baia sopra il suo mech: la sigla a stencil, come è verniciata a terra. */
+.station-tag {
+  min-width: 32px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: rgba(20, 20, 21, 0.86);
+  color: var(--fg);
+  font-family: 'Saira Stencil One', 'IBM Plex Sans', sans-serif;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    opacity 140ms var(--ease),
+    border-color 140ms var(--ease),
+    color 140ms var(--ease);
+}
+
+.station-tag[data-hot='true'],
+.station-tag:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Da lontano le etichette si accavallerebbero. */
+.station-tag[data-far='true'] {
+  opacity: 0;
+  pointer-events: none;
+}

@@ -4,6 +4,7 @@ import { BootScreen } from './components/ui/BootScreen'
 import { HangarHub } from './components/ui/HangarHub'
 import { GraficaBanner } from './components/ui/GraficaBanner'
 import { HelpOverlay } from './components/ui/HelpOverlay'
+import { StationHint } from './components/ui/StationHint'
 import { LicenzaScreen, useSchermataLicenza } from './components/ui/LicenzaScreen'
 import { CompanyPanel } from './components/ui/CompanyPanel'
 import { ThumbnailStudio } from './components/thumbs/ThumbnailStudio'
@@ -79,7 +80,11 @@ function useKeyboardShortcuts() {
 
       switch (event.code) {
         case 'KeyO':
-          store.setCameraMode(store.cameraMode === 'bay' ? 'overview' : 'bay')
+          // Dalla vista della stazione si torna alla panoramica; da lì in poi `O` alterna mech e hangar.
+          store.setCameraMode(store.cameraMode === 'overview' ? 'bay' : 'overview')
+          break
+        case 'KeyS':
+          store.setCameraMode(store.cameraMode === 'station' ? 'overview' : 'station')
           break
         case 'KeyH':
           store.toggleHelp()
@@ -139,6 +144,8 @@ export function App() {
   useMateLink()
   // In panoramica la fila dei mecha ha tutto lo schermo: i pannelli tornano scegliendo una baia.
   const overview = useHangarStore((state) => state.cameraMode !== 'bay')
+  // Vista dell'intera stazione: i pannelli dell'hangar lasciano il posto alla scena.
+  const station = useHangarStore((state) => state.cameraMode === 'station')
   // Durante il collaudo l'arsenale è bloccato: si toglie di mezzo e lascia vedere la corsia.
   const testing = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
   // Baia rottamata: niente arsenale né collaudo, solo la scelta fra ricostruire e comprare.
@@ -161,7 +168,7 @@ export function App() {
         <div className="absolute inset-0">
           <HangarScene />
         </div>
-        <PlaceFade place={testing ? 'campo' : overview ? 'hangar' : 'mech'} />
+        <PlaceFade place={testing ? 'campo' : station ? 'stazione' : overview ? 'hangar' : 'mech'} />
 
         <TopBar />
         <ResourceBar />
@@ -171,7 +178,8 @@ export function App() {
 
         {!overview && empty && !testing ? <EmptyBayCard /> : null}
 
-        {overview && !testing ? <HangarHub /> : null}
+        {overview && !station && !testing ? <HangarHub /> : null}
+        {station && !testing ? <StationHint /> : null}
         {!overview && !testing && !empty ? <MechScreen /> : null}
 
         <MechDossier />

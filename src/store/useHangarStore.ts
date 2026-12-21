@@ -145,7 +145,7 @@ export const useHangarStore = create<HangarStore>()(
       setCameraMode: (mode) => {
         set({ cameraMode: mode })
         if (mode !== 'bay') {
-          set({ logs: [log('info', 'Vista panoramica'), ...get().logs].slice(0, MAX_LOGS) })
+          set({ logs: [log('info', mode === 'station' ? 'Vista dell\'intera stazione' : 'Vista panoramica'), ...get().logs].slice(0, MAX_LOGS) })
         }
       },
 

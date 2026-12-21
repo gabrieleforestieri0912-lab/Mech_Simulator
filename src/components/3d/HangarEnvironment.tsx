@@ -480,6 +480,7 @@ export function HangarEnvironment() {
   const lamps = useMemo(() => mergeSolids(buildLamps()), [])
   const paint = useMemo(() => mergeSolids(buildPaint()), [])
   const weathering = getWeatheringTexture()
+  const station = useHangarStore((state) => state.cameraMode === 'station')
   const floor = useMemo(() => {
     const surface = getFloorSurface()
     surface.map.repeat.set((HALF_WIDTH * 2) / 4, DEPTH / 4)
@@ -515,7 +516,8 @@ export function HangarEnvironment() {
       <mesh geometry={backWall} receiveShadow renderOrder={SHELL}>
         <meshLambertMaterial vertexColors map={weathering} />
       </mesh>
-      <mesh geometry={roof} renderOrder={SHELL}>
+      {/* Nella vista della stazione il tetto si toglie: si guardano le baie dall'alto. */}
+      <mesh geometry={roof} renderOrder={SHELL} visible={!station}>
         <meshBasicMaterial vertexColors map={weathering} />
       </mesh>
       <mesh geometry={furniture} castShadow receiveShadow renderOrder={FURNITURE}>

@@ -37,6 +37,7 @@ import { MechaAssembly } from './mecha/MechaAssembly'
 import { AdaptiveResolution, FrameLimiter, useFrameCap } from './FramePacing'
 import { ProjectileSystem } from './ProjectileSystem'
 import { Showroom } from './Showroom'
+import { StationView } from './StationCamera'
 import { SoundBridge } from './SoundBridge'
 import { PhysicsStage } from './TestRange'
 import { SceneWarmup } from './SceneWarmup'
@@ -119,16 +120,17 @@ function ContestoGrafico() {
 }
 
 /** In un capannone lungo duecentosessanta metri l'aria si vede: velo di polvere fra un mech e la parete. */
-function HangarAir({ showroom }: { showroom: boolean }) {
+function HangarAir({ showroom, station }: { showroom: boolean; station: boolean }) {
   const scene = useThree((state) => state.scene)
   // In un effetto, come il cielo della missione: così chi esce ripulisce prima che l'altro entri.
   useEffect(() => {
     // Nella sala del mech il buio comincia subito dietro la piattaforma.
-    scene.fog = showroom ? new THREE.Fog(SHOWROOM, 20, 62) : new THREE.Fog('#414950', 24, 165)
+    // Dall'alto sulla stazione l'aria non si vede: la foschia comincia oltre la base intera.
+    scene.fog = showroom ? new THREE.Fog(SHOWROOM, 20, 62) : station ? new THREE.Fog('#414950', 1200, 3000) : new THREE.Fog('#414950', 24, 165)
     return () => {
       scene.fog = null
     }
-  }, [scene, showroom])
+  }, [scene, showroom, station])
   return <color attach="background" args={[showroom ? SHOWROOM : BACKGROUND]} />
 }
 
@@ -139,6 +141,8 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
   const testing = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
   // Scelto un mech si entra nella sua sala: l'hangar e gli altri mech si spengono, senza smontarli.
   const showroom = useHangarStore((state) => state.cameraMode === 'bay') && !testing
+  // La vista dell'intera stazione: camera in alto, tetto del capannone tolto, baie scelte con un clic.
+  const station = useHangarStore((state) => state.cameraMode === 'station') && !testing
   // All'avvio un passo per fotogramma, in quest'ordine: è anche l'ordine in cui i pezzi si aggiornano a ogni fotogramma.
   const mounted = useBootStore((state) => state.mounted)
 
@@ -146,7 +150,7 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
     <>
       {/* In missione il cielo fisico fa da sfondo, da mappa d'ambiente e da foschia. */}
       {testing ? <FieldBackdrop bayId={activeBay} /> : null}
-      {testing ? <MissionSky /> : <HangarAir showroom={showroom} />}
+      {testing ? <MissionSky /> : <HangarAir showroom={showroom} station={station} />}
 
       <HangarLighting live={testing} outdoor={testing} />
 
@@ -207,9 +211,10 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
       {mounted > 12 && <RescueHelicopter />}
 
       {/* In hangar un clic su un mech apre la sua baia. In missione il puntatore è del pilota. */}
-      {testing || showroom ? null : BAY_LAYOUTS.map(({ id }) => <BayPicker key={`pick-${id}`} bayId={id} />)}
+      {testing || showroom || station ? null : BAY_LAYOUTS.map(({ id }) => <BayPicker key={`pick-${id}`} bayId={id} />)}
 
-      {mounted > 12 && <CameraRig />}
+      {/* La vista della stazione ha la sua camera e i suoi segni sulle baie: prende il posto della regia dell'hangar. */}
+      {mounted > 12 && (station ? <StationView /> : <CameraRig />)}
       {mounted > 12 && <SoundBridge />}
       {mounted > 12 && <AdaptiveResolution highQuality={highQuality} />}
     </>
