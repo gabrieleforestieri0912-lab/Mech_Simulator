@@ -1,4 +1,4 @@
-import { ALL_MOUNTS, MOUNT_LABELS, fitsMount, resolveLoadout } from '@/data/partsCatalog'
+import { ALL_MOUNTS, MOUNT_LABELS, fitsMount, pairBan, resolveLoadout } from '@/data/partsCatalog'
 import { formatDecimal } from '@/lib/format'
 import { formatLength } from '@/lib/scale'
 import { cycleMomentum } from '@/sim/ballistics'
@@ -128,6 +128,9 @@ export function computeBuildStats(loadout: Loadout): BuildStats {
       message: `Carico al ${Math.round(loadRatio * 100)}% del limite delle gambe`
     })
   }
+  // Un mech salvato o consegnato con una coppia che l'arsenale ora vieta: si può usare, ma si avverte.
+  const banned = pairBan(loadout.chassisId, loadout.legsId)
+  if (banned) warnings.push({ id: 'unstable-pair', severity: 'critical', message: banned })
   if (powerDeficit) {
     warnings.push({
       id: 'power-deficit',

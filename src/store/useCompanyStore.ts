@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { getBayLayout } from '@/data/bays'
 import { DEFAULT_LOADOUTS, isStalledRevenant } from '@/data/defaultBays'
 import { MECH_CATALOG, offerPrice } from '@/data/mechCatalog'
-import { RETIRED_PARTS, getMountAvailability, getPart, normalizeLoadout } from '@/data/partsCatalog'
+import { RETIRED_PARTS, getMountAvailability, getPart, installBan, normalizeLoadout } from '@/data/partsCatalog'
 import {
   BLACKLIST_DAYS,
   DAY,
@@ -537,6 +537,12 @@ export const useCompanyStore = create<CompanyState>()(
           const place = part.category === 'weapon' ? slot : part.category
           if (place && partAt(bay.loadout, place) === partId) {
             notify('info', `${part.name} è già montato lì`)
+            return
+          }
+          // Prima di pagare produzione e manodopera: una coppia che non sta in piedi non si monta.
+          const ban = installBan(bay.loadout, part)
+          if (ban) {
+            notify('warning', ban)
             return
           }
           // Senza un attacco dove metterla non si paga un'arma: lo store dell'hangar dice perché.

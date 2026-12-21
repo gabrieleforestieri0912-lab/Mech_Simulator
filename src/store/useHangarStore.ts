@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DEFAULT_LOADOUTS, createDefaultBays } from '@/data/defaultBays'
-import { ALL_MOUNTS, ALL_PARTS, MOUNT_LABELS, fitsMount, getMountAvailability, getPart, mountSize, partClass, resolveLoadout, normalizeLoadout, weaponSize } from '@/data/partsCatalog'
+import { ALL_MOUNTS, ALL_PARTS, MOUNT_LABELS, fitsMount, getMountAvailability, getPart, installBan, mountSize, partClass, resolveLoadout, normalizeLoadout, weaponSize } from '@/data/partsCatalog'
 import { BAY_LAYOUTS, DEFAULT_BAY, getBayLayout, isBayId } from '@/data/bays'
 import { computeBuildStats } from '@/lib/stats'
 import { formatTime } from '@/lib/format'
@@ -178,6 +178,12 @@ export const useHangarStore = create<HangarStore>()(
         if (partClass(part) !== getBayLayout(bayId).mechClass) {
           const titan = partClass(part) === 'titan'
           set({ toast: makeToast('warning', titan ? `${part.name} è un modulo Titan e si monta solo nella baia Titan` : `${part.name} è un modulo standard, la baia Titan accetta solo moduli Titan`) })
+          return
+        }
+
+        const ban = installBan(bay.loadout, part)
+        if (ban) {
+          set({ toast: makeToast('warning', ban) })
           return
         }
 

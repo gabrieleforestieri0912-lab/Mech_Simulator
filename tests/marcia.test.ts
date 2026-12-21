@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
 import { MECH_CATALOG } from '@/data/mechCatalog'
-import { getWeapon, partsFor, resolveLoadout } from '@/data/partsCatalog'
+import { UNSTABLE_PAIRS, getWeapon, installBan, pairBan, partsFor, resolveLoadout } from '@/data/partsCatalog'
+import { computeBuildStats } from '@/lib/stats'
 import { FUEL_CAPACITY, SPARE_KIT, ammoMassOf, loadoutWeapons } from '@/field/fieldState'
 import { createGait, stepGait } from '@/sim/gait'
 import { createLegPose } from '@/sim/legKinematics'
@@ -59,6 +60,41 @@ function march(bayId: BayId, drop?: MountId, loadout: Loadout = DEFAULT_LOADOUTS
     speed = Math.max(speed, Math.hypot(v.x, v.z))
   }
   return { speed, fallen: solver.fallen, mass: body.mass() }
+}
+
+/**
+ * Un mech fermo sul posto: per `seconds` secondi simulati le sospensioni lo tengono in piedi e
+ * l'inclinazione dello scafo non supera mai la soglia. Misura l'inclinazione massima e se si è dichiarato caduto.
+ */
+function stand(loadout: Loadout, seconds: number): { fallen: boolean; worst: number; last: number } {
+  const resolved = resolveLoadout(loadout)
+  const rig = computeMechRig(loadout, resolved)
+  const cargo = ammoMassOf(loadoutWeapons(loadout, 1)) + FUEL_CAPACITY[rig.scale > 1 ? 'titan' : 'standard'] + 2 * SPARE_KIT.mass
+  const elements = withCargo(buildMassModel(resolved, rig), rig, cargo)
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+  world.timestep = 1 / 60
+  world.createCollider(RAPIER.ColliderDesc.cuboid(300, 0.5, 300).setTranslation(0, -0.5, 0).setCollisionGroups(WORLD))
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, -(rig.suspension?.staticSag ?? 0), 0).setLinearDamping(0.05).setAngularDamping(0.25).setCanSleep(false))
+  for (const { shape, center, mass, friction } of elements) {
+    const desc = shape.kind === 'box' ? RAPIER.ColliderDesc.cuboid(...shape.half) : RAPIER.ColliderDesc.capsule(shape.halfHeight, shape.radius)
+    world.createCollider(desc.setTranslation(...center).setMass(mass).setFriction(friction).setCollisionGroups(MECH), body)
+  }
+  const solver = createSuspensionSolver(rig, new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), summarizeMass(elements).com[1])
+  const pose = createLegPose(rig.legs.length, 0)
+  let fallen = false
+  let worst = 0
+  let last = 0
+  for (let step = 0; step < Math.round(60 * seconds); step += 1) {
+    solver.drive.speed = 0
+    solver.drive.turn = 0
+    stepSuspension(world, body, rig, pose, solver, false, SUSPENSION_QUERY)
+    world.step()
+    fallen = fallen || solver.fallen
+    const r = body.rotation()
+    last = Math.acos(Math.min(1, Math.max(-1, 1 - 2 * (r.x * r.x + r.z * r.z))))
+    worst = Math.max(worst, last)
+  }
+  return { fallen, worst, last }
 }
 
 /**
@@ -251,6 +287,45 @@ async function main(): Promise<void> {
       }
     }
   }
+  // Tutte le coppie di telaio e gambe che l'arsenale lascia montare (anche quelle fra modelli diversi,
+  // quadrupedi compresi), con le armi, il reattore e le braccia di fabbrica della baia della loro classe:
+  // ferme otto secondi simulati. I più instabili cedono dopo tre o sei secondi, non subito.
+  // Quelle che non reggono devono essere vietate con un motivo; tutte le altre restano in piedi.
+  const started = Date.now()
+  let pairs = 0
+  const banned: string[] = []
+  for (const [mechClass, bay] of [['standard', 1], ['titan', 6]] as const) {
+    const base = DEFAULT_LOADOUTS[bay]
+    for (const chassis of partsFor('chassis', mechClass) as ChassisPart[]) {
+      for (const legs of partsFor('legs', mechClass) as LegsPart[]) {
+        pairs += 1
+        const loadout = { ...base, chassisId: chassis.id, legsId: legs.id, weapons: { ...base.weapons } }
+        const run = stand(loadout, 8)
+        const report = `${chassis.name} su ${legs.name}: ${run.fallen ? 'caduto, ' : ''}inclinazione massima ${run.worst.toFixed(2)} rad`
+        const ban = pairBan(chassis.id, legs.id)
+        if (ban) {
+          // Un divieto che non serve più non deve restare: la coppia vietata cade davvero.
+          assert.ok(run.fallen || run.worst > 0.35, `vietata ma regge (togli il divieto): ${report}`)
+          // Montando il telaio sulle gambe, o le gambe sul telaio, l'arsenale dice perché no.
+          assert.equal(installBan({ chassisId: base.chassisId, legsId: legs.id }, chassis), ban, `montare il telaio: ${report}`)
+          assert.equal(installBan({ chassisId: chassis.id, legsId: base.legsId }, legs), ban, `montare le gambe: ${report}`)
+          assert.ok(computeBuildStats(loadout).warnings.some((warning) => warning.id === 'unstable-pair' && warning.severity === 'critical'), `manca l'avviso critico: ${report}`)
+          banned.push(`${chassis.id} + ${legs.id}`)
+        } else {
+          assert.ok(!run.fallen && run.worst <= 0.35, `non vietata ma non regge (aggiungi il divieto): ${report}`)
+        }
+      }
+    }
+  }
+  const seconds = (Date.now() - started) / 1000
+  assert.equal(pairs, 14 * 13 + 2 * 2, 'il catalogo di telai o gambe è cambiato: la prova delle coppie va riletta')
+  assert.equal(banned.length, Object.keys(UNSTABLE_PAIRS).length, 'un divieto riguarda una coppia che non esiste')
+  // Nessun mech di fabbrica o del catalogo nasce con una coppia vietata.
+  for (const loadout of [...Object.values(DEFAULT_LOADOUTS), ...MECH_CATALOG.map((offer) => offer.loadout)]) {
+    assert.equal(pairBan(loadout.chassisId, loadout.legsId), null, `${loadout.callsign}: la coppia di fabbrica è vietata`)
+  }
+  console.log(`ok  ${pairs} coppie di telaio e gambe in piedi da ferme per 8 s, tranne le ${banned.length} vietate (${seconds.toFixed(1)} s)`)
+
   // Uno scafo leggero sulle gambe pesanti con il reattore piccolo: cadeva nei cali di potenza.
   const underpowered = { ...DEFAULT_LOADOUTS[5], chassisId: 'chassis-viper-9', armsId: 'arms-bulwark', legsId: 'legs-atlas-biped', reactorId: 'reactor-viper-cold', weapons: { ...DEFAULT_LOADOUTS[5].weapons } }
   const weak = march(5, undefined, underpowered)

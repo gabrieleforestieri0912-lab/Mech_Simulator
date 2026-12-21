@@ -1814,6 +1814,34 @@ export function fitsMount(loadout: Pick<Loadout, 'chassisId' | 'armsId'>, mount:
   return SIZE_RANK[weaponSize(weapon)] <= SIZE_RANK[mountSize(loadout, mount)]
 }
 
+/**
+ * Coppie di telaio e gambe che l'arsenale non lascia montare insieme: da ferme, con il carico
+ * di fabbrica, si ribaltano in avanti dopo qualche secondo (la prova di `tests/marcia.test.ts`
+ * le trova provando tutte le coppie; ogni coppia che non regge deve stare qui con il suo motivo).
+ */
+const FORWARD_HEAVY = 'il baricentro cade troppo avanti rispetto al piede di queste gambe: da fermo si ribalta in avanti'
+export const UNSTABLE_PAIRS: Record<string, string> = {
+  'chassis-paladin-d1|legs-scout-biped': FORWARD_HEAVY,
+  'chassis-paladin-d1|legs-heron-reverse': FORWARD_HEAVY,
+  'chassis-paladin-d1|legs-treader-t1': FORWARD_HEAVY,
+  'chassis-paladin-d1|legs-mk4-strider': FORWARD_HEAVY,
+  'chassis-taurus-6|legs-mk4-strider': 'lo scafo è troppo pesante per il piede stretto di queste gambe: da fermo si ribalta in avanti'
+}
+
+/** Il motivo per cui telaio e gambe non si montano insieme, o null se la coppia va bene. */
+export function pairBan(chassisId: string | null | undefined, legsId: string | null | undefined): string | null {
+  const reason = UNSTABLE_PAIRS[`${chassisId}|${legsId}`]
+  if (!reason) return null
+  return `${getPart(chassisId)?.name ?? chassisId} su ${getPart(legsId)?.name ?? legsId}: ${reason}`
+}
+
+/** Il divieto che scatta montando questo pezzo sul loadout: solo telai e gambe, e solo se la coppia che ne esce non regge. */
+export function installBan(loadout: Pick<Loadout, 'chassisId' | 'legsId'>, part: Part): string | null {
+  if (part.category === 'chassis') return pairBan(part.id, loadout.legsId)
+  if (part.category === 'legs') return pairBan(loadout.chassisId, part.id)
+  return null
+}
+
 /** Porta un loadout salvato con una versione precedente a quella attuale: pezzi ritirati, armi troppo grandi, elettronica mancante. */
 export function normalizeLoadout(loadout: Loadout): Loadout {
   const legsId = RETIRED_LEGS[loadout.legsId] ?? loadout.legsId
