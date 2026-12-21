@@ -281,7 +281,55 @@ Fa la build e crea con electron-builder i pacchetti del sistema su cui gira; la 
   In locale bastano le stesse due variabili nell'ambiente prima di `npm run dist`. Non metterle mai nel repository.
 - **Aggiornamenti automatici**: `electron/updates.ts`, con `electron-updater`. Il simulatore installato legge `latest.yml` dall'ultima Release: se nella Release manca quel file nessuno riceve l'aggiornamento, perciò il flusso lo allega insieme a `Mech-Simulator-Setup.exe.blockmap` (serve a scaricare solo le parti cambiate). `electron-updater` sta fra le `devDependencies` perché finisce dentro `out/main`. `appId` in `package.json` e il nome in `setAppUserModelId` devono restare uguali, o Windows non mostra le notifiche. In sviluppo il controllo è spento. L'AppImage si aggiorna allo stesso modo leggendo `latest-linux.yml`. Su macOS l'aggiornamento automatico chiede un'app firmata con un certificato Apple Developer: senza, il simulatore avvisa e apre la pagina di download, come la versione portatile.
 
-## 8. Checklist prima di un commit
+## 8. Licenza (prova e chiavi)
+
+Il simulatore si prova 7 giorni dal primo avvio (`GIORNI_PROVA`), poi chiede una chiave di licenza. La chiave è un testo `MECH-<dati>.<firma>`: i dati (`id`, data di rilascio, email facoltativa) sono in base64url e leggibili da chiunque, la firma è Ed25519. Il programma la verifica da solo con la chiave pubblica incorporata in `electron/chiavePubblica.ts`: serve l'app, non la rete. La logica del tempo è in `src/lib/licenza.ts` (pura, provata da `tests/licenza.test.ts`); firma, verifica e file di stato in `electron/licenza.ts`; la finestra li interroga con i messaggi `licenza:stato` e `licenza:attiva` (`electron/main.ts`, `electron/preload.ts`). A prova finita `LicenzaScreen` copre il simulatore, le scorciatoie si fermano e `requestMission` rifiuta la partenza; in Opzioni → *Partite* c'è sempre la riga *Licenza*. Nel browser di sviluppo (`window.aegis` assente) il controllo non esiste.
+
+### Prima della prima uscita: la coppia di chiavi
+
+```bash
+node tools/licenze/emetti.mjs --genera
+```
+
+Crea `.licenze-segrete/privata.pem` e riscrive `electron/chiavePubblica.ts` con la chiave pubblica. **Va fatto una volta, prima della prima Release, e il file `electron/chiavePubblica.ts` va registrato nel repository**: finché contiene il segnaposto vuoto nessuna chiave risulta valida, e un'app costruita così non si sblocca più dopo la prova. Se `privata.pem` esiste già lo strumento si rifiuta; `--forza` la sostituisce e rende non valide tutte le chiavi già emesse.
+
+### Emettere una chiave
+
+```bash
+node tools/licenze/emetti.mjs --id cliente-0001 --email nome@esempio.it
+```
+
+Stampa la chiave da consegnare (`--email` è facoltativa; `--id` è l'etichetta con cui la riconosci). Lo strumento compila `electron/licenza.ts` al volo, quindi serve `npm install`; prima di stampare riverifica la chiave e avverte se la pubblica in `electron/chiavePubblica.ts` non corrisponde alla privata che ha firmato, perché il programma la rifiuterebbe.
+
+### La chiave privata
+
+`.licenze-segrete/privata.pem` **non va mai nel repository** (la cartella è in `.gitignore`) **né condivisa**: chi la ha emette licenze. Non va nemmeno persa: senza di lei non si possono emettere altre chiavi valide per quella pubblica, e rifare la coppia rende non valide le chiavi già vendute. Tienine una copia fuori dal computer (un supporto offline o un gestore di password).
+
+### Provare con una coppia usa e getta
+
+`--genera` riscrive `electron/chiavePubblica.ts` anche con `--cartella`, quindi per provare senza toccare la coppia vera:
+
+```bash
+node tools/licenze/emetti.mjs --genera --cartella C:/temp/prova-licenze
+node tools/licenze/emetti.mjs --id prova --cartella C:/temp/prova-licenze
+# ...incolla la chiave nell'app (npm run dev) e prova...
+git checkout -- electron/chiavePubblica.ts
+```
+
+L'ultimo comando rimette la chiave pubblica registrata nel repository: il segnaposto vuoto prima della coppia vera, poi quella vera. Non registrare mai il file con la chiave usa e getta. Per vedere la schermata di prova finita basta ritoccare `primoAvvio` in `licenza.json` (millisecondi, più vecchio di 7 giorni) ed eventualmente cancellare `chiave`; per ricominciare la prova si cancella il file. Dove sta e cosa contiene: [dati-e-catalogo.md](dati-e-catalogo.md#licenza--licenzajson).
+
+### Il controllo online è spento
+
+`CONTROLLO_ONLINE_ATTIVO` in `src/lib/licenza.ts` è `false`. Acceso, una chiave varrebbe `GIORNI_SENZA_RETE` (30) giorni dall'ultimo controllo riuscito e poi darebbe lo stato `da-verificare`. Non va acceso finché non c'è un server che faccia quel controllo: oggi nulla aggiorna `ultimoControllo` dopo l'attivazione e nulla imposta `revocata`, quindi chi ha pagato si ritroverebbe bloccato da un server che non c'è. Tenerlo spento significa che una chiave valida non scade e non si può revocare. `PAGINA_ACQUISTO` è vuota: finché lo è, la schermata non mostra il pulsante *Acquista*.
+
+### Limiti noti
+
+- Cancellando `licenza.json` la prova riparte da oggi, e una chiave già attivata va reinserita: il file non è protetto, è un limite accettato.
+- Un solo avvio con l'orologio molto avanti scrive `ultimoVisto` nel futuro; il tempo non torna indietro, quindi la prova scade per sempre (con una chiave attivata lo stato resta *attiva*, il controllo online essendo spento). Si rimedia cancellando il file.
+- Lo stato si legge solo all'avvio: una prova che scade mentre il simulatore è aperto non lo ferma; il blocco arriva al prossimo avvio.
+- La licenza è del file, non del computer: la stessa chiave si incolla su quanti computer si vuole. Niente blocchi invasivi, per scelta.
+
+## 9. Checklist prima di un commit
 
 ```bash
 npm run typecheck
@@ -307,7 +355,7 @@ Poi, in app:
 - [ ] nessuna eccezione in console;
 - [ ] 60 fps in panoramica, in baia e durante il fuoco, a finestra visibile.
 
-## 9. Roadmap tecnica
+## 10. Roadmap tecnica
 
 Idee coerenti con l'architettura attuale, in ordine di rapporto valore/costo:
 
@@ -319,6 +367,6 @@ Idee coerenti con l'architettura attuale, in ordine di rapporto valore/costo:
 6. **Accessibilità**: focus visibile, navigazione da tastiera completa, riduzione del motion.
 7. **Modalità sfida**: budget di costo/massa e obiettivi di collaudo.
 
-## 10. Licenza e contributi
+## 11. Licenza del repository e contributi
 
 Licenza MIT (vedi [LICENSE](../LICENSE)). Prima di una PR: typecheck, build e checklist sopra. Vedi [CONTRIBUTING.md](../CONTRIBUTING.md).

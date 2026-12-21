@@ -356,6 +356,32 @@ Orologio simulato (`clock`, minuti dal 7 aprile 2031 alle 7), velocità, crediti
 { "enabled": true, "volume": 0.8 }
 ```
 
+### Licenza — `licenza.json`
+
+A differenza degli altri, non sta nel `localStorage`: è un file nella cartella dati dell'app (`app.getPath('userData')`, la stessa che ha la cartella `partite`), scritto dal processo principale (`electron/licenza.ts`). Nel browser di sviluppo non esiste.
+
+```json
+{
+  "primoAvvio": 1797840000000,
+  "ultimoVisto": 1797926400000,
+  "chiave": null,
+  "ultimoControllo": null,
+  "revocata": false
+}
+```
+
+| Campo | Significato |
+| --- | --- |
+| `primoAvvio` | primo avvio in assoluto, in millisecondi; da qui contano i 7 giorni di prova (`GIORNI_PROVA`) |
+| `ultimoVisto` | il momento più recente in cui il programma è stato avviato; il tempo non torna indietro, quindi vale il più recente fra l'ora del computer e questo |
+| `chiave` | il testo della chiave attivata, ripulito da spazi e caratteri invisibili; `null` in prova |
+| `ultimoControllo` | ultimo controllo riuscito, in millisecondi: oggi è il momento dell'attivazione. Conta solo con il controllo online acceso (`CONTROLLO_ONLINE_ATTIVO`), che è spento: sono i 30 giorni senza rete (`GIORNI_SENZA_RETE`) |
+| `revocata` | `true` blocca la licenza; nulla la imposta finché non c'è un server, e l'attivazione di una chiave la rimette a `false` |
+
+Si scrive all'avvio, se `primoAvvio` o `ultimoVisto` cambiano, e quando una chiave viene accettata. La scrittura è atomica: prima un file temporaneo nella stessa cartella (`licenza.json.<pid>.tmp`), poi la rinomina sopra `licenza.json`, ritentata qualche volta su Windows se un antivirus tiene il file; un'interruzione a metà non lascia mai un file rotto. Le operazioni passano una alla volta da una coda.
+
+File mancante, illeggibile, che non è JSON o con un campo del tipo sbagliato: si riparte dai valori iniziali, cioè la prova ricomincia da oggi e una chiave già attivata va reinserita (non è un errore, è un limite noto: vedi [sviluppo.md](sviluppo.md#8-licenza-prova-e-chiavi)). Una `chiave` salvata che non si verifica più, per esempio dopo un cambio della chiave pubblica, conta come nessuna chiave. Se il file non si può scrivere l'avvio non fallisce, ma la prova riparte da oggi a ogni avvio; l'attivazione di una chiave, invece, viene rifiutata con un messaggio che lo dice.
+
 ## 7. Aggiungere un modulo
 
 1. **Apri** `src/data/partsCatalog.ts` e aggiungi l'oggetto all'array della categoria giusta (`CHASSIS_PARTS`, `LEGS_PARTS`, `ARMS_PARTS`, `WEAPON_PARTS`, `REACTOR_PARTS`); i moduli Titan stanno negli array `TITAN_*` dello stesso file.

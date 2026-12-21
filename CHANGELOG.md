@@ -2,6 +2,11 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [Non pubblicato]
+
+### Aggiunto
+- **Licenza e prova** (`src/lib/licenza.ts`, `electron/licenza.ts`, `electron/chiavePubblica.ts`, `LicenzaScreen.tsx`, `useLicenzaStore.ts`, `tools/licenze/emetti.mjs`): il simulatore completo si prova 7 giorni dal primo avvio; poi chiede una chiave di licenza, firmata con Ed25519 e verificata offline con la chiave pubblica incorporata, senza account né rete. La chiave si incolla anche con spazi, a capo e caratteri invisibili. Stato e prova stanno in `licenza.json` nella cartella dati; il tempo non torna indietro, quindi portare indietro l'orologio non allunga la prova. A prova finita la schermata di inserimento copre il simulatore e non si parte in missione; in Opzioni → *Partite* c'è la riga *Licenza* con i giorni rimasti e il campo per la chiave. Il controllo online dei 30 giorni senza rete è pronto ma **spento** (`CONTROLLO_ONLINE_ATTIVO = false`) finché non c'è un server: senza server chi ha pagato non deve mai restare bloccato, quindi per ora una chiave valida non scade. Nel browser di sviluppo, dove non c'è l'app, il controllo non esiste. Lo strumento `tools/licenze/emetti.mjs` crea la coppia di chiavi (`--genera`) ed emette le chiavi (`--id`, `--email`); la privata sta in `.licenze-segrete/`, ignorata da git. La chiave pubblica è ancora un segnaposto vuoto: va generata la coppia vera prima della prima uscita, o ogni chiave viene rifiutata. Vedi [docs/sviluppo.md](docs/sviluppo.md#8-licenza-prova-e-chiavi).
+
 ## [1.11.0] — 2026-12-21
 
 ### Aggiunto
