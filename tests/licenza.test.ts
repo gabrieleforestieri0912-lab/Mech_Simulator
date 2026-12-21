@@ -344,6 +344,62 @@ async function main(): Promise<void> {
     assert.equal((await leggiFile(cartella)).revocata, false)
   })
   console.log('ok  revoca nel file e riattivazione')
+
+  // Scrittura impossibile: la cartella sta "sotto" un file normale, quindi non si può creare.
+  await provaInCartella(async (cartella) => {
+    const fileNormale = join(cartella, 'file-normale')
+    await writeFile(fileNormale, 'x', 'utf8')
+    const bloccata = join(fileNormale, 'userData')
+    assert.deepEqual(await statoCorrente(bloccata, T0, pubblica), { tipo: 'prova', giorniRimasti: 7 })
+    assert.deepEqual(await statoCorrente(bloccata, T0 + 2 * GIORNO, pubblica), { tipo: 'prova', giorniRimasti: 7 })
+    // La chiave valida non salvata non diventa mai ok:true.
+    await assert.rejects(attivaChiave(bloccata, testo, T0, pubblica))
+    // Chiave rifiutata: nessuna scrittura da tentare, risposta normale.
+    assert.deepEqual(await attivaChiave(bloccata, 'MECH-x', T0, pubblica), { ok: false, motivo: 'formato' })
+    // Dopo un rifiuto la coda funziona ancora.
+    assert.deepEqual(await statoCorrente(bloccata, T0, pubblica), { tipo: 'prova', giorniRimasti: 7 })
+    assert.equal(await readFile(fileNormale, 'utf8'), 'x')
+  })
+  console.log('ok  scrittura impossibile: statoCorrente risponde, attivaChiave rifiuta la promessa')
+
+  // Nessuna scrittura inutile quando nulla è cambiato.
+  await provaInCartella(async (cartella) => {
+    await statoCorrente(cartella, T0, pubblica)
+    const prima = await readFile(percorso(cartella))
+    await rm(percorso(cartella))
+    await writeFile(percorso(cartella), prima)
+    assert.deepEqual(await statoCorrente(cartella, T0, pubblica), { tipo: 'prova', giorniRimasti: 7 })
+    assert.deepEqual(await statoCorrente(cartella, T0 - GIORNO, pubblica), { tipo: 'prova', giorniRimasti: 7 })
+    assert.ok((await readFile(percorso(cartella))).equals(prima))
+  })
+  console.log('ok  stato invariato: il file non viene riscritto')
+
+  // Chiamate sovrapposte: in coda, nessuna si perde.
+  await provaInCartella(async (cartella) => {
+    const [stato, attivazione, dopo] = await Promise.all([
+      statoCorrente(cartella, T0, pubblica),
+      attivaChiave(cartella, testo, T0 + 1000, pubblica),
+      statoCorrente(cartella, T0 + 2000, pubblica),
+    ])
+    assert.deepEqual(stato, { tipo: 'prova', giorniRimasti: 7 })
+    assert.deepEqual(attivazione, { ok: true, stato: { tipo: 'attiva' } })
+    assert.deepEqual(dopo, { tipo: 'attiva' })
+    const file = await leggiFile(cartella)
+    assert.equal(file.chiave, testo)
+    assert.equal(file.primoAvvio, T0)
+    assert.deepEqual(await readdir(cartella), ['licenza.json'])
+  })
+  await provaInCartella(async (cartella) => {
+    // Attivazione per prima, poi lo stato: la lettura non sovrascrive la chiave appena salvata.
+    const [attivazione, stato] = await Promise.all([
+      attivaChiave(cartella, testo, T0, pubblica),
+      statoCorrente(cartella, T0 + GIORNO, pubblica),
+    ])
+    assert.deepEqual(attivazione, { ok: true, stato: { tipo: 'attiva' } })
+    assert.deepEqual(stato, { tipo: 'attiva' })
+    assert.equal((await leggiFile(cartella)).chiave, testo)
+  })
+  console.log('ok  chiamate sovrapposte: messe in coda, la chiave resta salvata')
 }
 
 main().catch((errore: unknown) => {
