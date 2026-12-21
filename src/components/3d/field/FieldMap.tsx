@@ -3,12 +3,11 @@ import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import { useGLTF } from '@react-three/drei'
 import colossusUrl from '@/assets/models/colossus.glb?inline'
-import carsUrl from '@/assets/models/cars.glb?inline'
 import tankUrl from '@/assets/models/hovertank.glb?inline'
 import industryUrl from '@/assets/models/industry.glb?inline'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
-import { BLOCK_PITCH, CAR_MODELS, FACADE_LIGHT, FACADE_TILE, GROUND_TILE, getCityGround, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids, type BlockGeometry, type TankSpot } from '@/field/fieldMap'
+import { BLOCK_PITCH, CAR_MODELS, FACADE_LIGHT, FACADE_TILE, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids, type BlockGeometry, type TankSpot } from '@/field/fieldMap'
 import { destruction, useDestruction, type StructureChange } from '@/field/destruction'
 import { field, fieldLayout, mapCentre, useFieldStore, type MapId } from '@/field/fieldState'
 import { spawnDebris, spawnPuffs } from '@/field/effects'
@@ -17,6 +16,8 @@ import { drawingHeld, useBootStore } from '@/store/useBootStore'
 import type { BayId } from '@/types/mecha'
 import { RANGE_TARGET_GROUPS, WORLD_GROUPS } from '../mecha/collision'
 import { mergeSolids } from '../staticGeometry'
+import { buildGroundGeometry, GROUND_STYLE, GROUND_TILE, getGroundTexture } from './groundTextures'
+import { carVariants, mergeCars, paintFor, placeHash, type CarPlacement } from './vehicles'
 
 /* ============================================================================
  * Mappa del campo di prova, disegnata e solida
@@ -96,16 +97,17 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
   const down = useDestruction((state) => state.down)
   const facade = getFacadeTextures()
   const weathering = getWeatheringTexture()
+  const style = GROUND_STYLE[mapId]
   const ground = useMemo(() => {
-    const texture = getCityGround().clone()
     const span = MAP_HALF * 2 + 80
+    const texture = getGroundTexture(style).clone()
     texture.repeat.set(span / GROUND_TILE, span / GROUND_TILE)
     // Il disegno ha l'isolato al centro: lo si fa cadere sugli isolati veri, che hanno il centro sull'origine.
     const shift = 1 - (((span / 2 - GROUND_TILE / 2) / GROUND_TILE) % 1)
     texture.offset.set(shift, shift)
     texture.needsUpdate = true
-    return texture
-  }, [])
+    return { texture, geometry: buildGroundGeometry(span) }
+  }, [style])
   // Tre fotogrammi visibili all'avvio caricano i buffer dietro la copertina, appena si torna a disegnare.
   const carsIn = useBootStore((state) => state.mounted > 4)
   const [warm, setWarm] = useState(true)
@@ -115,13 +117,18 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
     drawn.current += 1
     if (drawn.current > 3) setWarm(false)
   })
-  useEffect(() => () => ground.dispose(), [ground])
+  useEffect(
+    () => () => {
+      ground.texture.dispose()
+      ground.geometry.dispose()
+    },
+    [ground]
+  )
 
   return (
     <group position={[centre.x, 0, centre.z]} visible={visible || warm}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow renderOrder={3}>
-        <planeGeometry args={[MAP_HALF * 2 + 80, MAP_HALF * 2 + 80]} />
-        <meshLambertMaterial map={ground} color="#b5b1a6" />
+      <mesh geometry={ground.geometry} position={[0, 0.002, 0]} receiveShadow renderOrder={3}>
+        <meshLambertMaterial map={ground.texture} vertexColors color="#b5b1a6" />
       </mesh>
       {meshes.filter((block, index) => meshes.findIndex((other) => other.chunk === block.chunk) === index).map((block) => (
         <group key={`${mapId}-${block.chunk}`}>
@@ -191,7 +198,6 @@ function Monument({ x, z, yaw, scale }: { x: number; z: number; yaw: number; sca
   return <primitive object={object} position={[x, 0, z]} rotation={[0, yaw, 0]} scale={scale} />
 }
 
-useGLTF.preload(carsUrl)
 useGLTF.preload(industryUrl)
 
 /** Gli impianti sono cemento e lamiera stinti: più scuri delle auto, che hanno vernice. */
@@ -219,42 +225,34 @@ const carCache: Partial<Record<MapId, THREE.BufferGeometry[]>> = {}
 const BURNT_TONE = 0.22
 
 /**
- * Auto e furgoni abbandonati, dai modelli del «Generic passenger car pack» di
- * Comrade1280 (CC BY 4.0). Per ogni gruppo di isolati una geometria sola, con il colore
- * nei vertici: la scheda video scarta i gruppi fuori inquadratura come per
- * i palazzi. Solo da vedere: il mech ci passa sopra.
+ * Auto, furgoni e pick-up abbandonati, disegnati in codice (`vehicles.ts`): cabina con i
+ * vetri, ruote con il battistrada, fari, targhe e, sui furgoni e sui pick-up, il carico.
+ * Per ogni gruppo di isolati una geometria sola, con il colore nei vertici: la scheda
+ * video scarta i gruppi fuori inquadratura come per i palazzi. Solo da vedere: il mech ci
+ * passa sopra.
  */
 function AbandonedCars({ mapId }: { mapId: MapId }) {
-  const { nodes } = useGLTF(carsUrl)
   const geometries = useMemo(() => {
-    const models = CAR_MODELS.map((name) => (nodes[name] as THREE.Mesh).geometry)
-    const matrix = new THREE.Matrix4()
-    const turn = new THREE.Quaternion()
-    const up = new THREE.Vector3(0, 1, 0)
-    const at = new THREE.Vector3()
-    const one = new THREE.Vector3(1, 1, 1)
     const { blocks } = fieldLayout()
     return (carCache[mapId] ??= chunksOf(blocks).map((members) => {
       const cars = members.flatMap((index) => blocks[index].cars)
       if (cars.length === 0) return new THREE.BufferGeometry()
-      const parts = cars.map((car) => {
-        const part = models[car.model].clone()
-        // Colori in virgola mobile, per scurire le auto bruciate.
-        const source = part.attributes.color as THREE.BufferAttribute
-        const colors = new Float32Array(source.count * 3)
-        const tone = car.burnt ? BURNT_TONE : 1
-        for (let i = 0; i < source.count; i += 1) {
-          colors[i * 3] = source.getX(i) * tone
-          colors[i * 3 + 1] = source.getY(i) * tone
-          colors[i * 3 + 2] = source.getZ(i) * tone
-        }
-        part.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-        part.applyMatrix4(matrix.compose(at.set(car.x, 0, car.z), turn.setFromAxisAngle(up, car.yaw), one))
-        return part
-      })
-      return mergeGeometries(parts, false) ?? new THREE.BufferGeometry()
+      return mergeCars(
+        cars.map((car): CarPlacement => {
+          const model = CAR_MODELS[car.model]
+          return {
+            model,
+            variant: Math.floor(placeHash(car.x, car.z, 3) * carVariants(model)),
+            x: car.x,
+            z: car.z,
+            yaw: car.yaw,
+            paint: paintFor(car.x, car.z),
+            tone: car.burnt ? BURNT_TONE : 1
+          }
+        })
+      )
     }))
-  }, [nodes, mapId])
+  }, [mapId])
   return (
     <>
       {geometries.map((geometry, index) => (

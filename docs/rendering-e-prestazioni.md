@@ -239,6 +239,8 @@ Nessun asset esterno. `src/lib/surfaces.ts` e `src/lib/textures.ts` disegnano su
 - il segnale di arma mancante (`getProhibitedTexture`): cerchio barrato con trama di scansione;
 - la maschera delle lampade del soffitto, una pozza di luce per baia (in `Lighting.tsx`);
 - l'alone radiale di scintille e vampa di volata.
+- il suolo della mappa (`components/3d/field/groundTextures.ts`): una piastrella da 2048 punti per mappa (asfalto nel distretto, cemento a lastre nella zona industriale) con crepe, rattoppi, buche, tombini, griglie, segnaletica consumata, frenate e olio; una tinta a bassa frequenza nei vertici del piano rompe la ripetizione. Una texture e un solo materiale per mappa. Una mappa di rilievo a grana fine sopra il terreno costava 2,4 ms di GPU (+14%) sulla UHD e non c'è;
+- le auto abbandonate (`components/3d/field/vehicles.ts`): disegnate in codice, con cabina, vetri, ruote a tasselli, fari, targhe e il carico di furgoni e pick-up; fuse per gruppo di isolati come prima, sotto i 340 triangoli in media.
 
 ## 11. Se gli fps scendono
 
