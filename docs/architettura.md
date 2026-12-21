@@ -120,12 +120,20 @@ Nessun post-processing e nessuna nebbia: vedi [rendering-e-prestazioni.md](rende
 `city/cityGeometry.ts` resta la libreria di pezzi di città (rovine, barriere, sacchi, auto, filo spinato) usata dalla mappa.
 
 ### Collaboratori: `src/net/`, `useRoomStore`, `server/`
-Fino a quattro piloti entrano nella stessa stanza con un codice di sei caratteri e partono insieme. Progetto e fasi in `docs/superpowers/specs/2026-12-21-modalita-collaboratore-design.md`. **Per ora c'è solo la stanza**: in campo ognuno conduce la propria missione e i compagni non si vedono.
+Fino a quattro piloti entrano nella stessa stanza con un codice di sei caratteri e partono insieme. Progetto e fasi in `docs/superpowers/specs/2026-12-21-modalita-collaboratore-design.md`. **Per ora si va solo al poligono**: ci si vede camminare, mirare e sparare, e i bersagli sono in comune; ostili, danni ed edifici condivisi arrivano con la fase 3.
 
 - `net/protocol.ts`: formato, limiti e controllo dei messaggi. Lo usano app e server, quindi non importa nulla con `@/`.
 - `store/useRoomStore.ts`: la linea e l'ultimo stato ricevuto. Non conosce la missione.
 - `net/squad.ts`: lega la stanza agli altri store. Chi ospita manda la missione scelta, gli altri la ricevono; cambiare mech, o averlo in officina, toglie il «pronto»; quando la stanza parte chiama `requestMission(baia, true)`. Senza quel secondo argomento, con una stanza aperta, la partenza è rifiutata.
 - `server/src/room.ts`: le regole della stanza, pure. `server/src/worker.ts`: indirizzi e socket su Cloudflare, un Durable Object per stanza. Non salva nulla.
+
+In campo ognuno comanda il proprio mech e manda il suo stato agli altri 15 volte al secondo; il server lo inoltra senza guardarci dentro.
+
+- `net/packet.ts`: che cosa c'è nel pacchetto, e il controllo di quello che arriva. Un equipaggiamento sconosciuto diventa un mech di serie. Le coordinate sono rispetto al centro della mappa, che ognuno ha in un punto diverso.
+- `net/mates.ts`: i compagni. Si mostrano con 120 ms di ritardo, interpolando fra due pacchetti; l'orologio e il vento seguono chi ospita. I bersagli abbattuti viaggiano come elenco completo e si uniscono.
+- `field/Mates.tsx`: li disegna, come corpi cinematici. I colpi li attraversano.
+- Un colpo ricevuto porta `remote`: vola, si sente e danneggia gli edifici, ma non conta danni né statistiche, e non viene rispedito.
+- `PADS` e `mapCentre` in `fieldState.ts`: le piazzole affiancate. Il mech parte sempre dalla sua baia, a spostarsi è la mappa.
 
 In squadra guida e opzioni non mettono in pausa la scena.
 

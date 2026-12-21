@@ -98,7 +98,7 @@ function enlist({ name, bay, centre }: (typeof CREW)[number]): void {
     }
     // Il ritardo cambia di continuo, ma l'ordine resta: è come si comporta il collegamento vero.
     lastSent = Math.max(lastSent, performance.now() + Math.random() * delay)
-    setTimeout(() => send({ t: 'field', data: packet }), lastSent - performance.now())
+    setTimeout(() => send({ t: 'field', data: packet }), Math.max(0, lastSent - performance.now()))
   }, 1000 / 15)
 }
 

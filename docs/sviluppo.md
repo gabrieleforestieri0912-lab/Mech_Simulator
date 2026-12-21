@@ -38,6 +38,7 @@ La finestra si apre automaticamente. Il renderer supporta HMR; le modifiche a ma
 | `npm run dev` | sviluppo con HMR |
 | `npm start` | smoke test della build di produzione |
 | `npm run relay` | server dei collaboratori in locale, sulla porta 8787 (la prima volta: `npm --prefix server install`) |
+| `npm run compagni -- K7M-4QX 3` | fa entrare nella tua stanza da uno a tre compagni finti, che camminano e sparano; con `--ritardo 150` la rete va a scatti |
 | `npm --prefix server run typecheck` | dopo ogni modifica a `server/` o a `src/net/protocol.ts` |
 
 Non ci sono ESLint né Prettier. La qualità è garantita da:

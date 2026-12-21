@@ -5,7 +5,8 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ## [Non pubblicato]
 
 ### Aggiunto
-- **Stanza dei collaboratori** (`src/net/`, `useRoomStore.ts`, `SquadPanel.tsx`, `server/`): nella scheda Missione si apre una stanza o ci si entra con un codice di sei caratteri, fino a quattro piloti; chi ospita sceglie la missione, ognuno si dichiara pronto con il proprio mech e si parte insieme. È la prima fase: in campo i compagni non si vedono ancora, e il server gira solo in locale (`npm run relay`).
+- **Stanza dei collaboratori** (`src/net/`, `useRoomStore.ts`, `SquadPanel.tsx`, `server/`): nella scheda Missione si apre una stanza o ci si entra con un codice di sei caratteri, fino a quattro piloti; chi ospita sceglie la missione, ognuno si dichiara pronto con il proprio mech e si parte insieme. Il server gira solo in locale (`npm run relay`).
+- **Compagni in campo** (`net/mates.ts`, `field/Mates.tsx`): al poligono i piloti della stanza partono da piazzole affiancate e si vedono camminare, mirare e sparare, con nome e integrità sopra il mech e un segno azzurro su bussola e minimappa. I bersagli sono in comune, il fuoco amico non c'è. Le altre missioni in squadra arrivano con la prossima fase.
 
 ## [1.9.0] — 2026-12-19
 
