@@ -335,7 +335,8 @@ export interface Toast {
   message: string
 }
 
-export type CameraMode = 'bay' | 'overview'
+/** `station`: la vista dall'alto dell'intera base, non solo del capannone. */
+export type CameraMode = 'bay' | 'overview' | 'station'
 
 export interface BayLayout {
   id: BayId

@@ -214,6 +214,7 @@ npm start
 | --- | --- |
 | `1`–`6` | Apre la schermata di un mech (`6` è il Titan) |
 | `O` | Schermata del mech / vista dell'hangar |
+| `S` | Vista dell'intera stazione dall'alto (di nuovo `S` per tornare all'hangar) |
 | `D` | Scheda del mecha selezionato |
 | `T` | Parte in missione o rientra in hangar |
 | `Q` | Qualità grafica: auto → alta → bassa |

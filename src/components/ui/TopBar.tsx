@@ -34,12 +34,26 @@ export function TopBar() {
             type="button"
             className="btn btn-quiet"
             onClick={() =>
-              setCameraMode(cameraMode === "bay" ? "overview" : "bay")
+              setCameraMode(cameraMode === "overview" ? "bay" : "overview")
             }
             title="Passa dalla vista della baia alla panoramica dell'hangar"
           >
-            {cameraMode === "bay" ? "Hangar" : "Apri il mech"}
+            {cameraMode === "overview" ? "Apri il mech" : "Hangar"}
             <KeyHint>O</KeyHint>
+          </button>
+        )}
+        {!testing && (
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() =>
+              setCameraMode(cameraMode === "station" ? "overview" : "station")
+            }
+            aria-pressed={cameraMode === "station"}
+            title="Guarda l'intera stazione dall'alto: piattaforme, torre, centrale e muro di cinta, non solo l'hangar"
+          >
+            Stazione
+            <KeyHint>S</KeyHint>
           </button>
         )}
         {!testing && (

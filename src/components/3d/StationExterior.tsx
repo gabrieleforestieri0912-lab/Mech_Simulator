@@ -101,6 +101,20 @@ function seeded(seed: number): () => number {
   }
 }
 
+/** Il tetto del capannone visto da fuori: tre falde e i pannelli solari. Nella vista della stazione si toglie, per far vedere le baie. */
+function hangarRoof(): Solid[] {
+  const wallH = HEIGHT + 0.6
+  const depth = FRONT - BACK
+  const midZ = (FRONT + BACK) / 2
+  const out: Solid[] = []
+  // Tetto a botte ribassata: tre falde.
+  out.push(box([HW * 2 + 2, 0.5, depth + 2], [0, wallH + 0.25, midZ], PANEL_DARK))
+  out.push(box([HW * 1.2, 0.8, depth + 1.6], [0, wallH + 0.8, midZ], PANEL_DARK))
+  out.push(box([HW * 0.5, 0.6, depth + 1.2], [0, wallH + 1.4, midZ], PANEL_DARK))
+  for (const side of [-1, 1]) out.push(...solarRoof(side * HW * 0.78, midZ, wallH + 0.5, HW * 0.36, depth - 6))
+  return out
+}
+
 /** Il guscio del capannone visto da fuori: lamiera chiara, nervature, fascia color petrolio. */
 function hangarShell(): Solid[] {
   const t = 0.4
@@ -117,11 +131,6 @@ function hangarShell(): Solid[] {
   // Fianchi e facciata.
   for (const side of [-1, 1]) out.push(box([t, wallH, depth + t * 2], [side * (HW + t / 2 + 0.05), wallH / 2, midZ], PANEL))
   out.push(box([HW * 2 + t * 2, wallH, t], [0, wallH / 2, FRONT + t / 2 + 0.05], PANEL))
-  // Tetto a botte ribassata: tre falde.
-  out.push(box([HW * 2 + 2, 0.5, depth + 2], [0, wallH + 0.25, midZ], PANEL_DARK))
-  out.push(box([HW * 1.2, 0.8, depth + 1.6], [0, wallH + 0.8, midZ], PANEL_DARK))
-  out.push(box([HW * 0.5, 0.6, depth + 1.2], [0, wallH + 1.4, midZ], PANEL_DARK))
-  for (const side of [-1, 1]) out.push(...solarRoof(side * HW * 0.78, midZ, wallH + 0.5, HW * 0.36, depth - 6))
   // Fascia petrolio e zoccolo scuro tutt'intorno.
   for (const side of [-1, 1]) {
     out.push(box([0.12, 1.4, depth + 1], [side * (HW + t + 0.1), wallH - 2.4, midZ], TEAL))
@@ -442,6 +451,8 @@ const OUTSIDE = 4
 const SKY = 5
 
 const HANGAR_FAR = 900
+/** Nella vista della stazione le pareti del capannone si abbassano a questa frazione: si vede dentro. */
+const CUTAWAY = 0.3
 const SKY_RADIUS = 0.82
 
 export function StationExterior() {
@@ -450,12 +461,12 @@ export function StationExterior() {
   const radar = useRef<THREE.Group>(null)
   const beacon = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ff3b2f', fog: false, toneMapped: false }), [])
   const weathering = getWeatheringTexture()
+  const station = useHangarStore((state) => state.cameraMode === 'station')
 
   const geometry = useMemo(
     () =>
       bakeOutdoor(
         mergeSolids([
-          ...hangarShell(),
           ...dropship([PAD_MAIN[0], 0, PAD_MAIN[2]], 0.35),
           ...dropship([PAD_SIDES[0][0], 0, PAD_SIDES[0][2]], -0.6, 0.8),
           ...controlTower(),
@@ -470,6 +481,9 @@ export function StationExterior() {
       ),
     []
   )
+  // Pareti e tetto del capannone sono pezzi a parte: nella vista della stazione il tetto si toglie e le pareti si abbassano a mezzo taglio.
+  const shell = useMemo(() => bakeOutdoor(mergeSolids(hangarShell())), [])
+  const roof = useMemo(() => bakeOutdoor(mergeSolids(hangarRoof())), [])
   const paint = useMemo(() => bakeOutdoor(mergeSolids([...outskirts(), ...apronPaint()])), [])
   const far = useMemo(() => bakeOutdoor(mergeSolids(mountains())), [])
   const skyDome = useMemo(() => skyGeometry(), [])
@@ -517,6 +531,12 @@ export function StationExterior() {
         <meshBasicMaterial fog={false} vertexColors polygonOffset polygonOffsetFactor={-1} />
       </mesh>
       <mesh geometry={geometry} renderOrder={OUTSIDE}>
+        <meshBasicMaterial fog={false} vertexColors map={weathering} />
+      </mesh>
+      <mesh geometry={shell} renderOrder={OUTSIDE} scale={[1, station ? CUTAWAY : 1, 1]}>
+        <meshBasicMaterial fog={false} vertexColors map={weathering} />
+      </mesh>
+      <mesh geometry={roof} renderOrder={OUTSIDE} visible={!station}>
         <meshBasicMaterial fog={false} vertexColors map={weathering} />
       </mesh>
       <mesh geometry={far} renderOrder={OUTSIDE}>
