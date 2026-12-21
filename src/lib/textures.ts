@@ -135,7 +135,8 @@ function makeStencil(key: string, width: number, height: number, draw: (ctx: Can
       ctx.clearRect(0, 0, width, height)
       draw(ctx)
       texture.needsUpdate = true
-    })
+      // Il font può non arrivare (file mancante, disco lento): le scritte restano nel carattere di riserva, non è un errore da segnalare.
+    }, () => undefined)
   }
   return texture
 }
@@ -392,7 +393,7 @@ export function getProhibitedTexture(): THREE.CanvasTexture {
   }
   draw()
   const fonts = typeof document === 'undefined' ? undefined : document.fonts
-  if (fonts && !fonts.check(`64px ${STENCIL_FONT}`)) void fonts.load(`64px ${STENCIL_FONT}`).then(draw)
+  if (fonts && !fonts.check(`64px ${STENCIL_FONT}`)) void fonts.load(`64px ${STENCIL_FONT}`).then(draw, () => undefined)
   texture.colorSpace = THREE.SRGBColorSpace
   prohibitedTexture = texture
   return texture

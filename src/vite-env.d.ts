@@ -43,6 +43,10 @@ export interface AegisHostInfo {
     stato: () => Promise<StatoLicenza>
     attiva: (testo: string) => Promise<EsitoAttivazione>
   }
+  /** Registro degli errori `errori.log` nella cartella dati: la finestra manda una riga per evento. */
+  errori: {
+    scrivi: (testo: string) => Promise<void>
+  }
   update: {
     get: () => Promise<AppUpdate | null>
     apply: () => Promise<void>

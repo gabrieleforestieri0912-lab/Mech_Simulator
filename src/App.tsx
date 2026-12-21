@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { HangarScene } from './components/3d/HangarScene'
 import { BootScreen } from './components/ui/BootScreen'
 import { HangarHub } from './components/ui/HangarHub'
+import { GraficaBanner } from './components/ui/GraficaBanner'
 import { HelpOverlay } from './components/ui/HelpOverlay'
 import { LicenzaScreen, useSchermataLicenza } from './components/ui/LicenzaScreen'
 import { CompanyPanel } from './components/ui/CompanyPanel'
@@ -182,6 +183,7 @@ export function App() {
       </div>
       {/* Fuori dal contenuto inerte: l'avviso «serve la licenza» si legge, e si annuncia, anche con la schermata sopra. */}
       <Toast />
+      <GraficaBanner />
       <LicenzaScreen />
     </div>
   )

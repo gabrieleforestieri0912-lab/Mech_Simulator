@@ -9,6 +9,7 @@ import { useBootStore } from '@/store/useBootStore'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useRoomStore } from '@/store/useRoomStore'
+import { osservaContestoGrafico } from '@/store/useGraficaStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { BayPicker } from './BayPicker'
 import { BayPlatform } from './BayPlatform'
@@ -103,10 +104,18 @@ export function HangarScene() {
           <SceneContent physicsPaused={!anyTestMode || held || (covered && !squad)} highQuality={tier === 'high'} />
         </Suspense>
       )}
+      <ContestoGrafico />
       <SceneWarmup />
       {limited && !paused ? <FrameLimiter cap={cap} /> : null}
     </Canvas>
   )
+}
+
+/** Se la scheda video interrompe la scena l'utente lo sa, e la scena può tornare da sola; il Canvas smontato smette di essere ascoltato. */
+function ContestoGrafico() {
+  const canvas = useThree((state) => state.gl.domElement)
+  useEffect(() => osservaContestoGrafico(canvas), [canvas])
+  return null
 }
 
 /** In un capannone lungo duecentosessanta metri l'aria si vede: velo di polvere fra un mech e la parete. */
