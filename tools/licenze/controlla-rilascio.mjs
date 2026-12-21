@@ -5,7 +5,7 @@
 //
 // Senza argomenti legge electron/chiavePubblica.ts e src/lib/licenza.ts. Esce con 0 se va tutto bene,
 // con 1 e un messaggio per ogni problema altrimenti. Non apre la rete e non compila nulla: legge i due file come testo.
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -52,4 +52,4 @@ function esegui() {
 }
 
 // Eseguito da riga di comando; importato (per provarlo) non fa nulla.
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) esegui()
+if (process.argv[1] !== undefined && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) esegui()
