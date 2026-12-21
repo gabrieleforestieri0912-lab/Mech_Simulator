@@ -1,0 +1,20 @@
+{
+  "name": "mech-simulator-licenze",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Nessun registro: le richieste contengono l'identificativo dell'acquisto e l'email di chi compra.
+  "observability": { "enabled": false },
+  // Valori NON segreti: si compilano qui prima di `wrangler deploy`. I segreti (chiavi) si impostano con `wrangler secret put`: vedi LEGGIMI.md.
+  "vars": {
+    // Dove scaricare il simulatore (indirizzo https). Se vuoto, la pagina non mostra il pulsante.
+    "PAGINA_DOWNLOAD": "",
+    // Indirizzo a cui scrive chi ha problemi con la chiave. Se vuoto, la pagina non lo mostra.
+    "EMAIL_ASSISTENZA": "",
+    // Identificativo del Payment Link (plink_...): se compilato, solo gli acquisti fatti da quel link ricevono la chiave.
+    "STRIPE_PAYMENT_LINK_ID": "",
+    // Mittente della copia per email (dominio verificato su Resend), per esempio "Mech Simulator <licenze@tuodominio.it>".
+    "EMAIL_MITTENTE": ""
+  }
+}
