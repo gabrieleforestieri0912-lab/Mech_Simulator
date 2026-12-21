@@ -58,20 +58,20 @@ Campi specifici:
 | ID | Nome | Classe | Tier | Massa | Potenza | Corazza | Scafo L×A×P (m) | Testa | Piloni |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
 | `chassis-aegis-7` | AEGIS-7 BASTION | standard | III | 8.200 kg | −1,4 MW | 3.400 | 2,08×1,71×3,21 | visor | 2 heavy |
-| `chassis-viper-9` | VIPER-9 STILETTO | standard | II | 5.400 kg | −0,8 MW | 1.900 | 1,01×2,10×1,59 | visor | 2 medium |
-| `chassis-titan-3` | KODIAK-3 COLOSSUS | standard | IV | 12.800 kg | −2,2 MW | 5.200 | 1,80×2,17×2,85 | visor | 2 heavy |
+| `chassis-viper-9` | VIPER-9 STILETTO | standard | II | 5.400 kg | −0,8 MW | 1.900 | 2,01×2,23×1,80 | visor | 2 medium |
+| `chassis-titan-3` | KODIAK-3 COLOSSUS | standard | IV | 12.800 kg | −2,2 MW | 5.200 | 1,75×2,09×2,49 | visor | 2 heavy |
 | `chassis-nomad-4` | NOMAD-4 WARDEN | standard | II | 6.800 kg | −1,0 MW | 2.600 | 2,96×2,85×3,36 | visor | 2 medium |
-| `chassis-shrike-6` | SHRIKE-6 HARRIER | standard | II | 4.600 kg | −0,7 MW | 1.600 | 1,01×2,10×1,59 | visor | 2 light |
+| `chassis-shrike-6` | SHRIKE-6 HARRIER | standard | II | 4.600 kg | −0,7 MW | 1.600 | 2,01×2,23×1,80 | visor | 2 light |
 | `chassis-corvus-8` | CORVUS-8 BROADSIDE | standard | III | 7.600 kg | −1,2 MW | 2.900 | 2,08×1,71×3,21 | visor | 2 medium |
-| `chassis-taurus-6` | TAURUS-6 BREACHER | standard | IV | 11.200 kg | −1,9 MW | 4.800 | 1,80×2,17×2,85 | visor | 2 heavy |
+| `chassis-taurus-6` | TAURUS-6 BREACHER | standard | IV | 11.200 kg | −1,9 MW | 4.800 | 1,75×2,09×2,49 | visor | 2 heavy |
 | `chassis-ironclad-gr1` | IRONCLAD GR-1 | standard | III | 8.400 kg | −1,3 MW | 3.300 | 1,60×1,40×1,50 | visor | 2 medium |
-| `chassis-arachne-q4` | ARACHNE Q-4 CARAPACE | standard | III | 9.000 kg | −1,4 MW | 3.600 | 2,69×2,05×4,03 | visor | 2 heavy |
+| `chassis-arachne-q4` | ARACHNE Q-4 CARAPACE | standard | III | 9.000 kg | −1,4 MW | 3.600 | 2,30×2,30×2,76 | visor | 2 heavy |
 | `chassis-hawk-m1` | HAWK M-1 CAMO | standard | III | 7.800 kg | −1,3 MW | 3.100 | 2,01×2,23×1,80 | visor | 2 heavy |
 | `chassis-pike-p0` | PIKE P-0 | standard | IV | 9.400 kg | −1,6 MW | 3.900 | 1,75×2,09×2,49 | visor | 2 heavy |
-| `chassis-paladin-d1` | PALADIN D-1 | standard | III | 6.200 kg | −1,2 MW | 2.500 | 2,91×2,68×3,26 | visor | 2 medium |
-| `chassis-treader-t1` | TREADER T-1 | standard | II | 4.200 kg | −0,8 MW | 1.700 | 2,96×2,78×2,58 | visor | 2 medium |
+| `chassis-paladin-d1` | PALADIN D-1 | standard | III | 6.200 kg | −1,2 MW | 2.500 | 3,08×2,75×3,48 | visor | 2 medium |
+| `chassis-treader-t1` | TREADER T-1 | standard | II | 4.200 kg | −0,8 MW | 1.700 | 2,96×2,85×3,36 | visor | 2 medium |
 | `chassis-arachne-q6` | ARACHNE Q-6 COLOSSUS | standard | IV | 15.000 kg | −2,8 MW | 6.200 | 2,30×2,30×2,76 | visor | 2 heavy |
-| `chassis-titan-citadel` | CITADEL-1 | Titan | IV | 34.000 kg | −5,5 MW | 14.500 | 1,71×1,95×1,55 | visor | 2 heavy |
+| `chassis-titan-citadel` | CITADEL-1 | Titan | IV | 34.000 kg | −5,5 MW | 14.500 | 1,60×1,40×1,50 | visor | 2 heavy |
 | `chassis-titan-warlord` | WARLORD-2 | Titan | III | 28.000 kg | −4,6 MW | 11.500 | 3,08×2,75×3,48 | visor | 2 heavy |
 
 **Ogni scafo è un modello 3D intero** (`style: 'model'`, `skin`): il pezzo `hull` ha cabina, sensori, spalle e dettagli già nel modello, e `ChassisModel.tsx` lo appende alla piattaforma. Le misure dello scafo della tabella sono quelle del modello, quindi fisica e attacchi seguono la sagoma che si vede. Chi ha i lanciatori dorsali nel modello (KODIAK-3, AEGIS-7, CORVUS-8, VIPER-9 e SHRIKE-6, HAWK M-1, PALADIN D-1, ARACHNE) li spara dalle loro canne; gli altri portano sui piloni le armi disegnate in codice (vedi «Mech importati» più sotto). SHRIKE-6 e VIPER-9 sono ridotti a 0,72.
@@ -81,19 +81,19 @@ Campi specifici:
 | ID | Nome | Classe | Tier | Massa | Potenza | Corazza | Tipo | Portata | Stabilità | Altezza anca | Appoggio L×P (m) |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | --- |
 | `legs-atlas-biped` | ATLAS H-BIPED | standard | III | 4.200 kg | −1,8 MW | 1.800 | biped | 26.000 kg | 88 | 3,19 m | 2,44×2,05 |
-| `legs-scout-biped` | SCOUT L-BIPED | standard | I | 2.600 kg | −1,0 MW | 1.000 | biped | 15.000 kg | 72 | 2,49 m | 2,60×1,60 |
-| `legs-bastion-biped` | BASTION SIEGE BIPED | standard | IV | 6.400 kg | −2,6 MW | 2.500 | biped | 36.000 kg | 92 | 2,21 m | 1,92×1,80 |
+| `legs-scout-biped` | SCOUT L-BIPED | standard | I | 2.600 kg | −1,0 MW | 1.000 | biped | 15.000 kg | 72 | 2,15 m | 1,51×1,55 |
+| `legs-bastion-biped` | BASTION SIEGE BIPED | standard | IV | 6.400 kg | −2,6 MW | 2.500 | biped | 36.000 kg | 92 | 2,25 m | 1,75×1,80 |
 | `legs-mk4-strider` | MK-4 STRIDER | standard | III | 6.200 kg | −2,4 MW | 2.800 | biped | 34.000 kg | 94 | 1,41 m | 2,63×1,35 |
 | `legs-ghost-biped` | GHOST V-BIPED | standard | II | 3.600 kg | −1,4 MW | 1.400 | biped | 20.000 kg | 80 | 1,55 m | 2,61×1,38 |
-| `legs-heron-reverse` | HERON R-BIPED | standard | II | 2.400 kg | −1,1 MW | 950 | reverse | 14.000 kg | 66 | 2,49 m | 2,60×1,60 |
+| `legs-heron-reverse` | HERON R-BIPED | standard | II | 2.400 kg | −1,1 MW | 950 | reverse | 14.000 kg | 66 | 2,15 m | 1,51×1,55 |
 | `legs-ironclad-gr1` | IRONCLAD GR-1 LEGS | standard | III | 4.800 kg | −1,9 MW | 1.900 | biped | 28.000 kg | 86 | 2,25 m | 3,10×1,63 |
-| `legs-arachne-q4` | ARACHNE Q-4 QUAD | standard | III | 7.600 kg | −2,3 MW | 3.000 | quad | 36.000 kg | 96 | 2,30 m | 4,60×3,72 |
+| `legs-arachne-q4` | ARACHNE Q-4 QUAD | standard | III | 7.600 kg | −2,3 MW | 3.000 | quad | 36.000 kg | 96 | 2,40 m | 4,76×4,40 |
 | `legs-hawk-m1` | HAWK M-1 LEGS | standard | III | 4.800 kg | −1,9 MW | 1.900 | biped | 34.000 kg | 90 | 2,15 m | 1,51×1,55 |
 | `legs-pike-p0` | PIKE P-0 LEGS | standard | IV | 5.600 kg | −2,2 MW | 2.300 | biped | 36.000 kg | 90 | 2,25 m | 1,75×1,80 |
-| `legs-paladin-d1` | PALADIN D-1 LEGS | standard | III | 3.600 kg | −1,5 MW | 1.500 | biped | 36.000 kg | 94 | 1,85 m | 2,40×1,80 |
-| `legs-treader-t1` | TREADER T-1 LEGS | standard | II | 2.800 kg | −1,1 MW | 1.100 | biped | 36.000 kg | 96 | 1,85 m | 2,87×1,80 |
+| `legs-paladin-d1` | PALADIN D-1 LEGS | standard | III | 3.600 kg | −1,5 MW | 1.500 | biped | 36.000 kg | 94 | 1,55 m | 2,61×1,38 |
+| `legs-treader-t1` | TREADER T-1 LEGS | standard | II | 2.800 kg | −1,1 MW | 1.100 | biped | 36.000 kg | 96 | 1,41 m | 2,63×1,35 |
 | `legs-arachne-q6` | ARACHNE Q-6 QUAD | standard | IV | 11.000 kg | −3,2 MW | 4.200 | quad | 80.000 kg | 98 | 2,40 m | 4,76×4,40 |
-| `legs-titan-biped` | COLOSSUS T-BIPED | Titan | IV | 19.500 kg | −6,8 MW | 7.200 | biped | 115.000 kg | 90 | 2,24 m | 2,60×1,70 |
+| `legs-titan-biped` | COLOSSUS T-BIPED | Titan | IV | 19.500 kg | −6,8 MW | 7.200 | biped | 115.000 kg | 90 | 2,25 m | 3,10×1,63 |
 | `legs-titan-strider` | MAMMOTH T-STRIDER | Titan | IV | 26.000 kg | −8,0 MW | 9.400 | biped | 140.000 kg | 95 | 1,55 m | 2,61×1,38 |
 
 Ogni paio di gambe è un modello 3D con le sue articolazioni (`data/skinRigs.json`): altezza dell'anca e appoggio vengono da lì, ritoccati perché il passo arrivi sempre al piede. I bipedi hanno coscia, stinco e piede; ARACHNE Q-4 ha quattro zampe numerate e le sue anche e i suoi piedi sono quelli del modello (`skinRigs.json` → `quad`). Il tipo `reverse` non è più usato: nessun modello ha il ginocchio all'indietro che lo richieda, e KODIAK-3 e BASTION SIEGE le piegano comunque secondo il modello (`bend: -1` nella cinematica di `rig.ts`).
@@ -116,23 +116,30 @@ Ogni paio di gambe è un modello 3D con le sue articolazioni (`data/skinRigs.jso
 | `arms-titan-rampart` | RAMPART T-ARMS | Titan | IV | 11.500 kg | −3,4 MW | 4.600 | heavy | 1,95 m | 0,88 |
 | `arms-titan-reaver` | REAVER T-ARMS | Titan | III | 8.800 kg | −2,6 MW | 3.900 | brawler | 2,00 m | 0,66 |
 
-**Mech importati** (`skin`, `data/skins.ts`, `data/skinRigs.json`, `parts/SkinParts.tsx`, `tools/modelli`). Tutti i telai, le gambe e le braccia vengono da modelli 3D interi, tagliati in pezzi rigidi con l'origine nelle articolazioni: scafo; coscia, stinco, garretto e piede per gamba (numerati, con quattro zampe); spalla, arma da braccio e lanciatore dorsale per lato. Gli autori e le licenze sono in `assets/models/CREDITS.md`. Il rig prende dal modello la cinematica delle gambe, la posizione della spalla e i perni delle armi; i pezzi si appendono ai gruppi che la cinematica muove e restano fuori dal batch statico (`UNBATCHED`), con le loro texture. Dove il modello ha l'arma (una canna del braccio, un lanciatore dorsale) la montata si disegna con quelle canne (`WeaponMount` con `bare`) e spara dalla loro volata (`SkinMuzzle`); dove non ce l'ha (BRUISER, MILITARY e X-10 sulle spalle, il quadrupede sulle mani) l'arma è quella disegnata in codice, sul perno del modello. Con gambe o scafo di altri moduli i pezzi si spostano in quota insieme allo scafo.
+**Mech importati** (`skin`, `data/skins.ts`, `data/skinRigs.json`, `parts/SkinParts.tsx`, `tools/modelli`). Tutti i telai, le gambe e le braccia vengono da modelli 3D interi, tagliati in pezzi rigidi con l'origine nelle articolazioni: scafo; coscia, stinco, garretto e piede per gamba (numerati, con quattro zampe); spalla, arma da braccio e lanciatore dorsale per lato. Gli autori e le licenze sono in `assets/models/CREDITS.md`. Il rig prende dal modello la cinematica delle gambe, la posizione della spalla e i perni delle armi; i pezzi si appendono ai gruppi che la cinematica muove e restano fuori dal batch statico (`UNBATCHED`), con le loro texture. Dove il modello ha l'arma (una canna del braccio, un lanciatore dorsale) la montata si disegna con quelle canne (`WeaponMount` con `bare`) e spara dalla loro volata (`SkinMuzzle`); dove non ce l'ha (BRUISER e MILITARY sulle spalle, il quadrupede sulle mani) l'arma è quella disegnata in codice, sul perno del modello. Con gambe o scafo di altri moduli i pezzi si spostano in quota insieme allo scafo.
 
 | Modello | Pezzi che lo usano | Che cos'è |
 | --- | --- | --- |
-| Ironclad (`ironclad`) | IRONCLAD GR-1 | «Mech gameready», bipede da linea con mitragliatrici rotanti e lanciatore dorsale |
-| battle_mech (`battle`) | NOMAD-4 WARDEN, MK-4 STRIDER, RAPTOR | busto massiccio su gambe corte ad artigli; mitragliatrice a destra, cannone lungo a sinistra |
+| Ironclad (`ironclad`) | IRONCLAD GR-1, CITADEL-1, COLOSSUS T-BIPED, RAMPART T-ARMS | «Mech gameready», bipede da linea con mitragliatrici rotanti e lanciatore dorsale |
+| battle_mech (`battle`) | NOMAD-4 WARDEN, MK-4 STRIDER, RAPTOR, TREADER T-1 (telaio, gambe, braccia) | busto massiccio su gambe corte ad artigli; mitragliatrice a destra, cannone lungo a sinistra |
 | mech_tl-22 (`tl22`) | AEGIS-7 BASTION, CORVUS-8 BROADSIDE, ATLAS H-BIPED, BULWARK | bipede mimetico accovacciato, cannoni lunghi sotto gli spallacci e canne gemelle dorsali |
-| riot_mech (`riot`) | VIPER-9 STILETTO, SHRIKE-6 HARRIER, SCOUT L-BIPED, HERON R-BIPED, SERAPH | bipede alto e snello, due lanciamissili dorsali e coppie di cannoni sulle braccia |
-| Arctic Bull Warrior (`arctic`) | KODIAK-3 COLOSSUS, TAURUS-6 BREACHER, BASTION SIEGE BIPED, HYDRA | bipede pesante cornuto, cassoni missilistici e mitragliatrici rotanti |
-| military_mech (`military`) | GHOST V-BIPED, WARLORD-2, MAMMOTH T-STRIDER, REAVER T-ARMS | bipede tozzo grigio-nero, mitragliatrice a tre canne e serbatoio con lancia |
-| heavy combat mech X-10 (`x10`) | CITADEL-1, COLOSSUS T-BIPED, RAMPART T-ARMS | bipede d'assalto squadrato, grande scudo «X-10» e mitragliatrice rotante |
-| mech_model (`camo`) | HAWK M-1 (telaio, gambe, cannoni laterali) | bipede mimetico, cabina blindata, cannoni a canne gemelle ai fianchi e cassoni dorsali |
-| mech_pvo (`pvo`) | PIKE P-0 | bipede verde-oliva a zampe di rapace, moduli laterali a canne lunghe con lanciarazzi |
-| dva_mech (`dva`) | PALADIN D-1 | bipede accovacciato a guscio con parabrezza verde, cannoni a tre canne e gondole alate; poggia su ruote |
-| jake_parker_concept_mech_model (`treader`) | TREADER T-1 | piccolo bipede da ricognizione, cingoli al posto dello stinco, cannone a tamburo e mitragliatrice rotante |
-| mech_model_2 (`ragno2`) | ARACHNE Q-4 (telaio, quattro zampe, affusti) | quadrupede arancione a X con due cannoni lunghi sul dorso |
-| zbrush_4r4 insert mesh (`ragno3`) | ARACHNE Q-6 (telaio, quattro zampe, affusti) | colosso a quattro zampe ad arco con due torrette dorsali a doppia canna |
+| military_mech (`military`) | GHOST V-BIPED, WARLORD-2, MAMMOTH T-STRIDER, REAVER T-ARMS, PALADIN D-1 (telaio, gambe, braccia) | bipede tozzo grigio-nero, mitragliatrice a tre canne e serbatoio con lancia |
+| mech_model (`camo`) | HAWK M-1 (telaio, gambe, cannoni laterali), VIPER-9 STILETTO, SHRIKE-6 HARRIER, SCOUT L-BIPED, HERON R-BIPED, SERAPH | bipede mimetico, cabina blindata, cannoni a canne gemelle ai fianchi e cassoni dorsali |
+| mech_pvo (`pvo`) | PIKE P-0, KODIAK-3 COLOSSUS, TAURUS-6 BREACHER, BASTION SIEGE BIPED, HYDRA | bipede verde-oliva a zampe di rapace, moduli laterali a canne lunghe con lanciarazzi |
+| zbrush_4r4 insert mesh (`ragno3`) | ARACHNE Q-6 e ARACHNE Q-4 (telaio, quattro zampe, affusti) | colosso a quattro zampe ad arco con due torrette dorsali a doppia canna |
+
+**Sei modelli sostituiti per la licenza (1.12.0).** I file `riot`, `arctic`, `x10`, `ragno2`, `dva` e `treader` non erano vendibili (licenza NonCommercial, concept o design di terzi, provenienza incerta: vedi `docs/superpowers/audit/2026-12-22-licenze-modelli.md`) e sono stati tolti con le loro specifiche di taglio. I pezzi del catalogo che li usavano portano ora un modello tenuto; cambiano solo la `skin` e quello che la skin fissa (sagoma dello scafo, altezza dell'anca e appoggio delle gambe, ricavati dal modello nuovo): nomi, masse, potenze, corazze, prezzi, stabilità, portate, offerte e baie di fabbrica restano quelli di prima. Il modello nuovo è scelto per struttura: lo stesso tipo di gamba, e la classe di massa e la sagoma più vicine.
+
+| Modello tolto | Pezzi | Modello nuovo | Perché |
+| --- | --- | --- | --- |
+| `riot` | VIPER-9 STILETTO, SHRIKE-6 HARRIER, SCOUT L-BIPED, HERON R-BIPED, SERAPH | `camo` | bipede alto e stretto di classe leggera: l'altezza dell'anca (2,15 m contro 2,49) e la cabina alta sono le più vicine |
+| `arctic` | KODIAK-3 COLOSSUS, TAURUS-6 BREACHER, BASTION SIEGE BIPED, HYDRA | `pvo` | bipede pesante da assedio: anca a 2,25 m (era 2,21), appoggio 1,75×1,80 (era 1,92×1,80) e scafo di pari volume |
+| `x10` | CITADEL-1, COLOSSUS T-BIPED, RAMPART T-ARMS | `ironclad` | assaltatore squadrato per il Titan, anca a 2,25 m (era 2,24); lo scafo Titan WARLORD-2 resta `military`, così i due Titan si distinguono |
+| `dva` | PALADIN D-1 (telaio, gambe, braccia) | `military` | bipede tozzo a guscio: la sagoma dello scafo (3,08×2,75×3,48 contro 2,91×2,68×3,26) è quasi la stessa |
+| `treader` | TREADER T-1 (telaio, gambe, braccia) | `battle` | piccolo ricognitore largo e basso: stessa larghezza di scafo (2,96 m) e gambe corte |
+| `ragno2` | ARACHNE Q-4 (telaio, quattro zampe, affusti) | `ragno3` | l'unico altro quadrupede: ora Q-4 e Q-6 condividono il modello |
+
+Dopo la sostituzione i modelli usati dai mech del catalogo sono sette: `camo` (FALCO, SPETTRO, SCORRIDORE), `pvo` (PICCA, BASTIONE, CUNEO), `battle` (MD-7, CINGOLO), `ironclad` (IRONCLAD, CITTADELLA), `military` (PALADINO, più i pezzi WARLORD-2, MAMMOTH, REAVER e GHOST), `tl22` (LANCIA, BORDATA) e `ragno3` (ARACNIDE, COLOSSO).
 
 ### Armi — 20 (14 standard, 6 Titan)
 
@@ -523,15 +530,15 @@ Il riciclo di un rottame rende il 30% della sua distinta, e i materiali entrano 
 | MD-9 Spettro | Meridian Dynamics | bipede da ricognizione | 2 | 4 giorni | 630.000 cr |
 | Lancia FA-2 | Ferrum Atlas | bipede d'assalto | 3 | 6 giorni | 1.059.000 cr |
 | Bastione KX-4 | Korvax Heavy Industries | bipede d'assedio | 4 | 8 giorni | 1.267.000 cr |
-| SR-3 Scorridore | Meridian Dynamics | incursore leggero a zampa inversa (SHRIKE-6, HERON), VAMPA e Raffica L-12, 11,4 m | 2 | 4 giorni | 635.000 cr |
+| SR-3 Scorridore | Meridian Dynamics | incursore leggero (SHRIKE-6, HERON), VAMPA e Raffica L-12, 11,4 m | 2 | 4 giorni | 635.000 cr |
 | Bordata FB-5 | Ferrum Atlas | supporto a scafo largo (CORVUS-8, ATLAS), SCIAME, Raffica M-24 e FOLGORE, 15,2 m | 3 | 6 giorni | 1.025.000 cr |
 | Ironclad GR-1 | Ferrum Atlas | mech da linea importato (IRONCLAD), due Raffica M-24 sulle braccia e Grandine A-9 sulla spalla, 15,7 m | 3 | 6 giorni | 997.000 cr |
 | Cuneo KX-6 | Korvax Heavy Industries | sfondatore pesante (TAURUS-6, BASTION SIEGE), ARIETE, Raffica M-24, VAMPA e Falco M-40, 16,7 m | 3 | 8 giorni | 1.307.000 cr |
-| Aracnide Q-4 | Korvax Heavy Industries | quadrupede (ARACHNE Q-4), due Dardo C-11 sul dorso e due Raffica M-24, modello mech_model_2 | 3 | 8 giorni | 1.282.000 cr |
+| Aracnide Q-4 | Korvax Heavy Industries | quadrupede (ARACHNE Q-4), due Dardo C-11 sul dorso e due Raffica M-24, scultura ZBrush (come il Colosso) | 3 | 8 giorni | 1.282.000 cr |
 | Hawk M-1 | Ferrum Atlas | mimetico d'assalto (HAWK M-1), modello mech_model | 3 | 6 giorni | 1.030.000 cr |
 | Pike P-0 | Korvax Heavy Industries | assaltatore a zampe di rapace (PIKE P-0), modello mech_pvo | 4 | 7 giorni | 1.286.000 cr |
-| Paladin D-1 | Meridian Dynamics | bipede accovacciato a guscio (PALADIN D-1), modello dva_mech | 3 | 5 giorni | 840.000 cr |
-| Treader T-1 | Meridian Dynamics | ricognitore a cingoli (TREADER T-1), modello jake_parker_concept_mech | 2 | 4 giorni | 681.000 cr |
+| Paladin D-1 | Meridian Dynamics | bipede tozzo a guscio (PALADIN D-1), modello military_mech | 3 | 5 giorni | 840.000 cr |
+| Treader T-1 | Meridian Dynamics | piccolo ricognitore tozzo (TREADER T-1), modello battle_mech | 2 | 4 giorni | 681.000 cr |
 | Colosso Q-6 | Korvax Heavy Industries | ragno a quattro zampe ad arco (ARACHNE Q-6), scultura ZBrush | 4 | 10 giorni | 1.509.000 cr |
 | Cittadella KX-T | Korvax Heavy Industries | Titan d'assedio | 4 | 14 giorni | 2.859.000 cr |
 

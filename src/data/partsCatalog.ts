@@ -59,7 +59,7 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     category: 'chassis',
     tier: 'II',
     description:
-      'Telaio da ricognizione a profilo basso. Corazza leggera, avionica ridondante, agilità superiore. Sacrifica la protezione per la mobilità.',
+      'Telaio da ricognizione leggero. Corazza sottile, avionica ridondante, agilità superiore. Sacrifica la protezione per la mobilità.',
     weight: 5400,
     power: -0.8,
     armor: 1900,
@@ -67,9 +67,9 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     style: 'model',
     // Telaio leggero: tutta la macchina è più piccola, tre o quattro piani invece di cinque.
     frameScale: 0.72,
-    silhouette: { torso: [1.01, 2.1, 1.59], head: 'visor' },
+    silhouette: { torso: [2.01, 2.23, 1.8], head: 'visor' },
     hardpoints: shoulderHardpoints('medium'),
-    skin: 'riot'
+    skin: 'camo'
   },
   {
     id: 'chassis-titan-3',
@@ -84,9 +84,9 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     armor: 5200,
     cost: 410000,
     style: 'model',
-    silhouette: { torso: [1.8, 2.17, 2.85], head: 'visor' },
+    silhouette: { torso: [1.75, 2.09, 2.49], head: 'visor' },
     hardpoints: shoulderHardpoints('heavy'),
-    skin: 'arctic'
+    skin: 'pvo'
   },
   {
     id: 'chassis-nomad-4',
@@ -112,7 +112,7 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     category: 'chassis',
     tier: 'II',
     description:
-      'Telaio da incursione. Un cuneo stretto proteso in avanti, con la trave di coda a fare da contrappeso: poca corazza, sagoma sottile, attacchi leggeri.',
+      'Telaio da incursione. Cabina squadrata con il vetro blu e due cassoni sui fianchi: poca corazza, sagoma sottile, attacchi leggeri.',
     weight: 4600,
     power: -0.7,
     armor: 1600,
@@ -120,9 +120,9 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     style: 'model',
     // Telaio leggero come il Viper: tutta la macchina è più piccola.
     frameScale: 0.72,
-    silhouette: { torso: [1.01, 2.1, 1.59], head: 'visor' },
+    silhouette: { torso: [2.01, 2.23, 1.8], head: 'visor' },
     hardpoints: shoulderHardpoints('light'),
-    skin: 'riot'
+    skin: 'camo'
   },
   {
     id: 'chassis-corvus-8',
@@ -148,15 +148,15 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     category: 'chassis',
     tier: 'IV',
     description:
-      'Telaio da sfondamento. Gobba corazzata sulla schiena, petto a piastre inclinate e uno sperone d\'acciaio sul muso: fatto per arrivare addosso al nemico e restarci.',
+      'Telaio da sfondamento. Cabina a cupola corazzata e moduli d\'arma sui fianchi: fatto per arrivare addosso al nemico e restarci.',
     weight: 11200,
     power: -1.9,
     armor: 4800,
     cost: 352000,
     style: 'model',
-    silhouette: { torso: [1.8, 2.17, 2.85], head: 'visor' },
+    silhouette: { torso: [1.75, 2.09, 2.49], head: 'visor' },
     hardpoints: shoulderHardpoints('heavy'),
-    skin: 'arctic'
+    skin: 'pvo'
   },
   {
     id: 'chassis-ironclad-gr1',
@@ -182,14 +182,14 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     category: 'chassis',
     tier: 'III',
     description:
-      'Carapace da quadrupede con due cannoni lunghi sul dorso, incorporati: sono le sue armi dorsali. Pensato per reggersi su quattro zampe a X; dal modello 3D «mech_model_2».',
+      'Carapace da quadrupede più leggero del Colosso, con due torrette dorsali a doppia canna incorporate: sono le sue armi dorsali. Si regge su quattro zampe ad arco; dalla scultura 3D «ZBrush 4R4 how to draw mech using insert mesh».',
     weight: 9000,
     power: -1.4,
     armor: 3600,
     cost: 268000,
     style: 'model',
-    skin: 'ragno2',
-    silhouette: { torso: [2.69, 2.05, 4.03], head: 'visor' },
+    skin: 'ragno3',
+    silhouette: { torso: [2.3, 2.3, 2.76], head: 'visor' },
     hardpoints: shoulderHardpoints('heavy')
   },
   {
@@ -230,15 +230,15 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     manufacturer: 'MERIDIAN DYNAMICS',
     category: 'chassis',
     tier: 'III',
-    description: 'Telaio a guscio a cupola color sabbia con il grande parabrezza verde, le punte bianche sul dorso e due gondole alate ai fianchi. Dal modello 3D «dva_mech».',
+    description: 'Telaio a guscio grigio-nero con strisce arancio: busto massiccio a scudo, un serbatoio cilindrico da un lato e una mitragliatrice a tre canne dall\'altro. Dal modello 3D «military_mech».',
     weight: 6200,
     power: -1.2,
     armor: 2500,
     cost: 240000,
     style: 'model',
-    silhouette: { torso: [2.91, 2.68, 3.26], head: 'visor' },
+    silhouette: { torso: [3.08, 2.75, 3.48], head: 'visor' },
     hardpoints: shoulderHardpoints('medium'),
-    skin: 'dva'
+    skin: 'military'
   },
   {
     id: 'chassis-treader-t1',
@@ -246,16 +246,16 @@ export const CHASSIS_PARTS: ChassisPart[] = [
     manufacturer: 'MERIDIAN DYNAMICS',
     category: 'chassis',
     tier: 'II',
-    description: 'Telaio da ricognizione color sabbia: testa a becco con un oblò e l\'antenna con la luce rossa, spalle a cilindro. Dal modello 3D «jake_parker_concept_mech_model».',
+    description: 'Telaio da ricognizione corto e largo: busto enorme su gambe basse, spalle massicce e un cannone lungo da un lato. Dal modello 3D «battle_mech».',
     weight: 4200,
     power: -0.8,
     armor: 1700,
     cost: 170000,
     frameScale: 0.8,
     style: 'model',
-    silhouette: { torso: [2.96, 2.78, 2.58], head: 'visor' },
+    silhouette: { torso: [2.96, 2.85, 3.36], head: 'visor' },
     hardpoints: shoulderHardpoints('medium'),
-    skin: 'treader'
+    skin: 'battle'
   },
   {
     id: 'chassis-arachne-q6',
@@ -315,10 +315,10 @@ export const LEGS_PARTS: LegsPart[] = [
     legType: 'biped',
     maxLoad: 15000,
     stability: 72,
-    hipHeight: 2.49,
-    supportWidth: 2.6,
-    supportDepth: 1.6,
-    skin: 'riot'
+    hipHeight: 2.15,
+    supportWidth: 1.51,
+    supportDepth: 1.55,
+    skin: 'camo'
   },
   {
     id: 'legs-bastion-biped',
@@ -327,7 +327,7 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'IV',
     description:
-      'Bipede da assedio con piedi larghi a quattro artigli e doppi ammortizzatori. Regge 36 tonnellate su due gambe, con un appoggio da piattaforma.',
+      'Bipede da assedio con piedi ad artiglio di rapace e doppi ammortizzatori. Regge 36 tonnellate su due gambe, con un appoggio da piattaforma.',
     weight: 6400,
     power: -2.6,
     armor: 2500,
@@ -335,10 +335,10 @@ export const LEGS_PARTS: LegsPart[] = [
     legType: 'biped',
     maxLoad: 36000,
     stability: 92,
-    hipHeight: 2.21,
-    supportWidth: 1.92,
+    hipHeight: 2.25,
+    supportWidth: 1.75,
     supportDepth: 1.8,
-    skin: 'arctic'
+    skin: 'pvo'
   },
   {
     id: 'legs-mk4-strider',
@@ -387,7 +387,7 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'II',
     description:
-      'Bipede a zampa inversa: il ginocchio piega all\'indietro e la falcata è lunga. Il più veloce in rettilineo, ma regge poco carico e scarta male di lato.',
+      'Bipede a zampa lunga: la falcata è ampia. Il più veloce in rettilineo, ma regge poco carico e scarta male di lato.',
     weight: 2400,
     power: -1.1,
     armor: 950,
@@ -395,10 +395,10 @@ export const LEGS_PARTS: LegsPart[] = [
     legType: 'reverse',
     maxLoad: 14000,
     stability: 66,
-    hipHeight: 2.49,
-    supportWidth: 2.6,
-    supportDepth: 1.6,
-    skin: 'riot'
+    hipHeight: 2.15,
+    supportWidth: 1.51,
+    supportDepth: 1.55,
+    skin: 'camo'
   },
   {
     id: 'legs-ironclad-gr1',
@@ -428,7 +428,7 @@ export const LEGS_PARTS: LegsPart[] = [
     category: 'legs',
     tier: 'III',
     description:
-      'Quattro zampe articolate a X, con anche a cupola e stinchi a traliccio. Un passo largo e un appoggio enorme: regge carichi pesanti e non si ribalta. Dal modello 3D «mech_model_2».',
+      'Quattro zampe ad arco con artigli d\'acciaio e anche massicce. Un passo largo e un appoggio enorme: regge carichi pesanti e non si ribalta. Dalla scultura 3D «ZBrush 4R4 how to draw mech using insert mesh».',
     weight: 7600,
     power: -2.3,
     armor: 3000,
@@ -436,10 +436,10 @@ export const LEGS_PARTS: LegsPart[] = [
     legType: 'quad',
     maxLoad: 36000,
     stability: 96,
-    hipHeight: 2.3,
-    supportWidth: 4.6,
-    supportDepth: 3.72,
-    skin: 'ragno2'
+    hipHeight: 2.4,
+    supportWidth: 4.76,
+    supportDepth: 4.4,
+    skin: 'ragno3'
   },
   {
     id: 'legs-hawk-m1',
@@ -485,7 +485,7 @@ export const LEGS_PARTS: LegsPart[] = [
     manufacturer: 'MERIDIAN DYNAMICS',
     category: 'legs',
     tier: 'III',
-    description: 'Gambe digitigrade a tre segmenti con grandi dischi neri alle articolazioni, che poggiano su ruote. Dal modello 3D «dva_mech».',
+    description: 'Gambe tozze con cosce a botte, stinchi squadrati e piedi a tre artigli. Dal modello 3D «military_mech».',
     weight: 3600,
     power: -1.5,
     armor: 1500,
@@ -493,10 +493,10 @@ export const LEGS_PARTS: LegsPart[] = [
     legType: 'biped',
     maxLoad: 36000,
     stability: 94,
-    hipHeight: 1.85,
-    supportWidth: 2.4,
-    supportDepth: 1.8,
-    skin: 'dva'
+    hipHeight: 1.55,
+    supportWidth: 2.61,
+    supportDepth: 1.38,
+    skin: 'military'
   },
   {
     id: 'legs-treader-t1',
@@ -504,7 +504,7 @@ export const LEGS_PARTS: LegsPart[] = [
     manufacturer: 'MERIDIAN DYNAMICS',
     category: 'legs',
     tier: 'II',
-    description: 'Gambe a tre segmenti con il ginocchio all\'indietro e un modulo a cingoli al posto dello stinco. Dal modello 3D «jake_parker_concept_mech_model».',
+    description: 'Gambe corte e robuste, con il ginocchio basso e piedi ad artiglio. Dal modello 3D «battle_mech».',
     weight: 2800,
     power: -1.1,
     armor: 1100,
@@ -512,10 +512,10 @@ export const LEGS_PARTS: LegsPart[] = [
     legType: 'biped',
     maxLoad: 36000,
     stability: 96,
-    hipHeight: 1.85,
-    supportWidth: 2.87,
-    supportDepth: 1.8,
-    skin: 'treader'
+    hipHeight: 1.41,
+    supportWidth: 2.63,
+    supportDepth: 1.35,
+    skin: 'battle'
   },
   {
     id: 'legs-arachne-q6',
@@ -609,7 +609,7 @@ export const ARMS_PARTS: ArmsPart[] = [
     style: 'light',
     length: 1.65,
     recoilAbsorb: 0.52,
-    skin: 'riot'
+    skin: 'camo'
   },
   {
     id: 'arms-hydra',
@@ -626,7 +626,7 @@ export const ARMS_PARTS: ArmsPart[] = [
     style: 'brawler',
     length: 1.85,
     recoilAbsorb: 0.7,
-    skin: 'arctic'
+    skin: 'pvo'
   },
   {
     id: 'arms-arachne-q4',
@@ -635,7 +635,7 @@ export const ARMS_PARTS: ArmsPart[] = [
     category: 'arms',
     tier: 'III',
     description:
-      'Il quadrupede non ha braccia: due affusti fissi sul fronte del carapace, in basso, reggono anche le armi pesanti. Dal modello 3D «mech_model_2».',
+      'Il quadrupede non ha braccia: due affusti fissi sul fronte del carapace, in basso, reggono anche le armi pesanti. Dalla scultura 3D «ZBrush 4R4 how to draw mech using insert mesh».',
     weight: 1500,
     power: -0.5,
     armor: 900,
@@ -643,7 +643,7 @@ export const ARMS_PARTS: ArmsPart[] = [
     style: 'heavy',
     length: 1.2,
     recoilAbsorb: 0.7,
-    skin: 'ragno2'
+    skin: 'ragno3'
   },
   {
     id: 'arms-hawk-m1',
@@ -683,7 +683,7 @@ export const ARMS_PARTS: ArmsPart[] = [
     manufacturer: 'MERIDIAN DYNAMICS',
     category: 'arms',
     tier: 'III',
-    description: 'Bracci con la forcella e il cannone a tre canne con l\'anello azzurro. Dal modello 3D «dva_mech».',
+    description: 'Braccio con la mitragliatrice a tre canne da un lato, il grosso serbatoio con una lancia sottile dall\'altro. Dal modello 3D «military_mech».',
     weight: 2200,
     power: -0.7,
     armor: 900,
@@ -691,7 +691,7 @@ export const ARMS_PARTS: ArmsPart[] = [
     style: 'medium',
     length: 1.6,
     recoilAbsorb: 0.66,
-    skin: 'dva'
+    skin: 'military'
   },
   {
     id: 'arms-treader-t1',
@@ -699,7 +699,7 @@ export const ARMS_PARTS: ArmsPart[] = [
     manufacturer: 'MERIDIAN DYNAMICS',
     category: 'arms',
     tier: 'II',
-    description: 'Spalle a cilindro con il perno verticale che regge l\'arma: a destra un cannone a canna singola con il tamburo, a sinistra una mitragliatrice rotante. Dal modello 3D «jake_parker_concept_mech_model».',
+    description: 'Spalle massicce che reggono l\'arma: da un lato una mitragliatrice, dall\'altro un cannone lungo. Dal modello 3D «battle_mech».',
     weight: 1700,
     power: -0.5,
     armor: 600,
@@ -707,7 +707,7 @@ export const ARMS_PARTS: ArmsPart[] = [
     style: 'light',
     length: 1.4,
     recoilAbsorb: 0.55,
-    skin: 'treader'
+    skin: 'battle'
   },
   {
     id: 'arms-arachne-q6',
@@ -1236,9 +1236,9 @@ const TITAN_CHASSIS: ChassisPart[] = [
     armor: 14500,
     cost: 1480000,
     style: 'model',
-    silhouette: { torso: [1.71, 1.95, 1.55], head: 'visor' },
+    silhouette: { torso: [1.6, 1.4, 1.5], head: 'visor' },
     hardpoints: shoulderHardpoints('heavy'),
-    skin: 'x10'
+    skin: 'ironclad'
   },
   {
     id: 'chassis-titan-warlord',
@@ -1277,10 +1277,10 @@ const TITAN_LEGS: LegsPart[] = [
     legType: 'biped',
     maxLoad: 115000,
     stability: 90,
-    hipHeight: 2.24,
-    supportWidth: 2.6,
-    supportDepth: 1.7,
-    skin: 'x10'
+    hipHeight: 2.25,
+    supportWidth: 3.1,
+    supportDepth: 1.63,
+    skin: 'ironclad'
   },
   {
     id: 'legs-titan-strider',
@@ -1322,7 +1322,7 @@ const TITAN_ARMS: ArmsPart[] = [
     style: 'heavy',
     length: 1.95,
     recoilAbsorb: 0.88,
-    skin: 'x10'
+    skin: 'ironclad'
   },
   {
     id: 'arms-titan-reaver',
@@ -1817,16 +1817,14 @@ export function fitsMount(loadout: Pick<Loadout, 'chassisId' | 'armsId'>, mount:
 /**
  * Coppie di telaio e gambe che l'arsenale non lascia montare insieme: da ferme, con il carico
  * di fabbrica, si ribaltano in avanti dopo qualche secondo (la prova di `tests/marcia.test.ts`
- * le trova provando tutte le coppie; ogni coppia che non regge deve stare qui con il suo motivo).
+ * le trova provando tutte le coppie; ogni coppia che non regge deve stare qui con il suo motivo,
+ * e ogni coppia qui deve cadere davvero).
+ *
+ * Oggi è vuoto: con i sei modelli 3D sostituiti per la licenza (PALADIN, TAURUS-6 e gli altri
+ * hanno la sagoma e le gambe dei modelli tenuti) tutte le 186 coppie restano in piedi. Il meccanismo
+ * resta per i modelli futuri: `'chassis-id|legs-id': 'motivo'`.
  */
-const FORWARD_HEAVY = 'il baricentro cade troppo avanti rispetto al piede di queste gambe: da fermo si ribalta in avanti'
-export const UNSTABLE_PAIRS: Record<string, string> = {
-  'chassis-paladin-d1|legs-scout-biped': FORWARD_HEAVY,
-  'chassis-paladin-d1|legs-heron-reverse': FORWARD_HEAVY,
-  'chassis-paladin-d1|legs-treader-t1': FORWARD_HEAVY,
-  'chassis-paladin-d1|legs-mk4-strider': FORWARD_HEAVY,
-  'chassis-taurus-6|legs-mk4-strider': 'lo scafo è troppo pesante per il piede stretto di queste gambe: da fermo si ribalta in avanti'
-}
+export const UNSTABLE_PAIRS: Record<string, string> = {}
 
 /** Il motivo per cui telaio e gambe non si montano insieme, o null se la coppia va bene. */
 export function pairBan(chassisId: string | null | undefined, legsId: string | null | undefined): string | null {

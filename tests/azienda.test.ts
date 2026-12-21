@@ -41,6 +41,8 @@ async function main(): Promise<void> {
   const { useCrewStore: crew } = await import('@/store/useCrewStore')
   const { resolveLoadout, getPart } = await import('@/data/partsCatalog')
   const defaults = await import('@/data/defaultBays')
+  const { UNSTABLE_PAIRS } = await import('@/data/partsCatalog')
+  const { computeBuildStats } = await import('@/lib/stats')
   const { levelOf, upgradeQuote, xpForLevel } = await import('@/data/crew')
   const damageOf = (id: BayId, mount: 'leftShoulder' | 'rightShoulder' | 'leftHand' | 'rightHand', stock = false) =>
     resolveLoadout({ ...bay(id).loadout, stock }).weapons[mount]?.damage ?? 0
@@ -213,18 +215,29 @@ async function main(): Promise<void> {
   })
   check('una coppia di telaio e gambe che non sta in piedi non si monta né si paga', () => {
     const { DEFAULT_LOADOUTS } = defaults
-    hangar.getState().installLoadout(1, { ...DEFAULT_LOADOUTS[1], chassisId: 'chassis-paladin-d1', legsId: 'legs-paladin-d1', weapons: { ...DEFAULT_LOADOUTS[1].weapons } })
-    // Dal catalogo: nessuna produzione, nessun costo.
-    company.getState().requestInstall(1, 'legs-scout-biped')
-    assert.equal(company.getState().credits, 9e7)
-    assert.equal(company.getState().jobs.length, 0)
-    assert.equal(bay(1).loadout.legsId, 'legs-paladin-d1')
-    assert.match(hangar.getState().toast?.message ?? '', /PALADIN.*SCOUT|ribalta/i)
-    // Dal magazzino: il pezzo resta lì.
-    company.setState({ stock: { 'legs-scout-biped': 1 } })
-    company.getState().requestInstall(1, 'legs-scout-biped')
-    assert.equal(bay(1).loadout.legsId, 'legs-paladin-d1')
-    assert.equal(company.getState().stock['legs-scout-biped'], 1)
+    // Dopo la sostituzione dei modelli 3D tutte le coppie dell'arsenale reggono (vedi `tests/marcia.test.ts`) e
+    // `UNSTABLE_PAIRS` è vuoto: il meccanismo si prova con un divieto messo qui per la durata della prova.
+    const key = 'chassis-paladin-d1|legs-scout-biped'
+    UNSTABLE_PAIRS[key] = 'il baricentro cade troppo avanti rispetto al piede di queste gambe: da fermo si ribalta in avanti'
+    try {
+      hangar.getState().installLoadout(1, { ...DEFAULT_LOADOUTS[1], chassisId: 'chassis-paladin-d1', legsId: 'legs-paladin-d1', weapons: { ...DEFAULT_LOADOUTS[1].weapons } })
+      // Dal catalogo: nessuna produzione, nessun costo.
+      company.getState().requestInstall(1, 'legs-scout-biped')
+      assert.equal(company.getState().credits, 9e7)
+      assert.equal(company.getState().jobs.length, 0)
+      assert.equal(bay(1).loadout.legsId, 'legs-paladin-d1')
+      assert.match(hangar.getState().toast?.message ?? '', /PALADIN.*SCOUT|ribalta/i)
+      // Dal magazzino: il pezzo resta lì.
+      company.setState({ stock: { 'legs-scout-biped': 1 } })
+      company.getState().requestInstall(1, 'legs-scout-biped')
+      assert.equal(bay(1).loadout.legsId, 'legs-paladin-d1')
+      assert.equal(company.getState().stock['legs-scout-biped'], 1)
+      // Un mech salvato con la coppia vietata riceve l'avviso critico.
+      const banned = computeBuildStats({ ...DEFAULT_LOADOUTS[1], chassisId: 'chassis-paladin-d1', legsId: 'legs-scout-biped', weapons: { ...DEFAULT_LOADOUTS[1].weapons } })
+      assert.ok(banned.warnings.some((warning) => warning.id === 'unstable-pair' && warning.severity === 'critical'))
+    } finally {
+      delete UNSTABLE_PAIRS[key]
+    }
     // Una coppia che regge si monta.
     company.setState({ stock: { 'legs-ghost-biped': 1 } })
     company.getState().requestInstall(1, 'legs-ghost-biped')

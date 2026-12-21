@@ -101,7 +101,7 @@ export const MECH_CATALOG: MechOffer[] = [
     id: 'meridian-sr3',
     model: 'SR-3 Scorridore',
     maker: 'Meridian Dynamics',
-    description: 'Incursore leggero a zampa inversa: corre più di tutti e brucia da vicino con il lanciafiamme',
+    description: 'Incursore leggero: corre più di tutti e brucia da vicino con il lanciafiamme',
     mechClass: 'standard',
     leadDays: 4,
     loadout: {
@@ -139,7 +139,7 @@ export const MECH_CATALOG: MechOffer[] = [
     id: 'korvax-cuneo',
     model: 'Cuneo KX-6',
     maker: 'Korvax Heavy Industries',
-    description: 'Sfondatore pesante con lo sperone sul muso: razzo pesante, mitragliatrice rotante e lanciafiamme',
+    description: 'Sfondatore pesante: razzo pesante, mitragliatrice rotante e lanciafiamme',
     mechClass: 'standard',
     leadDays: 8,
     loadout: {
@@ -177,7 +177,7 @@ export const MECH_CATALOG: MechOffer[] = [
     id: 'korvax-aracnide',
     model: 'Aracnide Q-4',
     maker: 'Korvax Heavy Industries',
-    description: 'Quadrupede a quattro zampe a X con due cannoni lunghi sul dorso: appoggio enorme, impossibile da rovesciare (modello mech_model_2)',
+    description: 'Quadrupede a quattro zampe ad arco con due torrette dorsali a doppia canna: appoggio enorme, impossibile da rovesciare (scultura ZBrush)',
     mechClass: 'standard',
     leadDays: 8,
     loadout: {
@@ -234,7 +234,7 @@ export const MECH_CATALOG: MechOffer[] = [
     id: 'meridian-paladin',
     model: 'Paladin D-1',
     maker: 'Meridian Dynamics',
-    description: 'Bipede accovacciato a guscio, con due cannoni a tre canne e gondole alate (modello dva_mech)',
+    description: 'Bipede tozzo a guscio, con una mitragliatrice a tre canne da un lato e un grosso serbatoio dall\'altro (modello military_mech)',
     mechClass: 'standard',
     leadDays: 5,
     loadout: {
@@ -253,7 +253,7 @@ export const MECH_CATALOG: MechOffer[] = [
     id: 'meridian-treader',
     model: 'Treader T-1',
     maker: 'Meridian Dynamics',
-    description: 'Piccolo ricognitore a cingoli: cannone a tamburo a destra e mitragliatrice rotante a sinistra (modello jake_parker_concept_mech)',
+    description: 'Piccolo ricognitore tozzo: busto enorme su gambe basse, con una mitragliatrice da un lato e un cannone lungo dall\'altro (modello battle_mech)',
     mechClass: 'standard',
     leadDays: 4,
     loadout: {

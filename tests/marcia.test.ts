@@ -275,7 +275,7 @@ async function main(): Promise<void> {
     for (const [i, chassis] of chassisList.entries()) {
       for (const [j, legs] of legsList.entries()) {
         // Il PALADIN ha le armi e il baricentro molto avanti: sta in piedi sulle sue gambe, non su ogni altra.
-        if (chassis.skin === 'dva' && legs.skin !== 'dva') continue
+        if (chassis.id === 'chassis-paladin-d1' && legs.id !== 'legs-paladin-d1') continue
         // Con tanti modelli non si provano tutte le coppie: quelle dello stesso modello e una su quattro delle altre.
         if (chassis.skin !== legs.skin && (i + j) % 4 !== 0) continue
         // Il quadrupede vuole il suo carapace, e il carapace le sue quattro zampe.

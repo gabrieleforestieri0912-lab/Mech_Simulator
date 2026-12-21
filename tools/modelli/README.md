@@ -12,6 +12,11 @@ node cut.mjs specs/<id>.mjs cut               # applica le regole: out/<id>/<id>
 node cut.mjs specs/<id>.mjs cut install       # come sopra, e li copia in src/assets/models e src/data/skinRigs.json
 ```
 
+Le specifiche dei modelli tolti per motivi di licenza (`riot`, `arctic`, `x10`, `ragno2`, `dva`, `treader`) sono state
+cancellate insieme ai loro `.glb` (vedi `docs/superpowers/audit/2026-12-22-licenze-modelli.md`): in `specs/` restano solo quelle
+dei modelli tenuti, che si possono rifare se si riscarica l'originale. Una spec nuova va scritta solo per un modello di cui si
+conosce la licenza (CC BY o acquistata) e che si aggiunge subito a `src/assets/models/CREDITS.md` e a `src/data/credits.ts`.
+
 Tutto esce in `out/<id>/` (non versionata). Le viste sono PNG a quattro riquadri: davanti, fianco, sopra, tre quarti.
 
 ## Cosa fa
