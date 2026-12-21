@@ -120,7 +120,7 @@ Nessun post-processing e nessuna nebbia: vedi [rendering-e-prestazioni.md](rende
 `city/cityGeometry.ts` resta la libreria di pezzi di città (rovine, barriere, sacchi, auto, filo spinato) usata dalla mappa.
 
 ### Collaboratori: `src/net/`, `useRoomStore`, `server/`
-Fino a quattro piloti entrano nella stessa stanza con un codice di sei caratteri e partono insieme. Progetto e fasi in `docs/superpowers/specs/2026-12-21-modalita-collaboratore-design.md`. **Per ora si va solo al poligono**: ci si vede camminare, mirare e sparare, e i bersagli sono in comune; ostili, danni ed edifici condivisi arrivano con la fase 3.
+Fino a quattro piloti entrano nella stessa stanza con un codice di sei caratteri e partono insieme. Progetto e fasi in `docs/superpowers/specs/2026-12-21-modalita-collaboratore-design.md`. Tutte le missioni si fanno in squadra; il server gira ancora solo in locale.
 
 - `net/protocol.ts`: formato, limiti e controllo dei messaggi. Lo usano app e server, quindi non importa nulla con `@/`.
 - `store/useRoomStore.ts`: la linea e l'ultimo stato ricevuto. Non conosce la missione.
@@ -132,7 +132,12 @@ In campo ognuno comanda il proprio mech e manda il suo stato agli altri 15 volte
 - `net/packet.ts`: che cosa c'è nel pacchetto, e il controllo di quello che arriva. Un equipaggiamento sconosciuto diventa un mech di serie. Le coordinate sono rispetto al centro della mappa, che ognuno ha in un punto diverso.
 - `net/mates.ts`: i compagni. Si mostrano con 120 ms di ritardo, interpolando fra due pacchetti; l'orologio e il vento seguono chi ospita. I bersagli abbattuti viaggiano come elenco completo e si uniscono.
 - `field/Mates.tsx`: li disegna, come corpi cinematici. I colpi li attraversano. Con `fused` su `SegmentBatching` tutto il mech diventa una figura articolata, una mesh per materiale con i segmenti come ossa: con tre compagni che camminano le chiamate di disegno scendono da circa 795 a 326.
-- Un colpo ricevuto porta `remote`: vola, si sente e danneggia gli edifici, ma non conta danni né statistiche, e non viene rispedito.
+- Un colpo ricevuto porta `remote`: vola e si sente, ma il danno lo conta chi l'ha sparato, e non viene rispedito. I colpi ostili invece li conta chi li prende.
+- `net/role.ts`: `leading()` dice se questo computer conduce la battaglia, cioè se è da solo o ospita la stanza. Solo lui muove ostili, reparti e caccia, danneggia gli edifici e decide l'esito (`stepBattle` in `FieldDirector`, `outcomeOf` in `field/mission.ts`), anche se il suo pilota è fuori combattimento.
+- `net/battle.ts`: chi ospita scrive la battaglia intera in ogni pacchetto (`writeWorld`), gli altri la copiano nel proprio `field` (`applyWorld`, `moveWorld`). Chi disegna non sa da dove venga.
+- `net/claims.ts`: chi spara segnala che cosa ha colpito con una richiesta numerata, ripetuta finché chi ospita non la conferma. Un vuoto di rete non perde danni e non li conta due volte.
+- `field/squad.ts`: a chi mirano gli ostili. Il pilota visibile più vicino, con un poco di costanza.
+- Chi è fuori combattimento aspetta l'esito sul campo. Se chi ospita se ne va, la missione si chiude per tutti.
 - `PADS` e `mapCentre` in `fieldState.ts`: le piazzole affiancate. Il mech parte sempre dalla sua baia, a spostarsi è la mappa.
 
 In squadra guida e opzioni non mettono in pausa la scena.
