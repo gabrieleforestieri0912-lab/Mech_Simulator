@@ -122,7 +122,7 @@ Nessun post-processing e nessuna nebbia: vedi [rendering-e-prestazioni.md](rende
 `city/cityGeometry.ts` resta la libreria di pezzi di città (rovine, barriere, sacchi, auto, filo spinato) usata dalla mappa.
 
 ### Collaboratori: `src/net/`, `useRoomStore`, `server/`
-Fino a quattro piloti entrano nella stessa stanza con un codice di sei caratteri e partono insieme. Progetto e fasi in `docs/superpowers/specs/2026-12-21-modalita-collaboratore-design.md`. Tutte le missioni si fanno in squadra; il server gira ancora solo in locale.
+Fino a quattro piloti entrano nella stessa stanza con un codice di sei caratteri e partono insieme. Progetto e fasi in `docs/superpowers/specs/2026-12-21-modalita-collaboratore-design.md`. Tutte le missioni si fanno in squadra. Il server è pubblico, su Cloudflare; in sviluppo si usa quello locale.
 
 - `net/protocol.ts`: formato, limiti e controllo dei messaggi. Lo usano app e server, quindi non importa nulla con `@/`.
 - `store/useRoomStore.ts`: la linea e l'ultimo stato ricevuto. Non conosce la missione.

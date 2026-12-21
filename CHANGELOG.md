@@ -5,19 +5,28 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ## [Non pubblicato]
 
 ### Aggiunto
-- **Stanza dei collaboratori** (`src/net/`, `useRoomStore.ts`, `SquadPanel.tsx`, `server/`): nella scheda Missione si apre una stanza o ci si entra con un codice di sei caratteri, fino a quattro piloti; chi ospita sceglie la missione, ognuno si dichiara pronto con il proprio mech e si parte insieme. Il server gira solo in locale (`npm run relay`).
-- **Compagni in campo** (`net/mates.ts`, `field/Mates.tsx`): al poligono i piloti della stanza partono da piazzole affiancate e si vedono camminare, mirare e sparare, con nome e integrità sopra il mech e un segno azzurro su bussola e minimappa. I bersagli sono in comune, il fuoco amico non c'è.
-- **Battaglia in comune** (`net/battle.ts`, `net/claims.ts`, `field/squad.ts`, `field/mission.ts`): Scontro, Resistenza e Incursione in squadra, con gli stessi ostili, reparti, caccia, edifici, depositi ed esito per tutti. Un ostile in più per ogni pilota oltre al primo, fino a sei insieme, al livello medio della squadra; mirano al pilota visibile più vicino. Chi è fuori combattimento aspetta gli altri sul campo. In squadra i mech ostili non si rubano.
-- **Chi è fuori combattimento segue i compagni** (`field/spectator.ts`) con la camera esterna, e il rapporto di missione elenca la squadra con gli ostili abbattuti da ciascuno. Chi ospita, per rientrare a battaglia aperta, preme `T` due volte: la missione finisce per tutti.
 - **Allarme d'integrità** (`field/alarm.ts`): al 30% la cicala si ripete ogni due secondi e in cabina si accendono le luci rosse, che crescono e calano piano; cessa sopra il 35%. Solo dalla cabina: non a piedi, non nella vista esterna, non dopo l'espulsione. Con meno animazioni richieste dal sistema la luce resta fissa.
 
 ### Modificato
 - **Cabina a vetro libero** (`cabinGeometry.ts`, `CockpitInterior.tsx`): davanti al pilota c'è solo il vetro, dalla testa ai piedi. Via cruscotto, montanti centrali e bordo del casco; schermi, quadranti e cloche stanno in cima ai braccioli. Sul vetro restano mirino, bussola, obiettivo e messaggi. Le mani sulle cloche sono di nuovo modellate intere, nei colori del pilota.
 - **Mech più nitidi e dettagliati**: sui portatili con due schede video l'app usa quella dedicata (`force_high_performance_gpu` in `electron/main.ts`). La vernice (`getWornPaint`) passa da 512 a 1024 punti e si ripete la metà: lamiere di tono diverso, portelli, prese d'aria, bulloni e scritte. Portello e bulloni in rilievo sugli spallacci. Via le righe di scansione sopra la scena.
-- **I mech ostili si disegnano come figure fuse** (`fused` in `StaticBatch.tsx`): in uno Scontro da soli le chiamate di disegno scendono da 579 a 392 per fotogramma.
 
 ### Corretto
 - **La scena restava a risoluzione ridotta** dopo il primo cambio di vista: a ogni render del `Canvas` R3F rimetteva il suo `dpr` e la regolazione adattiva non se ne accorgeva (`AdaptiveResolution` in `HangarScene.tsx`).
+
+## [1.10.0] — 2026-12-21
+
+### Aggiunto
+- **Stanza dei collaboratori** (`src/net/`, `useRoomStore.ts`, `SquadPanel.tsx`, `server/`): nella scheda Missione si apre una stanza o ci si entra con un codice di sei caratteri, fino a quattro piloti; chi ospita sceglie la missione, ognuno si dichiara pronto con il proprio mech e si parte insieme. Il server è su Cloudflare; in sviluppo si usa quello locale (`npm run relay`).
+- **Compagni in campo** (`net/mates.ts`, `field/Mates.tsx`): al poligono i piloti della stanza partono da piazzole affiancate e si vedono camminare, mirare e sparare, con nome e integrità sopra il mech e un segno azzurro su bussola e minimappa. I bersagli sono in comune, il fuoco amico non c'è.
+- **Battaglia in comune** (`net/battle.ts`, `net/claims.ts`, `field/squad.ts`, `field/mission.ts`): Scontro, Resistenza e Incursione in squadra, con gli stessi ostili, reparti, caccia, edifici, depositi ed esito per tutti. Un ostile in più per ogni pilota oltre al primo, fino a sei insieme, al livello medio della squadra; mirano al pilota visibile più vicino. Chi è fuori combattimento aspetta gli altri sul campo. In squadra i mech ostili non si rubano.
+- **Chi è fuori combattimento segue i compagni** (`field/spectator.ts`) con la camera esterna, e il rapporto di missione elenca la squadra con gli ostili abbattuti da ciascuno. Chi ospita, per rientrare a battaglia aperta, preme `T` due volte: la missione finisce per tutti.
+
+### Modificato
+- **I mech ostili si disegnano come figure fuse** (`fused` in `StaticBatch.tsx`): in uno Scontro da soli le chiamate di disegno scendono da 579 a 392 per fotogramma.
+
+### Corretto
+- **Chiusura immediata**: chiudendo mentre una missione si carica, la finestra restava aperta fino a due secondi e mezzo e la partita poteva non arrivare nel suo file. Ora sparisce subito e il salvataggio finisce dietro, con un'attesa massima di dieci secondi (`electron/main.ts`, `electron/flush.ts`).
 
 ## [1.9.0] — 2026-12-19
 

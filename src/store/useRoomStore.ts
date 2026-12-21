@@ -8,8 +8,8 @@ import { CLOSE, PING_MS, parseServer, type ClientMessage, type FieldMessage, typ
  * `net/squad.ts`. Senza stanza non si apre nessuna connessione.
  * ========================================================================== */
 
-/** Server pubblico delle stanze; vuoto finché non è online. */
-const PUBLIC_RELAY = ''
+/** Server pubblico delle stanze. Cambiarlo lascia senza server chi ha una versione già installata; vuoto spegne la modalità. */
+const PUBLIC_RELAY = 'wss://mech-simulator-relay.mech-simulator.workers.dev'
 
 /** In sviluppo risponde `npm run relay`; `VITE_RELAY_URL` impone un altro indirizzo. */
 export function relayUrl(dev: boolean, override?: string): string {

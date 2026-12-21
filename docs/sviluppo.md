@@ -180,6 +180,19 @@ npx electron . --user-data-dir=C:/percorso/b
 
 In sviluppo l'app cerca il server su `ws://localhost:8787`, nella build usa quello pubblico (`PUBLIC_RELAY` in `useRoomStore.ts`). Un altro indirizzo si impone con `VITE_RELAY_URL` al momento della build: per provare la build con il server locale, `VITE_RELAY_URL=ws://localhost:8787 npm run build`.
 
+### Il server pubblico dei collaboratori
+
+Sta su Cloudflare Workers, piano gratuito, con il nome `mech-simulator-relay`. Serve l'accesso: `npx --prefix server wrangler login`.
+
+| Comando | Cosa fa |
+| --- | --- |
+| `npm --prefix server run deploy` | pubblica la versione corrente. **Le stanze aperte si possono chiudere**: va fatto quando non c'è nessuno collegato |
+| `npx --prefix server wrangler rollback --name mech-simulator-relay` | torna alla versione di prima |
+| `npx --prefix server wrangler tail mech-simulator-relay` | mostra gli errori in diretta; i registri permanenti sono spenti |
+| `npx --prefix server wrangler delete --name mech-simulator-relay` | lo toglie da Internet |
+
+Misurato alla pubblicazione, il 2026-12-21, da un solo computer in Italia: circa 30-45 ms da un pilota all'altro, con pause isolate di qualche decimo di secondo e una di 2,3 secondi. Il limite d'ingresso di Cloudflare è approssimato: chiedendo trenta stanze di fila ne sono passate più di venti, non cinque. Chi volesse esaurire la quota gratuita può quindi riuscirci; il server allora si ferma fino a mezzanotte UTC, senza costi.
+
 ### Sonda del fotogramma
 
 In `npm run dev` la console del renderer espone `__hangar`:

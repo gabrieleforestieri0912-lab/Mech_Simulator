@@ -1,7 +1,7 @@
 import { BrowserWindow, ipcMain } from 'electron'
 
-/** Quanto si aspetta la pagina prima di chiudere comunque. */
-const FLUSH_TIMEOUT_MS = 2500
+/** Quanto si aspetta la pagina prima di chiudere comunque: il caricamento di una missione la blocca per diversi secondi. */
+const FLUSH_TIMEOUT_MS = 10_000
 let flushTicket = 0
 
 /**
