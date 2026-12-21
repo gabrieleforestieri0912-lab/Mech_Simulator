@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { flushSaves } from './flush'
 import { GIORNI_PROVA, testoChiaveAccettabile, type StatoLicenza } from '../src/lib/licenza'
 import { attivaChiave, statoCorrente } from './licenza'
+import { scriviEventoPagina, scriviRegistro } from './registro'
+import { decidiRipresa } from './ripresa'
 import { startUpdates } from './updates'
 
 const isDev = !app.isPackaged
@@ -85,6 +87,30 @@ ipcMain.handle('licenza:attiva', async (_event, testo: unknown) => {
   }
 })
 
+/* Registro degli errori: `errori.log` nella cartella dati. Un errore nel registro stesso non deve mai fermare l'app. */
+const registra = (evento: string): void => void scriviRegistro(app.getPath('userData'), evento, Date.now()).catch((errore) => console.error('Registro: scrittura non riuscita', errore))
+ipcMain.handle('errori:scrivi', async (_event, testo: unknown) => {
+  try {
+    await scriviEventoPagina(app.getPath('userData'), testo, Date.now())
+  } catch (errore) {
+    console.error('Registro: scrittura non riuscita', errore)
+  }
+})
+
+/** Pagina mostrata se la finestra si ferma due volte di fila: spiega, e «Riavvia il simulatore» lo chiede cambiando il titolo della pagina (non ha altri canali). */
+const TITOLO_RIAVVIO = 'mech-riavvia'
+const escapeHtml = (testo: string): string => testo.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+function paginaErrore(motivo: string): string {
+  const html = `<!doctype html><html lang="it"><meta charset="utf-8"><title>Mech Simulator</title>
+<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0f0f10;color:#e8e8ea;font:15px/1.5 system-ui,sans-serif">
+<main style="max-width:560px;padding:32px"><h1 style="font-size:22px;margin:0 0 12px">La finestra del simulatore si è fermata due volte</h1>
+<p>Non riesco a rimetterla in piedi da solo. I tuoi salvataggi non sono stati toccati.</p>
+<p style="color:#a1a1a6">Motivo: ${escapeHtml(motivo)}. Il dettaglio è nel file <b>errori.log</b> nella cartella dati dell'app.</p>
+<p><button onclick="document.title='${TITOLO_RIAVVIO}'" style="padding:8px 16px;border:0;border-radius:6px;background:#e8e8ea;color:#0f0f10;font:600 15px system-ui,sans-serif;cursor:pointer">Riavvia il simulatore</button></p>
+<p style="color:#85858b;font-size:13px">Se si ripete, chiudi tutto e riapri: poi leggi la sezione «Errori e registro» della guida alla risoluzione dei problemi.</p></main></body></html>`
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1680,
@@ -136,6 +162,27 @@ function createWindow(): void {
   // Un file lasciato cadere sulla finestra la porterebbe via dall'app: si accetta solo la ricarica.
   win.webContents.on('will-navigate', (event, url) => {
     if (url !== win.webContents.getURL()) event.preventDefault()
+  })
+  // Il pulsante della pagina di errore: la pagina non ha preload né messaggi, cambia solo il titolo.
+  win.webContents.on('page-title-updated', (_event, titolo) => {
+    if (titolo !== TITOLO_RIAVVIO) return
+    app.relaunch()
+    app.exit(0)
+  })
+
+  // La pagina si è fermata (memoria, driver grafico, errore interno): si scrive il motivo e si ricarica una volta;
+  // se succede ancora entro un minuto, ricaricare di nuovo sarebbe un ciclo, e si mostra la spiegazione.
+  const crash: number[] = []
+  win.webContents.on('render-process-gone', (_event, dettagli) => {
+    // Chiusura voluta (la pagina è uscita da sola): niente da riparare.
+    if (dettagli.reason === 'clean-exit') return
+    const ora = Date.now()
+    const decisione = decidiRipresa(crash, ora)
+    crash.push(ora)
+    registra(`[principale] la pagina si è fermata: ${dettagli.reason} (codice ${dettagli.exitCode}); ${decisione === 'ricarica' ? 'ricarico la finestra' : 'secondo crash entro un minuto: mostro la pagina di errore'}`)
+    if (win.isDestroyed()) return
+    if (decisione === 'ricarica') win.webContents.reload()
+    else void win.loadURL(paginaErrore(dettagli.reason))
   })
 
   if (isDev && process.env['ELECTRON_RENDERER_URL']) {
