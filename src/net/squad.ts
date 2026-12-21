@@ -33,12 +33,8 @@ export function ownPilot(room: RoomSnapshot): RoomPilot | undefined {
   return room.pilots.find((pilot) => pilot.seat === room.you)
 }
 
-/**
- * shortcut: in squadra solo il poligono; altrove gli ostili sarebbero diversi su ogni
- * computer, finché non li decide chi ospita (fase 3 del progetto).
- */
 export function canStart(room: RoomSnapshot): boolean {
-  return !room.started && room.setup?.mode === 'range' && room.pilots.length > 1 && room.pilots.every((pilot) => pilot.ready)
+  return !room.started && room.setup !== null && room.pilots.length > 1 && room.pilots.every((pilot) => pilot.ready)
 }
 
 export function host(): void {

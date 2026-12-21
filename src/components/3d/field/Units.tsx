@@ -65,7 +65,7 @@ const boneTurn = new THREE.Quaternion()
 export function Units() {
   const phase = useFieldStore((state) => state.phase)
   // Le missioni cambiano i reparti: una chiave per partita basta a rimontarli.
-  const roster = useFieldStore((state) => state.wave)
+  const roster = useFieldStore((state) => state.roster)
   if (phase === 'idle' || field.units.length === 0) return null
   return (
     <Suspense fallback={null}>

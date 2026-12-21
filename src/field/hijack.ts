@@ -5,6 +5,7 @@ import { resolveLoadout } from '@/data/partsCatalog'
 import { fireBus } from '@/lib/events'
 import { computeBuildStats } from '@/lib/stats'
 import { cockpitFrame, computeMechRig, type MechRig } from '@/sim/rig'
+import { inSquad } from '@/net/role'
 import type { Loadout } from '@/types/mecha'
 import { playerIntegrity } from './damage'
 import { EYE_HEIGHT } from './ejection'
@@ -189,7 +190,8 @@ export function boardingHint(): { kind: 'own' | 'parked' | 'freed' | 'enemy'; la
 function nearestEnemy(): EnemyState | null {
   let best: EnemyState | null = null
   let distance = Infinity
-  for (const enemy of field.enemies) {
+  // In squadra i mech ostili non si rubano: li conduce il computer di chi ospita.
+  for (const enemy of inSquad() ? [] : field.enemies) {
     if (!enemy.alive || enemy.captured) continue
     const d = distanceTo(enemy.position.x, enemy.position.z)
     if (d < reachOf(field.enemyRigs.get(enemy.id)) && d < distance) {

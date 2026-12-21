@@ -52,10 +52,14 @@ export function launchSmoke(clouds: SmokeCloud[], from: THREE.Vector3, bearing: 
   clouds.splice(0, clouds.length, ...clouds.filter((cloud) => time - cloud.born < SMOKE_SECONDS))
   for (const offset of FAN) {
     const angle = bearing + offset
-    const centre = new THREE.Vector3(from.x + Math.sin(angle) * DISTANCE, 3.2, from.z + Math.cos(angle) * DISTANCE)
-    clouds.push({ centre, born: time })
-    // Più fitto in basso, dove il fumo ristagna.
-    spawnPuffs('smoke', centre, 9, { radius: 2.8, size: 4.2, rise: 0.25, life: SMOKE_SECONDS, alpha: 0.95, shade: 0.78 })
-    spawnPuffs('smoke', along.set(centre.x, 0.8, centre.z), 4, { radius: 4, size: 4, rise: 0.1, life: SMOKE_SECONDS, alpha: 0.8, shade: 0.72 })
+    showCloud(clouds, new THREE.Vector3(from.x + Math.sin(angle) * DISTANCE, 3.2, from.z + Math.cos(angle) * DISTANCE), time)
   }
+}
+
+/** Apre una nuvola in `centre`: lanciata qui, o da un altro pilota. */
+export function showCloud(clouds: SmokeCloud[], centre: THREE.Vector3, born: number): void {
+  clouds.push({ centre, born })
+  // Più fitto in basso, dove il fumo ristagna.
+  spawnPuffs('smoke', centre, 9, { radius: 2.8, size: 4.2, rise: 0.25, life: SMOKE_SECONDS, alpha: 0.95, shade: 0.78 })
+  spawnPuffs('smoke', along.set(centre.x, 0.8, centre.z), 4, { radius: 4, size: 4, rise: 0.1, life: SMOKE_SECONDS, alpha: 0.8, shade: 0.72 })
 }

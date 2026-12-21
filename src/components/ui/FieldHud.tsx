@@ -9,6 +9,7 @@ import { SCHEMATIC, ZONES, drawMap, partCondition, weaponStatus } from '@/field/
 import { formatDecimal, formatNumber } from '@/lib/format'
 import { formatLength, worldKmh } from '@/lib/scale'
 import { matePositions } from '@/net/mates'
+import { inSquad } from '@/net/role'
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
 import { PilotBag, PilotPanel, PilotPrompts, PilotWeapon, RivalBar } from './PilotHud'
 
@@ -69,6 +70,8 @@ export function FieldHud() {
   const ejected = field.eject.active
   // A piedi: niente strumenti del mech, ma quelli del pilota.
   const onFoot = phase === 'combat' && field.foot.active
+  // In squadra chi è fuori combattimento aspetta l'esito degli altri.
+  const waiting = inSquad() && field.outcome === null && !field.abandoned
 
   return (
     <div className="field-hud pointer-events-none absolute inset-0 z-20 select-none" data-inside={inside}>
@@ -165,12 +168,12 @@ export function FieldHud() {
       {phase === 'over' ? (
         <div className="hud-panel absolute left-1/2 top-[28%] w-[420px] -translate-x-1/2 text-center">
           <p className={`text-[22px] font-medium ${result === 'won' ? 'text-fg' : 'text-crit'}`}>
-            {result === 'won' ? 'Missione compiuta' : result === 'ejected' ? 'Pilota espulso' : 'Missione interrotta'}
+            {result === 'won' ? 'Missione compiuta' : result === 'ejected' ? 'Pilota espulso' : waiting || field.outcome === 'lost' ? 'Fuori combattimento' : 'Missione interrotta'}
           </p>
           <p className="mt-1 text-label text-fg-2">
             Integrità {Math.round(integrity * 100)}% · {mode === 'range' ? `${field.targets.filter((t) => !t.alive).length} bersagli abbattuti` : `${field.downed + field.enemies.filter((e) => !e.alive).length} ostili fuori combattimento`}
           </p>
-          <p className="mt-2 text-label text-fg-3">{result === 'ejected' ? 'La squadra di recupero riporta il mech in officina' : "Fra pochi secondi si torna in hangar"}</p>
+          <p className="mt-2 text-label text-fg-3">{waiting ? 'La squadra continua: si rientra tutti insieme' : result === 'ejected' ? 'La squadra di recupero riporta il mech in officina' : 'Fra pochi secondi si torna in hangar'}</p>
         </div>
       ) : null}
       {/* Pilota automatico, lancio e pilota a piedi: chi comanda il mech, e come si torna su. */}

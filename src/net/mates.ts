@@ -2,13 +2,18 @@ import { useEffect } from 'react'
 import * as THREE from 'three'
 import { create } from 'zustand'
 import { playerIntegrity } from '@/field/damage'
+import { resolveLoadout } from '@/data/partsCatalog'
 import { fellTarget, field, pushMessage, useFieldStore } from '@/field/fieldState'
 import { fireBus, shotBus } from '@/lib/events'
 import { muzzleName } from '@/lib/names'
+import { computeMechRig, type MechRig } from '@/sim/rig'
 import { fieldLine, useRoomStore } from '@/store/useRoomStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { BayId, Loadout, MountId, ProjectileEvent, Vec3 } from '@/types/mecha'
+import { applyClaim, applyWorld, moveWorld, resetBattle, writeWorld } from './battle'
+import { acceptClaims, pendingClaims, resetClaims } from './claims'
 import { PACKET_LIMIT, cleanLoadout, parsePacket, type MatePacket } from './packet'
+import { leading } from './role'
 
 /* ============================================================================
  * Compagni in campo
@@ -34,12 +39,16 @@ export interface Mate {
   seat: number
   name: string
   loadout: Loadout
+  rig: MechRig
   packets: MatePacket[]
   /** Scarto fra il nostro orologio e il suo, con il viaggio più breve visto finora. */
   lag: number
   heardAt: number
   /** Spari ricevuti, da far partire quando il mech a schermo arriva a quell'istante. */
-  pending: Array<Pick<MatePacket, 'sent' | 'shots' | 'flashes'>>
+  pending: Array<Pick<MatePacket, 'sent' | 'shots' | 'flashes' | 'world'>>
+  /** Com'è a schermo in questo fotogramma, nel mondo: lo aggiorna `stepMates`. */
+  seen: MateView
+  shown: boolean
 }
 
 export interface MateView {
@@ -66,7 +75,7 @@ export function mateBay(seat: number): BayId {
 }
 
 export function createMate(seat: number, name: string, loadout: Loadout): Mate {
-  return { seat, name, loadout, packets: [], lag: Infinity, heardAt: -Infinity, pending: [] }
+  return { seat, name, loadout, rig: computeMechRig(loadout, resolveLoadout(loadout)), packets: [], lag: Infinity, heardAt: -Infinity, pending: [], seen: blankView(), shown: false }
 }
 
 export function receive(mate: Mate, packet: MatePacket, now: number): void {
@@ -124,7 +133,7 @@ export function syncClock(time: number, hostTime: number, delta: number, droppin
 /* Invio                                                                      */
 /* -------------------------------------------------------------------------- */
 
-const outbox = { shots: [] as ProjectileEvent[], flashes: new Set<MountId>(), sentAt: 0 }
+const outbox = { shots: [] as ProjectileEvent[], flashes: new Set<MountId>(), hostile: new Map<string, [id: number, mount: MountId]>(), sentAt: 0 }
 
 const round = (value: number) => Math.round(value * 1000) / 1000
 function toMap([x, y, z]: Vec3): Vec3 {
@@ -145,14 +154,20 @@ export function collect(now: number): MatePacket {
     mech: [...toMap(player.position.toArray()), round(player.heading), round(player.velocity.x), round(player.velocity.z)],
     aim: toMap(player.aimPoint.toArray()),
     integrity: round(playerIntegrity()),
+    ecm: player.sensors.ecm,
+    autopilot: field.autopilot,
+    tons: round(player.massKg / 1000),
     foot: foot.active ? { at: toMap(foot.position.toArray()), heading: round(foot.heading + field.look.yaw), weapon: foot.weapon, speed: round(foot.speed), down: foot.hp <= 0 } : null,
     wind: [round(wind.direction), round(wind.speed)],
     down: field.targets.filter((target) => !target.alive).map((target) => target.id),
     shots: outbox.shots.map((shot) => ({ ...shot, origin: toMap(shot.origin), velocity: shot.velocity.map(round) as Vec3, target: shot.target && toMap(shot.target) })),
-    flashes: [...outbox.flashes]
+    flashes: [...outbox.flashes],
+    claims: leading() ? [] : pendingClaims(),
+    world: leading() ? writeWorld([...outbox.hostile.values()]) : null
   }
   outbox.shots = []
   outbox.flashes.clear()
+  outbox.hostile.clear()
   return packet
 }
 
@@ -163,16 +178,27 @@ export const mateClock = () => performance.now() / 1000
 function releaseShots(now: number): void {
   for (const mate of mates.values()) {
     while (mate.pending.length > 0 && mate.pending[0].sent <= now - mate.lag - DELAY) {
-      const { shots, flashes } = mate.pending.shift()!
+      const { shots, flashes, world } = mate.pending.shift()!
       const bayId = mateBay(mate.seat)
       for (const mount of flashes) shotBus.emit(muzzleName(bayId, mount))
+      for (const [id, mount] of world?.flashes ?? []) shotBus.emit(muzzleName(ENEMY_BAY + id, mount))
       for (const shot of shots) fireBus.emit({ ...shot, bayId, origin: toWorld(shot.origin), target: shot.target && toWorld(shot.target) })
     }
   }
 }
 
+/** Le volate degli ostili si chiamano così: da 100 in su (vedi `Enemies`). */
+export const ENEMY_BAY = 100
+
 /** Un passo della squadra: si segue l'orologio di chi ospita e si manda il proprio stato. */
 export function stepMates(now: number, delta: number): void {
+  for (const mate of mates.values()) {
+    mate.shown = view(mate, now, mate.seen)
+    mate.seen.position.x += field.centre.x
+    mate.seen.position.z += field.centre.z
+    mate.seen.aim.x += field.centre.x
+    mate.seen.aim.z += field.centre.z
+  }
   releaseShots(now)
   const { room, send } = useRoomStore.getState()
   if (!room) return
@@ -182,6 +208,7 @@ export function stepMates(now: number, delta: number): void {
   if (lead && last && now - lead.heardAt < LOST_AFTER) {
     field.time = syncClock(field.time, last.time + now - lead.lag - last.sent, delta, useFieldStore.getState().phase === 'drop')
     ;[field.wind.direction, field.wind.speed] = last.wind
+    if (!leading()) moveWorld(now - lead.lag - DELAY)
   }
   if (now - outbox.sentAt < SEND_EVERY) return
   outbox.sentAt = now
@@ -195,11 +222,17 @@ export function stepMates(now: number, delta: number): void {
 const publish = () => useMates.setState({ seats: [...mates.keys()] })
 
 /** Posizioni dei compagni in campo, nel mondo: per bussola e minimappa. */
-export function matePositions(): Array<{ x: number; z: number }> {
-  const now = mateClock()
-  return [...mates.values()].flatMap((mate) => (view(mate, now, spot) ? { x: spot.position.x + field.centre.x, z: spot.position.z + field.centre.z } : []))
+export function matePositions(): THREE.Vector3[] {
+  return [...mates.values()].flatMap((mate) => (mate.shown ? mate.seen.position : []))
 }
-const spot = blankView()
+
+/** I compagni che possono ancora combattere, uno per uno; chi deve ancora farsi sentire conta. */
+export function mateFighters(): boolean[] {
+  return [...mates.values()].map((mate) => {
+    const phase = mate.packets.at(-1)?.phase ?? 'drop'
+    return phase === 'drop' || phase === 'combat'
+  })
+}
 
 function removeMate(mate: Mate, message: string): void {
   mates.delete(mate.seat)
@@ -210,15 +243,19 @@ function removeMate(mate: Mate, message: string): void {
 function hear(from: number, data: Record<string, unknown>): void {
   const mate = mates.get(from)
   if (!mate) return
+  const fromHost = useRoomStore.getState().room?.pilots.some((pilot) => pilot.seat === from && pilot.host) ?? false
   if (data.gone === true) {
+    if (fromHost && field.outcome === null) field.abandoned = true
     removeMate(mate, `${mate.name} è rientrato`)
     return
   }
-  const packet = parsePacket(data)
+  const packet = parsePacket(data, fromHost)
   if (!packet) return
+  if (leading()) acceptClaims(from, packet.claims, applyClaim)
+  else if (packet.world) applyWorld(packet.world, packet.sent)
   receive(mate, packet, mateClock())
   for (const id of packet.down) fellTarget(id, `${mate.name} ha abbattuto un bersaglio`)
-  if (packet.shots.length + packet.flashes.length > 0) mate.pending.push(packet)
+  if (packet.shots.length + packet.flashes.length + (packet.world?.flashes.length ?? 0) > 0) mate.pending.push(packet)
 }
 
 export function linkMates(): () => void {
@@ -226,11 +263,15 @@ export function linkMates(): () => void {
   const stops = [
     fieldLine.on(({ from, data }) => hear(from, data)),
     fireBus.on((shot) => {
-      if (shot.owner === 'player' && !shot.remote && flying() && outbox.shots.length < PACKET_LIMIT) outbox.shots.push(shot)
+      // I colpi ostili li manda chi muove gli ostili.
+      if ((shot.owner === 'player' || (shot.owner === 'enemy' && leading())) && !shot.remote && flying() && outbox.shots.length < PACKET_LIMIT) outbox.shots.push(shot)
     }),
     shotBus.on((name) => {
       const own = `muzzle-bay${useHangarStore.getState().activeBay}-`
-      if (name.startsWith(own) && flying()) outbox.flashes.add(name.slice(own.length) as MountId)
+      if (!flying()) return
+      if (name.startsWith(own)) outbox.flashes.add(name.slice(own.length) as MountId)
+      const hostile = /^muzzle-bay1(\d\d)-(\w+)$/.exec(name)
+      if (hostile && leading()) outbox.hostile.set(name, [Number(hostile[1]), hostile[2] as MountId])
     }),
     useFieldStore.subscribe((state, before) => {
       if (state.phase === before.phase) return
@@ -244,13 +285,17 @@ export function linkMates(): () => void {
       if (before.phase !== 'idle' || !room) return
       outbox.shots = []
       outbox.flashes.clear()
+      outbox.hostile.clear()
+      resetClaims()
+      resetBattle()
       mates.clear()
       for (const pilot of room.pilots) if (pilot.seat !== room.you) mates.set(pilot.seat, createMate(pilot.seat, pilot.name, cleanLoadout(pilot.loadout)))
       publish()
     }),
-    useRoomStore.subscribe(({ room }) => {
+    useRoomStore.subscribe(({ room }, before) => {
       // La linea caduta è la nostra: lo dice già l'avviso del collegamento.
       if (!room) {
+        if (useFieldStore.getState().phase !== 'idle' && before.room && field.outcome === null) field.abandoned = true
         if (mates.size === 0) return
         mates.clear()
         publish()

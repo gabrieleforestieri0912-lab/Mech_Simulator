@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { create } from 'zustand'
 import { blastBus } from '@/lib/events'
+import { leading } from '@/net/role'
 import { addFire, spawnDebris, spawnPuffs } from './effects'
 import type { Footprint } from './fieldMap'
 import { field, fieldLayout, pushMessage } from './fieldState'
@@ -77,13 +78,32 @@ function centre(print: Footprint, y: number): THREE.Vector3 {
 
 /** Danno a una struttura; `point` è dove l'ha presa, in coordinate del mondo. */
 export function damageStructure(index: number, damage: number, point?: THREE.Vector3, mine = true): void {
+  // Gli edifici li danneggia chi conduce la battaglia, che vede volare i colpi di tutti.
+  if (!leading()) return
   const state = destruction.structures[index]
   const print = fieldLayout().footprints[index]
   // Senza i suoi solidi (i container dei depositi) non si saprebbe cosa far crollare: resta in piedi.
   if (!state || !print || state.down || !print.parts) return
   state.hp -= damage * STRUCTURE_FACTOR
   if (point && damage > 60) spawnDebris(point, Math.min(6, 1 + Math.floor(damage / 120)), 5, 0.3, { up: 0.7, spread: 0.4 })
+  settle(index, print, state, mine)
+}
 
+/** Edifici come li ha chi ospita: ciò che manca crolla adesso. */
+export function matchStructures(fallen: number[], crumbled: Array<[index: number, stage: number]>): void {
+  const match = (index: number, hp: number, done: (state: StructureState) => boolean) => {
+    const state = destruction.structures[index]
+    const print = fieldLayout().footprints[index]
+    if (!state || !print?.parts || state.down || done(state)) return
+    state.hp = hp * state.maxHp
+    settle(index, print, state, false)
+  }
+  for (const index of fallen) match(index, 0, () => false)
+  for (const [index, stage] of crumbled) match(index, stage === 1 ? 0.5 : 0.2, (state) => state.stage >= stage)
+}
+
+/** Le conseguenze dei punti struttura rimasti: cedimenti e crollo. */
+function settle(index: number, print: Footprint, state: StructureState, mine: boolean): void {
   if (print.kind !== 'building') {
     if (state.hp <= 0) {
       state.down = true

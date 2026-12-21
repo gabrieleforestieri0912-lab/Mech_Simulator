@@ -14,6 +14,8 @@ import { LOB_ANGLE, burstCount, burstInterval, dispersion, gravityScale, lobSpee
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
 import { GRAVITY } from '@/sim/suspension'
 import type { BodyId } from '@/sim/massModel'
+import { claim } from '@/net/claims'
+import { leading } from '@/net/role'
 import type { MechRig } from '@/sim/rig'
 import type { BayState, MountId, ResolvedLoadout, Vec3, WeaponPart } from '@/types/mecha'
 
@@ -181,7 +183,8 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
           const ahead = (enemy.position.x - origin.x) * direction.x + (enemy.position.z - origin.z) * direction.z > 0
           if (enemy.alive && ahead && enemyGap(enemy, origin) < weapon.range) strikeEnemy(enemy, { zone: 'structure', mount: null }, weapon.damage)
         }
-        damageAt(origin, weapon.damage, weapon.range / 2)
+        if (leading()) damageAt(origin, weapon.damage, weapon.range / 2)
+        else claim({ k: 'blast', at: [origin.x - field.centre.x, origin.y, origin.z - field.centre.z], damage: weapon.damage, radius: weapon.range / 2 })
       }
       return
     }

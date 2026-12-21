@@ -3,18 +3,17 @@ import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { sound } from '@/audio/engine'
-import { resolveLoadout } from '@/data/partsCatalog'
 import { spawnDamageSmoke, spawnExhaust } from '@/field/effects'
 import { field } from '@/field/fieldState'
 import { FOOT_PACE } from '@/field/infantry'
 import { WORLD_SCALE } from '@/lib/scale'
 import { computeBuildStats } from '@/lib/stats'
-import { blankView, mateBay, mateClock, mates, useMates, view, type Mate, type MateView } from '@/net/mates'
+import { mateBay, mates, useMates, type Mate, type MateView } from '@/net/mates'
 import { createGait, stepGait } from '@/sim/gait'
 import { createLegPose } from '@/sim/legKinematics'
-import { computeMechRig } from '@/sim/rig'
 import type { FigurePalette } from '../figures'
-import { FENCE_GROUPS } from '../mecha/collision'
+import { MATE_GROUPS } from '../mecha/collision'
+import { moveBody } from '../mecha/moveBody'
 import { MechaModel } from '../MechaModel'
 import { SegmentBatching } from '../StaticBatch'
 import { applyPose, usePilotRig } from './OnFoot'
@@ -44,41 +43,17 @@ export function Mates() {
   )
 }
 
-/** Oltre questa velocità il corpo non spinge: è una correzione della rete, non un passo. */
-const PUSH_SPEED = 12
-/** Oltre questo scarto il corpo si sposta di colpo invece di inseguire. */
-const SNAP = 3
-
-/**
- * Porta il corpo dove si vede il mech. Un corpo cinematico trasmette a chi tocca la velocità
- * con cui si sposta: un salto della rete scaglierebbe via il mech del pilota.
- */
-function moveBody(body: RapierRigidBody | null, to: THREE.Vector3, shown: boolean, delta: number): void {
-  if (!body) return
-  const from = body.translation()
-  const dx = to.x - from.x
-  const dz = to.z - from.z
-  const distance = Math.hypot(dx, dz)
-  if (!shown || distance > SNAP) {
-    body.setTranslation({ x: to.x, y: 0, z: to.z }, true)
-    return
-  }
-  const share = Math.min(1, (PUSH_SPEED * delta) / Math.max(1e-6, distance))
-  body.setNextKinematicTranslation({ x: from.x + dx * share, y: 0, z: from.z + dz * share })
-}
-
 function MateMech({ mate }: { mate: Mate }) {
-  const { loadout } = mate
-  const rig = useMemo(() => computeMechRig(loadout, resolveLoadout(loadout)), [loadout])
+  const { loadout, rig, seen } = mate
   const tons = useMemo(() => computeBuildStats(loadout).totalWeight / 1000, [loadout])
   const signature = useMemo(() => JSON.stringify(loadout), [loadout])
   const sag = (rig.suspension?.staticSag ?? 0) / rig.scale
   const pose = useMemo(() => createLegPose(rig.legs.length, sag), [rig, sag])
   const gait = useMemo(() => createGait(rig.legs.length), [rig])
   const lifted = useMemo(() => rig.legs.map(() => 0), [rig])
-  const seen = useMemo(() => ({ ...blankView(), shown: false, turned: 0 }), [])
-  const aim = useMemo(() => new THREE.Vector3(), [])
+  const last = useMemo(() => ({ shown: false, heading: 0 }), [])
   const spin = useMemo(() => new THREE.Quaternion(), [])
+  const userData = useMemo(() => ({ kind: 'mate', seat: mate.seat }), [mate])
   const body = useRef<RapierRigidBody>(null)
   const visual = useRef<THREE.Group>(null)
   const [walked, setWalked] = useState(false)
@@ -87,18 +62,14 @@ function MateMech({ mate }: { mate: Mate }) {
     const group = visual.current
     if (!group) return
     const delta = Math.min(rawDelta, 0.1)
-    const before = seen.heading
-    const was = seen.shown
-    seen.shown = view(mate, mateClock(), seen)
-    group.visible = seen.shown
+    const { shown: was, heading: before } = last
+    last.shown = mate.shown
+    last.heading = seen.heading
+    group.visible = mate.shown
     // Finché non è in campo il suo corpo non ferma nessuno.
-    if (body.current?.isEnabled() !== seen.shown) body.current?.setEnabled(seen.shown)
-    if (!seen.shown) return
+    if (body.current?.isEnabled() !== mate.shown) body.current?.setEnabled(mate.shown)
+    if (!mate.shown) return
     const { position, heading, vx, vz, integrity } = seen
-    // Dalle coordinate della mappa al mondo di questo computer.
-    position.x += field.centre.x
-    position.z += field.centre.z
-    aim.set(seen.aim.x + field.centre.x, seen.aim.y, seen.aim.z + field.centre.z)
     const turn = was ? Math.atan2(Math.sin(heading - before), Math.cos(heading - before)) / Math.max(1e-3, delta) : 0
     const walking = Math.hypot(vx, vz) > 0.1 || Math.abs(turn) > 0.05
     stepGait(gait, pose, rig.legs, { x: position.x, z: position.z, heading, vx, vz, turn }, rig.hipHeight, rig.scale, walking, delta)
@@ -120,19 +91,19 @@ function MateMech({ mate }: { mate: Mate }) {
   const { hull } = rig
   return (
     <>
-      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, -100, 0]}>
-        <CuboidCollider args={[hull.width / 2, hull.height / 2, (hull.depth + hull.prowLength) / 2]} position={[0, hull.centerY, hull.prowLength / 2]} collisionGroups={FENCE_GROUPS} />
-        <CuboidCollider args={[hull.width * 0.45, hull.bottomY / 2, hull.depth * 0.4]} position={[0, hull.bottomY / 2, 0]} collisionGroups={FENCE_GROUPS} />
+      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, -100, 0]} userData={userData}>
+        <CuboidCollider args={[hull.width / 2, hull.height / 2, (hull.depth + hull.prowLength) / 2]} position={[0, hull.centerY, hull.prowLength / 2]} collisionGroups={MATE_GROUPS} />
+        <CuboidCollider args={[hull.width * 0.45, hull.bottomY / 2, hull.depth * 0.4]} position={[0, hull.bottomY / 2, 0]} collisionGroups={MATE_GROUPS} />
       </RigidBody>
       <group ref={visual} visible={false} name={`mate-${mate.seat}`}>
         <SegmentBatching signature={signature} fused={rig.height * 1.3}>
-          <MechaModel loadout={loadout} bayId={mateBay(mate.seat)} rig={rig} pose={pose} aimAt={aim} />
+          <MechaModel loadout={loadout} bayId={mateBay(mate.seat)} rig={rig} pose={pose} aimAt={seen.aim} />
         </SegmentBatching>
         <NamePlate name={mate.name} height={rig.height + 1.1} seen={seen} />
       </group>
       {walked ? (
         <Suspense fallback={null}>
-          <MateOnFoot seen={seen} />
+          <MateOnFoot mate={mate} />
         </Suspense>
       ) : null}
     </>
@@ -140,13 +111,13 @@ function MateMech({ mate }: { mate: Mate }) {
 }
 
 /** Il compagno sceso a terra, con l'arma che impugna. */
-function MateOnFoot({ seen }: { seen: MateView & { shown: boolean } }) {
+function MateOnFoot({ mate }: { mate: Mate }) {
   const rig = usePilotRig(MATE_PALETTE, undefined)
   const motion = useMemo<PilotMotion>(() => blankMotion(), [])
   const fallen = useRef(0)
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.1)
-    const foot = seen.shown ? seen.foot : null
+    const foot = mate.shown ? mate.seen.foot : null
     rig.root.visible = foot !== null
     if (!foot) {
       fallen.current = 0

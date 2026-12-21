@@ -1,9 +1,12 @@
 import * as THREE from 'three'
 import { fireBus } from '@/lib/events'
+import { leading, ownSeat } from '@/net/role'
 import type { Vec3 } from '@/types/mecha'
 import { spawnPuffs } from './effects'
 import { field, pushMessage, useFieldStore, type AirFlight } from './fieldState'
+import { battleOn } from './mission'
 import type { Difficulty } from './missions'
+import { activePilots } from './squad'
 
 /* ============================================================================
  * Passaggi dei caccia
@@ -76,7 +79,11 @@ const muzzle = new THREE.Vector3()
 
 function launch(): void {
   const store = useFieldStore.getState()
-  const player = field.player
+  // Un pilota a caso fra quelli nel mech: da soli è sempre lo stesso.
+  const pilots = activePilots().filter((pilot) => !pilot.onFoot)
+  const marked = pilots[Math.floor(Math.random() * pilots.length)]
+  const seat = marked?.seat ?? ownSeat()
+  const player = { position: marked?.at ?? field.player.position }
   const side = Math.random() < HOSTILE_CHANCE[store.difficulty] ? 'hostile' : 'ally'
   const alive = field.enemies.filter((enemy) => enemy.alive)
   if (side === 'ally' && alive.length > 0) {
@@ -84,7 +91,7 @@ function launch(): void {
     const nearest = alive.reduce((best, enemy) => (enemy.position.distanceToSquared(player.position) < best.position.distanceToSquared(player.position) ? enemy : best))
     focus.copy(nearest.position)
   } else {
-    focus.copy(player.position)
+    focus.copy(player.position).setY(0)
   }
   const angle = Math.random() * Math.PI * 2
   const direction = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle))
@@ -102,7 +109,8 @@ function launch(): void {
     startedAt: field.time,
     released: Array.from({ length: JETS }, () => 0),
     targets,
-    trail: Array.from({ length: JETS }, () => 0)
+    trail: Array.from({ length: JETS }, () => 0),
+    seat
   }
   // Da dove arrivano, con il nord della mappa lungo +Z come sulla bussola della plancia.
   const from = CARDINALS[Math.round((((Math.atan2(direction.x, -direction.z) * 180) / Math.PI + 360) % 360) / 45) % 8]
@@ -117,7 +125,7 @@ function release(flight: AirFlight, index: number, shot: number): void {
   muzzle.x += flight.direction.z * wing * 1.4
   muzzle.z -= flight.direction.x * wing * 1.4
   muzzle.y -= 0.5
-  const player = field.player
+  const spot = activePilots().find((pilot) => pilot.seat === flight.seat && !pilot.onFoot)?.at ?? field.player.position
   let homingId: number | undefined
   if (flight.side === 'ally') {
     const alive = flight.targets.filter((id) => field.enemies.some((enemy) => enemy.id === id && enemy.alive))
@@ -129,7 +137,7 @@ function release(flight: AirFlight, index: number, shot: number): void {
   } else {
     const angle = Math.random() * Math.PI * 2
     const miss = Math.sqrt(Math.random()) * SCATTER
-    aim.set(player.position.x + Math.cos(angle) * miss, 0.2, player.position.z + Math.sin(angle) * miss)
+    aim.set(spot.x + Math.cos(angle) * miss, 0.2, spot.z + Math.sin(angle) * miss)
   }
   const target = aim.toArray() as Vec3
   const share = HOSTILE_SHARE[useFieldStore.getState().difficulty]
@@ -138,7 +146,7 @@ function release(flight: AirFlight, index: number, shot: number): void {
     origin: muzzle.toArray() as Vec3,
     velocity: aim.sub(muzzle).normalize().lerp(flight.direction, 0.35).normalize().multiplyScalar(ROCKET_CRUISE * LAUNCH_FRACTION).toArray() as Vec3,
     gravityScale: 0,
-    damage: flight.side === 'ally' ? ALLY_DAMAGE : Math.max(40, player.maxHp * share),
+    damage: flight.side === 'ally' ? ALLY_DAMAGE : Math.max(40, field.player.maxHp * share),
     momentum: 5200,
     color: '#ffb46a',
     size: 0.42,
@@ -158,10 +166,11 @@ export function stepAir(): void {
   const air = field.air
   const flight = air.flight
   if (!flight) {
-    if (useFieldStore.getState().phase === 'combat' && field.time >= air.nextAt && field.player.hp > 0) launch()
+    if (leading() && battleOn() && field.time >= air.nextAt) launch()
     return
   }
-  const fighting = useFieldStore.getState().phase === 'combat'
+  // Chi segue la battaglia vede passare i caccia; i razzi arrivano da chi la conduce.
+  const fighting = leading() && battleOn()
   for (let index = 0; index < JETS; index += 1) {
     const along = travelled(flight, index, field.time)
     if (along < 0) continue
@@ -180,7 +189,7 @@ export function stepAir(): void {
       flight.released[index] += 1
     }
   }
-  if (travelled(flight, JETS - 1, field.time) > RUN * 2) {
+  if (leading() && travelled(flight, JETS - 1, field.time) > RUN * 2) {
     air.flight = null
     air.nextAt = field.time + between(BETWEEN)
   }

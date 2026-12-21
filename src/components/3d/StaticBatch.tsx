@@ -483,11 +483,12 @@ export function SegmentBatching({ signature, onReady, fused, children }: Segment
   }, [signature])
 
   const figure = useRef<THREE.SkinnedMesh[]>([])
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const root = wrapper.current
     if (!fused || !root || !shown.current) return
     if (figure.current.length === 0) {
-      figure.current = fuseSegments(root)
+      // Un'ondata porta più mech insieme: se ne fonde uno per fotogramma.
+      figure.current = bakeWithinBudget(clock.elapsedTime, () => fuseSegments(root)) ?? []
       for (const mesh of figure.current) root.add(mesh)
     }
     // La sfera è una per tutte: segue il mech, così fuori campo non si disegna.

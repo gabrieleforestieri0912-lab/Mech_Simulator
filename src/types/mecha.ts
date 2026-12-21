@@ -372,9 +372,9 @@ export interface ProjectileEvent {
   target?: Vec3
   /** Raggio dell'esplosione all'impatto, m; zero o assente per i colpi pieni. */
   blast?: number
-  /** Missile che insegue l'ostile con questo id, o il pilota. */
+  /** Missile che insegue l'ostile con questo id, o il pilota di questo posto (da soli, il primo). */
   homingId?: number
-  homingPlayer?: boolean
+  homingSeat?: number
   /** Danno pieno fino alla prima distanza percorsa, nullo oltre la seconda (pallettoni). */
   falloff?: [number, number]
   /** Oltre `from` di volo il danno si moltiplica per `factor`. */

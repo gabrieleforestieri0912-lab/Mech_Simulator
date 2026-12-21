@@ -7,7 +7,7 @@ import { interactionGroups } from '@react-three/rapier'
  * di sospensioni e proiettili vedono solo ciò che li riguarda.
  * ========================================================================== */
 
-const Layer = { world: 0, mech: 1, target: 2, fence: 3, projectile: 4, suspension: 5 } as const
+const Layer = { world: 0, mech: 1, target: 2, fence: 3, projectile: 4, suspension: 5, mate: 6 } as const
 
 /** Pavimento e piattaforme. */
 export const WORLD_GROUPS = interactionGroups(Layer.world)
@@ -17,7 +17,7 @@ export const WORLD_GROUPS = interactionGroups(Layer.world)
  * nei due sensi. I colpi del pilota non lo vedono comunque, perché il loro
  * filtro esclude il livello del mecha.
  */
-export const MECH_GROUPS = interactionGroups(Layer.mech, [Layer.world, Layer.target, Layer.fence, Layer.projectile])
+export const MECH_GROUPS = interactionGroups(Layer.mech, [Layer.world, Layer.target, Layer.fence, Layer.projectile, Layer.mate])
 export const TARGET_GROUPS = interactionGroups(Layer.target)
 /**
  * Sagome del poligono in città: le vedono solo i colpi. Un pannello fisso fermerebbe di
@@ -27,12 +27,15 @@ export const RANGE_TARGET_GROUPS = interactionGroups(Layer.target, [Layer.projec
 /** Recinto invisibile attorno alla baia: esiste solo per il mecha. */
 export const FENCE_GROUPS = interactionGroups(Layer.fence, [Layer.mech])
 
+/** Mech dei compagni: fermano il mech del pilota e i colpi ostili, non quelli della squadra. */
+export const MATE_GROUPS = interactionGroups(Layer.mate, [Layer.mech, Layer.projectile])
+
 /** Filtri per i raggi (non sono collider: servono solo alle interrogazioni). */
 export const PROJECTILE_QUERY = interactionGroups(Layer.projectile, [Layer.world, Layer.target])
 /** Camera esterna: la fermano solo i muri, non gli ostili che passano. */
 export const CAMERA_QUERY = interactionGroups(Layer.projectile, [Layer.world])
-/** Colpi dei nemici: vedono il mondo e il mecha del pilota, non gli altri nemici. */
-export const ENEMY_PROJECTILE_QUERY = interactionGroups(Layer.projectile, [Layer.world, Layer.mech])
+/** Colpi dei nemici: vedono il mondo e i mech della squadra, non gli altri nemici. */
+export const ENEMY_PROJECTILE_QUERY = interactionGroups(Layer.projectile, [Layer.world, Layer.mech, Layer.mate])
 export const SUSPENSION_QUERY = interactionGroups(Layer.suspension, [Layer.world, Layer.target])
 
 /** Etichetta sul corpo rigido del bersaglio, letta quando un proiettile lo colpisce. */

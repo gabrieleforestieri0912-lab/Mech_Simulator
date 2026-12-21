@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { fireBus } from '@/lib/events'
+import { claim } from '@/net/claims'
+import { leading } from '@/net/role'
 import { useFieldStore, field, fieldLayout } from './fieldState'
-import { footCentre } from './infantry'
+import { activePilots, nearestPilot } from './squad'
 
 /* ============================================================================
  * Reparti a terra
@@ -88,7 +90,7 @@ interface Mark {
   distance: number
 }
 const markAt = new THREE.Vector3()
-const scratch = { target: new THREE.Vector3(), direction: new THREE.Vector3(), muzzle: new THREE.Vector3() }
+const scratch = { direction: new THREE.Vector3(), muzzle: new THREE.Vector3() }
 
 function nearestHostile(self: UnitState, sight: number): Mark | null {
   let best: Mark | null = null
@@ -97,12 +99,7 @@ function nearestHostile(self: UnitState, sight: number): Mark | null {
     if (distance < sight && distance < (best?.distance ?? Infinity)) best = { at: markAt.set(x, y, z).clone(), distance }
   }
   if (self.team === 'enemy') {
-    const { player, playerRig } = field
-    if (playerRig) consider(player.position.x, player.position.y + playerRig.hull.centerY, player.position.z)
-    if (field.foot.active && field.foot.hp > 0) {
-      footCentre(scratch.target)
-      consider(scratch.target.x, scratch.target.y, scratch.target.z)
-    }
+    for (const pilot of activePilots()) consider(pilot.at.x, pilot.at.y, pilot.at.z)
   } else {
     for (const enemy of field.enemies) {
       if (!enemy.alive) continue
@@ -134,6 +131,13 @@ function blocked(x: number, z: number, radius: number): boolean {
 
 const DETOURS = [0, 0.6, -0.6, 1.2, -1.2, 2, -2]
 
+/** Dove andare senza nessuno a tiro: dal pilota di questo computer, o dal compagno più vicino se lui è fuori combattimento. */
+function rally(self: UnitState): THREE.Vector3 {
+  const { phase } = useFieldStore.getState()
+  if (phase === 'ejecting' || phase === 'over') return nearestPilot(self.position, activePilots())?.at ?? self.position
+  return field.foot.active ? field.foot.position : field.player.position
+}
+
 /** Un passo di tutti i reparti: movimento e fuoco. */
 export function stepUnits(delta: number): void {
   for (const self of field.units) {
@@ -141,7 +145,7 @@ export function stepUnits(delta: number): void {
     const spec = UNIT_SPEC[self.kind]
     const mark = nearestHostile(self, spec.sight)
     // Senza bersagli: i nemici vanno verso il mech del pilota, gli alleati gli stanno vicino.
-    const goal = mark ? mark.at : field.foot.active ? field.foot.position : field.player.position
+    const goal = mark ? mark.at : rally(self)
     const distance = Math.hypot(goal.x - self.position.x, goal.z - self.position.z)
     const want = mark ? spec.range * 0.75 : self.team === 'ally' ? 18 : 0
     const bearing = Math.atan2(goal.x - self.position.x, goal.z - self.position.z)
@@ -206,6 +210,11 @@ function unitCentre(self: UnitState, out: THREE.Vector3): THREE.Vector3 {
 /** Danno a un reparto, in unità di danno dei mech. */
 export function hurtUnit(self: UnitState, damage: number): void {
   if (!self.alive) return
+  // Chi non conduce la battaglia lo segnala: la salute dei reparti la tiene chi ospita.
+  if (!leading()) {
+    claim({ k: 'unit', id: self.id, damage })
+    return
+  }
   self.hp = Math.max(0, self.hp - damage / UNIT_SPEC[self.kind].lethal)
   if (self.hp <= 0) {
     self.alive = false

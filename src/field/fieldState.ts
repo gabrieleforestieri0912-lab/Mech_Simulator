@@ -94,6 +94,10 @@ export interface EnemyState {
   jolt: number
   /** Punti dello scudo che regge, zero se non ne ha. */
   shield: number
+  /** Mech di serie da cui viene. */
+  source: BayId
+  /** Posto del pilota che l'ha abbattuto; zero se è vivo. */
+  by: number
   /** Rubato dal pilota: fuori dalle file nemiche, senza relitto (vedi `hijack.ts`). */
   captured?: boolean
 }
@@ -196,6 +200,10 @@ export interface FieldRuntime {
   downed: number
   /** Istante dell'ondata successiva; negativo se non è attesa. */
   nextWaveAt: number
+  /** Esito della battaglia, deciso da chi la conduce. */
+  outcome: 'won' | 'lost' | null
+  /** La stanza si è chiusa a missione in corso. */
+  abandoned: boolean
   /** Edifici da demolire nell'incursione: indici nelle impronte della mappa. */
   objectives: number[]
   targets: TargetState[]
@@ -309,6 +317,8 @@ export interface AirFlight {
   targets: number[]
   /** Metri di scia già lasciati da ogni caccia. */
   trail: number[]
+  /** Se è ostile, il posto del pilota che va a colpire. */
+  seat: number
 }
 
 export interface AirState {
@@ -378,6 +388,8 @@ export const field: FieldRuntime = {
   enemies: [],
   downed: 0,
   nextWaveAt: -1,
+  outcome: null,
+  abandoned: false,
   objectives: [],
   targets: [],
   depotUses: [],
@@ -554,6 +566,8 @@ interface FieldStore {
   map: MapId
   /** Ondata in corso, da 0: cambia quando entrano ostili nuovi e vanno montati. */
   wave: number
+  /** Cresce a ogni nuovo schieramento di ostili e reparti: chi li disegna li rimonta. */
+  roster: number
   /** Carico di munizioni scelto, 0,25-1. */
   ammoLoad: number
   /** Carburante imbarcato, 0,25-1 del serbatoio. */
@@ -581,6 +595,7 @@ export const useFieldStore = create<FieldStore>((set) => ({
   difficulty: 'normal',
   map: 'district',
   wave: 0,
+  roster: 0,
   ammoLoad: 1,
   fuelLoad: 1,
   spareKits: 2,
@@ -650,6 +665,8 @@ export function resetRuntime(): void {
   field.enemies = []
   field.downed = 0
   field.nextWaveAt = -1
+  field.outcome = null
+  field.abandoned = false
   field.objectives = []
   field.targets = []
   field.messages = []

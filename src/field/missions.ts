@@ -59,11 +59,14 @@ export const WAVES = [1, 2, 3]
 /** Secondi di tregua fra un'ondata e la successiva. */
 export const WAVE_BREAK = 8
 
-/** Quanti ostili schierare in quell'ondata; il poligono non ne ha. */
-export function enemyCount(mode: FieldMode, difficulty: Difficulty, wave: number): number {
+/** Mech ostili in campo insieme, al massimo: oltre, i fotogrammi non reggono. */
+export const MAX_ENEMIES = 6
+
+/** Quanti ostili schierare in quell'ondata, uno in più per ogni pilota oltre al primo; il poligono non ne ha. */
+export function enemyCount(mode: FieldMode, difficulty: Difficulty, wave: number, pilots = 1): number {
   if (mode === 'range') return 0
   const base = mode === 'waves' ? WAVES[wave] : mode === 'raid' ? 2 : 3
-  return Math.max(1, base + DIFFICULTIES[difficulty].extra)
+  return Math.min(MAX_ENEMIES, Math.max(1, base + DIFFICULTIES[difficulty].extra) + pilots - 1)
 }
 
 /** Paga della missione rispetto a un collaudo ordinario. Al poligono la difficoltà non cambia nulla. */

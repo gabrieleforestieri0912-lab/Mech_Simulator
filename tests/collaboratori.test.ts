@@ -169,7 +169,8 @@ test('si può partire solo in due o più e tutti pronti', () => {
   assert.equal(canStart(roomOf([pilot(1, true)], { setup })), false)
   assert.equal(canStart(roomOf([pilot(1, true), pilot(2, false)], { setup })), false)
   assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)], { setup })), true)
-  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)], { setup: { ...setup, mode: 'raid' } })), false, 'per ora solo il poligono')
+  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)], { setup: { ...setup, mode: 'raid' } })), true)
+  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)])), false, 'chi ospita non ha ancora mandato la missione')
   assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)], { setup, started: true })), false)
 })
 

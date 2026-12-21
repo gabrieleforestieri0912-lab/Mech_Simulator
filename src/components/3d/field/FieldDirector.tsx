@@ -36,7 +36,11 @@ import {
   type FieldResult
 } from '@/field/fieldState'
 import { computeBuildStats } from '@/lib/stats'
-import { mateClock, stepMates } from '@/net/mates'
+import { claim } from '@/net/claims'
+import { mateClock, mateFighters, mates, stepMates } from '@/net/mates'
+import { inSquad, leading } from '@/net/role'
+import { battleOn, outcomeOf } from '@/field/mission'
+import type { Loadout } from '@/types/mecha'
 import { cockpitFrame, computeMechRig } from '@/sim/rig'
 import { EJECTION, ejectionPose } from '@/field/ejection'
 import { stepAutopilot } from '@/field/autopilot'
@@ -69,12 +73,15 @@ export function FieldDirector() {
   const finishedAt = useRef(-1)
   const kills = useRef(0)
   const missionBay = useRef(activeBay)
+  const reported = useRef(true)
+  /** In squadra, chi è fuori combattimento aspetta l'esito sul campo: ecco com'è uscito. */
+  const retired = useRef<FieldResult | null>(null)
 
   // Avvio e chiusura della missione.
   useEffect(() => {
     const store = useFieldStore.getState()
     if (!testing) {
-      if (store.phase === 'drop' || store.phase === 'combat' || store.phase === 'ejecting') report('aborted')
+      if (store.phase !== 'idle') report(retired.current ?? 'aborted')
       store.setPhase('idle')
       return
     }
@@ -117,14 +124,14 @@ export function FieldDirector() {
         return { id: spot.id, base, position: base.clone(), alive: true, rail: spot.rail }
       })
       pushMessage(`Poligono: ${field.targets.length} bersagli sparsi per la mappa`)
-    } else {
-      field.enemies = spawnEnemies(bay.loadout, enemyCount(store.mode, store.difficulty, 0))
+    } else if (leading()) {
+      field.enemies = spawnEnemies(crew(bay.loadout), enemyCount(store.mode, store.difficulty, 0, crew(bay.loadout).length))
       if (store.mode === 'raid') field.objectives = pickObjectives(fieldLayout())
       pushMessage(store.mode === 'raid' ? `Incursione: ${field.objectives.length} edifici da demolire, bandiera arancio sul tetto` : `${missionOf(store.mode).label}: ${field.enemies.length} mech ostili in arrivo`)
     }
     field.resupply.current = { depot: -1, held: 0 }
     // Soldati e carri: i nemici ai loro ingressi, gli alleati attorno alla piazzola.
-    field.units = spawnUnits()
+    if (leading()) field.units = spawnUnits()
     armEscort(activeBay)
     armAir()
     resetDestruction()
@@ -135,14 +142,17 @@ export function FieldDirector() {
     fallenSince.current = -1
     finishedAt.current = -1
     kills.current = 0
-    useFieldStore.setState({ phase: 'drop', result: null, wave: 0 })
+    reported.current = false
+    retired.current = null
+    useFieldStore.setState({ phase: 'drop', result: null, wave: 0, roster: store.roster + 1 })
     // Il rapporto parte una volta sola per missione; `report` legge lo stato corrente.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [testing, activeBay])
 
   const report = (result: FieldResult) => {
+    if (reported.current) return
+    reported.current = true
     const store = useFieldStore.getState()
-    if (store.phase === 'over') return
     store.finish(result)
     finishedAt.current = field.time
     // Il rapporto parla del mech della baia, anche se a fine missione se ne guidava uno rubato.
@@ -167,6 +177,17 @@ export function FieldDirector() {
     })
   }
 
+  /** Il pilota non combatte più. Da soli finisce la missione; in squadra si aspettano gli altri. */
+  const retire = (result: FieldResult) => {
+    if (!inSquad()) {
+      report(result)
+      return
+    }
+    retired.current = result
+    useFieldStore.getState().finish(result)
+    pushMessage('Fuori combattimento: la squadra continua', 'warning')
+  }
+
   useFrame((_, rawDelta) => {
     const store = useFieldStore.getState()
     if (!testing || store.phase === 'idle') return
@@ -175,6 +196,13 @@ export function FieldDirector() {
     stepMates(mateClock(), delta)
     stepEscort(delta)
     stepAir()
+    if (battleOn()) stepBattle(delta, crew(useHangarStore.getState().bays[missionBay.current - 1].loadout))
+    if (!reported.current && field.outcome) report(retired.current ?? (store.phase === 'ejecting' ? 'ejected' : field.outcome === 'won' ? 'won' : 'aborted'))
+    else if (!reported.current && field.abandoned) {
+      pushMessage('Chi ospitava è uscito: missione interrotta', 'critical')
+      report(retired.current ?? 'aborted')
+    }
+    if (useFieldStore.getState().phase !== store.phase) return
 
     if (store.phase === 'drop') {
       field.drop.progress = Math.min(1, field.time / DROP_SECONDS)
@@ -197,13 +225,6 @@ export function FieldDirector() {
       return
     }
 
-    // Vento: direzione che ruota piano, raffiche che vanno e vengono.
-    const wind = field.wind
-    wind.drift += (Math.random() - 0.5) * 0.004 * delta
-    wind.drift = THREE.MathUtils.clamp(wind.drift, -0.03, 0.03)
-    wind.direction += wind.drift * delta * 10
-    wind.speed = THREE.MathUtils.clamp(wind.speed + (Math.random() - 0.5) * 1.6 * delta, 1, 14)
-
     const player = field.player
     field.stats.distance += player.speed * delta
     field.stats.topSpeed = Math.max(field.stats.topSpeed, player.speed)
@@ -224,7 +245,7 @@ export function FieldDirector() {
         if (eject.stage === 'winch') pushMessage('Agganciato al verricello')
         if (eject.stage === 'carried') pushMessage('Pilota a bordo: si torna in hangar')
       }
-      if (t > EJECTION.done) report('ejected')
+      if (t > EJECTION.done) retire('ejected')
       return
     }
 
@@ -239,11 +260,10 @@ export function FieldDirector() {
     stepBailout()
     stepFoot(delta)
     stepHijack(delta)
-    stepUnits(delta)
     if (field.autopilot) stepAutopilot()
-    // Il pilota a terra colpito: la missione finisce.
+    // Il pilota a terra colpito: per lui la missione finisce.
     if (field.foot.active && field.foot.hp <= 0) {
-      report('aborted')
+      retire('aborted')
       return
     }
     // Espulsione: solo con l'integrità sotto soglia. Con il pilota già fuori il mech si ferma e basta.
@@ -288,44 +308,66 @@ export function FieldDirector() {
         player.cargoMass = cargoMassOf(player)
         player.smokeCharges = SMOKE_CHARGES
         field.depotUses[near] -= 1
+        if (!leading()) claim({ k: 'depot', index: near })
         resupply.current = { depot: -1, held: 0 }
         pushMessage(`Munizioni, carburante, ricambi e fumogeni caricati. Al deposito restano ${field.depotUses[near]} rifornimenti`)
       }
     } else resupply.current = { depot: -1, held: 0 }
-
-    // Vittoria.
-    if (store.mode === 'range' && field.targets.length > 0 && field.targets.every((target) => !target.alive)) {
-      pushMessage('Poligono completato')
-      report('won')
-    }
-    if (store.mode === 'raid' && field.objectives.length > 0 && field.objectives.every((index) => destruction.structures[index]?.down)) {
-      pushMessage('Obiettivi demoliti')
-      report('won')
-    }
-    if ((store.mode === 'skirmish' || store.mode === 'waves') && field.enemies.length > 0 && field.enemies.every((enemy) => !enemy.alive)) {
-      if (store.mode === 'skirmish' || store.wave >= WAVES.length - 1) {
-        pushMessage('Area bonificata')
-        report('won')
-      } else if (field.nextWaveAt < 0) {
-        field.nextWaveAt = field.time + WAVE_BREAK
-        pushMessage(`Ondata respinta. La prossima arriva fra ${WAVE_BREAK} secondi`, 'warning')
-      } else if (field.time >= field.nextWaveAt) {
-        // I relitti lasciano il posto ai nuovi arrivati: tenerli tutti a schermo costerebbe fotogrammi.
-        const wave = store.wave + 1
-        const bay = useHangarStore.getState().bays[missionBay.current - 1]
-        field.nextWaveAt = -1
-        field.downed += field.enemies.length
-        field.enemies = spawnEnemies(bay.loadout, enemyCount('waves', store.difficulty, wave))
-        useFieldStore.setState({ wave })
-        pushMessage(`Ondata ${wave + 1} di ${WAVES.length}: ${field.enemies.length} mech ostili`, 'warning')
-      }
-    }
     // Priorità −3: l'orologio della missione avanza prima che qualunque altro lo legga in questo fotogramma.
   }, -3)
 
   return null
 }
 
+
+/** I mech della squadra: il proprio e quelli dei compagni ancora in campo. */
+function crew(own: Loadout): Loadout[] {
+  return [own, ...[...mates.values()].map((mate) => mate.loadout)]
+}
+
+/**
+ * Un passo della battaglia, per chi la conduce: vento, reparti, muri sfondati dai
+ * compagni, ondate ed esito. Va avanti anche se il suo pilota è fuori combattimento.
+ */
+function stepBattle(delta: number, squad: Loadout[]): void {
+  if (!leading()) return
+  // Vento: direzione che ruota piano, raffiche che vanno e vengono.
+  const wind = field.wind
+  wind.drift += (Math.random() - 0.5) * 0.004 * delta
+  wind.drift = THREE.MathUtils.clamp(wind.drift, -0.03, 0.03)
+  wind.direction += wind.drift * delta * 10
+  wind.speed = THREE.MathUtils.clamp(wind.speed + (Math.random() - 0.5) * 1.6 * delta, 1, 14)
+  stepUnits(delta)
+  for (const mate of mates.values()) {
+    const speed = Math.hypot(mate.seen.vx, mate.seen.vz)
+    if (mate.shown && speed > 0.1) crushAt(mate.seen.position, mate.rig.hull.width * 0.6 + 0.8, mate.packets.at(-1)?.tons ?? 30, speed, delta)
+  }
+
+  const store = useFieldStore.getState()
+  const verdict = outcomeOf({
+    mode: store.mode,
+    wave: store.wave,
+    targets: field.targets.map((target) => target.alive),
+    enemies: field.enemies.map((enemy) => enemy.alive),
+    objectives: field.objectives.map((index) => !destruction.structures[index]?.down),
+    pilots: [store.phase === 'combat', ...mateFighters()]
+  })
+  if (verdict === 'won' || verdict === 'lost') {
+    field.outcome = verdict
+    pushMessage(verdict === 'lost' ? 'Squadra fuori combattimento' : store.mode === 'range' ? 'Poligono completato' : store.mode === 'raid' ? 'Obiettivi demoliti' : 'Area bonificata', verdict === 'lost' ? 'critical' : 'info')
+  } else if (verdict === 'next-wave' && field.nextWaveAt < 0) {
+    field.nextWaveAt = field.time + WAVE_BREAK
+    pushMessage(`Ondata respinta. La prossima arriva fra ${WAVE_BREAK} secondi`, 'warning')
+  } else if (verdict === 'next-wave' && field.time >= field.nextWaveAt) {
+    // I relitti lasciano il posto ai nuovi arrivati: tenerli tutti a schermo costerebbe fotogrammi.
+    const wave = store.wave + 1
+    field.nextWaveAt = -1
+    field.downed += field.enemies.length
+    field.enemies = spawnEnemies(squad, enemyCount('waves', store.difficulty, wave, squad.length))
+    useFieldStore.setState({ wave, roster: store.roster + 1 })
+    pushMessage(`Ondata ${wave + 1} di ${WAVES.length}: ${field.enemies.length} mech ostili`, 'warning')
+  }
+}
 
 /** Consumo del reattore, quota del serbatoio al secondo: al minimo e in più a piena marcia. */
 const FUEL_IDLE = 0.00045

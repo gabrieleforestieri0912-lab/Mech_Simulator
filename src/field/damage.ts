@@ -1,9 +1,11 @@
 import { blastBus } from '@/lib/events'
+import { claim } from '@/net/claims'
+import { leading, ownSeat, pilotName } from '@/net/role'
 import { addFire } from './effects'
 import * as THREE from 'three'
 import type { MechRig } from '@/sim/rig'
 import type { MountId } from '@/types/mecha'
-import { EJECT_THRESHOLD, ZONE_LABEL, field, pushMessage, type EnemyState, type WeaponState, type Zone } from './fieldState'
+import { EJECT_THRESHOLD, ZONE_LABEL, field, pushMessage, useFieldStore, type EnemyState, type WeaponState, type Zone } from './fieldState'
 
 /* ============================================================================
  * Danni per zona
@@ -154,46 +156,57 @@ export function playerIntegrity(): number {
 }
 
 /** Danneggia un nemico. Restituisce true se è appena uscito di combattimento. */
-function damageEnemy(enemy: EnemyState, location: HitLocation, damage: number): boolean {
+function damageEnemy(enemy: EnemyState, location: HitLocation, damage: number, mine: boolean): boolean {
   if (!enemy.alive) return false
   const effective = damage * ZONE_DAMAGE[location.zone]
-  field.stats.damageDealt += Math.min(enemy.hp, effective)
+  if (mine) field.stats.damageDealt += Math.min(enemy.hp, effective)
   enemy.hp = Math.max(0, enemy.hp - effective)
   zoneDrop(enemy.zones, location.zone, effective, enemy.maxHp)
   enemy.spottedAt = field.time
   // Un colpo pesante lo fa vacillare: il cannone d'assedio si vede, la mitragliatrice appena.
   enemy.jolt = Math.min(0.16, enemy.jolt + (effective / enemy.maxHp) * 0.9)
-  if (enemy.hp / enemy.maxHp <= EJECT_THRESHOLD) {
-    enemy.alive = false
-    // Il relitto esplode e brucia a lungo.
-    const wreck = enemy.position.clone()
-    wreck.y = 1.5
-    blastBus.emit({ position: wreck.toArray() as [number, number, number], power: 1.1, rubble: false, sound: 'explosion' })
-    addFire(wreck, 60, 1.1)
-    return true
+  return enemy.hp / enemy.maxHp <= EJECT_THRESHOLD
+}
+
+/** Un ostile esce di combattimento, per mano del pilota di quel posto. */
+export function downEnemy(enemy: EnemyState, seat: number): void {
+  enemy.alive = false
+  enemy.by = seat
+  // Il relitto esplode e brucia a lungo.
+  const wreck = enemy.position.clone()
+  wreck.y = 1.5
+  blastBus.emit({ position: wreck.toArray() as [number, number, number], power: 1.1, rubble: false, sound: 'explosion' })
+  addFire(wreck, 60, 1.1)
+  const mine = seat === ownSeat()
+  if (mine) {
+    field.player.strike = { at: field.time, kill: true }
+    field.player.marked = { id: enemy.id, at: field.time }
   }
-  return false
+  const left = field.enemies.filter((entry) => entry.alive).length
+  if (left === 0) pushMessage('Tutti i nemici fuori combattimento')
+  else pushMessage(mine ? `Nemico fuori combattimento, ne restano ${left}` : `${pilotName(seat)} ha messo fuori combattimento un ostile, ne restano ${left}`)
 }
 
 /** Colpo del pilota su un ostile, con l'avviso quando lo mette fuori combattimento. Lo scudo prende i colpi dal davanti. */
-export function strikeEnemy(enemy: EnemyState, location: HitLocation, damage: number, from?: readonly [number, number, number], shieldBonus?: number): void {
+export function strikeEnemy(enemy: EnemyState, location: HitLocation, damage: number, from?: readonly [number, number, number], shieldBonus?: number, seat = ownSeat()): void {
   if (!enemy.alive) return
-  if (enemy.shield > 0) {
-    const cover = { points: enemy.shield }
-    damage = throughShield(cover, enemy.position, enemy.heading, from, damage, shieldBonus)
-    enemy.shield = cover.points
-    if (damage <= 0) {
-      field.player.strike = { at: field.time, kill: false }
-      field.player.marked = { id: enemy.id, at: field.time }
-      return
-    }
+  const mine = seat === ownSeat()
+  if (mine) {
+    field.player.strike = { at: field.time, kill: false }
+    field.player.marked = { id: enemy.id, at: field.time }
   }
-  const kill = damageEnemy(enemy, location, damage)
-  field.player.strike = { at: field.time, kill }
-  field.player.marked = { id: enemy.id, at: field.time }
-  if (!kill) return
-  const left = field.enemies.filter((entry) => entry.alive).length
-  pushMessage(left > 0 ? `Nemico fuori combattimento, ne restano ${left}` : 'Tutti i nemici fuori combattimento')
+  const cover = { points: enemy.shield }
+  const through = enemy.shield > 0 ? throughShield(cover, enemy.position, enemy.heading, from, damage, shieldBonus) : damage
+  if (!leading()) {
+    // Il danno lo applica chi conduce la battaglia; qui si conta e si vede subito il colpo.
+    const { centre } = field
+    claim({ k: 'enemy', id: enemy.id, wave: useFieldStore.getState().wave, zone: location.zone, mount: location.mount, damage, from: from ? [from[0] - centre.x, from[1], from[2] - centre.z] : null, shieldBonus })
+    field.stats.damageDealt += Math.min(enemy.hp, through * ZONE_DAMAGE[location.zone])
+    enemy.spottedAt = field.time
+    return
+  }
+  enemy.shield = cover.points
+  if (through > 0 && damageEnemy(enemy, location, through, mine)) downEnemy(enemy, seat)
 }
 
 /** Metri fra un punto del mondo e lo scafo o le gambe di un ostile; zero se lo tocca. */

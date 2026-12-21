@@ -186,7 +186,7 @@ async function main(): Promise<void> {
     assert.equal(bay(1).testMode, true)
   })
   check("un'esplosione ferisce l'ostile vicino e non quello lontano", () => {
-    field.enemies = spawnEnemies(bay(1).loadout)
+    field.enemies = spawnEnemies([bay(1).loadout])
     const [near, far] = field.enemies
     const point = near.position.clone()
     point.x += (field.enemyRigs.get(near.id)?.hull.width ?? 0) / 2 + 2

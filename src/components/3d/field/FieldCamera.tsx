@@ -6,6 +6,8 @@ import { callStrike } from '@/field/support'
 import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { DROP_ALTITUDE, DROP_INSIDE_FROM, ammoMassOf, dropPose, field, pushMessage, useFieldStore } from '@/field/fieldState'
 import { launchSmoke } from '@/field/smoke'
+import { claim } from '@/net/claims'
+import { leading } from '@/net/role'
 import { EJECTION, EYE_HEIGHT } from '@/field/ejection'
 import { toggleAutopilot } from '@/field/autopilot'
 import { startBailout, tryBoard } from '@/field/bailout'
@@ -103,7 +105,10 @@ function popSmoke(): void {
   }
   player.smokeCharges -= 1
   field.stats.smoke += 1
-  launchSmoke(field.smoke, player.position, player.heading + field.look.yaw, field.time)
+  const bearing = player.heading + field.look.yaw
+  // In squadra la cortina la apre chi conduce la battaglia: deve accecare gli ostili, uguale per tutti.
+  if (leading()) launchSmoke(field.smoke, player.position, bearing, field.time)
+  else claim({ k: 'smoke', at: [player.position.x - field.centre.x, 0, player.position.z - field.centre.z], bearing })
   sound.smoke([player.position.x, 4, player.position.z])
 }
 

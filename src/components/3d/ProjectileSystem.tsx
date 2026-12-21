@@ -13,6 +13,8 @@ import type { ImpactEvent, ProjectileEvent, Vec3 } from '@/types/mecha'
 import { FxShaderKeeper, SparkBurst } from './FX'
 import { damagePlayer, locateHullHit, splashEnemies, splashPlayer, strikeEnemy } from '@/field/damage'
 import { fellTarget, field } from '@/field/fieldState'
+import { mates } from '@/net/mates'
+import { ownSeat } from '@/net/role'
 import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/collision'
 import { blastFoot, creditFoot, hurtFoot, splinterFoot, strikesFoot } from '@/field/infantry'
 import { blastRival, hijack, hurtRival, rivalStruck } from '@/field/hijack'
@@ -91,7 +93,11 @@ function arrivingDamage(projectile: Projectile): number {
 const homing = new THREE.Vector3()
 /** Dove deve andare ora un missile a ricerca: il centro dell'ostile o del pilota, se c'è ancora. */
 function homingPoint(projectile: Projectile): THREE.Vector3 | null {
-  if (projectile.homingPlayer) {
+  if (projectile.homingSeat !== undefined && projectile.homingSeat !== ownSeat()) {
+    const mate = mates.get(projectile.homingSeat)
+    return mate?.shown ? homing.copy(mate.seen.position).setY(mate.seen.position.y + mate.rig.hull.centerY) : null
+  }
+  if (projectile.homingSeat !== undefined) {
     const rig = field.playerRig
     return homing.copy(field.player.position).setY(field.player.position.y + (rig ? rig.hull.centerY : 3))
   }
@@ -137,8 +143,9 @@ function toBody(body: HitBody, point: THREE.Vector3): THREE.Vector3 {
 function fieldHit(body: HitBody | null | undefined, projectile: Projectile): 'target' | 'mech' | 'floor' {
   const data = (body?.userData ?? {}) as { kind?: string; id?: number; part?: string }
   if (!body || !data.kind) return 'floor'
-  // Il danno di un compagno lo conta il suo computer.
-  if (projectile.remote) return data.kind === 'target' ? 'target' : 'mech'
+  // Il danno di un compagno lo conta il suo computer: quello che fa, e quello che prende.
+  if (data.kind === 'mate') return 'mech'
+  if (projectile.remote && projectile.owner === 'player') return data.kind === 'target' ? 'target' : 'mech'
   if (data.kind === 'target') {
     fellTarget(data.id ?? -1)
     return 'target'
@@ -485,7 +492,7 @@ export function ProjectileSystem() {
       if (blast > 0 && projectile.splashPlayer && surface !== 'mech') splashPlayer(projectile.position, projectile.damage, blast, projectile.origin)
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
       // Un'esplosione investe anche il pilota a piedi, se è vicino: anche quelle del suo mech, non quelle dei compagni.
-      if (blast > 0 && !projectile.remote) blastFoot(projectile.position, projectile.damage, blast)
+      if (blast > 0 && !(projectile.remote && projectile.owner === 'player')) blastFoot(projectile.position, projectile.damage, blast)
       if (blast > 0 && !projectile.remote) blastRival(projectile.position, projectile.damage, blast)
       if (blast > 0 && !projectile.remote) blastUnits(projectile.position, projectile.damage, blast)
       else if (projectile.owner === 'enemy') splinterFoot(projectile.position, projectile.damage)

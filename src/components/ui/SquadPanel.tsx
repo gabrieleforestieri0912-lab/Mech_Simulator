@@ -89,11 +89,7 @@ function SquadRoom() {
             ) : null}
           </div>
         )}
-        {room.started ? null : (
-          <p className="mt-2 text-label text-fg-3">
-            In squadra per ora si va al poligono.{me?.host ? '' : ' La mappa la sceglie chi ospita.'}
-          </p>
-        )}
+        {me?.host || room.started ? null : <p className="mt-2 text-label text-fg-3">Missione, mappa e difficoltà le sceglie chi ospita.</p>}
       </section>
     )
   }
