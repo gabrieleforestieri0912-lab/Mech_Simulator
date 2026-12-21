@@ -41,7 +41,7 @@ export function MissionBar() {
   const seconds = Math.floor(field.time % 60)
 
   return (
-    <div className="resource-bar mission-bar">
+    <div className="resource-bar mission-bar" data-guida="rientro">
       <div className="flex shrink-0 items-center gap-3">
         <span className="num text-label text-fg" title="Tempo di missione">
           {phase === 'drop' ? 'Sgancio' : `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`}

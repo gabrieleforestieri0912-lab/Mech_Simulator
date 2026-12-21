@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { StatoLicenza } from '@/lib/licenza'
 import { backup, exportSave, listSaves, loadSave, newGame, parseSave, restoreIfMissing, saveLive, writeSave, type SaveEntry } from '@/lib/saves'
 import { useAudioStore } from '@/store/useAudioStore'
+import { useGuidaStore } from '@/store/useGuidaStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useLicenzaStore } from '@/store/useLicenzaStore'
 import { useRoomStore } from '@/store/useRoomStore'
@@ -48,9 +49,37 @@ export function OptionsPanel() {
           )}
           {shown === 'saves' ? <Saves /> : <Controls />}
           {shown === 'saves' && window.aegis ? <Licenza /> : null}
+          {testing ? null : <PercorsoGuidato />}
         </div>
       </section>
     </div>
+  )
+}
+
+/** Riga per rivedere il percorso del primo avvio: lo riporta al primo passo e chiude le opzioni perché si veda. */
+function PercorsoGuidato() {
+  const riavvia = useGuidaStore((state) => state.riavvia)
+  const setOpen = useSettingsStore((state) => state.setOpen)
+  return (
+    <section className="mt-4 space-y-3" aria-label="Percorso guidato">
+      <div className="divider" />
+      <div className="flex items-center justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block text-body text-fg">Percorso guidato</span>
+          <span className="block text-label text-fg-3">I sei passi del primo avvio, dalla scelta di una baia al rientro dal poligono.</span>
+        </span>
+        <button
+          type="button"
+          className="btn shrink-0"
+          onClick={() => {
+            riavvia()
+            setOpen(false)
+          }}
+        >
+          Rivedi dall'inizio
+        </button>
+      </div>
+    </section>
   )
 }
 

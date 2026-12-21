@@ -111,10 +111,10 @@ export function HangarHub() {
         <div className="hub-row pointer-events-auto h-[46px] items-center px-3">
           <PerfMeter />
         </div>
-        <div className="hub-row pointer-events-auto">
+        <div className="hub-row pointer-events-auto" data-guida="baie">
           {BAY_LAYOUTS.map(({ id }) => (bays[id - 1] ? <Plate key={id} bay={bays[id - 1]} /> : null))}
         </div>
-        <button type="button" className="fight pointer-events-auto" disabled={Boolean(blocked)} title={blocked ?? undefined} onClick={() => requestMission(activeBay)}>
+        <button type="button" className="fight pointer-events-auto" data-guida="partenza" disabled={Boolean(blocked)} title={blocked ?? undefined} onClick={() => requestMission(activeBay)}>
           <span className="fight-title">Al combattimento</span>
           <span className="fight-sub">
             {bay?.loadout.callsign}: {missionOf(mode).label.toLowerCase()}, {MAPS[map].place}
