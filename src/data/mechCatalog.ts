@@ -193,6 +193,101 @@ export const MECH_CATALOG: MechOffer[] = [
     }
   },
   {
+    id: 'orbital-hawk',
+    model: 'Hawk M-1',
+    maker: 'Ferrum Atlas',
+    description: 'Mimetico da assalto: due cannoni a canne gemelle sui fianchi e cassoni dorsali per il supporto (modello mech_model)',
+    mechClass: 'standard',
+    leadDays: 6,
+    loadout: {
+      chassisId: 'chassis-hawk-m1',
+      legsId: 'legs-hawk-m1',
+      armsId: 'arms-hawk-m1',
+      reactorId: 'reactor-atlas-fusion',
+      electronicsId: 'elx-aegis-fc3',
+      weapons: { leftShoulder: 'wpn-vortice-s3', rightShoulder: 'wpn-grandine-a9', leftHand: 'wpn-raffica-m24', rightHand: 'wpn-raffica-m24' },
+      paint: 'olive',
+      callsign: 'FALCO',
+      role: 'Assalto'
+    }
+  },
+  {
+    id: 'korvax-pike',
+    model: 'Pike P-0',
+    maker: 'Korvax Heavy Industries',
+    description: 'Assaltatore a zampe di rapace, con moduli a canne lunghe e un lanciarazzi (modello mech_pvo)',
+    mechClass: 'standard',
+    leadDays: 7,
+    loadout: {
+      chassisId: 'chassis-pike-p0',
+      legsId: 'legs-pike-p0',
+      armsId: 'arms-pike-p0',
+      reactorId: 'reactor-helios-antimatter',
+      electronicsId: 'elx-aegis-fc3',
+      weapons: { leftShoulder: 'wpn-vortice-s3', rightShoulder: 'wpn-dardo-c11', leftHand: 'wpn-raffica-m24', rightHand: 'wpn-raffica-m24' },
+      paint: 'void',
+      callsign: 'PICCA',
+      role: 'Assalto pesante'
+    }
+  },
+  {
+    id: 'meridian-paladin',
+    model: 'Paladin D-1',
+    maker: 'Meridian Dynamics',
+    description: 'Bipede accovacciato a guscio, con due cannoni a tre canne e gondole alate (modello dva_mech)',
+    mechClass: 'standard',
+    leadDays: 5,
+    loadout: {
+      chassisId: 'chassis-paladin-d1',
+      legsId: 'legs-paladin-d1',
+      armsId: 'arms-paladin-d1',
+      reactorId: 'reactor-nomad-cell',
+      electronicsId: 'elx-kestrel-r2',
+      weapons: { leftShoulder: 'wpn-falco-l20', rightShoulder: 'wpn-falco-l20', leftHand: 'wpn-raffica-l12', rightHand: 'wpn-raffica-m24' },
+      paint: 'arctic',
+      callsign: 'PALADINO',
+      role: 'Linea'
+    }
+  },
+  {
+    id: 'meridian-treader',
+    model: 'Treader T-1',
+    maker: 'Meridian Dynamics',
+    description: 'Piccolo ricognitore a cingoli: cannone a tamburo a destra e mitragliatrice rotante a sinistra (modello jake_parker_concept_mech)',
+    mechClass: 'standard',
+    leadDays: 4,
+    loadout: {
+      chassisId: 'chassis-treader-t1',
+      legsId: 'legs-treader-t1',
+      armsId: 'arms-treader-t1',
+      reactorId: 'reactor-viper-cold',
+      electronicsId: 'elx-kestrel-r2',
+      weapons: { rightShoulder: 'wpn-falco-l20', leftHand: 'wpn-raffica-l12', rightHand: 'wpn-falco-l20' },
+      paint: 'desert',
+      callsign: 'CINGOLO',
+      role: 'Ricognizione'
+    }
+  },
+  {
+    id: 'korvax-colosso',
+    model: 'Colosso Q-6',
+    maker: 'Korvax Heavy Industries',
+    description: 'Ragno a quattro zampe ad arco con due torrette dorsali a doppia canna (scultura ZBrush)',
+    mechClass: 'standard',
+    leadDays: 10,
+    loadout: {
+      chassisId: 'chassis-arachne-q6',
+      legsId: 'legs-arachne-q6',
+      armsId: 'arms-arachne-q6',
+      reactorId: 'reactor-helios-antimatter',
+      electronicsId: 'elx-aegis-fc3',
+      weapons: { leftShoulder: 'wpn-dardo-c11', rightShoulder: 'wpn-dardo-c11', leftHand: 'wpn-raffica-m24', rightHand: 'wpn-raffica-m24' },
+      paint: 'gunmetal',
+      callsign: 'COLOSSO',
+      role: 'Assedio a quattro zampe'
+    }
+  },
+  {
     id: 'korvax-cittadella',
     model: 'Cittadella KX-T',
     maker: 'Korvax Heavy Industries',

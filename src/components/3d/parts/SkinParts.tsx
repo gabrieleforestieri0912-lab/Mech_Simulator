@@ -10,6 +10,11 @@ import arcticUrl from '@/assets/models/arctic.glb?inline'
 import x10Url from '@/assets/models/x10.glb?inline'
 import militaryUrl from '@/assets/models/military.glb?inline'
 import ragno2Url from '@/assets/models/ragno2.glb?inline'
+import camoUrl from '@/assets/models/camo.glb?inline'
+import pvoUrl from '@/assets/models/pvo.glb?inline'
+import dvaUrl from '@/assets/models/dva.glb?inline'
+import treaderUrl from '@/assets/models/treader.glb?inline'
+import ragno3Url from '@/assets/models/ragno3.glb?inline'
 import { shotBus } from '@/lib/events'
 import { getGlowTexture } from '@/lib/textures'
 import type { SkinId } from '@/types/mecha'
@@ -31,7 +36,12 @@ const SKIN_URLS: Record<SkinId, string> = {
   arctic: arcticUrl,
   x10: x10Url,
   military: militaryUrl,
-  ragno2: ragno2Url
+  ragno2: ragno2Url,
+  camo: camoUrl,
+  pvo: pvoUrl,
+  dva: dvaUrl,
+  treader: treaderUrl,
+  ragno3: ragno3Url
 }
 
 for (const url of Object.values(SKIN_URLS)) useGLTF.preload(url)

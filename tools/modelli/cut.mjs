@@ -359,6 +359,7 @@ async function build(withPose) {
   const buf = doc.createBuffer()
   const scene = doc.createScene('mech')
   const outMat = new Map()
+  let fallback = null
   const material = async (index) => {
     if (outMat.has(index)) return outMat.get(index)
     const s = materials[index]
@@ -367,6 +368,8 @@ async function build(withPose) {
       m.setBaseColorFactor(s.getBaseColorFactor())
       const tex = await texture(doc, buf, s.getBaseColorTexture())
       if (tex) m.setBaseColorTexture(tex)
+      // Un modello senza texture (una scultura grigia) riceve il colore della spec.
+      else if (spec.baseColor) m.setBaseColorFactor([...spec.baseColor, 1])
     }
     outMat.set(index, m)
     return m
@@ -380,6 +383,7 @@ async function build(withPose) {
         .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(Float32Array.from(g.uv)).setBuffer(buf))
         .setIndices(doc.createAccessor().setType('SCALAR').setArray(g.p.length / 3 > 65535 ? Uint32Array.from(g.index) : Uint16Array.from(g.index)).setBuffer(buf))
       if (g.mat >= 0) prim.setMaterial(await material(g.mat))
+      else if (spec.baseColor) prim.setMaterial((fallback ??= doc.createMaterial('base').setBaseColorFactor([...spec.baseColor, 1]).setMetallicFactor(spec.metallic ?? 0.35).setRoughnessFactor(spec.roughness ?? 0.65)))
       mesh.addPrimitive(prim)
     }
     const node = doc.createNode(name).setMesh(mesh)
@@ -477,8 +481,8 @@ const report = {
       hipX,
       kinematics: { thigh: fix(thigh), shin: fix(shin), meta: 0.001, metaPitch: 1, ankleHeight: fix(leg.ankle[0] - 0), ...(leg.knee[1] < lineZ ? { bend: -1 } : {}) },
       ankleZ,
-      toeZ: footExt ? fix(ankleZ + footExt.mx[2]) : null,
-      heelZ: footExt ? fix(ankleZ + footExt.mn[2]) : null
+      toeZ: footExt ? fix(ankleZ + footExt.mx[2] + (spec.supportMargin ?? 0)) : null,
+      heelZ: footExt ? fix(ankleZ + footExt.mn[2] - (spec.supportMargin ?? 0)) : null
     },
     shoulder: shoulder.map(fix),
     gun: gun.map((v, i) => fix(v - shoulder[i])),

@@ -9,7 +9,7 @@ import { createLegPose } from '@/sim/legKinematics'
 import { buildMassModel, summarizeMass, withCargo } from '@/sim/massModel'
 import { computeMechRig } from '@/sim/rig'
 import { createSuspensionSolver, stepSuspension } from '@/sim/suspensionSolver'
-import type { BayId, Loadout, MountId } from '@/types/mecha'
+import type { BayId, ChassisPart, LegsPart, Loadout, MountId } from '@/types/mecha'
 
 /* Marcia dei mech di fabbrica a pieno carico, con le sospensioni vere: `npm test`. */
 
@@ -207,7 +207,7 @@ function knockdown(bayId: BayId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { 
 }
 
 /** I mech da provare: quelli di fabbrica delle sei baie e quelli nuovi del catalogo, ciascuno con la baia della sua classe. */
-const NEW_OFFERS = ['korvax-aracnide', 'meridian-sr3', 'ferrum-bordata', 'korvax-cuneo', 'ferrum-ironclad']
+const NEW_OFFERS = ['orbital-hawk', 'korvax-pike', 'meridian-paladin', 'meridian-treader', 'korvax-colosso', 'korvax-aracnide', 'meridian-sr3', 'ferrum-bordata', 'korvax-cuneo', 'ferrum-ironclad']
 const FLEET: { bay: BayId; loadout: Loadout }[] = [
   ...([1, 2, 3, 4, 5, 6] as BayId[]).map((bay) => ({ bay, loadout: DEFAULT_LOADOUTS[bay] })),
   ...MECH_CATALOG.filter((offer) => NEW_OFFERS.includes(offer.id)).map((offer) => ({ bay: 1 as BayId, loadout: offer.loadout }))
@@ -226,10 +226,14 @@ async function main(): Promise<void> {
   // in deficit va più piano, ma cammina e non cade.
   for (const [mechClass, bay] of [['standard', 1], ['titan', 6]] as const) {
     const base = DEFAULT_LOADOUTS[bay]
-    for (const chassis of partsFor('chassis', mechClass)) {
-      for (const legs of partsFor('legs', mechClass)) {
+    const chassisList = partsFor('chassis', mechClass) as ChassisPart[]
+    const legsList = partsFor('legs', mechClass) as LegsPart[]
+    for (const [i, chassis] of chassisList.entries()) {
+      for (const [j, legs] of legsList.entries()) {
+        // Con tanti modelli non si provano tutte le coppie: quelle dello stesso modello e una su tre delle altre.
+        if (chassis.skin !== legs.skin && (i + j) % 3 !== 0) continue
         // Il quadrupede vuole il suo carapace, e il carapace le sue quattro zampe.
-        if ((legs.id === 'legs-arachne-q4') !== (chassis.id === 'chassis-arachne-q4')) continue
+        if ((legs.legType === 'quad') !== chassis.id.startsWith('chassis-arachne') || (legs.legType === 'quad' && legs.skin !== chassis.skin)) continue
         const loadout = { ...base, chassisId: chassis.id, legsId: legs.id, weapons: { ...base.weapons } }
         const run = march(bay, undefined, loadout)
         const report = `${chassis.name} su ${legs.name}: ${run.speed.toFixed(1)} m/s${run.fallen ? ', caduto' : ''}`

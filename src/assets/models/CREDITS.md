@@ -185,3 +185,24 @@ Modifiche rispetto agli originali, fatte da `tools/modelli`: ognuno è tagliato 
 stinco, piede, spalla, arma da braccio, lanciatore dorsale), con l'origine di ciascuno nella sua articolazione; la geometria è
 semplificata a circa 24.000-31.000 triangoli e le texture di colore sono ridotte a 1024 px in JPEG. Il mech X-10 passa prima da
 una saldatura dei vertici doppi (la sua geometria viene da un generatore automatico). Da 40-176 MB a 1-2 MB l'uno.
+
+## camo.glb, pvo.glb, dva.glb, treader.glb, ragno3.glb
+
+Altri cinque mech forniti da chi ha creato il progetto. **Autore e licenza da verificare anche per questi**, prima di distribuire il
+simulatore. Due note in più:
+
+- `dva.glb` (da `dva_mech.glb`) rappresenta un mech molto riconoscibile di un videogioco commerciale: nel simulatore si chiama
+  PALADIN D-1 e non porta il nome del personaggio, ma il modello potrebbe essere proprietà di terzi.
+- `ragno3.glb` (da `zbrush_4r4_how_to_draw_mech_using_insert_mesh.1.glb`) è la versione dettagliata del colosso di Moon dong hwa che
+  compare già qui sopra come `colossus.glb` (CC BY 4.0); non ha texture, e il simulatore lo colora d'acciaio scuro.
+
+| File | File di partenza | Nel simulatore |
+| --- | --- | --- |
+| `camo.glb` | `mech_model.glb` | HAWK M-1 |
+| `pvo.glb` | `mech_pvo.glb` | PIKE P-0 |
+| `dva.glb` | `dva_mech.glb` | PALADIN D-1 |
+| `treader.glb` | `jake_parker_concept_mech_model.glb` | TREADER T-1 |
+| `ragno3.glb` | `zbrush_4r4_how_to_draw_mech_using_insert_mesh.1.glb` | ARACHNE Q-6 |
+
+Modifiche come sopra: tagliati nei pezzi del rig, semplificati a circa 24.000-28.000 triangoli (con una saldatura dei vertici
+doppi prima del taglio per `dva`, `pvo` e `ragno3`) e con le texture a 1024 px in JPEG.

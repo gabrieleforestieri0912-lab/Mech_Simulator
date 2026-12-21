@@ -23,7 +23,7 @@ export type ArmStyle = 'heavy' | 'medium' | 'light' | 'brawler'
 export type ChassisStyle = 'model'
 
 /** Mech importato da un modello 3D, tagliato nei pezzi rigidi del rig (`data/skins.ts`). */
-export type SkinId = 'ironclad' | 'battle' | 'tl22' | 'riot' | 'arctic' | 'x10' | 'military' | 'ragno2'
+export type SkinId = 'ironclad' | 'battle' | 'tl22' | 'riot' | 'arctic' | 'x10' | 'military' | 'ragno2' | 'camo' | 'pvo' | 'dva' | 'treader' | 'ragno3'
 
 export type PaintScheme = 'gunmetal' | 'arctic' | 'crimson' | 'olive' | 'void' | 'desert'
 
