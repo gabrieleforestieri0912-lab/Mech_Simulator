@@ -2,9 +2,7 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
-## [Non pubblicato]
-
-_Versione 1.11.0 in preparazione._
+## [1.11.0] — 2026-12-21
 
 ### Aggiunto
 - **Tutti i mech da modelli 3D** (`data/skins.ts`, `data/skinRigs.json`, `parts/SkinParts.tsx`, `assets/models/`): ogni telaio, paio di gambe e braccia è ora un modello 3D tagliato nei pezzi del rig, al posto delle forme disegnate in codice. Sette modelli nuovi (battle_mech, mech_tl-22, riot_mech, Arctic Bull Warrior, military_mech, heavy combat mech X-10, mech_model_2) più l'Ironclad: ognuno con le sue gambe che camminano in cinematica inversa, il suo scafo con la cabina e le sue armi, che dove ci sono si puntano e sparano dalle loro canne. Via 2.000 righe di scafi, gambe e braccia procedurali.
