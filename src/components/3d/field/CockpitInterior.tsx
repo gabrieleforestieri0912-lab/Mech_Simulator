@@ -10,8 +10,10 @@ import { useRideStore } from '@/field/hijack'
 import { drawArmament, drawCautions, drawClock, drawCondition, drawNavigation, drawStores } from '@/field/instruments'
 import { worldKmh } from '@/lib/scale'
 import { sound } from '@/audio/engine'
+import { drawingHeld, useBootStore } from '@/store/useBootStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { usePilotPoses } from '../pilotPoses'
+import { warmDraw } from '../SceneWarmup'
 import { COCKPIT_SHELL } from '../parts/ChassisModel'
 import { useWhip } from '../parts/motion'
 import { CAUTION_FRAMES, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getAlarmLamps, getCabin, getCabinGlow, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame, getPilotBody } from './cabinGeometry'
@@ -232,7 +234,15 @@ function Cabin() {
   })
 
   // Priorità 1: da qui in poi il disegno lo fa questo componente. Prima il mondo, poi sopra la cabina.
+  const warmed = useRef(false)
   useFrame(({ gl, camera }) => {
+    const { stage } = useBootStore.getState()
+    if (drawingHeld(stage)) return
+    // Un disegno a vuoto sotto la copertina: la prima volta in cabina, a sgancio in corso, non si ferma.
+    if (stage === 'settle' && !warmed.current && root.current) {
+      warmed.current = true
+      warmDraw(gl, cabinScene, camera, root.current)
+    }
     gl.render(scene, camera)
     if (!field.cabin.active) return
     const autoClear = gl.autoClear

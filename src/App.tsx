@@ -17,6 +17,7 @@ import { TopBar } from './components/ui/TopBar'
 import { isBayId } from './data/bays'
 import { useMateLink } from './net/mates'
 import { useSquad } from './net/squad'
+import { loading } from './store/useBootStore'
 import { useHangarStore } from './store/useHangarStore'
 import { useAudioStore } from './store/useAudioStore'
 import { useCompanyStore } from './store/useCompanyStore'
@@ -52,7 +53,7 @@ function useKeyboardShortcuts() {
         else if (store.toast) store.dismissToast()
         return
       }
-      if (!store.booted) return
+      if (!store.booted || loading()) return
       if (event.code === 'KeyP') {
         options.setOpen(!options.open)
         return

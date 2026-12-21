@@ -35,6 +35,7 @@ import {
   useFieldStore,
   type FieldResult
 } from '@/field/fieldState'
+import { travel } from '@/lib/passage'
 import { computeBuildStats } from '@/lib/stats'
 import { claim } from '@/net/claims'
 import { mateClock, mateFighters, mates, musterMates, squadReport, stepMates } from '@/net/mates'
@@ -50,6 +51,7 @@ import { homeSnapshot, resetHijack, setHomeLoadout, stepHijack } from '@/field/h
 import { footStats } from '@/field/pilotKit'
 import { pilotLevel, pilotOfBay } from '@/store/useCrewStore'
 import { spawnUnits, stepUnits } from '@/field/units'
+import { loading } from '@/store/useBootStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { spawnEnemies } from './enemyRoster'
 
@@ -194,6 +196,8 @@ export function FieldDirector() {
   useFrame((_, rawDelta) => {
     const store = useFieldStore.getState()
     if (!testing || store.phase === 'idle') return
+    // Dietro la copertina l'orologio aspetta. In squadra no: la partenza è comune.
+    if (loading() && !inSquad()) return
     const delta = Math.min(rawDelta, 0.1)
     field.time += delta
     stepMates(mateClock(), delta)
@@ -224,7 +228,7 @@ export function FieldDirector() {
       if (finishedAt.current >= 0 && field.time - finishedAt.current > DEBRIEF_SECONDS) {
         finishedAt.current = -1
         const hangar = useHangarStore.getState()
-        if (hangar.bays[hangar.activeBay - 1]?.testMode) hangar.toggleTestMode(hangar.activeBay)
+        if (hangar.bays[hangar.activeBay - 1]?.testMode) travel(hangar.activeBay)
       }
       return
     }

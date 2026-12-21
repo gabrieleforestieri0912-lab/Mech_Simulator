@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { BAY_LAYOUTS } from '@/data/bays'
 import { installFrameProbe } from '@/dev/frameProbe'
 import { readGlRenderer, useQualityTier, useQualityStore } from '@/store/useQualityStore'
+import { useBootStore } from '@/store/useBootStore'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useRoomStore } from '@/store/useRoomStore'
@@ -65,7 +66,10 @@ export function HangarScene() {
   const options = useSettingsStore((state) => state.open)
   const squad = useRoomStore((state) => state.room !== null)
   const held = anyTestMode && (help || options) && !squad
-  const paused = held || ((dossier || companyView !== null) && !anyTestMode)
+  // Dietro la copertina di caricamento la scena si prepara: i fotogrammi servono, la fisica aspetta.
+  const covered = useBootStore((state) => state.stage !== 'ready')
+  const assets = useBootStore((state) => state.stage === 'assets')
+  const paused = held || (!covered && (dossier || companyView !== null) && !anyTestMode)
 
   return (
     <Canvas
@@ -90,11 +94,13 @@ export function HangarScene() {
       }}
       className="absolute inset-0"
     >
-      <Suspense fallback={null}>
-        <SceneContent physicsPaused={!anyTestMode || held} highQuality={tier === 'high'} />
-        {/* Dopo la scena: quando monta, tutto ciò che la scena aspettava è già caricato. */}
-        <SceneWarmup />
-      </Suspense>
+      {/* La scena si monta quando modelli e texture ci sono tutti: ogni attesa in mezzo la farebbe rifare da capo. */}
+      {assets ? null : (
+        <Suspense fallback={null}>
+          <SceneContent physicsPaused={!anyTestMode || held || (covered && !squad)} highQuality={tier === 'high'} />
+        </Suspense>
+      )}
+      <SceneWarmup />
     </Canvas>
   )
 }
@@ -120,6 +126,8 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
   const testing = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
   // Scelto un mech si entra nella sua sala: l'hangar e gli altri mech si spengono, senza smontarli.
   const showroom = useHangarStore((state) => state.cameraMode === 'bay') && !testing
+  // All'avvio un passo per fotogramma, in quest'ordine: è anche l'ordine in cui i pezzi si aggiornano a ogni fotogramma.
+  const mounted = useBootStore((state) => state.mounted)
 
   return (
     <>
@@ -131,8 +139,8 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
 
       {/* L'hangar resta montato durante il collaudo, nascosto: al ritorno non va ricaricato nulla. */}
       <group visible={!testing && !showroom}>
-        <HangarEnvironment />
-        <HangarCrew />
+        {mounted > 0 && <HangarEnvironment />}
+        {mounted > 1 && <HangarCrew />}
       </group>
       <group visible={!testing}>
         {BAY_LAYOUTS.map((layout) => (
@@ -148,42 +156,49 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
        * e giunti delle braccia sono molle rigide e diventano instabili se il
        * passo si allunga con il frame rate.
        */}
-      <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60} updateLoop="independent" paused={physicsPaused}>
-        <PhysicsStage />
-        <FieldMap bayId={activeBay} visible={testing} solid={testing} />
-        <Enemies />
-        <Mates />
-        {/*
-          * Il collaudo si svolge in città: gli altri mecha restano in hangar,
-          * nascosti ma montati, così al ritorno non vanno rimontati né rifusi.
-          */}
-        {BAY_LAYOUTS.map(({ id }) => (
-          <MechaAssembly key={`mecha-${id}`} bayId={id} active={id === activeBay} cleared={testing && id !== activeBay} veiled={showroom && id !== activeBay} />
-        ))}
-        <ProjectileSystem />
-        <CircuitSparks />
-        {/* Camera e regia della missione interrogano il mondo fisico: stanno dentro <Physics>. */}
-        <FieldCamera />
-        {/* Dopo la camera: si mette dove lei ha appena messo gli occhi del pilota. */}
-        <CockpitInterior />
-        <FieldEffects />
-        <FieldDirector />
-        <Helicopter />
-        <EscortDrone />
-        <OnFoot />
-        <Units />
-        <Jets />
-      </Physics>
+      {mounted > 2 && (
+        <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60} updateLoop="independent" paused={physicsPaused}>
+          <PhysicsStage />
+          {/* Le auto della mappa entrano al passo dopo: vedi `FieldMap`. */}
+          {mounted > 3 && <FieldMap bayId={activeBay} visible={testing} solid={testing} />}
+          <Enemies />
+          <Mates />
+          {/*
+            * Il collaudo si svolge in città: gli altri mecha restano in hangar,
+            * nascosti ma montati, così al ritorno non vanno rimontati né rifusi.
+            */}
+          {BAY_LAYOUTS.filter((_, index) => mounted > 5 + index).map(({ id }) => (
+            <MechaAssembly key={`mecha-${id}`} bayId={id} active={id === activeBay} cleared={testing && id !== activeBay} veiled={showroom && id !== activeBay} />
+          ))}
+          {mounted > 11 && (
+            <>
+              <ProjectileSystem />
+              <CircuitSparks />
+              {/* Camera e regia della missione interrogano il mondo fisico: stanno dentro <Physics>. */}
+              <FieldCamera />
+              {/* Dopo la camera: si mette dove lei ha appena messo gli occhi del pilota. */}
+              <CockpitInterior />
+              <FieldEffects />
+              <FieldDirector />
+              <Helicopter />
+              <EscortDrone />
+              <OnFoot />
+              <Units />
+              <Jets />
+            </>
+          )}
+        </Physics>
+      )}
       {/* Espulsione del pilota: paracadute ed elicottero di recupero. */}
-      <PilotChute />
-      <RescueHelicopter />
+      {mounted > 12 && <PilotChute />}
+      {mounted > 12 && <RescueHelicopter />}
 
       {/* In hangar un clic su un mech apre la sua baia. In missione il puntatore è del pilota. */}
       {testing || showroom ? null : BAY_LAYOUTS.map(({ id }) => <BayPicker key={`pick-${id}`} bayId={id} />)}
 
-      <CameraRig />
-      <SoundBridge />
-      <AdaptiveResolution highQuality={highQuality} />
+      {mounted > 12 && <CameraRig />}
+      {mounted > 12 && <SoundBridge />}
+      {mounted > 12 && <AdaptiveResolution highQuality={highQuality} />}
     </>
   )
 }

@@ -221,7 +221,9 @@ La prima volta che un materiale viene disegnato la scheda video compila il suo s
 - `FxShaderKeeper` (in `FX.tsx`) disegna all'avvio, fuori campo, un esemplare di tracciante, vampa e scintille, poi resta montato e nascosto. three.js cancella un programma quando l'ultimo materiale che lo usa viene liberato: senza un materiale sempre vivo gli shader degli effetti venivano ricompilati a ogni collaudo.
 - `gl.debug.checkShaderErrors` è attivo solo in sviluppo: in produzione il controllo sincrono non blocca il fotogramma.
 
-Dopo l'avvio nessun programma viene più compilato: né all'inizio di un collaudo né al primo colpo.
+Fra hangar e campo cambiano le luci, quindi quasi tutti gli shader. Li compila `SceneWarmup` dietro la copertina di caricamento: `gl.compile` li avvia tutti insieme e, finché il driver non dice che sono pronti, **non si disegna** (`drawingHeld`): il primo disegno si fermerebbe ad aspettarli uno per uno. Misura del 21 dicembre 2026, RTX 3050, risparmio di energia: l'entrata in campo aveva un fotogramma da 3,6 s, ora il più lungo è di 0,5–1,1 s e sta sotto la copertina.
+
+Chi disegna da sé, con una priorità sopra lo zero in `useFrame`, deve rispettare `drawingHeld` (vedi `CockpitInterior.tsx`).
 
 ## 10. Texture procedurali
 

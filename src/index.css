@@ -644,6 +644,17 @@
   animation: rise-in 300ms var(--ease) both;
 }
 
+/* Copertina di caricamento che sale prima di cambiare scena: dura quanto `COVER_TIME` in lib/passage.ts. */
+.cover-in {
+  animation: cover-in 180ms ease-out both;
+}
+
+@keyframes cover-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Cambio di luogo: dal nero alla scena in poco più di mezzo secondo. */
 .place-fade {
   animation: place-fade 650ms var(--ease) both;

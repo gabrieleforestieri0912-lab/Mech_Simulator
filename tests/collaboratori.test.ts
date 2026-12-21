@@ -4,6 +4,7 @@ import { CLOSE, normalizeCode, parseClient, parseServer, showCode, type ClientMe
 import { canStart, host, join, linkSquad, ownProfile } from '@/net/squad'
 import { useFieldStore } from '@/field/fieldState'
 import { mates, musterMates } from '@/net/mates'
+import { loading, useBootStore } from '@/store/useBootStore'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
@@ -310,3 +311,30 @@ test("l'indirizzo del server: in sviluppo il proprio computer, nell'app quello p
   assert.equal(relayUrl(false, 'wss://prova.example'), 'wss://prova.example')
   assert.ok(relayUrl(false) === '' || relayUrl(false).startsWith('wss://'), 'nell’app compilata mai il proprio computer, e solo cifrato')
 })
+
+// Per ultima: aspetta la dissolvenza, e un errore fa fallire il processo.
+void (async () => {
+  const boot = useBootStore.getState()
+  useHangarStore.setState({ activeBay: 1, booted: true })
+  boot.setStage('ready', 1)
+  useRoomStore.setState({ status: 'open', room: roomOf([pilot(1, true)]) })
+  useCompanyStore.getState().requestMission(1, true)
+  assert.equal(flying(1), true, 'in squadra si parte subito')
+  assert.equal(loading(), true)
+  useCompanyStore.getState().requestMission(1)
+  assert.equal(flying(1), false, 'e subito si rientra, anche a caricamento in corso')
+  boot.setStage('ready', 1)
+  link().leave()
+  useCompanyStore.getState().requestMission(1)
+  assert.equal(flying(1), false, 'da soli prima sale la copertina')
+  useCompanyStore.getState().requestMission(1)
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  assert.equal(flying(1), true, 'due richieste di fila valgono una')
+  boot.setStage('settle', 0.9)
+  boot.setStage('settle', 0.8)
+  assert.equal(useBootStore.getState().progress, 0.9, 'la barra non torna indietro')
+  boot.setStage('ready', 1)
+  useHangarStore.setState({ booted: false })
+  useCompanyStore.getState().requestMission(1)
+  console.log('ok - la schermata di caricamento: in squadra la partenza non aspetta, da soli prima si copre la scena')
+})()

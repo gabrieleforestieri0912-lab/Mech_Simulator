@@ -23,6 +23,19 @@ function tileNoise(size: number, cells: number, seed: number): Float32Array {
   const random = mulberry32(seed)
   const grid = new Float32Array(cells * cells)
   for (let i = 0; i < grid.length; i += 1) grid[i] = random()
+  // Celle e pesi delle colonne sono gli stessi in ogni riga: calcolati una volta, l'avvio risparmia un secondo.
+  const left = new Uint16Array(size)
+  const right = new Uint16Array(size)
+  const weight = new Float32Array(size)
+  for (let x = 0; x < size; x += 1) {
+    const gx = (x / size) * cells
+    const x0 = Math.floor(gx)
+    const fx = gx - x0
+    left[x] = x0 % cells
+    right[x] = (x0 + 1) % cells
+    weight[x] = fx * fx * (3 - 2 * fx)
+  }
+  const row = new Float32Array(cells)
   const out = new Float32Array(size * size)
   for (let y = 0; y < size; y += 1) {
     const gy = (y / size) * cells
@@ -31,16 +44,11 @@ function tileNoise(size: number, cells: number, seed: number): Float32Array {
     const sy = fy * fy * (3 - 2 * fy)
     const r0 = (y0 % cells) * cells
     const r1 = ((y0 + 1) % cells) * cells
+    for (let c = 0; c < cells; c += 1) row[c] = grid[r0 + c] * (1 - sy) + grid[r1 + c] * sy
+    const at = y * size
     for (let x = 0; x < size; x += 1) {
-      const gx = (x / size) * cells
-      const x0 = Math.floor(gx)
-      const fx = gx - x0
-      const sx = fx * fx * (3 - 2 * fx)
-      const c0 = x0 % cells
-      const c1 = (x0 + 1) % cells
-      const top = grid[r0 + c0] * (1 - sx) + grid[r0 + c1] * sx
-      const bottom = grid[r1 + c0] * (1 - sx) + grid[r1 + c1] * sx
-      out[y * size + x] = top * (1 - sy) + bottom * sy
+      const from = row[left[x]]
+      out[at + x] = from + (row[right[x]] - from) * weight[x]
     }
   }
   return out

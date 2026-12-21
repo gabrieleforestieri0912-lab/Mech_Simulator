@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
 import type { AppUpdate } from '@/vite-env'
 import { useHangarStore } from '@/store/useHangarStore'
-import { BOOT_STAGE_LABEL, useBootStore } from '@/store/useBootStore'
+import { loadingLabel, useBootStore } from '@/store/useBootStore'
 
 const FADE_TIME = 400
 
 /**
- * Schermata di caricamento. Copre l'hangar mentre `SceneWarmup` carica i modelli,
- * compila la grafica e aspetta che i fotogrammi siano regolari; mostra a che
- * punto è. Se c'è una versione nuova la propone qui, prima di entrare: in hangar
- * resta comunque il pulsante in alto.
+ * Schermata di caricamento, all'avvio e a ogni passaggio fra hangar e campo.
+ * Copre la scena mentre `SceneWarmup` carica i modelli, compila la grafica e
+ * aspetta che i fotogrammi siano regolari; mostra a che punto è. Se all'avvio
+ * c'è una versione nuova la propone qui, prima di entrare: in hangar resta
+ * comunque il pulsante in alto.
  */
 export function BootScreen() {
   const setBooted = useHangarStore((state) => state.setBooted)
+  const reason = useBootStore((state) => state.reason)
   const stage = useBootStore((state) => state.stage)
   const progress = useBootStore((state) => state.progress)
   const [update, setUpdate] = useState<AppUpdate | null>(null)
@@ -25,7 +27,10 @@ export function BootScreen() {
   }, [])
 
   const ready = stage === 'ready'
-  const waitingOnUpdate = ready && update !== null && !dismissed
+  const waitingOnUpdate = ready && reason === 'boot' && update !== null && !dismissed
+
+  // Un nuovo passaggio, anche mentre la copertina di prima sta ancora sfumando.
+  if (!ready && phase !== 'cover') setPhase('cover')
 
   useEffect(() => {
     if (!ready || waitingOnUpdate || phase !== 'cover') return
@@ -47,10 +52,8 @@ export function BootScreen() {
     <div
       className={`absolute inset-0 z-[80] flex flex-col items-center justify-center gap-8 bg-surface-page transition-opacity duration-[400ms] ease-out ${
         phase === 'fading' ? 'pointer-events-none opacity-0' : 'opacity-100'
-      }`}
-      role="status"
-      aria-live="polite"
-      aria-label="Caricamento dell'hangar"
+      } ${reason === 'boot' ? '' : 'cover-in'}`}
+      data-cover
     >
       <p className="wordmark text-[28px]">Mech Simulator</p>
 
@@ -71,11 +74,12 @@ export function BootScreen() {
         </div>
       ) : (
         <div className="w-[360px]">
-          <div className="h-1 w-full overflow-hidden rounded-full bg-surface-raised">
-            <div className="h-full rounded-full bg-accent transition-[width] duration-200 ease-out" style={{ width: `${percent}%` }} />
+          <div className="h-1 w-full overflow-hidden rounded-full bg-surface-raised" role="progressbar" aria-label="Caricamento" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+            {/* Si sposta invece di allargarsi: lo muove la scheda video, anche mentre la pagina è occupata a montare la scena. */}
+            <div className="h-full rounded-full bg-accent transition-transform duration-700 ease-out" style={{ transform: `translateX(${percent - 100}%)` }} />
           </div>
           <p className="mt-3 flex justify-between text-label text-fg-3">
-            <span>{BOOT_STAGE_LABEL[stage]}</span>
+            <span>{loadingLabel(reason, stage)}</span>
             <span className="num">{percent}%</span>
           </p>
         </div>

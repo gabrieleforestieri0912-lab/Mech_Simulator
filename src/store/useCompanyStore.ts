@@ -34,6 +34,7 @@ import { missionOf, missionReward } from '@/field/missions'
 import { MATERIALS, MATERIAL_IDS, billOf, billValue, formatMaterial, laborHours, type Bill } from '@/lib/production'
 import { isWorn, partAt, planRepair, scrapYield, wearFromReport, type WearKey } from '@/lib/repair'
 import { computeBuildLevel, computeBuildStats } from '@/lib/stats'
+import { travel } from '@/lib/passage'
 import { PAINT_SCHEMES } from '@/lib/palette'
 import type { BayId, EquipSlot, Loadout, MountId, PaintScheme, Part } from '@/types/mecha'
 import { MAX_PART_LEVEL, upgradeQuote } from '@/data/crew'
@@ -644,7 +645,7 @@ export const useCompanyStore = create<CompanyState>()(
             notify('warning', 'Se rientri la missione finisce per tutti: premi ancora T')
             return
           }
-          hangar.toggleTestMode(bayId)
+          travel(bayId)
         },
 
         startRepair: (bayId) => {

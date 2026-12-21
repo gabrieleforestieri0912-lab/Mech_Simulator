@@ -6,12 +6,14 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 
 ### Aggiunto
 - **Allarme d'integrità** (`field/alarm.ts`): al 30% la cicala si ripete ogni due secondi e in cabina si accendono le luci rosse, che crescono e calano piano; cessa sopra il 35%. Solo dalla cabina: non a piedi, non nella vista esterna, non dopo l'espulsione. Con meno animazioni richieste dal sistema la luce resta fissa.
+- **Schermata di caricamento anche fra hangar e campo** (`lib/passage.ts`, `SceneWarmup.tsx`): entrando e uscendo da un collaudo la stessa copertina dell'avvio, con l'avanzamento vero, copre il montaggio della scena e la compilazione degli shader. In entrata c'era un fotogramma da 3,6 secondi. Da soli la missione aspetta che il campo sia pronto; in squadra la partenza resta comune e la copertina si toglie al più tardi prima della fine dello sgancio.
 
 ### Modificato
 - **Cabina a vetro libero** (`cabinGeometry.ts`, `CockpitInterior.tsx`): davanti al pilota c'è solo il vetro, dalla testa ai piedi. Via cruscotto, montanti centrali e bordo del casco; schermi, quadranti e cloche stanno in cima ai braccioli. Sul vetro restano mirino, bussola, obiettivo e messaggi. Le mani sulle cloche sono di nuovo modellate intere, nei colori del pilota.
 - **Mech più nitidi e dettagliati**: sui portatili con due schede video l'app usa quella dedicata (`force_high_performance_gpu` in `electron/main.ts`). La vernice (`getWornPaint`) passa da 512 a 1024 punti e si ripete la metà: lamiere di tono diverso, portelli, prese d'aria, bulloni e scritte. Portello e bulloni in rilievo sugli spallacci. Via le righe di scansione sopra la scena.
 
 ### Corretto
+- **La barra di caricamento restava allo 0% e poi saltava**: chi misurava l'avanzamento stava dentro lo stesso `Suspense` che aspettava i modelli, quindi nasceva a caricamento finito, e ogni modello in arrivo faceva rifare da capo la scena. Ora la scena si monta a passi quando i modelli ci sono tutti, la barra non torna indietro e scorre anche mentre la pagina lavora. Il rumore delle texture si calcola quattro volte più in fretta.
 - **La scena restava a risoluzione ridotta** dopo il primo cambio di vista: a ogni render del `Canvas` R3F rimetteva il suo `dpr` e la regolazione adattiva non se ne accorgeva (`AdaptiveResolution` in `HangarScene.tsx`).
 
 ## [1.10.0] — 2026-12-21

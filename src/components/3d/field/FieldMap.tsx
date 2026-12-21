@@ -13,6 +13,7 @@ import { destruction, useDestruction, type StructureChange } from '@/field/destr
 import { field, fieldLayout, mapCentre, useFieldStore, type MapId } from '@/field/fieldState'
 import { spawnDebris, spawnPuffs } from '@/field/effects'
 import { getWeatheringTexture } from '@/lib/surfaces'
+import { drawingHeld, useBootStore } from '@/store/useBootStore'
 import type { BayId } from '@/types/mecha'
 import { RANGE_TARGET_GROUPS, WORLD_GROUPS } from '../mecha/collision'
 import { mergeSolids } from '../staticGeometry'
@@ -74,18 +75,15 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
     texture.needsUpdate = true
     return texture
   }, [])
+  // Tre fotogrammi visibili all'avvio caricano i buffer dietro la copertina, appena si torna a disegnare.
+  const carsIn = useBootStore((state) => state.mounted > 4)
   const [warm, setWarm] = useState(true)
-
-  useEffect(() => {
-    // Tre fotogrammi visibili all'avvio caricano buffer e shader dietro la schermata iniziale.
-    let frames = 0
-    let handle = requestAnimationFrame(function tick() {
-      frames += 1
-      if (frames < 3) handle = requestAnimationFrame(tick)
-      else setWarm(false)
-    })
-    return () => cancelAnimationFrame(handle)
-  }, [])
+  const drawn = useRef(0)
+  useFrame(() => {
+    if (!warm || drawingHeld(useBootStore.getState().stage)) return
+    drawn.current += 1
+    if (drawn.current > 3) setWarm(false)
+  })
   useEffect(() => () => ground.dispose(), [ground])
 
   return (
@@ -112,7 +110,7 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
         </Suspense>
       )}
       <Suspense fallback={null}>
-        <AbandonedCars mapId={mapId} />
+        {carsIn && <AbandonedCars mapId={mapId} />}
         <ParkedTanks tanks={map.tanks} />
         <Industry sites={map.industry} />
       </Suspense>
