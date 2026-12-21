@@ -2,6 +2,11 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [Non pubblicato]
+
+### Aggiunto
+- **Stanza dei collaboratori** (`src/net/`, `useRoomStore.ts`, `SquadPanel.tsx`, `server/`): nella scheda Missione si apre una stanza o ci si entra con un codice di sei caratteri, fino a quattro piloti; chi ospita sceglie la missione, ognuno si dichiara pronto con il proprio mech e si parte insieme. È la prima fase: in campo i compagni non si vedono ancora, e il server gira solo in locale (`npm run relay`).
+
 ## [1.9.0] — 2026-12-19
 
 ### Aggiunto

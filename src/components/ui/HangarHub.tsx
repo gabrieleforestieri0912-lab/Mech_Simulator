@@ -6,9 +6,10 @@ import { MAPS, missionOf } from '@/field/missions'
 import { formatDecimal } from '@/lib/format'
 import { WORLD_SCALE } from '@/lib/scale'
 import { computeBuildLevel, computeBuildStats } from '@/lib/stats'
-import { bayBlock, formatSimSpan, useCompanyStore, type CompanyView } from '@/store/useCompanyStore'
+import { SQUAD_HOLD, bayBlock, formatSimSpan, useCompanyStore, type CompanyView } from '@/store/useCompanyStore'
 import { pilotOfBay, useCrewStore } from '@/store/useCrewStore'
 import { useHangarStore } from '@/store/useHangarStore'
+import { useRoomStore } from '@/store/useRoomStore'
 import type { BayState } from '@/types/mecha'
 import { PerfMeter } from './PerfMeter'
 import { KeyHint } from './primitives'
@@ -82,7 +83,8 @@ export function HangarHub() {
   const free = droneStock.repair + droneStock.gun + droneStock.shield
   const won = missions.filter((mission) => mission.result === 'won').length
   const bay = bays[activeBay - 1]
-  const blocked = bayBlock(activeBay, wear[activeBay], jobs, clock)
+  const squad = useRoomStore((state) => state.room !== null)
+  const blocked = bayBlock(activeBay, wear[activeBay], jobs, clock) ?? (squad ? SQUAD_HOLD : null)
 
   return (
     <div className="pointer-events-none absolute inset-x-3 bottom-3 top-[112px] z-20">

@@ -37,6 +37,8 @@ La finestra si apre automaticamente. Il renderer supporta HMR; le modifiche a ma
 | `npm run build` | prima di un commit/rilascio; include il typecheck |
 | `npm run dev` | sviluppo con HMR |
 | `npm start` | smoke test della build di produzione |
+| `npm run relay` | server dei collaboratori in locale, sulla porta 8787 (la prima volta: `npm --prefix server install`) |
+| `npm --prefix server run typecheck` | dopo ogni modifica a `server/` o a `src/net/protocol.ts` |
 
 Non ci sono ESLint né Prettier. La qualità è garantita da:
 - TypeScript `strict`;
@@ -165,6 +167,17 @@ const ws = new WebSocket(page.webSocketDebuggerUrl)
 > **Nota:** un'app occlusa rende a ~1 FPS. Per misurare gli FPS porta la finestra in primo piano (in PowerShell: `SetForegroundWindow`, oppure clic manuale).
 
 In sviluppo si può fare lo stesso senza build: `npx electron-vite dev --remoteDebuggingPort 9222`.
+
+### Due copie dell'app, per i collaboratori
+
+L'app ammette una copia sola per cartella dati: per provare una stanza su un computer servono due cartelle. Con `npm run relay` attivo e la build fatta:
+
+```bash
+npx electron . --user-data-dir=C:/percorso/a
+npx electron . --user-data-dir=C:/percorso/b
+```
+
+L'app cerca il server su `ws://localhost:8787`; un altro indirizzo si imposta con `VITE_RELAY_URL` al momento della build.
 
 ### Sonda del fotogramma
 

@@ -7,9 +7,10 @@ import { sustainedDps } from '@/lib/combat'
 import { formatDecimal, formatNumber, formatPower, formatTons } from '@/lib/format'
 import { WORLD_SCALE } from '@/lib/scale'
 import { computeBuildLevel, computeBuildStats } from '@/lib/stats'
-import { bayBlock, useCompanyStore } from '@/store/useCompanyStore'
+import { SQUAD_HOLD, bayBlock, useCompanyStore } from '@/store/useCompanyStore'
 import { useCrewStore } from '@/store/useCrewStore'
 import { useActiveBay, useHangarStore } from '@/store/useHangarStore'
+import { useRoomStore } from '@/store/useRoomStore'
 import type { BayId } from '@/types/mecha'
 import { BuildPanel } from './BuildPanel'
 import { BayUpgrades, DroneSelect, PilotBadge } from './CrewPanels'
@@ -139,7 +140,8 @@ export function MechScreen() {
   const clock = useCompanyStore((state) => state.clock)
   const mode = useFieldStore((state) => state.mode)
   const map = useFieldStore((state) => state.map)
-  const blocked = bayBlock(bay.id, wear[bay.id], jobs, clock)
+  const squad = useRoomStore((state) => state.room !== null)
+  const blocked = bayBlock(bay.id, wear[bay.id], jobs, clock) ?? (squad ? SQUAD_HOLD : null)
   const step = (by: number) => setActiveBay(BAY_IDS[(BAY_IDS.indexOf(bay.id) + by + BAY_IDS.length) % BAY_IDS.length] as BayId)
 
   // Le frecce passano al mech accanto, come sfogliare.

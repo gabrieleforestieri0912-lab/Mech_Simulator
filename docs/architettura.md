@@ -1,6 +1,6 @@
 # Architettura
 
-Mech Simulator è un'app **Electron + React Three Fiber**. La logica della simulazione è interamente nel renderer: il processo main serve solo ad aprire la finestra e a disattivare il throttling di Chromium, mentre il preload espone metadati diagnostici. Non ci sono server, database o chiamate di rete.
+Mech Simulator è un'app **Electron + React Three Fiber**. La logica della simulazione è interamente nel renderer: il processo main serve solo ad aprire la finestra e a disattivare il throttling di Chromium, mentre il preload espone metadati diagnostici. Non ci sono database. Da soli non parte nessuna chiamata di rete, a parte la ricerca degli aggiornamenti; con i collaboratori l'app si collega al server della stanza (vedi [Collaboratori](#collaboratori-srcnet-useroomstore-server)).
 
 ## 1. Processi
 
@@ -118,6 +118,16 @@ Nessun post-processing e nessuna nebbia: vedi [rendering-e-prestazioni.md](rende
 - `field/instruments.ts`: letture e disegno degli strumenti, condivisi fra schermi della cabina e visiera.
 
 `city/cityGeometry.ts` resta la libreria di pezzi di città (rovine, barriere, sacchi, auto, filo spinato) usata dalla mappa.
+
+### Collaboratori: `src/net/`, `useRoomStore`, `server/`
+Fino a quattro piloti entrano nella stessa stanza con un codice di sei caratteri e partono insieme. Progetto e fasi in `docs/superpowers/specs/2026-12-21-modalita-collaboratore-design.md`. **Per ora c'è solo la stanza**: in campo ognuno conduce la propria missione e i compagni non si vedono.
+
+- `net/protocol.ts`: formato, limiti e controllo dei messaggi. Lo usano app e server, quindi non importa nulla con `@/`.
+- `store/useRoomStore.ts`: la linea e l'ultimo stato ricevuto. Non conosce la missione.
+- `net/squad.ts`: lega la stanza agli altri store. Chi ospita manda la missione scelta, gli altri la ricevono; cambiare mech, o averlo in officina, toglie il «pronto»; quando la stanza parte chiama `requestMission(baia, true)`. Senza quel secondo argomento, con una stanza aperta, la partenza è rifiutata.
+- `server/src/room.ts`: le regole della stanza, pure. `server/src/worker.ts`: indirizzi e socket su Cloudflare, un Durable Object per stanza. Non salva nulla.
+
+In squadra guida e opzioni non mettono in pausa la scena.
 
 ### Anteprime: `components/thumbs/`
 - `thumbStore.ts`: coda delle richieste e immagini già scattate, per chiave (`part:<id>`, `mech:<loadout>`, `material:<id>`). `useThumbnail` chiede la foto se manca; `Thumb` la mostra, con un riquadro vuoto della stessa misura finché non è pronta.

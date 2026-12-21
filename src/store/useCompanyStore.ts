@@ -227,6 +227,9 @@ const RECOVERY_HOURS = 8
 const AIRLIFT_HOURS = 2
 
 /** Perché il mech della baia non può partire in missione o cambiare pezzi, se non può. */
+/** Perché con una stanza aperta non si parte da soli. */
+export const SQUAD_HOLD = 'In squadra si parte insieme: dichiarati pronto'
+
 export function bayBlock(bayId: BayId, wear: BayWear | undefined, jobs: Job[], clock: number): string | null {
   const painting = jobs.find((entry) => entry.kind === 'paint' && entry.bayId === bayId)
   if (painting) return `Il mech è in verniciatura (fra ${formatSimSpan(painting.end - clock)})`
@@ -621,7 +624,7 @@ export const useCompanyStore = create<CompanyState>()(
           if (!bay) return
           if (!bay.testMode) {
             if (!squad && useRoomStore.getState().room) {
-              notify('warning', 'In squadra si parte insieme: dichiarati pronto')
+              notify('warning', SQUAD_HOLD)
               return
             }
             const state = get()
