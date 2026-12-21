@@ -208,7 +208,7 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
   })
 
   return (
-    <SegmentBatching signature={signature} onReady={onReady}>
+    <SegmentBatching signature={signature} onReady={onReady} fused={rig.height * 1.4}>
       <RigidBody
         ref={hull}
         position={hullPosition}

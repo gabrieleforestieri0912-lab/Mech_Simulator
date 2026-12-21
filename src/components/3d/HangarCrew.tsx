@@ -12,7 +12,7 @@ import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { BayId, Vec3 } from '@/types/mecha'
 import { GANTRY_DECKS, gantryLayout } from './BayPlatform'
-import { FIGURE_SCALE, WORKER_PALETTES, mergeFigures, paintFigure, useFigures, type FigurePose, type Placed } from './figures'
+import { coarsen, FIGURE_SCALE, WORKER_PALETTES, mergeFigures, paintFigure, useFigures, type FigurePose, type Placed } from './figures'
 import { bayYaw, blocksView } from './turntable'
 
 /* ============================================================================
@@ -105,6 +105,8 @@ interface Walker {
 }
 
 const WALKER_PALETTES = 3
+/** Cella con cui si semplificano le persone dell'hangar, metri: si vedono da venti metri in su. */
+const COARSE = 0.032
 
 function walkers(): Walker[] {
   const random = seeded(421)
@@ -161,13 +163,18 @@ export function HangarCrew() {
   const crews = useMemo(() => {
     const random = seeded(977)
     return {
-      bays: BAY_LAYOUTS.map(({ id }) => mergeFigures(poses, bayCrew(id, random))),
-      floor: mergeFigures(poses, floorCrew(random)),
+      bays: BAY_LAYOUTS.map(({ id }) => mergeFigures(poses, bayCrew(id, random), COARSE)),
+      floor: mergeFigures(poses, floorCrew(random), COARSE),
       // Chi cammina: tre pose (due del passo e la sosta) per ciascuna delle tre tute.
-      strides: (['passoA', 'passoB', 'fermo'] as FigurePose[]).flatMap((pose) => Array.from({ length: WALKER_PALETTES }, (_, k) => paintFigure(poses[pose], WORKER_PALETTES[k])))
+      strides: (['passoA', 'passoB', 'fermo'] as FigurePose[]).flatMap((pose) => Array.from({ length: WALKER_PALETTES }, (_, k) => coarsen(paintFigure(poses[pose], WORKER_PALETTES[k]), COARSE)))
     }
   }, [poses])
-  const assets = useMemo(() => ({ material: new THREE.MeshLambertMaterial({ vertexColors: true }) }), [])
+  const assets = useMemo(() => ({
+    material: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    // Una copia per le istanze: con un materiale solo three.js ricontrolla lo shader a ogni passaggio dall'una all'altra.
+    walking: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    trucks: new THREE.MeshLambertMaterial({ vertexColors: true })
+  }), [])
   const scratch = useMemo(() => ({ matrix: new THREE.Matrix4(), position: new THREE.Vector3(), euler: new THREE.Euler(), quaternion: new THREE.Quaternion(), size: new THREE.Vector3(), hue: new THREE.Color() }), [])
   const painted = useRef(false)
 
@@ -249,10 +256,10 @@ export function HangarCrew() {
       ))}
       <mesh geometry={crews.floor} material={assets.material} castShadow renderOrder={1} />
       {crews.strides.map((geometry, slot) => (
-        <instancedMesh key={slot} ref={(node) => (strides.current[slot] = node)} args={[geometry, assets.material, moving.length]} frustumCulled={false} castShadow renderOrder={1} />
+        <instancedMesh key={slot} ref={(node) => (strides.current[slot] = node)} args={[geometry, assets.walking, moving.length]} frustumCulled={false} castShadow renderOrder={1} />
       ))}
       <Suspense fallback={null}>
-        <TruckFleet meshRef={trucks} material={assets.material} />
+        <TruckFleet meshRef={trucks} material={assets.trucks} />
       </Suspense>
       {JOBS.map((job, index) =>
         job.kind === 'weld' ? (

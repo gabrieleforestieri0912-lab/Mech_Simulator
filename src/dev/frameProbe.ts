@@ -5,6 +5,8 @@ import { field, useFieldStore } from '@/field/fieldState'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useCrewStore } from '@/store/useCrewStore'
 import { useHangarStore } from '@/store/useHangarStore'
+import { rendered } from '@/store/useQualityStore'
+import { useSettingsStore } from '@/store/useSettingsStore'
 import { damagePlayer } from '@/field/damage'
 import { damageAt, destruction, useDestruction } from '@/field/destruction'
 import { jetPosition } from '@/field/airstrike'
@@ -99,6 +101,8 @@ export function installFrameProbe(state: RootState): void {
     company: useCompanyStore,
     crew: useCrewStore,
     hangar: useHangarStore,
+    settings: useSettingsStore,
+    rendered,
     damagePlayer,
     destruction,
     damageAt,

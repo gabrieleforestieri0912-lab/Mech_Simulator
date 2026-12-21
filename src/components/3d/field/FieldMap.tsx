@@ -8,7 +8,7 @@ import tankUrl from '@/assets/models/hovertank.glb?inline'
 import industryUrl from '@/assets/models/industry.glb?inline'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
-import { CAR_MODELS, FACADE_LIGHT, FACADE_TILE, GROUND_TILE, getCityGround, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids, type TankSpot } from '@/field/fieldMap'
+import { BLOCK_PITCH, CAR_MODELS, FACADE_LIGHT, FACADE_TILE, GROUND_TILE, getCityGround, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids, type BlockGeometry, type TankSpot } from '@/field/fieldMap'
 import { destruction, useDestruction, type StructureChange } from '@/field/destruction'
 import { field, fieldLayout, mapCentre, useFieldStore, type MapId } from '@/field/fieldState'
 import { spawnDebris, spawnPuffs } from '@/field/effects'
@@ -20,25 +20,56 @@ import { mergeSolids } from '../staticGeometry'
 
 /* ============================================================================
  * Mappa del campo di prova, disegnata e solida
- * Un isolato = due mesh (facciate con la texture delle finestre, allestimento
- * a colori): la scheda video scarta gli isolati fuori inquadratura. Gli
+ * Quattro isolati vicini = due mesh (facciate con la texture delle finestre,
+ * allestimento a colori): la scheda video scarta quelli fuori inquadratura, e
+ * alla CPU costano un terzo di un disegno per isolato. Gli
  * edifici hanno collider a parallelepipedo; i bersagli sono corpi propri,
  * riconosciuti dai proiettili dall'etichetta `target`.
  * ========================================================================== */
 
 
 interface BlockMeshes {
+  /** Il gruppo di isolati in cui sta: tutti i suoi isolati condividono le due geometrie. */
+  chunk: number
   facades: THREE.BufferGeometry
   props: THREE.BufferGeometry
+  /** Primo solido di questo isolato in ognuna delle due. */
+  facadeFrom: number
+  propFrom: number
+}
+
+/** Lato di un gruppo: due isolati. Il perimetro, centrato sull'origine, fa gruppo a sé. */
+const CHUNK = BLOCK_PITCH * 2
+const chunkKey = (block: BlockGeometry, edge: boolean): string => (edge ? 'perimetro' : `${Math.floor((block.x + MAP_HALF) / CHUNK)},${Math.floor((block.z + MAP_HALF) / CHUNK)}`)
+
+/** Gli indici degli isolati di ogni gruppo. */
+function chunksOf(blocks: BlockGeometry[]): number[][] {
+  const chunks = new Map<string, number[]>()
+  blocks.forEach((block, index) => {
+    const key = chunkKey(block, index === blocks.length - 1)
+    chunks.set(key, [...(chunks.get(key) ?? []), index])
+  })
+  return [...chunks.values()]
 }
 
 const meshCache: Partial<Record<MapId, BlockMeshes[]>> = {}
 
 function blockMeshes(map: MapId): BlockMeshes[] {
-  return (meshCache[map] ??= fieldLayout().blocks.map((block) => ({
-    facades: projectFacadeUvs(mergeSolids(block.facades)),
-    props: mergeSolids(block.props)
-  })))
+  if (meshCache[map]) return meshCache[map]
+  const { blocks } = fieldLayout()
+  const meshes: BlockMeshes[] = []
+  chunksOf(blocks).forEach((members, chunk) => {
+    const facades = projectFacadeUvs(mergeSolids(members.flatMap((index) => blocks[index].facades)))
+    const props = mergeSolids(members.flatMap((index) => blocks[index].props))
+    let facadeFrom = 0
+    let propFrom = 0
+    for (const index of members) {
+      meshes[index] = { chunk, facades, props, facadeFrom, propFrom }
+      facadeFrom += blocks[index].facades.length
+      propFrom += blocks[index].props.length
+    }
+  })
+  return (meshCache[map] = meshes)
 }
 
 let targetGeometry: THREE.BufferGeometry | null = null
@@ -92,8 +123,8 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
         <planeGeometry args={[MAP_HALF * 2 + 80, MAP_HALF * 2 + 80]} />
         <meshLambertMaterial map={ground} color="#b5b1a6" />
       </mesh>
-      {meshes.map((block, index) => (
-        <group key={`${mapId}-${index}`}>
+      {meshes.filter((block, index) => meshes.findIndex((other) => other.chunk === block.chunk) === index).map((block) => (
+        <group key={`${mapId}-${block.chunk}`}>
           <mesh geometry={block.facades} castShadow receiveShadow renderOrder={2}>
             <meshLambertMaterial vertexColors color={FACADE_LIGHT} map={facade.map} bumpMap={facade.bump} bumpScale={0.5} />
           </mesh>
@@ -189,8 +220,8 @@ const BURNT_TONE = 0.22
 
 /**
  * Auto e furgoni abbandonati, dai modelli del «Generic passenger car pack» di
- * Comrade1280 (CC BY 4.0). Per ogni isolato una geometria sola, con il colore
- * nei vertici: la scheda video scarta gli isolati fuori inquadratura come per
+ * Comrade1280 (CC BY 4.0). Per ogni gruppo di isolati una geometria sola, con il colore
+ * nei vertici: la scheda video scarta i gruppi fuori inquadratura come per
  * i palazzi. Solo da vedere: il mech ci passa sopra.
  */
 function AbandonedCars({ mapId }: { mapId: MapId }) {
@@ -202,9 +233,11 @@ function AbandonedCars({ mapId }: { mapId: MapId }) {
     const up = new THREE.Vector3(0, 1, 0)
     const at = new THREE.Vector3()
     const one = new THREE.Vector3(1, 1, 1)
-    return (carCache[mapId] ??= fieldLayout().blocks.map((block) => {
-      if (block.cars.length === 0) return new THREE.BufferGeometry()
-      const parts = block.cars.map((car) => {
+    const { blocks } = fieldLayout()
+    return (carCache[mapId] ??= chunksOf(blocks).map((members) => {
+      const cars = members.flatMap((index) => blocks[index].cars)
+      if (cars.length === 0) return new THREE.BufferGeometry()
+      const parts = cars.map((car) => {
         const part = models[car.model].clone()
         // Colori in virgola mobile, per scurire le auto bruciate.
         const source = part.attributes.color as THREE.BufferAttribute
@@ -280,7 +313,7 @@ function Targets() {
   const groups = useRef<Array<THREE.Group | null>>([])
   const bodies = useRef<Array<{ setNextKinematicTranslation: (v: { x: number; y: number; z: number }) => void } | null>>([])
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     // L'orologio della missione, non quello della scena: in squadra le sagome stanno nello stesso punto per tutti.
     const t = field.time
     field.targets.forEach((target, index) => {
@@ -296,7 +329,7 @@ function Targets() {
       if (!group) return
       group.position.set(target.position.x - field.centre.x, 0, target.position.z - field.centre.z)
       const tilt = target.alive ? 0 : -1.4
-      group.rotation.x += (tilt - group.rotation.x) * 0.12
+      group.rotation.x += (tilt - group.rotation.x) * (1 - Math.exp(-delta * 7.7))
     })
   })
 
@@ -373,21 +406,21 @@ interface Break {
   facade: boolean
 }
 
-/** Vertici di ogni solido di un edificio dentro le geometrie fuse del suo isolato. */
+/** Vertici di ogni solido di un edificio dentro le geometrie fuse del suo gruppo di isolati. */
 function solidsOf(meshes: BlockMeshes[], index: number): Array<{ geometry: THREE.BufferGeometry; start: number; count: number; facade: boolean }> {
   const print = fieldLayout().footprints[index]
   const parts = print?.parts
   if (!parts) return []
   const block = meshes[parts.block]
   const solids: Array<{ geometry: THREE.BufferGeometry; start: number; count: number; facade: boolean }> = []
-  for (const [geometry, span] of [
-    [block.facades, parts.facades],
-    [block.props, parts.props]
+  for (const [geometry, span, from] of [
+    [block.facades, parts.facades, block.facadeFrom],
+    [block.props, parts.props, block.propFrom]
   ] as const) {
     if (!span) continue
     const starts = geometry.userData.solidStarts as Int32Array | undefined
     if (!starts) continue
-    for (let solid = span[0]; solid < span[1]; solid += 1) solids.push({ geometry, start: starts[solid], count: starts[solid + 1] - starts[solid], facade: geometry === block.facades })
+    for (let solid = from + span[0]; solid < from + span[1]; solid += 1) solids.push({ geometry, start: starts[solid], count: starts[solid + 1] - starts[solid], facade: geometry === block.facades })
   }
   return solids
 }

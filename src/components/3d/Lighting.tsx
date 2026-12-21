@@ -26,9 +26,6 @@ import { useHangarStore } from '@/store/useHangarStore'
 /** Fotogrammi durante i quali le ombre si aggiornano dopo un cambiamento. */
 const SHADOW_SETTLE_FRAMES = 12
 const SHADOW_REFRESH_EVERY = 4
-/** In collaudo il faro si ridisegna un fotogramma su due, le lampade uno su otto: la loro ombra cade sotto il mecha e si muove poco. */
-const LIVE_KEY_EVERY = 2
-const LIVE_LAMPS_EVERY = 8
 
 const KEY_MAP_SIZE = 2048
 /** Mappa del faro mentre un mecha si muove: un quarto dei pixel da sfumare a ogni ridisegno. */
@@ -133,15 +130,16 @@ const OUTDOOR = { sky: '#b9c7d3', ground: '#6b6458', hemisphere: 1.25, key: 3.8,
 /** All'aperto il sole sta lontano e la sua ombra copre i palazzi attorno al mech. */
 const SUN_DISTANCE = 130
 const OUTDOOR_SHADOW_HALF = 56
-/** All'aperto l'ombra del sole si ridisegna un fotogramma su tre: copre molti più palazzi. */
-const LIVE_SUN_EVERY = 3
+/** In missione l'ombra del sole si ridisegna venti volte al secondo, qualunque sia lo schermo. */
+const LIVE_SUN_SECONDS = 0.045
 
 export function HangarLighting({ live, outdoor = false }: HangarLightingProps) {
   const key = useRef<THREE.DirectionalLight>(null)
   const hemisphere = useRef<THREE.HemisphereLight>(null)
   const lamps = useMemo(createLamps, [])
   const pending = useRef(SHADOW_SETTLE_FRAMES)
-  const frame = useRef(0)
+  /** Ultimo ridisegno dell'ombra del sole, sull'orologio della scena. */
+  const drawnAt = useRef(0)
   const keySize = live ? KEY_MAP_SIZE_LIVE : KEY_MAP_SIZE
 
   useEffect(
@@ -208,7 +206,7 @@ export function HangarLighting({ live, outdoor = false }: HangarLightingProps) {
    * dopo ogni modifica. In collaudo si ridisegnano a turni, mai due nello
    * stesso fotogramma.
    */
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const keyShadow = key.current?.shadow
     if (!keyShadow) return
     // All'aperto il sole segue il mech: la mappa delle ombre copre sempre i dintorni del pilota.
@@ -223,9 +221,12 @@ export function HangarLighting({ live, outdoor = false }: HangarLightingProps) {
       key.current.target.updateMatrixWorld()
     }
     if (live) {
-      frame.current += 1
-      if (frame.current % (outdoor ? LIVE_SUN_EVERY : LIVE_KEY_EVERY) === 0) keyShadow.needsUpdate = true
-      else if (!outdoor && frame.current % LIVE_LAMPS_EVERY === 1) lamps.shadow.needsUpdate = true
+      // A tempo e non a fotogrammi: su uno schermo veloce le ombre costerebbero il doppio senza che si veda.
+      const now = clock.elapsedTime
+      if (now < drawnAt.current || now - drawnAt.current >= LIVE_SUN_SECONDS) {
+        drawnAt.current = now
+        keyShadow.needsUpdate = true
+      }
       return
     }
     if (pending.current <= 0) return

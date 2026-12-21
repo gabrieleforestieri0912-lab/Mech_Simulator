@@ -106,7 +106,7 @@ export function IdleMecha({ bay, rig, onReady }: IdleMechaProps) {
 
   return (
     <group ref={root} position={[layout.position[0], PLATFORM_TOP - sag, layout.position[2]]} rotation={[0, layout.yaw, 0]}>
-      <SegmentBatching signature={signature} onReady={show}>
+      <SegmentBatching signature={signature} onReady={show} fused={rig.height * 1.4}>
         <MechaModel loadout={bay.loadout} bayId={bay.id} rig={rig} pose={pose} aimAt={aim} />
       </SegmentBatching>
     </group>

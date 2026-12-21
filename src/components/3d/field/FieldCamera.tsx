@@ -182,6 +182,14 @@ function cycleWeapon(step: number): void {
   field.selection = choices[(Math.max(0, choices.indexOf(field.selection)) + step + choices.length) % choices.length]
 }
 
+/** Oltre questa velocità di virata, rad/s, è un salto di posizione e non un giro. */
+const MAX_TURN_RATE = 4
+
+/** Da un angolo all'altro per la strada corta. */
+function angleBetween(from: number, to: number): number {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from))
+}
+
 export function FieldCamera() {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const gl = useThree((state) => state.gl)
@@ -241,7 +249,7 @@ export function FieldCamera() {
   /** Posizione filtrata dello scafo, da cui partono gli occhi. */
   const smoothed = useRef({ at: new THREE.Vector3(), primed: false })
   /** Ultimo passo di fisica visto: dove era lo scafo e quando, per prolungarne il moto fino al fotogramma. */
-  const stepped = useRef({ position: new THREE.Vector3(), at: 0 })
+  const stepped = useRef({ position: new THREE.Vector3(), heading: 0, turnRate: 0, at: 0 })
   const lastHeading = useRef(0)
   /** Quanto la camera è uscita dalla cabina, 0-1. */
   const out = useRef(0)
@@ -550,10 +558,16 @@ export function FieldCamera() {
     // passo si prolunga il moto con la sua velocità fino a questo istante, così l'avanzata è continua.
     const now = performance.now() / 1000
     const step = stepped.current
-    if (!step.position.equals(field.player.position)) {
+    if (!step.position.equals(field.player.position) || step.heading !== field.player.heading) {
+      const turn = angleBetween(step.heading, field.player.heading)
+      const since = now - step.at
+      // Anche la virata: oltre i 60 fps la vista girerebbe a scatti, un fotogramma sì e uno no.
+      step.turnRate = since > 0 && since < 0.1 ? THREE.MathUtils.clamp((turn * 60) / Math.max(1, Math.round(since * 60)), -MAX_TURN_RATE, MAX_TURN_RATE) : 0
       step.position.copy(field.player.position)
+      step.heading = field.player.heading
       step.at = now
     }
+    const facing = field.player.heading + (dropping ? 0 : step.turnRate * Math.min(now - step.at, MAX_EXTRAPOLATION))
     if (!dropping) base.addScaledVector(field.player.velocity, Math.min(now - step.at, MAX_EXTRAPOLATION))
     // In quota gli occhi seguono filtrati: i rimbalzi delle sospensioni non arrivano alla testa.
     const follow = smoothed.current
@@ -573,14 +587,14 @@ export function FieldCamera() {
 
     // Lo sguardo è fermo nel mondo mentre il mech si gira verso di lui: la rotazione dello scafo
     // si toglie dallo scarto. Con A/D invece la vista gira insieme al mech.
-    const turned = Math.atan2(Math.sin(field.player.heading - lastHeading.current), Math.cos(field.player.heading - lastHeading.current))
-    lastHeading.current = field.player.heading
+    const turned = angleBetween(lastHeading.current, facing)
+    lastHeading.current = facing
     // Dopo una virata con A/D lo scafo gira ancora un po' per inerzia: la vista lo segue,
     // altrimenti quel residuo diventerebbe uno scarto e il mech virerebbe al contrario.
     if (field.input.turn !== 0) field.look.holdUntil = field.time + KEY_TURN_SETTLE
     const following = field.input.turn === 0 && field.time >= field.look.holdUntil
     if (following && Math.abs(turned) < 0.5) field.look.yaw = THREE.MathUtils.clamp(field.look.yaw - turned, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
-    hull.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, field.player.heading)
+    hull.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, facing)
     const ejecting = phase === 'ejecting' || phase === 'over'
     out.current = THREE.MathUtils.clamp(out.current + (field.view === 'cockpit' && !ejecting ? -1 : 1) * (delta / VIEW_SECONDS), 0, 1)
     const outside = THREE.MathUtils.smoothstep(out.current, 0, 1)
@@ -593,12 +607,12 @@ export function FieldCamera() {
       eye.copy(pit)
       field.cabin.active = true
       field.cabin.position.copy(eye)
-      field.cabin.heading = field.player.heading
+      field.cabin.heading = facing
     } else {
       // Vista esterna: alle spalle, di lato e in alto, nella direzione dello sguardo. Guardando in basso sale.
       const scale = rig.scale
       const back = ejecting ? 24 : 13.5 * scale
-      euler.set(0, field.player.heading + field.look.yaw, 0)
+      euler.set(0, facing + field.look.yaw, 0)
       forward.set(0, 0, 1).applyEuler(euler)
       pivot.copy(base).setY(base.y + rig.hull.centerY + 1.2 * scale)
       eye.copy(pivot).addScaledVector(forward, -back * Math.cos(field.look.pitch * 0.6))
@@ -633,7 +647,7 @@ export function FieldCamera() {
     camera.position.copy(eye)
     // Sotto l'elicottero la testa segue il dondolio del carico.
     const sway = field.view === 'cockpit' && !ejecting ? Math.sin(bob.current.phase) * (dropping ? 0.018 : 0.012 * walking) : 0
-    euler.set(field.look.pitch + Math.abs(sway) * 0.4, field.player.heading + field.look.yaw + Math.PI, 0)
+    euler.set(field.look.pitch + Math.abs(sway) * 0.4, facing + field.look.yaw + Math.PI, 0)
     look.setFromEuler(euler)
     camera.quaternion.copy(look)
     if (sway !== 0) camera.rotateZ(sway)

@@ -139,10 +139,53 @@ const matrix = new THREE.Matrix4()
 const quaternion = new THREE.Quaternion()
 const euler = new THREE.Euler()
 
-/** Fonde in una geometria sola un gruppo di persone ferme: una draw call, quante che siano. */
-export function mergeFigures(poses: Record<FigurePose, THREE.BufferGeometry>, people: Placed[], palettes: FigurePalette[] = WORKER_PALETTES): THREE.BufferGeometry {
+/**
+ * Semplifica una figura dipinta: i vertici dello stesso colore nella stessa cella diventano
+ * uno solo, nella loro media, e i triangoli rimasti senza area spariscono.
+ */
+export function coarsen(geometry: THREE.BufferGeometry, cell: number): THREE.BufferGeometry {
+  const { position, normal, color } = geometry.attributes
+  const cells = new Map<string, number>()
+  const sums: number[][] = []
+  const slot = (i: number): number => {
+    const key = [Math.round(position.getX(i) / cell), Math.round(position.getY(i) / cell), Math.round(position.getZ(i) / cell), color.getX(i).toFixed(3), color.getY(i).toFixed(3), color.getZ(i).toFixed(3)].join()
+    let at = cells.get(key)
+    if (at === undefined) {
+      cells.set(key, (at = sums.length))
+      sums.push([0, 0, 0, 0, 0, 0, 0, color.getX(i), color.getY(i), color.getZ(i)])
+    }
+    const sum = sums[at]
+    ;[1, position.getX(i), position.getY(i), position.getZ(i), normal.getX(i), normal.getY(i), normal.getZ(i)].forEach((value, k) => (sum[k] += value))
+    return at
+  }
+  const map = Array.from({ length: position.count }, (_, i) => slot(i))
+  const index: number[] = []
+  const corners = geometry.index?.count ?? position.count
+  for (let i = 0; i < corners; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => map[geometry.index ? geometry.index.getX(i + k) : i + k])
+    if (a !== b && b !== c && a !== c) index.push(a, b, c)
+  }
+  const coarse = new THREE.BufferGeometry()
+  coarse.setAttribute('position', new THREE.Float32BufferAttribute(sums.flatMap(([n, x, y, z]) => [x / n, y / n, z / n]), 3))
+  coarse.setAttribute('normal', new THREE.Float32BufferAttribute(sums.flatMap(([, , , , x, y, z]) => new THREE.Vector3(x, y, z).normalize().toArray()), 3))
+  coarse.setAttribute('color', new THREE.Float32BufferAttribute(sums.flatMap((sum) => sum.slice(7)), 3))
+  coarse.setIndex(index)
+  return coarse
+}
+
+/** Fonde in una geometria sola un gruppo di persone ferme: una draw call, quante che siano. `detail`: vedi `coarsen`. */
+export function mergeFigures(poses: Record<FigurePose, THREE.BufferGeometry>, people: Placed[], detail = 0, palettes: FigurePalette[] = WORKER_PALETTES): THREE.BufferGeometry {
+  /** Ogni figura si dipinge e si semplifica una volta sola. */
+  const figures = new Map<string, THREE.BufferGeometry>()
   const parts = people.map((person) => {
-    const geometry = paintFigure(poses[person.pose], palettes[person.palette % palettes.length])
+    const key = `${person.pose}|${person.palette % palettes.length}`
+    let figure = figures.get(key)
+    if (!figure) {
+      figure = paintFigure(poses[person.pose], palettes[person.palette % palettes.length])
+      if (detail > 0) figure = coarsen(figure, detail)
+      figures.set(key, figure)
+    }
+    const geometry = figure.clone()
     const size = FIGURE_SCALE * (person.build ?? 1)
     geometry.applyMatrix4(matrix.compose(new THREE.Vector3(...person.position), quaternion.setFromEuler(euler.set(0, person.yaw, 0)), new THREE.Vector3(size, size, size)))
     return geometry

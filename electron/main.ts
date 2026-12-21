@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
+import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { flushSaves } from './flush'
@@ -21,6 +22,24 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding')
 // Sui portatili con due schede video Chromium sceglie l'integrata, e `powerPreference` sul canvas non basta:
 // la scena restava al 65% della risoluzione. Con questa va sulla dedicata; dove non c'è non cambia nulla.
 app.commandLine.appendSwitch('force_high_performance_gpu')
+
+/*
+ * «Nessun limite» di fps: Chromium decide se aspettare lo schermo quando parte, quindi
+ * la scelta sta in un file vuoto nella cartella dati, letto qui prima di tutto il resto.
+ */
+const unlockPath = join(app.getPath('userData'), 'fps-senza-limite')
+const unlocked = existsSync(unlockPath)
+if (unlocked) {
+  app.commandLine.appendSwitch('disable-frame-rate-limit')
+  app.commandLine.appendSwitch('disable-gpu-vsync')
+}
+ipcMain.handle('display:get', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  const display = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()
+  // Alcuni driver rispondono zero: meglio la frequenza più comune che nessuna.
+  return { hz: Math.round(display.displayFrequency) || 60, unlocked }
+})
+ipcMain.handle('display:unlock', (_event, on: unknown) => (on === true ? writeFile(unlockPath, '') : rm(unlockPath, { force: true })))
 
 /* Partite salvate: un file JSON per partita nella cartella dati dell'app. */
 const savesDir = (): string => join(app.getPath('userData'), 'partite')

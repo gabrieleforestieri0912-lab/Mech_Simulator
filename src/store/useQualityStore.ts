@@ -60,7 +60,12 @@ const initialPreference = readPreference()
 const initialRenderer = 'unknown'
 const initialDetected: QualityTier = 'low'
 
+/** Fotogrammi disegnati dalla scena, per il contatore: con un limite sono meno dei giri dello schermo. */
+export const rendered = { frames: 0 }
+
 interface QualityStore {
+  /** Quota della risoluzione piena in uso, 0-1: la regola `AdaptiveResolution`. */
+  scale: number
   preference: QualityPreference
   detected: QualityTier
   tier: QualityTier
@@ -70,6 +75,7 @@ interface QualityStore {
 }
 
 export const useQualityStore = create<QualityStore>((set, get) => ({
+  scale: 1,
   preference: initialPreference,
   detected: initialDetected,
   renderer: initialRenderer,

@@ -22,7 +22,7 @@ import { useHangarStore } from './store/useHangarStore'
 import { useAudioStore } from './store/useAudioStore'
 import { useCompanyStore } from './store/useCompanyStore'
 import { nextQualityPreference, useQualityStore } from './store/useQualityStore'
-import { useSettingsStore } from './store/useSettingsStore'
+import { useScreen, useSettingsStore } from './store/useSettingsStore'
 
 /** Scorciatoie globali. Gli input testuali hanno sempre la precedenza. */
 function useKeyboardShortcuts() {
@@ -127,6 +127,7 @@ export function App() {
   useKeyboardShortcuts()
   useCompanyClock()
   useStartupBackup()
+  useScreen()
   useSquad()
   useMateLink()
   // In panoramica la fila dei mecha ha tutto lo schermo: i pannelli tornano scegliendo una baia.

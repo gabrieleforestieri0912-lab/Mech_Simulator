@@ -23,6 +23,10 @@ contextBridge.exposeInMainWorld('aegis', {
       return () => void ipcRenderer.off('saves:flush', handler)
     }
   },
+  display: {
+    get: () => ipcRenderer.invoke('display:get'),
+    unlock: (on: boolean) => ipcRenderer.invoke('display:unlock', on)
+  },
   update: {
     get: () => ipcRenderer.invoke('update:get'),
     apply: () => ipcRenderer.invoke('update:apply'),

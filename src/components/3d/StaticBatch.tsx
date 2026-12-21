@@ -154,6 +154,35 @@ function projectUvs(geometry: THREE.BufferGeometry): void {
 /** Sostituto di `updateMatrixWorld` per le originali già fuse: non devono più essere aggiornate. */
 function skipMatrixWorld(): void {}
 
+/**
+ * Fusione fatta: i rami di soli gruppi anonimi e originali assorbite non hanno più
+ * nulla da mostrare né da muovere, e sono due terzi degli oggetti di un mech. Si
+ * nascondono dal più alto, così three.js non li attraversa. Un nome tiene vivo il
+ * ramo: è così che si cercano volate e agganci. Restituisce chi li rimette com'erano.
+ */
+function pruneDead(root: THREE.Group, absorbed: Set<THREE.Object3D>): () => void {
+  const pruned: THREE.Object3D[] = []
+  const dead = (object: THREE.Object3D): boolean => {
+    const alone = object.children.map((child) => [child, dead(child)] as const)
+    const empty = absorbed.has(object) || (object.type === 'Group' && !object.name && object.visible && !object.userData[BATCH_ROOT])
+    if (empty && object !== root && alone.every(([, gone]) => gone)) return true
+    for (const [child, gone] of alone) {
+      if (!gone || absorbed.has(child)) continue
+      child.visible = false
+      child.updateMatrixWorld = skipMatrixWorld
+      pruned.push(child)
+    }
+    return false
+  }
+  dead(root)
+  return () => {
+    for (const object of pruned) {
+      object.visible = true
+      Reflect.deleteProperty(object, 'updateMatrixWorld')
+    }
+  }
+}
+
 /** Mesh nascoste in attesa della fusione: per il resto contano come visibili. */
 const withheld = new WeakSet<THREE.Object3D>()
 
@@ -304,7 +333,9 @@ export function StaticBatch({ signature, children, group }: StaticBatchProps & {
       mesh.matrixAutoUpdate = false
       if (mesh.children.length === 0) mesh.updateMatrixWorld = skipMatrixWorld
     }
+    const restore = source.current ? pruneDead(source.current, new Set(current.absorbed)) : undefined
     return () => {
+      restore?.()
       for (const mesh of current.absorbed) {
         mesh.visible = true
         mesh.matrixAutoUpdate = true
@@ -365,8 +396,8 @@ export function StaticBatch({ signature, children, group }: StaticBatchProps & {
  * Un batch per segmento e per materiale fa un centinaio di mesh, il doppio con
  * le ombre. Per un mech che si guarda soltanto si fondono tutti in una mesh
  * per materiale, con i segmenti come ossa: si muove uguale e costa dieci volte
- * meno. shortcut: un segmento nascosto (un'arma sganciata) resta a schermo;
- * serve un osso a scala zero il giorno che un compagno potrà perdere pezzi.
+ * meno. Un segmento nascosto (un'arma sganciata, il muso visto dalla cabina) ha
+ * l'osso a zero: i suoi triangoli si chiudono in un punto e non si disegnano.
  * ------------------------------------------------------------------------ */
 
 /** Un pezzo rigido ha un osso solo: three.js ne legge quattro per vertice, e sulla grafica integrata si sente. */
@@ -396,6 +427,18 @@ function skinned(material: THREE.Material): THREE.Material {
 const skinnedDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
 skinnedDepth.onBeforeCompile = singleBone
 
+/** Ossa che seguono anche la visibilità dei gruppi che le reggono. */
+class SegmentSkeleton extends THREE.Skeleton {
+  override update(): void {
+    super.update()
+    this.bones.forEach((bone, index) => {
+      let object: THREE.Object3D | null = bone
+      while (object?.visible) object = object.parent
+      if (object) this.boneMatrices.fill(0, index * 16, index * 16 + 16)
+    })
+  }
+}
+
 /** Fonde i batch dei segmenti sotto `root` e nasconde gli originali. */
 function fuseSegments(root: THREE.Group): THREE.SkinnedMesh[] {
   const bones: THREE.Object3D[] = []
@@ -420,9 +463,10 @@ function fuseSegments(root: THREE.Group): THREE.SkinnedMesh[] {
     group.geometries.push(geometry)
     groups.set(material, group)
     mesh.visible = false
+    mesh.updateMatrixWorld = skipMatrixWorld
   })
   // La geometria è già nel sistema del suo segmento: l'osso la porta dritta nel mondo.
-  const skeleton = new THREE.Skeleton(bones as THREE.Bone[], bones.map(() => new THREE.Matrix4()))
+  const skeleton = new SegmentSkeleton(bones as THREE.Bone[], bones.map(() => new THREE.Matrix4()))
   const sphere = new THREE.Sphere()
   return [...groups].flatMap(([material, { castShadow, geometries }]) => {
     const geometry = mergeGeometries(geometries, false)
@@ -446,7 +490,7 @@ const SegmentContext = createContext<BatchGroup | null>(null)
 interface SegmentBatchingProps extends StaticBatchProps {
   /** Tutti i segmenti sono fusi e a schermo. */
   onReady?: () => void
-  /** Fonde anche i segmenti fra loro, in una figura articolata: raggio che la contiene, dalla radice. */
+  /** Fonde anche i segmenti fra loro, in una figura articolata: raggio che la contiene, dal suo primo segmento. */
   fused?: number
 }
 
@@ -491,11 +535,11 @@ export function SegmentBatching({ signature, onReady, fused, children }: Segment
       figure.current = bakeWithinBudget(clock.elapsedTime, () => fuseSegments(root)) ?? []
       for (const mesh of figure.current) root.add(mesh)
     }
-    // La sfera è una per tutte: segue il mech, così fuori campo non si disegna.
+    // La sfera è una per tutte: segue il primo osso, così fuori campo non si disegna.
     const sphere = figure.current[0]?.boundingSphere
     if (sphere) {
       sphere.radius = fused
-      root.getWorldPosition(sphere.center)
+      sphere.center.setFromMatrixPosition(figure.current[0].skeleton.bones[0].matrixWorld)
     }
   })
   useEffect(

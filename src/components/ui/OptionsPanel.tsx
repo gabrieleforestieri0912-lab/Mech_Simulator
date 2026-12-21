@@ -3,16 +3,16 @@ import { backup, exportSave, listSaves, loadSave, newGame, parseSave, restoreIfM
 import { useAudioStore } from '@/store/useAudioStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useRoomStore } from '@/store/useRoomStore'
-import { ACTION_LABEL, isReserved, keyName, useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
+import { ACTION_LABEL, FPS_CHOICES, isReserved, keyName, useSettingsStore, type FpsLimit, type PilotAction } from '@/store/useSettingsStore'
 import { CloseIcon } from './icons'
 import { KeyHint, SectionLabel } from './primitives'
 
 const TABS = [
   { id: 'saves' as const, label: 'Partite' },
-  { id: 'controls' as const, label: 'Audio e comandi' }
+  { id: 'controls' as const, label: 'Video, audio e comandi' }
 ]
 
-/** Opzioni: partite salvate, audio e comandi. In missione mette in pausa, tranne che in squadra. */
+/** Opzioni: partite salvate, video, audio e comandi. In missione mette in pausa, tranne che in squadra. */
 export function OptionsPanel() {
   const open = useSettingsStore((state) => state.open)
   const setOpen = useSettingsStore((state) => state.setOpen)
@@ -174,6 +174,8 @@ function Controls() {
 
   return (
     <div className="space-y-4">
+      <FrameRate />
+      <div className="divider" />
       <Slider label="Volume" value={volume} min={0} max={1} display={enabled ? `${Math.round(volume * 100)}%` : 'spento'} onChange={setVolume} />
       <button type="button" className="btn" onClick={toggle}>
         {enabled ? "Spegni l'audio" : "Accendi l'audio"}
@@ -209,6 +211,33 @@ function Controls() {
         Collegalo e premi un tasto. Levetta sinistra marcia e spostamento di lato (premuta: salto), destra sguardo (premuta: aggancio), grilletto destro fuoco, sinistro tutte le armi, dorsali cambio arma, A ripara, B sgancia, X fumogeni, Y prima o terza persona, Start opzioni. L'hangar si usa con mouse e tastiera.
       </p>
     </div>
+  )
+}
+
+/** Limite di fps: automatico, fisso o nessuno. */
+function FrameRate() {
+  const { fpsLimit, setFpsLimit, screen } = useSettingsStore()
+  const name = (limit: FpsLimit) => (limit === 'auto' ? `Automatico, segue lo schermo (${screen.hz} Hz)` : limit === 'none' ? 'Nessun limite' : `${limit} fps`)
+  const note =
+    fpsLimit === 'none'
+      ? screen.unlocked
+        ? 'La scena va più in fretta che può, anche oltre lo schermo: la scheda video scalda e consuma di più.'
+        : `Vale dal prossimo avvio. Fino ad allora il massimo è quello dello schermo, ${screen.hz} fps.`
+      : typeof fpsLimit === 'number' && fpsLimit > screen.hz && !screen.unlocked
+        ? `Il tuo schermo mostra al massimo ${screen.hz} fps: finché lo usi, il limite è quello.`
+        : 'Se il computer non sta dietro, la scena abbassa da sola la risoluzione; l\'interfaccia resta nitida.'
+  return (
+    <label className="block">
+      <SectionLabel>Limite di fotogrammi al secondo</SectionLabel>
+      <select className="field mt-2 w-full" value={String(fpsLimit)} onChange={(event) => setFpsLimit(FPS_CHOICES.find((choice) => String(choice) === event.target.value) ?? 'auto')}>
+        {FPS_CHOICES.map((choice) => (
+          <option key={choice} value={String(choice)}>
+            {name(choice)}
+          </option>
+        ))}
+      </select>
+      <span className="mt-2 block text-label text-fg-3">{note}</span>
+    </label>
   )
 }
 

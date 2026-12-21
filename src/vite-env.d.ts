@@ -25,6 +25,12 @@ export interface AegisHostInfo {
     /** L'app sta per chiudersi o installare un aggiornamento: scrivere la partita e rispondere. */
     onFlush: (flush: () => Promise<void>) => () => void
   }
+  display: {
+    /** Frequenza dello schermo su cui sta la finestra, e se l'app è partita senza aspettarlo. */
+    get: () => Promise<{ hz: number; unlocked: boolean }>
+    /** Al prossimo avvio l'app aspetta o no lo schermo. */
+    unlock: (on: boolean) => Promise<void>
+  }
   update: {
     get: () => Promise<AppUpdate | null>
     apply: () => Promise<void>

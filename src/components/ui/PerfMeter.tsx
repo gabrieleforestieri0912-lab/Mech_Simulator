@@ -1,37 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
-import { nextQualityPreference, useQualityStore, type QualityPreference } from '@/store/useQualityStore'
+import { nextQualityPreference, rendered, useQualityStore, type QualityPreference } from '@/store/useQualityStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { KeyHint } from './primitives'
 
 const QUALITY_NAME: Record<QualityPreference, string> = { auto: 'auto', high: 'alta', low: 'bassa' }
 
 /**
- * Fotogrammi al secondo reali (misurati con requestAnimationFrame) e selettore
+ * Fotogrammi al secondo disegnati davvero dalla scena, e selettore
  * della qualità grafica: il pulsante cicla auto → alta → bassa e la scelta
  * viene ricordata fra le sessioni.
  */
 export function PerfMeter() {
   const preference = useQualityStore((state) => state.preference)
   const tier = useQualityStore((state) => state.tier)
+  const scale = useQualityStore((state) => state.scale)
   const renderer = useQualityStore((state) => state.renderer)
   const setPreference = useQualityStore((state) => state.setPreference)
   const setOptionsOpen = useSettingsStore((state) => state.setOpen)
   const [fps, setFps] = useState<number | null>(null)
-  const frames = useRef(0)
   const windowStart = useRef(0)
 
   useEffect(() => {
     let handle = 0
     windowStart.current = performance.now()
-    frames.current = 0
+    let counted = rendered.frames
 
     const tick = () => {
-      frames.current += 1
       const now = performance.now()
       const elapsed = now - windowStart.current
       if (elapsed >= 1000) {
-        setFps(Math.round((frames.current * 1000) / elapsed))
-        frames.current = 0
+        setFps(Math.round(((rendered.frames - counted) * 1000) / elapsed))
+        counted = rendered.frames
         windowStart.current = now
       }
       handle = requestAnimationFrame(tick)
@@ -54,7 +53,7 @@ export function PerfMeter() {
         type="button"
         className="btn btn-quiet h-7 px-2 text-label font-normal"
         onClick={() => setPreference(nextQualityPreference(preference))}
-        title={`Qualità ${QUALITY_NAME[preference]}, livello in uso: ${tier === 'high' ? 'alta' : 'bassa'}\nScheda video: ${renderer}\nClic o tasto Q per cambiare`}
+        title={`Qualità ${QUALITY_NAME[preference]}, livello in uso: ${tier === 'high' ? 'alta' : 'bassa'}\nRisoluzione della scena: ${Math.round(scale * 100)}%\nScheda video: ${renderer}\nClic o tasto Q per cambiare`}
       >
         Qualità {QUALITY_NAME[preference]}
         <KeyHint>Q</KeyHint>
