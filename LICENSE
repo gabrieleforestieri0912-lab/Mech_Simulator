@@ -1,21 +1,21 @@
-MIT License
+Mech Simulator
 
-Copyright (c) 2026 Gabriele Forestieri
+Copyright (c) [DA COMPILARE]. Tutti i diritti riservati.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Il software è concesso in licenza d'uso, non venduto: vedi il contratto di licenza
+d'uso incluso nell'installatore e pubblicato sul sito. Senza una licenza valida non è
+consentito copiare, modificare, ridistribuire, rivendere, decompilare o estrarre
+parti del software, del suo codice sorgente o dei suoi dati, salvo quanto la legge
+consente anche senza il consenso del titolare.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Questo file riguarda le versioni dalla 1.12.0 in avanti. Le versioni fino alla 1.11.0
+inclusa sono state pubblicate sotto licenza MIT e restano sotto licenza MIT per sempre:
+il testo è in LICENSE-MIT-fino-alla-1.11.0.txt.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Componenti di terze parti (librerie, caratteri, modelli 3D, suoni) restano sotto le
+loro licenze, elencate in THIRD-PARTY-NOTICES.txt e nei file CREDITS.md di
+src/assets/models e src/assets/sounds. Nulla in questo file limita i diritti che
+quelle licenze concedono.
+
+Il software è fornito «così com'è», senza garanzie di alcun tipo oltre a quelle
+che la legge rende inderogabili.
