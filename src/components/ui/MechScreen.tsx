@@ -9,6 +9,7 @@ import { WORLD_SCALE } from '@/lib/scale'
 import { computeBuildLevel, computeBuildStats } from '@/lib/stats'
 import { SQUAD_HOLD, bayBlock, useCompanyStore } from '@/store/useCompanyStore'
 import { useCrewStore } from '@/store/useCrewStore'
+import { useGuidaStore } from '@/store/useGuidaStore'
 import { useActiveBay, useHangarStore } from '@/store/useHangarStore'
 import { useRoomStore } from '@/store/useRoomStore'
 import type { BayId } from '@/types/mecha'
@@ -35,6 +36,9 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'upgrade', label: 'Potenzia' },
   { id: 'mission', label: 'Missione' }
 ]
+
+/** Le schede che il percorso guidato può evidenziare. */
+const SCHEDA_GUIDA: Partial<Record<Tab, string>> = { build: 'scheda-build', mission: 'scheda-missione' }
 
 function MechCard() {
   const bay = useActiveBay()
@@ -142,6 +146,11 @@ export function MechScreen() {
   const map = useFieldStore((state) => state.map)
   const squad = useRoomStore((state) => state.status !== 'off')
   const blocked = bayBlock(bay.id, wear[bay.id], jobs, clock) ?? (squad ? SQUAD_HOLD : null)
+  // Il percorso guidato guarda quale scheda è aperta.
+  useEffect(() => {
+    useGuidaStore.getState().setScheda(tab)
+    return () => useGuidaStore.getState().setScheda(null)
+  }, [tab])
   const step = (by: number) => setActiveBay(BAY_IDS[(BAY_IDS.indexOf(bay.id) + by + BAY_IDS.length) % BAY_IDS.length] as BayId)
 
   // Le frecce passano al mech accanto, come sfogliare.
@@ -174,7 +183,7 @@ export function MechScreen() {
         <aside className="pointer-events-auto flex h-full min-h-0 w-[360px] shrink-0 flex-col gap-2">
           <div className="seg shrink-0" role="tablist" aria-label="Schede del mech">
             {TABS.map((entry) => (
-              <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} className="seg-item" data-active={tab === entry.id} onClick={() => setTab(entry.id)}>
+              <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} className="seg-item" data-active={tab === entry.id} data-guida={SCHEDA_GUIDA[entry.id]} onClick={() => setTab(entry.id)}>
                 {entry.label}
               </button>
             ))}
@@ -216,7 +225,7 @@ export function MechScreen() {
           </button>
           <PerfMeter />
         </div>
-        <button type="button" className="fight fight-inline" disabled={Boolean(blocked)} title={blocked ?? undefined} onClick={() => requestMission(bay.id)}>
+        <button type="button" className="fight fight-inline" data-guida="partenza" disabled={Boolean(blocked)} title={blocked ?? undefined} onClick={() => requestMission(bay.id)}>
           <span className="fight-title">Al combattimento</span>
           <span className="fight-sub">
             {missionOf(mode).label}, {MAPS[map].place}

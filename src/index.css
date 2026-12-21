@@ -1631,3 +1631,62 @@ polyline.elev-shape {
     transition: none;
   }
 }
+
+/* ------------------------------------------------------- primo avvio guidato */
+/* La scheda e l'anello stanno sopra le schermate dell'hangar (z 20) e sotto le opzioni (z 70); l'anello non prende il puntatore. */
+.guida-scheda {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  width: 288px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.guida-passo {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--fg-3);
+}
+
+.guida-titolo {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.guida-testo {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-2);
+}
+
+.guida-salta {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+.guida-anello {
+  position: absolute;
+  z-index: 29;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  transition:
+    left 160ms var(--ease),
+    top 160ms var(--ease),
+    width 160ms var(--ease),
+    height 160ms var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guida-anello {
+    transition: none;
+  }
+}

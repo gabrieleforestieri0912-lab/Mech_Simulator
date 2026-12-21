@@ -104,7 +104,7 @@ export function LoadoutPanel() {
       <Divider />
 
       <SectionLabel>Hardpoint</SectionLabel>
-      <div className="mt-2 space-y-1">
+      <div className="mt-2 space-y-1" data-guida="attacchi">
         {ALL_MOUNTS.map((mount) => {
           const weapon = getWeapon(bay.loadout.weapons[mount] ?? null)
           const available = mountAvailable[mount]

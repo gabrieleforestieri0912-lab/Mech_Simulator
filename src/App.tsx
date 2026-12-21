@@ -4,6 +4,7 @@ import { BootScreen } from './components/ui/BootScreen'
 import { HangarHub } from './components/ui/HangarHub'
 import { GraficaBanner } from './components/ui/GraficaBanner'
 import { HelpOverlay } from './components/ui/HelpOverlay'
+import { PrimoAvvio } from './components/ui/PrimoAvvio'
 import { LicenzaScreen, useSchermataLicenza } from './components/ui/LicenzaScreen'
 import { CompanyPanel } from './components/ui/CompanyPanel'
 import { ThumbnailStudio } from './components/thumbs/ThumbnailStudio'
@@ -186,6 +187,7 @@ export function App() {
 
         <MechDossier />
         <MissionDebrief />
+        <PrimoAvvio />
         <HelpOverlay />
         <OptionsPanel />
         <ThumbnailStudio />
