@@ -13,8 +13,16 @@ import type { BayId, ChassisPart, LegsPart, Loadout, MountId } from '@/types/mec
 
 /* Marcia dei mech di fabbrica a pieno carico, con le sospensioni vere: `npm test`. */
 
+/*
+ * Gruppi di collisione come nell'app (src/components/3d/mecha/collision.ts, che non si importa
+ * qui perché tira dentro React): mondo = livello 0, mech = livello 1 che urta mondo, bersagli,
+ * recinto, proiettili e compagni, raggi delle sospensioni = livello 5 che vedono solo mondo e
+ * bersagli. Con il filtro del mondo i raggi vedevano anche i collider del mech stesso: i
+ * quadrupedi, con lo scafo sopra i piedi, si appoggiavano su sé stessi e salivano di 1-2 m/s.
+ */
 const WORLD = 0x0001ffff
-const MECH = 0x00020001
+const MECH = 0x0002005d
+const SUSPENSION_QUERY = 0x00200005
 
 /**
  * Fa marciare il mech di una baia: avanti, curva, sosta. Le braccia sono saldate allo scafo,
@@ -45,7 +53,7 @@ function march(bayId: BayId, drop?: MountId, loadout: Loadout = DEFAULT_LOADOUTS
     solver.drive.speed = t < 2 || t > 16 ? 0 : 6
     solver.drive.turn = t > 9 && t < 13 ? 0.6 : 0
     if (drop && step === 60 * 7) colliders.get(`weapon-${drop}`)?.setMass(0)
-    stepSuspension(world, body, rig, pose, solver, false, WORLD)
+    stepSuspension(world, body, rig, pose, solver, false, SUSPENSION_QUERY)
     world.step()
     const v = body.linvel()
     speed = Math.max(speed, Math.hypot(v.x, v.z))
@@ -91,7 +99,7 @@ function drive(bayId: BayId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { fall
     solver.drive.turn = t >= 6 && t < 7 ? 3 : 0
     solver.drive.strafe = t >= 12 && t < 13 ? 3 : 0
     if (step === 60 * 8) solver.jump = true
-    stepSuspension(world, body, rig, pose, solver, true, WORLD)
+    stepSuspension(world, body, rig, pose, solver, true, SUSPENSION_QUERY)
     world.step()
     const v = body.linvel()
     const speed = Math.hypot(v.x, v.z)
@@ -153,7 +161,7 @@ function abuse(bayId: BayId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { fall
       body.applyImpulseAtPoint({ x: body.mass() * 8, y: 0, z: 0 }, { x: at.x, y: at.y + rig.hull.deckY, z: at.z }, true)
     }
     solver.drive.speed = t >= 4 && t < 8 ? 6 : 0
-    stepSuspension(world, body, rig, pose, solver, true, WORLD)
+    stepSuspension(world, body, rig, pose, solver, true, SUSPENSION_QUERY)
     world.step()
     const r = body.rotation()
     // Coseno dell'inclinazione: la componente verticale dell'asse Y dello scafo.
@@ -193,7 +201,7 @@ function knockdown(bayId: BayId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { 
       const at = body.translation()
       body.applyImpulseAtPoint({ x: body.mass() * 14, y: 0, z: 0 }, { x: at.x, y: at.y + rig.hull.deckY, z: at.z }, true)
     }
-    stepSuspension(world, body, rig, pose, solver, true, WORLD)
+    stepSuspension(world, body, rig, pose, solver, true, SUSPENSION_QUERY)
     world.step()
     if (solver.fallen && !fell) {
       fell = true
@@ -259,6 +267,7 @@ async function main(): Promise<void> {
     assert.ok(run.stop < 0.35, `${where}: ci mette ${run.stop.toFixed(2)} s a fermarsi`)
     assert.ok(run.yaw > 1.2, `${where}: in un secondo gira solo di ${run.yaw.toFixed(2)} rad`)
     assert.ok(run.jump > 0.6, `${where}: salta solo ${run.jump.toFixed(2)}`)
+    assert.ok(run.jump <= 2.2, `${where}: salta ${run.jump.toFixed(2)} altezze del modello, oltre il tetto di 2,2`)
     assert.ok(run.aside > 1.2 && Math.abs(run.ahead) < 0.4, `${where}: di lato fa ${run.aside.toFixed(2)} a sinistra e ${run.ahead.toFixed(2)} in avanti`)
     console.log(`ok  guida ${where}: a regime in ${run.reach.toFixed(2)} s, fermo in ${run.stop.toFixed(2)} s, virata ${run.yaw.toFixed(2)} rad/s, salto ${run.jump.toFixed(2)}, di lato ${run.aside.toFixed(1)} in un secondo`)
   }
