@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { generateKeyPairSync } from 'node:crypto'
+import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto'
 import { firmaChiave, verificaChiave } from '../electron/licenza'
 import {
   CONTROLLO_ONLINE_ATTIVO,
@@ -152,10 +152,28 @@ function main(): void {
 
   const v2 = firmaChiave({ ...dati, v: 2 } as unknown as DatiChiave, privata)
   assert.deepEqual(verificaChiave(v2, pubblica), { ok: false, motivo: 'versione' })
-  // Dati firmati correttamente ma non JSON: formato, non eccezione.
-  const noJson = Buffer.from('non json').toString('base64url')
-  assert.equal(verificaChiave(`MECH-${noJson}.${parteFirma}`, pubblica).ok, false)
   console.log('ok  versione sconosciuta: versione')
+
+  // Contenuto firmato con la chiave giusta ma di forma sbagliata: formato, mai un'eccezione.
+  const firmaByte = (byte: Buffer): string =>
+    `MECH-${byte.toString('base64url')}.${sign(null, byte, createPrivateKey(privata)).toString('base64url')}`
+  const firmaForma = (x: unknown): string => firmaChiave(x as DatiChiave, privata)
+  // Controllo positivo: la stessa strada di firma, con la forma giusta, si verifica.
+  assert.deepEqual(verificaChiave(firmaForma({ v: 1, id: 'a', rilasciata: 1 }), pubblica), {
+    ok: true,
+    dati: { v: 1, id: 'a', rilasciata: 1 },
+  })
+  const formato = { ok: false, motivo: 'formato' }
+  assert.deepEqual(verificaChiave(firmaByte(Buffer.from('non json')), pubblica), formato)
+  assert.deepEqual(verificaChiave(firmaForma(null), pubblica), formato)
+  assert.deepEqual(verificaChiave(firmaForma(5), pubblica), formato)
+  assert.deepEqual(verificaChiave(firmaForma([]), pubblica), formato)
+  assert.deepEqual(verificaChiave(firmaForma({ v: 1, id: 5, rilasciata: 1 }), pubblica), formato)
+  assert.deepEqual(verificaChiave(firmaForma({ v: 1, id: 'a' }), pubblica), formato)
+  assert.deepEqual(verificaChiave(firmaForma({ v: 1, id: 'a', rilasciata: '1' }), pubblica), formato)
+  assert.deepEqual(verificaChiave(firmaForma({ id: 'a', rilasciata: 1 }), pubblica), formato)
+  assert.deepEqual(verificaChiave(firmaForma({ v: '1', id: 'a', rilasciata: 1 }), pubblica), formato)
+  console.log('ok  contenuto firmato ma di forma sbagliata: formato')
 
   const incollata = `  ${testo.slice(0, 20)}\n ${testo.slice(20, 45)}\r\n\u200b${testo.slice(45)} \n`
   assert.deepEqual(verificaChiave(normalizzaChiave(incollata), pubblica), { ok: true, dati })
