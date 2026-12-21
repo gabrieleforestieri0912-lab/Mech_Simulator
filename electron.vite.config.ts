@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
 
 /**
  * electron-vite configuration.
@@ -28,6 +29,7 @@ export default defineConfig({
   renderer: {
     root: resolve('src'),
     base: './',
+    define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version) },
     resolve: {
       alias: {
         '@': resolve('src')

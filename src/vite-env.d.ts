@@ -33,6 +33,8 @@ export interface AegisHostInfo {
 }
 
 declare global {
+  /** Versione dell'app, dal package.json: i collaboratori devono avere la stessa. */
+  const __APP_VERSION__: string
   interface Window {
     aegis?: AegisHostInfo
   }

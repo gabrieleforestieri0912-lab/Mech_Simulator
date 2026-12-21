@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { ownPilot } from '@/net/squad'
 import { FUEL_CAPACITY, SPARE_KIT, ammoMassOf, loadoutWeapons, roundMass, useFieldStore } from '@/field/fieldState'
 import { DIFFICULTIES, MAPS, MISSIONS, missionOf, missionReward, type Difficulty, type MapId } from '@/field/missions'
 import { getBayLayout } from '@/data/bays'
@@ -6,7 +7,9 @@ import { formatDecimal, formatNumber } from '@/lib/format'
 import { computeBuildStats, isPhysicallyUnstable } from '@/lib/stats'
 import { bayBlock, useCompanyStore } from '@/store/useCompanyStore'
 import { useActiveBay } from '@/store/useHangarStore'
+import { useRoomStore } from '@/store/useRoomStore'
 import { Dot, KeyHint, Panel, Stat } from './primitives'
+import { SquadPanel } from './SquadPanel'
 
 /**
  * Collaudo: avvio e arresto della simulazione fisica, motori, fuoco, stress
@@ -30,6 +33,9 @@ export function TestPanel() {
   const setFuelLoad = useFieldStore((state) => state.setFuelLoad)
   const spareKits = useFieldStore((state) => state.spareKits)
   const setSpareKits = useFieldStore((state) => state.setSpareKits)
+  const room = useRoomStore((state) => state.room)
+  // In squadra la missione la sceglie chi ospita.
+  const locked = room !== null && (room.started || !ownPilot(room)?.host)
   const tank = FUEL_CAPACITY[getBayLayout(bayId).mechClass]
 
   const stats = useMemo(() => computeBuildStats(bay.loadout), [bay.loadout])
@@ -45,10 +51,11 @@ export function TestPanel() {
 
   return (
     <Panel title="Collaudo sul campo" subtitle="Area di 1,6 × 1,6 km" className="shrink-0">
+      <SquadPanel />
       <p className="label">Missione</p>
       <div className="seg mt-2 grid grid-cols-2" role="radiogroup" aria-label="Tipo di missione">
         {MISSIONS.map((entry) => (
-          <button key={entry.id} type="button" role="radio" aria-checked={mode === entry.id} className="seg-item" data-active={mode === entry.id} onClick={() => setMode(entry.id)}>
+          <button key={entry.id} type="button" role="radio" aria-checked={mode === entry.id} className="seg-item" data-active={mode === entry.id} disabled={locked} onClick={() => setMode(entry.id)}>
             {entry.label}
           </button>
         ))}
@@ -58,7 +65,7 @@ export function TestPanel() {
       <p className="label mt-4">Mappa</p>
       <div className="seg mt-2" role="radiogroup" aria-label="Mappa">
         {(Object.keys(MAPS) as MapId[]).map((id) => (
-          <button key={id} type="button" role="radio" aria-checked={map === id} className="seg-item" data-active={map === id} onClick={() => setMap(id)}>
+          <button key={id} type="button" role="radio" aria-checked={map === id} className="seg-item" data-active={map === id} disabled={locked} onClick={() => setMap(id)}>
             {MAPS[id].label}
           </button>
         ))}
@@ -69,7 +76,7 @@ export function TestPanel() {
           <p className="label mt-4">Difficoltà</p>
           <div className="seg mt-2" role="radiogroup" aria-label="Difficoltà">
             {(Object.keys(DIFFICULTIES) as Difficulty[]).map((id) => (
-              <button key={id} type="button" role="radio" aria-checked={difficulty === id} className="seg-item" data-active={difficulty === id} onClick={() => setDifficulty(id)}>
+              <button key={id} type="button" role="radio" aria-checked={difficulty === id} className="seg-item" data-active={difficulty === id} disabled={locked} onClick={() => setDifficulty(id)}>
                 {DIFFICULTIES[id].label}
               </button>
             ))}
@@ -146,7 +153,7 @@ export function TestPanel() {
             Apri l'officina
           </button>
         </div>
-      ) : (
+      ) : room ? null : (
         <button type="button" onClick={() => requestMission(bayId)} className="btn btn-primary btn-lg mt-4 w-full">
           Parti con l'elicottero
           <KeyHint>T</KeyHint>

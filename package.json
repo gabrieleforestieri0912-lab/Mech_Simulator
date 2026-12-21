@@ -31,7 +31,7 @@
     "start": "electron-vite preview",
     "relay": "npm --prefix server run dev",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "esbuild tests/azienda.test.ts tests/marcia.test.ts tests/combattimento.test.ts tests/collaboratori.test.ts --bundle --platform=node --alias:@=./src --outdir=out/tests --out-extension:.js=.cjs --log-level=warning --log-override:empty-import-meta=silent && node out/tests/azienda.test.cjs && node out/tests/marcia.test.cjs && node out/tests/combattimento.test.cjs && node out/tests/collaboratori.test.cjs",
+    "test": "esbuild tests/azienda.test.ts tests/marcia.test.ts tests/combattimento.test.ts tests/collaboratori.test.ts --bundle --platform=node --alias:@=./src --outdir=out/tests --out-extension:.js=.cjs --define:__APP_VERSION__=0 --log-level=warning --log-override:empty-import-meta=silent && node out/tests/azienda.test.cjs && node out/tests/marcia.test.cjs && node out/tests/combattimento.test.cjs && node out/tests/collaboratori.test.cjs",
     "build": "npm run typecheck && electron-vite build",
     "dist": "npm run build && electron-builder --publish never",
     "preview": "electron-vite preview"

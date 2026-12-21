@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { backup, exportSave, listSaves, loadSave, newGame, parseSave, restoreIfMissing, saveLive, writeSave, type SaveEntry } from '@/lib/saves'
 import { useAudioStore } from '@/store/useAudioStore'
 import { useHangarStore } from '@/store/useHangarStore'
+import { useRoomStore } from '@/store/useRoomStore'
 import { ACTION_LABEL, isReserved, keyName, useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
 import { CloseIcon } from './icons'
 import { KeyHint, SectionLabel } from './primitives'
@@ -11,11 +12,12 @@ const TABS = [
   { id: 'controls' as const, label: 'Audio e comandi' }
 ]
 
-/** Opzioni: partite salvate, audio e comandi. In missione mette in pausa. */
+/** Opzioni: partite salvate, audio e comandi. In missione mette in pausa, tranne che in squadra. */
 export function OptionsPanel() {
   const open = useSettingsStore((state) => state.open)
   const setOpen = useSettingsStore((state) => state.setOpen)
   const testing = useHangarStore((state) => state.bays.some((bay) => bay.testMode))
+  const squad = useRoomStore((state) => state.room !== null)
   const [tab, setTab] = useState<'saves' | 'controls'>('saves')
   if (!open) return null
   // Cambiare partita a missione in corso lascerebbe il mech sul campo: lì restano solo i comandi.
@@ -25,7 +27,7 @@ export function OptionsPanel() {
     <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/60 p-6" onClick={() => setOpen(false)} role="presentation">
       <section className="panel rise-in max-h-full w-[min(680px,100%)]" onClick={(event) => event.stopPropagation()} aria-modal="true" role="dialog" aria-label="Opzioni">
         <header className="panel-head">
-          <h2 className="panel-title">{testing ? 'Opzioni, missione in pausa' : 'Opzioni'}</h2>
+          <h2 className="panel-title">{!testing ? 'Opzioni' : squad ? 'Opzioni, la missione continua' : 'Opzioni, missione in pausa'}</h2>
           <button type="button" className="btn btn-quiet" onClick={() => setOpen(false)} aria-label="Chiudi le opzioni">
             <CloseIcon />
             <KeyHint>Esc</KeyHint>

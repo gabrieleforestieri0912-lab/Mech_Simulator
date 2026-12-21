@@ -7,6 +7,7 @@ import { installFrameProbe } from '@/dev/frameProbe'
 import { readGlRenderer, useQualityTier, useQualityStore } from '@/store/useQualityStore'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
+import { useRoomStore } from '@/store/useRoomStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { BayPicker } from './BayPicker'
 import { BayPlatform } from './BayPlatform'
@@ -58,9 +59,11 @@ export function HangarScene() {
   const companyView = useCompanyStore((state) => state.view)
   // In collaudo la scena non si ferma mai: proiettili e fisica devono andare avanti.
   // Solo guida e opzioni la mettono in pausa: lì il pilota non ha le mani sui comandi.
+  // In squadra no: gli altri vanno avanti.
   const help = useHangarStore((state) => state.helpOpen)
   const options = useSettingsStore((state) => state.open)
-  const held = anyTestMode && (help || options)
+  const squad = useRoomStore((state) => state.room !== null)
+  const held = anyTestMode && (help || options) && !squad
   const paused = held || ((dossier || companyView !== null) && !anyTestMode)
 
   return (

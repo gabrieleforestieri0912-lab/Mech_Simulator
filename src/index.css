@@ -402,8 +402,13 @@
       color 140ms var(--ease);
   }
 
-  .seg-item:hover {
+  .seg-item:hover:not(:disabled) {
     color: var(--fg);
+  }
+
+  .seg-item:disabled:not([data-active='true']) {
+    opacity: 0.45;
+    cursor: default;
   }
 
   .seg-item[data-active='true'] {

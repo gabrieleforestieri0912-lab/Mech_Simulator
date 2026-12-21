@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
-import { CLOSE, normalizeCode, parseClient, parseServer, showCode, type ClientMessage, type Profile, type RoomPilot, type RoomSnapshot } from '@/net/protocol'
+import './localStorage'
+import { CLOSE, normalizeCode, parseClient, parseServer, showCode, type ClientMessage, type Profile, type RoomPilot, type RoomSnapshot, type Setup } from '@/net/protocol'
+import { canStart, host, join, linkSquad, ownProfile } from '@/net/squad'
+import { useFieldStore } from '@/field/fieldState'
+import { useCompanyStore } from '@/store/useCompanyStore'
+import { useHangarStore } from '@/store/useHangarStore'
 import { RELAY_URL, closeReason, useRoomStore } from '@/store/useRoomStore'
 import { admit, apply, dismiss, overRate, snapshot, type RoomState } from '../server/src/room'
 
@@ -152,4 +157,89 @@ test('uscire e rientrare: il vecchio collegamento non tocca la stanza nuova', ()
   assert.equal(link().error, null)
   link().leave()
   assert.equal(link().status, 'off')
+})
+
+test('si può partire solo in due o più e tutti pronti', () => {
+  assert.equal(canStart(roomOf([pilot(1, true)])), false)
+  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, false)])), false)
+  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)])), true)
+  assert.equal(canStart(roomOf([pilot(1, true), pilot(2, true)], { started: true })), false)
+})
+
+const flying = (id: number) => useHangarStore.getState().bays[id - 1].testMode
+
+test('in squadra non si parte da soli, e fuori dalla squadra tutto è come prima', () => {
+  useHangarStore.setState({ activeBay: 1 })
+  useRoomStore.setState({ status: 'open', room: roomOf([pilot(1, true)]) })
+  useCompanyStore.getState().requestMission(1)
+  assert.equal(flying(1), false)
+  assert.equal(useHangarStore.getState().toast?.message, 'In squadra si parte insieme: dichiarati pronto')
+  useCompanyStore.getState().requestMission(1, true)
+  assert.equal(flying(1), true)
+  useCompanyStore.getState().requestMission(1)
+  assert.equal(flying(1), false, 'il rientro resta libero')
+  link().leave()
+  useCompanyStore.getState().requestMission(1)
+  assert.equal(flying(1), true)
+  useCompanyStore.getState().requestMission(1)
+})
+
+test('la stanza guida il compagno: missione scelta da chi ospita, pronto che cade, partenza una volta sola', () => {
+  const stop = linkSquad()
+  const said = (t: string) => lastSocket().sent.filter((message) => (message as ClientMessage).t === t)
+  assert.equal(join('corto'), 'Il codice ha sei caratteri, come K7M-4QX')
+  assert.equal(join(' k7m-4qx'), null)
+  lastSocket().open()
+  const two = [pilot(1, true), pilot(2, true)]
+  const setup: Setup = { mode: 'raid', map: 'industrial', difficulty: 'hard' }
+  lastSocket().receive(roomOf(two, { you: 2, setup }))
+  assert.equal(useFieldStore.getState().mode, 'raid')
+  useFieldStore.getState().setMode('range')
+  assert.equal(useFieldStore.getState().mode, 'raid', 'la missione la sceglie chi ospita')
+  assert.equal(said('setup').length, 0)
+  const before = said('profile').length
+  useHangarStore.getState().setActiveBay(2)
+  assert.deepEqual(said('profile').slice(before), [{ t: 'profile', profile: { name: 'Pilota', callsign: useHangarStore.getState().bays[1].loadout.callsign, ready: false, busy: false } }])
+  lastSocket().receive(roomOf(two, { you: 2, setup, started: true }))
+  assert.equal(flying(2), true)
+  useCompanyStore.getState().requestMission(2)
+  lastSocket().receive(roomOf([...two], { you: 2, setup, started: true }))
+  assert.equal(flying(2), false, 'chi è rientrato non riparte')
+  assert.equal(said('end').length, 0)
+  lastSocket().drop(4410)
+  assert.equal(useHangarStore.getState().toast?.message, closeReason(4410))
+  stop()
+})
+
+test('chi ospita manda la missione scelta e la chiude al rientro', () => {
+  const stop = linkSquad()
+  const said = (t: string) => lastSocket().sent.filter((message) => (message as ClientMessage).t === t)
+  host()
+  lastSocket().open()
+  const two = [pilot(1, true), pilot(2, true)]
+  lastSocket().receive(roomOf(two))
+  assert.equal(said('setup').length, 1)
+  useFieldStore.getState().setMode('waves')
+  const setup: Setup = { mode: 'waves', map: useFieldStore.getState().map, difficulty: useFieldStore.getState().difficulty }
+  assert.deepEqual(said('setup')[1], { t: 'setup', setup })
+  lastSocket().receive(roomOf(two, { setup, started: true }))
+  assert.equal(flying(2), true)
+  assert.equal(said('end').length, 0)
+  useCompanyStore.getState().requestMission(2)
+  assert.equal(said('end').length, 1)
+  link().leave()
+  stop()
+})
+
+test('un mech finito in officina toglie il pronto', () => {
+  const stop = linkSquad()
+  host()
+  lastSocket().open()
+  lastSocket().receive(roomOf([pilot(1, true)]))
+  useCompanyStore.setState({ wear: { 2: { status: 'assess', parts: {}, loadout: useHangarStore.getState().bays[1].loadout } } })
+  const last = lastSocket().sent.at(-1) as ClientMessage
+  assert.ok(last.t === 'profile' && last.profile.busy && !last.profile.ready)
+  assert.equal(ownProfile(true).ready, false)
+  link().leave()
+  stop()
 })

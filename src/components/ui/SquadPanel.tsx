@@ -1,0 +1,133 @@
+import { useState } from 'react'
+import { canStart, host, join, ownPilot, setReady } from '@/net/squad'
+import { NAME_LIMIT, showCode } from '@/net/protocol'
+import { useHangarStore } from '@/store/useHangarStore'
+import { useRoomStore } from '@/store/useRoomStore'
+import { useSettingsStore } from '@/store/useSettingsStore'
+import { Dot } from './primitives'
+
+/**
+ * Collaboratori: aprire una stanza o entrarci con un codice, vedere chi c'è,
+ * dichiararsi pronti e partire insieme.
+ */
+export function SquadPanel() {
+  const { status, room, error, leave, send } = useRoomStore()
+  const pilotName = useSettingsStore((state) => state.pilotName)
+  const setPilotName = useSettingsStore((state) => state.setPilotName)
+  const notify = useHangarStore((state) => state.notify)
+  const [joining, setJoining] = useState(false)
+  const [code, setCode] = useState('')
+  const [mistake, setMistake] = useState<string | null>(null)
+  const problem = mistake ?? error
+
+  if (room) {
+    const me = ownPilot(room)
+    const copy = () =>
+      navigator.clipboard.writeText(showCode(room.code)).then(
+        () => notify('success', 'Codice della stanza copiato'),
+        () => notify('warning', 'Copia non riuscita: detta il codice a voce')
+      )
+    return (
+      <section className="mb-4" aria-label="Collaboratori">
+        <p className="label">Collaboratori</p>
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="text-body text-fg-2">
+            Stanza <strong className="num select-text text-fg">{showCode(room.code)}</strong>
+          </span>
+          <span className="flex gap-1">
+            <button type="button" className="btn h-8" onClick={() => void copy()}>
+              Copia
+            </button>
+            <button type="button" className="btn btn-quiet h-8" onClick={leave}>
+              Esci
+            </button>
+          </span>
+        </div>
+        <ul className="mt-2 divide-y divide-line">
+          {room.pilots.map((pilot) => (
+            <li key={pilot.seat} className="flex items-baseline justify-between gap-2 py-1.5 text-label">
+              <span className="min-w-0 truncate text-fg">
+                <span className="num mr-2 text-fg-3">{pilot.seat}</span>
+                {pilot.name}
+                {pilot.seat === room.you ? ' (tu)' : ''}
+                <span className="ml-2 text-fg-3">
+                  {pilot.callsign}
+                  {pilot.host ? ' · ospita' : ''}
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2 text-fg-2">
+                <Dot status={pilot.ready ? 'ok' : pilot.busy ? 'warn' : 'neutral'} />
+                {pilot.ready ? 'pronto' : pilot.busy ? 'in officina' : 'in attesa'}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {room.started ? (
+          <p className="mt-2 text-label text-fg-3">Missione in corso: si riparte quando rientra chi ospita.</p>
+        ) : (
+          <div className="mt-3 flex gap-2">
+            <button type="button" className="btn btn-lg flex-1" aria-pressed={me?.ready} disabled={me?.busy} onClick={() => setReady(!me?.ready)}>
+              {me?.ready ? 'Non sono pronto' : 'Pronto'}
+            </button>
+            {me?.host ? (
+              <button type="button" className="btn btn-primary btn-lg flex-1" disabled={!canStart(room)} onClick={() => send({ t: 'start' })}>
+                Avvia missione
+              </button>
+            ) : null}
+          </div>
+        )}
+        {me?.host || room.started ? null : <p className="mt-2 text-label text-fg-3">Missione, mappa e difficoltà le sceglie chi ospita.</p>}
+      </section>
+    )
+  }
+
+  const connecting = status === 'connecting'
+  const choose = (next: boolean) => {
+    setJoining(next)
+    setMistake(null)
+    leave()
+  }
+  return (
+    <section className="mb-4" aria-label="Collaboratori">
+      <p className="label">Collaboratori</p>
+      <div className="seg mt-2">
+        <button type="button" className="seg-item" aria-pressed={!joining && !connecting} data-active={!joining && !connecting} onClick={() => choose(false)}>
+          Da solo
+        </button>
+        <button
+          type="button"
+          className="seg-item"
+          aria-pressed={!joining && connecting}
+          data-active={!joining && connecting}
+          onClick={() => {
+            choose(false)
+            host()
+          }}
+        >
+          Ospita
+        </button>
+        <button type="button" className="seg-item" aria-pressed={joining} data-active={joining} onClick={() => choose(true)}>
+          Unisciti
+        </button>
+      </div>
+      <input className="field mt-2" value={pilotName} maxLength={NAME_LIMIT} placeholder="Il tuo nome in squadra" aria-label="Il tuo nome in squadra" onChange={(event) => setPilotName(event.target.value)} />
+      {joining ? (
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            setMistake(join(code))
+          }}
+        >
+          <input className="field num flex-1 uppercase" value={code} maxLength={12} placeholder="K7M-4QX" aria-label="Codice della stanza" autoComplete="off" spellCheck={false} onChange={(event) => setCode(event.target.value)} />
+          <button type="submit" className="btn btn-primary" disabled={connecting}>
+            Entra
+          </button>
+        </form>
+      ) : null}
+      <p role="status" className="mt-2 text-label text-fg-2 empty:hidden">
+        {connecting ? 'Collegamento in corso…' : problem}
+      </p>
+    </section>
+  )
+}

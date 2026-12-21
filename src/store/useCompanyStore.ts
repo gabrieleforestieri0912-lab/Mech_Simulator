@@ -38,6 +38,7 @@ import type { BayId, EquipSlot, Loadout, MountId, PaintScheme, Part } from '@/ty
 import { MAX_PART_LEVEL, upgradeQuote } from '@/data/crew'
 import { useCrewStore } from './useCrewStore'
 import { firstFreeMount, useHangarStore } from './useHangarStore'
+import { useRoomStore } from './useRoomStore'
 
 /* ============================================================================
  * Azienda: tempo simulato, cassa, materiali, magazzino dei moduli, lavori in
@@ -141,7 +142,8 @@ interface CompanyState {
   requestUnequip: (bayId: BayId, slot: EquipSlot) => void
   requestRestore: (bayId: BayId, source: 'factory' | 'saved') => void
   /** Avvia o termina una missione, se il mech della baia può partire. */
-  requestMission: (bayId: BayId) => void
+  /** Partenza o rientro. `squad`: a dare il via è la stanza dei collaboratori (`net/squad.ts`). */
+  requestMission: (bayId: BayId, squad?: boolean) => void
   startRepair: (bayId: BayId) => void
   scrapMech: (bayId: BayId) => void
   rebuildMech: (bayId: BayId) => void
@@ -613,11 +615,15 @@ export const useCompanyStore = create<CompanyState>()(
           else hangar.loadBuild(bayId)
         },
 
-        requestMission: (bayId) => {
+        requestMission: (bayId, squad = false) => {
           const hangar = useHangarStore.getState()
           const bay = hangar.bays[bayId - 1]
           if (!bay) return
           if (!bay.testMode) {
+            if (!squad && useRoomStore.getState().room) {
+              notify('warning', 'In squadra si parte insieme: dichiarati pronto')
+              return
+            }
             const state = get()
             const blocked = bayBlock(bayId, state.wear[bayId], state.jobs, state.clock)
             if (blocked) {
