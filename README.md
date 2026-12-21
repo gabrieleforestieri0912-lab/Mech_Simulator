@@ -94,7 +94,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 
 ### Collaboratori
 - Fino a **quattro piloti nella stessa missione**, con una stanza e un codice di sei caratteri: stessi ostili, stessi edifici, stesso esito, ognuno con il mech e la paga della propria azienda.
-- Il server delle stanze sta in `server/` e per ora gira solo in locale (`npm run relay`); quello pubblico non c'è ancora. Vedi [manuale](docs/manuale-operativo.md#collaboratori) e [architettura](docs/architettura.md).
+- Serve la connessione a Internet: il server delle stanze (`server/`) è su Cloudflare, non salva nulla e non tiene registri. Da soli l'app non ne ha bisogno. Vedi [manuale](docs/manuale-operativo.md#collaboratori) e [architettura](docs/architettura.md).
 
 ### Collaudo fisico
 - Simulazione **Rapier** con passo fisso a 60 Hz e loop indipendente dal frame rate.

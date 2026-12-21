@@ -226,7 +226,7 @@ Lanciato col paracadute (`Z`) il pilota tocca terra e combatte a piedi: il mech 
 
 ### Collaboratori
 
-Fino a quattro piloti affrontano la stessa missione, ognuno con il proprio mech. Serve il server delle stanze: per ora gira solo sul computer di chi prova (`npm run relay`), quello pubblico non c'è ancora.
+Fino a quattro piloti affrontano la stessa missione, ognuno con il proprio mech. Serve la connessione a Internet: le stanze passano da un server pubblico, che inoltra i messaggi e non salva nulla. Agli altri arrivano solo il nome che scegli, il tuo mech e ciò che succede in missione.
 
 1. Nella scheda *Missione* scrivi il **tuo nome in squadra**.
 2. Uno preme **Ospita** e passa agli altri il codice di sei caratteri (**Copia**). Gli altri premono **Unisciti**, scrivono il codice e **Entra**: maiuscole, spazi e trattino non contano. Serve la stessa versione dell'app.

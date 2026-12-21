@@ -2,16 +2,19 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
-## [Non pubblicato]
+## [1.10.0] — 2026-12-21
 
 ### Aggiunto
-- **Stanza dei collaboratori** (`src/net/`, `useRoomStore.ts`, `SquadPanel.tsx`, `server/`): nella scheda Missione si apre una stanza o ci si entra con un codice di sei caratteri, fino a quattro piloti; chi ospita sceglie la missione, ognuno si dichiara pronto con il proprio mech e si parte insieme. Il server gira solo in locale (`npm run relay`).
+- **Stanza dei collaboratori** (`src/net/`, `useRoomStore.ts`, `SquadPanel.tsx`, `server/`): nella scheda Missione si apre una stanza o ci si entra con un codice di sei caratteri, fino a quattro piloti; chi ospita sceglie la missione, ognuno si dichiara pronto con il proprio mech e si parte insieme. Il server è su Cloudflare; in sviluppo si usa quello locale (`npm run relay`).
 - **Compagni in campo** (`net/mates.ts`, `field/Mates.tsx`): al poligono i piloti della stanza partono da piazzole affiancate e si vedono camminare, mirare e sparare, con nome e integrità sopra il mech e un segno azzurro su bussola e minimappa. I bersagli sono in comune, il fuoco amico non c'è.
 - **Battaglia in comune** (`net/battle.ts`, `net/claims.ts`, `field/squad.ts`, `field/mission.ts`): Scontro, Resistenza e Incursione in squadra, con gli stessi ostili, reparti, caccia, edifici, depositi ed esito per tutti. Un ostile in più per ogni pilota oltre al primo, fino a sei insieme, al livello medio della squadra; mirano al pilota visibile più vicino. Chi è fuori combattimento aspetta gli altri sul campo. In squadra i mech ostili non si rubano.
 - **Chi è fuori combattimento segue i compagni** (`field/spectator.ts`) con la camera esterna, e il rapporto di missione elenca la squadra con gli ostili abbattuti da ciascuno. Chi ospita, per rientrare a battaglia aperta, preme `T` due volte: la missione finisce per tutti.
 
 ### Modificato
 - **I mech ostili si disegnano come figure fuse** (`fused` in `StaticBatch.tsx`): in uno Scontro da soli le chiamate di disegno scendono da 579 a 392 per fotogramma.
+
+### Corretto
+- **Chiusura immediata**: chiudendo mentre una missione si carica, la finestra restava aperta fino a due secondi e mezzo e la partita poteva non arrivare nel suo file. Ora sparisce subito e il salvataggio finisce dietro, con un'attesa massima di dieci secondi (`electron/main.ts`, `electron/flush.ts`).
 
 ## [1.9.0] — 2026-12-19
 
