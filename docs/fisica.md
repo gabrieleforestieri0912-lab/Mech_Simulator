@@ -82,6 +82,8 @@ Se il reattore non copre il consumo, `actuatorAuthority` riduce rigidezza e forz
 
 ### Marcia comandata (missione)
 
+> **Stato attuale.** In missione `PhysicsMecha` attiva la guida diretta (`suspension.direct`): la velocità comandata si impone allo scafo senza rampe, i giroscopi lo raddrizzano e la caduta è esclusa. I limiti di questa sezione (accelerazione, frenata, virata, ribaltamento) agiscono quindi solo nella marcia sul posto dell'hangar; in missione la velocità massima dipende dal carico, l'accelerazione no. Portarli anche in missione è la voce 15 della verifica (`docs/superpowers/audit/2026-12-21-funzioni-e-simulazione.md`).
+
 In missione `PhysicsMecha` scrive in `solver.drive` la velocità e la virata chieste dal pilota, già ridotte dal carico, dai danni alle gambe e dalla classe. Il risolutore non sposta il mech: cambia quello che l'**attrito dei piedi** insegue. Fermo, l'attrito annulla lo strisciamento; in marcia annulla la differenza fra la velocità del punto d'appoggio e quella comandata, sempre entro `μ·N`. Il mech avanza perché i piedi spingono sul terreno, con la reazione applicata sotto il baricentro.
 
 Senza altro, un mech alto si ribalta alla prima partenza: la spinta arriva in un passo, sotto un baricentro a 3–5 m. Il comando effettivo (`solver.command`) quindi insegue quello del pilota con dei limiti:
@@ -115,7 +117,7 @@ Prova senza interfaccia (marcia avanti, curve a destra e sinistra, rilascio in c
 
 La stessa prova nell'app, con i tasti veri (`W`, `A`, `S`, `D`, `F` tramite gli eventi di input di DevTools), dà lo stesso esito su tutte e sei le baie.
 
-`tests/marcia.test.ts` ripete la marcia a pieno carico per tutte e sei le baie a ogni `npm test`. Il vecchio REVENANT, con 5,6 MW di deficit, restava fermo: da fermo i pad posteriori erano già al picco. È ciò che succede a ogni build con un deficit del genere.
+`tests/marcia.test.ts` ripete la marcia a pieno carico per tutte e sei le baie a ogni `npm test`. In più mette in piedi da ferme per 8 s tutte le **186 coppie di telaio e gambe** che l'arsenale lascia montare (14 × 13 standard più 2 × 2 Titan, anche fra modelli diversi e con i quadrupedi): la garanzia vale con le braccia, il reattore e le armi di fabbrica della classe di ciascuna. Cinque coppie non reggono e sono vietate in `UNSTABLE_PAIRS` (`src/data/partsCatalog.ts`): PALADIN D-1 su SCOUT L-BIPED, HERON R-BIPED, TREADER T-1 LEGS e MK-4 STRIDER, e TAURUS-6 BREACHER su MK-4 STRIDER. La prova controlla che le vietate cadano davvero e che tutte le altre restino in piedi. Il vecchio REVENANT, con 5,6 MW di deficit, restava fermo: da fermo i pad posteriori erano già al picco. È ciò che succede a ogni build con un deficit del genere.
 
 In missione la massa segue ciò che il mech ha a bordo: `PhysicsMecha` aggiorna a passi di 20 kg la massa del collider del carico (munizioni, carburante, ricambi) e azzera quella delle armi sganciate.
 

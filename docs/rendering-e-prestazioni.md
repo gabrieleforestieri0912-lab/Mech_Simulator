@@ -1,10 +1,10 @@
 # Rendering e prestazioni
 
-L'obiettivo è **60 fotogrammi al secondo su una GPU integrata**, a risoluzione piena. Questo documento spiega come è costruita la scena per arrivarci, come si misura e cosa non va reintrodotto.
+L'obiettivo è **60 fotogrammi al secondo con una scheda video dedicata**, a risoluzione piena; con una integrata la risoluzione scende per restare fluidi: nelle scene più pesanti sulla Intel UHD di riferimento si misurano 41–55 fps (§1, misure del 21 dicembre 2026, verifica). Questo documento spiega come è costruita la scena per arrivarci, come si misura e cosa non va reintrodotto.
 
 ## 1. Il conto di un fotogramma
 
-Misure sulla macchina di riferimento (Intel UHD integrata, finestra Electron 1520×777), nell'app di sviluppo a finestra visibile, qualità automatica (= bassa):
+Misure storiche sulla macchina di riferimento (Intel UHD integrata, finestra Electron 1520×777), nell'app di sviluppo a finestra visibile, qualità automatica (= bassa), prese prima che i mech diventassero modelli `.glb` (24.000–31.000 triangoli ciascuno): oggi la panoramica sulla integrata fa meno (vedi le misure della verifica più sotto):
 
 | Situazione | fps | Risoluzione |
 | --- | --- | --- |
@@ -25,6 +25,19 @@ Misure sulla macchina di riferimento (Intel UHD integrata, finestra Electron 152
 
 Vernice più ricca e cabina nuova non spostano gli fps dell'integrata oltre il rumore: Scontro alternato quattro volte, 30 e 26 prima, 33 e 31 dopo. L'avvio costa circa 0,7 s in più, per disegnare le texture da 1024 punti.
 
+**Misure della verifica del 21 dicembre 2026** (versione 1.11.0; renderer di sviluppo in Edge senza finestra, viewport 1920×1080; draw call e triangoli da `__hangar.measure(1920, 1080, 8)`, fps contati per 5 s alla risoluzione scelta dalla regolazione adattiva):
+
+| Scheda video | Scena | fps | Risoluzione | GPU ms (a 1920×1080) | Draw call | Triangoli |
+| --- | --- | --- | --- | --- | --- | --- |
+| Intel UHD | Panoramica | 41,5–47,0 | 0,65 | 30,3–31,6 | 168 | 626.000 |
+| Intel UHD | Poligono | 46,2–55,4 | 0,70 | 11,4–12,8 | 36–98 | 287.000–391.000 |
+| Intel UHD | Scontro | 44,6–48,8 | 0,70 | 13,0–13,6 | 76–113 | 410.000–447.000 |
+| GeForce RTX 3050 Laptop | Panoramica | 60,0–61,9 | piena | 4,6–5,1 | 168 | 626.000 |
+| GeForce RTX 3050 Laptop | Poligono | 62,3–77,3 | piena | 0,7–2,7 | 36–98 | 287.000–391.000 |
+| GeForce RTX 3050 Laptop | Scontro | 60,0 | piena | 3,2–3,4 | 74–112 | 410.000–447.000 |
+
+Edge senza finestra allinea i fotogrammi a multipli di 16,7 ms: gli fps sotto 60 sono medie di fotogrammi da 16,7 e 33,4 ms. Non misurati: l'app Electron vera, la produzione sulla Intel, il fuoco prolungato. Il lavoro per portare la integrata a 60 fps è nella voce 13 della verifica (`docs/superpowers/audit/2026-12-21-funzioni-e-simulazione.md`).
+
 **Avvio e fine di un collaudo** costano da uno a tre fotogrammi di durata doppia (33 ms, a volte uno da 50–70), sparsi nel primo mezzo secondo: vedi §3.
 
 Costo di un fotogramma misurato con la sonda (vedi §7). Il timer della scheda video varia di ±1 ms fra una misura e l'altra:
@@ -36,7 +49,7 @@ Costo di un fotogramma misurato con la sonda (vedi §7). Il timer della scheda v
 | Panoramica | 1536×864 | 12,1–13,6 ms |
 | Panoramica | 1920×1080 | 15,2–16,7 ms |
 
-Il budget a 60 fps è 16,7 ms. La panoramica costa 123 draw call e 202.000 triangoli; i sei mecha ne pesano 6,3 ms a 1920×1080, quanto prima delle lamiere curve. Il timer della scheda condivisa cambia molto con il carico del resto del sistema (un browser aperto con un video sposta il totale di 2–3 ms). La sonda non ridisegna le mappe delle ombre: in collaudo, dove si ridisegnano a turni, si aggiungono un paio di millisecondi.
+Il budget a 60 fps è 16,7 ms. La panoramica costa 168 draw call e 626.000 triangoli (verifica del 21 dicembre 2026, con i mech da modelli `.glb`); i sei mecha ne pesano 6,3 ms a 1920×1080, quanto prima delle lamiere curve. Il timer della scheda condivisa cambia molto con il carico del resto del sistema (un browser aperto con un video sposta il totale di 2–3 ms). La sonda non ridisegna le mappe delle ombre: in collaudo, dove si ridisegnano a turni, si aggiungono un paio di millisecondi.
 
 ## 2. Cosa c'è nella scena e cosa no
 
@@ -143,7 +156,7 @@ Il thread principale resta libero il 7–10% del tempo: il margine è stretto. L
 - La **mano di trasparente** (`clearcoat`) sta solo sui vetri delle cabine. Sulla corazza costava fino a 3 ms a mech pieno schermo e su una vernice satinata non si vedeva.
 - **Usura e fango** sono colore dei vertici: gli smussi dei solidi sono più chiari, e `StaticBatch` alla fusione aggiunge fango in basso e ombra sulle facce rivolte a terra. A fotogramma non costano nulla. Servono i materiali `weathered`, copie che leggono quel colore.
 - Il mech della **baia aperta** è a segmenti come in missione, gli altri sono fusi in un pezzo solo. Misure prima e dopo il ridisegno: 22–26 ms in baia 3, 13–17 in baia 1, 13–15 nella baia Titan, alla pari.
-- Misure di questa versione, finestra 1551 × 879, GPU integrata di riferimento: hangar in panoramica 58–61 fps, vista baia 62; missione di scontro 73 fermi, 67 in marcia, 62 sparando; poligono 84, 77, 71.
+- Misure di quella versione (precedente ai modelli `.glb`; le attuali sono nel §1), finestra 1551 × 879, GPU integrata di riferimento: hangar in panoramica 58–61 fps, vista baia 62; missione di scontro 73 fermi, 67 in marcia, 62 sparando; poligono 84, 77, 71.
 
 ## 4. Ombre
 

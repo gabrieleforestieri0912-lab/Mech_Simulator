@@ -228,7 +228,7 @@ Lanciato col paracadute (`Z`) il pilota tocca terra e combatte a piedi: il mech 
 *Dalla cabina del GOLIATH: davanti solo il vetro, strumenti sui braccioli, mani sulle cloche.*
 
 - **Rotazione**: guardando di lato gira prima il busto, poi le gambe lo raggiungono a passi, e le armi puntano solo quando il busto è quasi allineato. Prima di sparare lascia che si assesti.
-- **Marcia**: il mech accelera e vira con gradualità e frena più deciso, in due o tre secondi. In velocità vira più largo, perché un mech alto su due piedi si rovescerebbe. Una build con deficit di potenza sulle gambe o fuori equilibrio può cadere anche solo camminando.
+- **Marcia**: in missione la guida è diretta: il mech prende la velocità comandata subito e si ferma al rilascio, senza cadere; la velocità massima dipende dal carico e dai danni alle gambe, l'accelerazione no. I limiti di ribaltamento valgono nella marcia sul posto dell'hangar (`M`), dove una build con deficit di potenza sulle gambe o fuori equilibrio può cadere anche solo camminando.
 
 ### Collaboratori
 
@@ -369,7 +369,9 @@ Cambiare livrea nella scheda *Build* è un lavoro d'officina: il costo e le ore 
 **Opzioni** (tasto `P` o pulsante nella striscia in basso) ha due schede. In missione mostra solo la seconda e mette in pausa, tranne che in squadra con altri collaboratori.
 
 - **Partite**: salva la partita in corso con un nome, la ricarica, la esporta in un file o ne importa uno. Sono file nella cartella dati dell'app (`partite`). A ogni avvio, e prima di caricare, importare o ricominciare, l'app tiene una copia automatica; restano le ultime cinque. In più la partita in corso si riscrive nel file *Ultima sessione* ogni due minuti, quando chiudi il simulatore e prima di installare un aggiornamento. Se all'avvio la memoria interna dell'app è vuota, la partita riparte da sola dal file più recente.
-- **Audio e comandi**: volume, sensibilità dello sguardo, tasti di missione. Un tasto già usato da un'altra azione si scambia con il suo.
+- **Video, audio e comandi**: schermo intero (`F11`, funziona da qualunque schermata; nell'anteprima del browser non c'è), campo visivo da 60° a 110°, ombre sì/no (spente costano meno alla scheda video), volume generale e tre volumi separati (effetti, ambiente, allarmi), sensibilità dello sguardo, asse verticale invertito per mouse e levetta, tasti di missione. Un tasto già usato da un'altra azione si scambia con il suo. In fondo la riga **Percorso guidato** con *Rivedi dall'inizio*.
+- **Primo avvio guidato**: al primo avvio, dopo la copertina e quando la licenza non blocca, una scheda in basso a sinistra con un anello attorno al controllo da usare guida in sei passi, dalla scelta di una baia al rientro dal poligono. I passi si segnano da soli quando compi l'azione; *Salta il percorso* lo chiude per sempre.
+- **Se qualcosa va storto**: una schermata di errore spiega cosa è successo, con *Riprova* e *Copia il rapporto* (senza il tuo nome utente nei percorsi); gli errori vanno anche nel file `errori.log` nella cartella dati. Vedi [troubleshooting](troubleshooting.md#errori-e-registro).
 - **Gamepad**: levetta sinistra marcia e virata, destra sguardo, grilletto destro fuoco, sinistro tutte le armi, dorsali cambio arma, A ripara, B sgancia, Y vista, Start opzioni.
 
 Pulsanti della scheda *Build*:

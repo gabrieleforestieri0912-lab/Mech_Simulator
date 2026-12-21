@@ -42,30 +42,32 @@ Nella build di produzione il file JavaScript è scaricato in circa 0,4 s e `DOMC
 
 ## 2. Elenco
 
-| # | Voce | Impatto | Costo (giorni) | Rapporto | Rischio | Bloccante |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Testi pubblici che promettono più di quanto si misura | medio | 0,5 | 4,0 | basso | sì |
-| 2 | Salto dei quadrupedi da 4 a 6 volte più alto degli altri | medio | 0,5 | 4,0 | basso | no |
-| 3 | La copia «Ultima sessione» ignora i cambi dei soli piloti | basso | 0,25 | 4,0 | basso | no |
-| 4 | Installatori non firmati (Windows e macOS) | alto | 1 | 3,0 | basso | sì |
-| 5 | Nessuna gestione degli errori: schermo nero senza spiegazione | alto | 1,5 | 2,0 | basso | sì |
-| 6 | Combinazioni di telaio e gambe provate solo in parte | basso | 0,5 | 2,0 | basso | no |
-| 7 | Aggiornamenti legati alle Release del repository pubblico | medio | 1 | 2,0 | medio | sì |
-| 8 | Modelli dei mech con autore e licenza da verificare | alto | 1,5 | 2,0 | alto | sì |
-| 9 | Impostazioni video e audio ridotte all'osso | medio | 1,5 | 1,3 | basso | no |
-| 10 | Pacchetto JavaScript da 49 MB con modelli e suoni in base64 | medio | 1,5 | 1,3 | medio | no |
-| 11 | Curva economica scelta a occhio e mai provata | medio | 1,5 | 1,3 | medio | no |
-| 12 | Nessun percorso guidato per il primo avvio | alto | 2,5 | 1,2 | basso | no |
-| 13 | Hangar sotto i 60 fps sulla GPU integrata, anche a risoluzione minima | alto | 3 | 1,0 | medio | no |
-| 14 | Proiettili e impatti creati e tolti con lo stato di React | basso | 1 | 1,0 | medio | no |
-| 15 | In missione massa e inerzia non contano nella guida | alto | 4 | 0,75 | alto | no |
-| 16 | Gravità di 9,81 in unità da 3,3 m | medio | 3 | 0,67 | alto | no |
-| 17 | Solo italiano, testi scritti nel codice | alto | 7 | 0,43 | medio | no |
-| 18 | Accessibilità parziale | basso | 2,5 | 0,4 | basso | no |
-| 19 | Ostili cinematici, non simulati con le sospensioni | medio | 8 | 0,25 | alto | no |
-| 20 | Contenuto: quattro modalità e due mappe | medio | 10 | 0,2 | medio | no |
+| # | Voce | Impatto | Costo (giorni) | Rapporto | Rischio | Bloccante | Stato |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Testi pubblici che promettono più di quanto si misura | medio | 0,5 | 4,0 | basso | sì | fatta |
+| 2 | Salto dei quadrupedi da 4 a 6 volte più alto degli altri | medio | 0,5 | 4,0 | basso | no | fatta (era un falso allarme della prova) |
+| 3 | La copia «Ultima sessione» ignora i cambi dei soli piloti | basso | 0,25 | 4,0 | basso | no | fatta |
+| 4 | Installatori non firmati (Windows e macOS) | alto | 1 | 3,0 | basso | sì | aperta |
+| 5 | Nessuna gestione degli errori: schermo nero senza spiegazione | alto | 1,5 | 2,0 | basso | sì | fatta |
+| 6 | Combinazioni di telaio e gambe provate solo in parte | basso | 0,5 | 2,0 | basso | no | fatta |
+| 7 | Aggiornamenti legati alle Release del repository pubblico | medio | 1 | 2,0 | medio | sì | aperta |
+| 8 | Modelli dei mech con autore e licenza da verificare | alto | 1,5 | 2,0 | alto | sì | aperta |
+| 9 | Impostazioni video e audio ridotte all'osso | medio | 1,5 | 1,3 | basso | no | fatta |
+| 10 | Pacchetto JavaScript da 49 MB con modelli e suoni in base64 | medio | 1,5 | 1,3 | medio | no | aperta |
+| 11 | Curva economica scelta a occhio e mai provata | medio | 1,5 | 1,3 | medio | no | fatta |
+| 12 | Nessun percorso guidato per il primo avvio | alto | 2,5 | 1,2 | basso | no | fatta |
+| 13 | Hangar sotto i 60 fps sulla GPU integrata, anche a risoluzione minima | alto | 3 | 1,0 | medio | no | aperta |
+| 14 | Proiettili e impatti creati e tolti con lo stato di React | basso | 1 | 1,0 | medio | no | aperta |
+| 15 | In missione massa e inerzia non contano nella guida | alto | 4 | 0,75 | alto | no | aperta |
+| 16 | Gravità di 9,81 in unità da 3,3 m | medio | 3 | 0,67 | alto | no | aperta |
+| 17 | Solo italiano, testi scritti nel codice | alto | 7 | 0,43 | medio | no | aperta |
+| 18 | Accessibilità parziale | basso | 2,5 | 0,4 | basso | no | aperta |
+| 19 | Ostili cinematici, non simulati con le sospensioni | medio | 8 | 0,25 | alto | no | aperta |
+| 20 | Contenuto: quattro modalità e due mappe | medio | 10 | 0,2 | medio | no | aperta |
 
 ### 1. Testi pubblici che promettono più di quanto si misura
+
+- **Stato: fatta** (ramo `audit-correzioni`, commit «Testi: requisiti e funzioni allineati alle misure»). README e documenti dicono ora 60 fps con una scheda dedicata e 41–55 fps misurati sulla integrata, le quattro modalità, 168 draw call e 626.000 triangoli, e che in missione la guida diretta tiene il mech in piedi (il ribaltamento resta in hangar).
 
 - **Oggi.** `README.md:167` dice «Pensato per 60 fps su una GPU integrata»: misurato, l'hangar sulla Intel UHD fa 41,5–47 fps con la risoluzione già al minimo (0,65) e le missioni 44,6–55,4 (§1). `README.md:127` dice «Due missioni», ma `src/field/missions.ts:23-26` ne definisce quattro (Poligono, Scontro, Resistenza, Incursione). `docs/rendering-e-prestazioni.md:39` riporta 123 draw call e 202.000 triangoli per la panoramica: oggi sono 168 e 626.000. `README.md:33` e `README.md:361` dicono che un mech sbilanciato può ribaltarsi anche in missione, ma in missione la guida diretta non lo fa mai cadere (voce 15).
 - **Perché conta.** Chi paga confronta la pagina d'acquisto con quello che vede; una promessa sugli fps smentita al primo avvio porta rimborsi e recensioni negative.
@@ -73,11 +75,15 @@ Nella build di produzione il file JavaScript è scaricato in circa 0,4 s e `DOMC
 
 ### 2. Salto dei quadrupedi da 4 a 6 volte più alto degli altri
 
+- **Stato: fatta, ma il difetto non c'era** (commit `2ce9512`). Era un falso positivo della prova: `tests/marcia.test.ts` faceva vedere ai raggi delle sospensioni anche i collider del mech (gruppo di collisione del mondo invece di `SUSPENSION_QUERY`, usato dall'app), così i quadrupedi si appoggiavano su sé stessi e salivano di 1–2 m/s. Con i gruppi veri ARACNIDE salta 1,56 e COLOSSO 1,62 altezze del modello, come i bipedi; i valori 6,02 e 9,55 sotto non sono mai stati reali. Il commit corregge la prova e vi aggiunge il tetto di 2,2 altezze.
+
 - **Oggi.** Nella prova di guida (`npm test`, `tests/marcia.test.ts:263`) il salto, in altezze del modello, è 1,55–1,85 per tutti i bipedi, 6,02 per ARACNIDE e 9,55 per COLOSSO. La prova controlla solo il minimo (`run.jump > 0.6`, `tests/marcia.test.ts:261`), non un massimo. La spinta è `JUMP_SPEED * Math.sqrt(rig.scale)` in `src/sim/suspensionSolver.ts:398`, uguale per ogni tipo di gambe; la causa della differenza (massa o molle dei quattro appoggi) è da verificare.
 - **Perché conta.** Un ragno da decine di tonnellate che salta come un palazzo è il genere di difetto che finisce nei video e smentisce «fisica reale».
 - **Come correggere.** Trovare il termine che spinge i quadrupedi (probabilmente l'energia delle molle sui quattro appoggi all'atterraggio della richiesta), limitarlo, e aggiungere alla prova un tetto al salto per ogni mech.
 
 ### 3. La copia «Ultima sessione» ignora i cambi dei soli piloti
+
+- **Stato: fatta** (commit `38c4ffa`): l'equipaggio entra nella firma della copia su disco.
 
 - **Oggi.** `saveLive` in `src/lib/saves.ts:130-135` decide se riscrivere il file confrontando `hangar + company + builds`; `backup` (`src/lib/saves.ts:121`) confronta solo `company` e `hangar`. Il file contiene anche `crew` (`snapshot`, `src/lib/saves.ts:50`): un cambio che tocca solo piloti, potenziamenti o droni non riscrive la copia su disco. `localStorage` resta corretto.
 - **Perché conta.** La copia su disco serve proprio quando `localStorage` va perso (`restoreIfMissing`): in quel caso si perdono i progressi dei piloti.
@@ -91,11 +97,15 @@ Nella build di produzione il file JavaScript è scaricato in circa 0,4 s e `DOMC
 
 ### 5. Nessuna gestione degli errori: schermo nero senza spiegazione
 
+- **Stato: fatta** (commit `b4e5333`, `5d33a45`, `c3e33ba`, `211c129`, documenti in `6f7b8e3`): rapporto da copiare senza dati personali, schermata di spiegazione con «Riprova», avviso non bloccante e banda per la grafica persa, registro `errori.log` con tetto, ripresa dopo il crash della finestra.
+
 - **Oggi.** Nessun `ErrorBoundary` né `componentDidCatch` in `src`, nessun ascolto di `webglcontextlost`, nessun `window.onerror` o `unhandledrejection`, e in `electron/main.ts` nessun `render-process-gone` né file di registro (ricerca nel codice). `docs/troubleshooting.md:211` elenca la perdita del contesto WebGL come errore noto.
 - **Perché conta.** Un cliente pagante con lo schermo nero non sa cosa fare e non può mandare nulla di utile: ogni problema diventa una richiesta di rimborso.
 - **Come correggere.** Un `ErrorBoundary` attorno all'app con «Riprova» e «Copia il rapporto»; sul `webglcontextlost` un messaggio e il ripristino del canvas; nel processo principale ricarica su `render-process-gone` e un registro nella cartella dati dell'app.
 
 ### 6. Combinazioni di telaio e gambe provate solo in parte
+
+- **Stato: fatta** (commit `4788fa1`): la prova mette in piedi da ferme tutte le 186 coppie; cinque cadono e l'arsenale le vieta con il motivo scritto (PALADIN su SCOUT, HERON, TREADER e MK-4; TAURUS-6 su MK-4).
 
 - **Oggi.** `tests/marcia.test.ts:235` prova le coppie dello stesso modello e «una su quattro delle altre»; `tests/marcia.test.ts:234` salta il PALADIN su gambe diverse dalle sue perché non sta in piedi. Interfaccia e missioni «si verificano a mano» (`README.md:369`).
 - **Perché conta.** Il cliente monta qualunque coppia l'arsenale gli permetta: una combinazione che cade da ferma sembra un difetto, non fisica.
@@ -115,6 +125,8 @@ Nella build di produzione il file JavaScript è scaricato in circa 0,4 s e `DOMC
 
 ### 9. Impostazioni video e audio ridotte all'osso
 
+- **Stato: fatta** (commit `381bf1f`): schermo intero (`F11`), campo visivo, ombre, tre volumi (effetti, ambiente, allarmi) e asse verticale invertito.
+
 - **Oggi.** Video: qualità auto/alta/bassa (`Q`, `src/store/useQualityStore.ts`), che cambia solo la risoluzione massima, e il limite degli fps (`FrameRate` in `src/components/ui/OptionsPanel.tsx`). Nessun schermo intero (nessun `setFullScreen` in `electron/`), nessun campo visivo regolabile (`COCKPIT_FOV` fisso in `src/components/3d/field/FieldCamera.tsx:232`), nessun interruttore per le ombre. Audio: un solo volume generale (`src/store/useAudioStore.ts`), senza effetti, ambiente e voci separati. Comandi: sensibilità e tasti di missione, ma niente asse invertito e i tasti dell'hangar non si cambiano.
 - **Perché conta.** Chi compra un simulatore si aspetta queste voci; mancano nei primi minuti, quando si sistema il programma per la propria macchina.
 - **Come correggere.** Schermo intero (con `F11`), campo visivo, ombre sì/no, tre volumi (effetti, ambiente, allarmi) e asse verticale invertito, tutti in `useSettingsStore` e nella scheda «Video, audio e comandi».
@@ -127,11 +139,15 @@ Nella build di produzione il file JavaScript è scaricato in circa 0,4 s e `DOMC
 
 ### 11. Curva economica scelta a occhio e mai provata
 
+- **Stato: fatta** (commit `16832b0`, `8eafc72`, `509fa9b`): simulatore di carriera, curva misurata e livello 3, livello 4 e licenza Titan a 30, 90 e 180 missioni superate; il livello per baia si ricorda. Carriera simulata: 2,0 ore al livello 3 e 12,0 ore alla licenza Titan (prima 0,13 e 0,20); la prova economia è in `npm test`.
+
 - **Oggi.** `src/lib/economy.ts` fissa `START_CREDITS = 2_400_000`, `TEST_FEE = 12_000`, premio di `55_000 × livello` (`testReward`), reputazione 60 per i Titan, materiali iniziali `{ steel: 36, titanium: 2400, … }` (2.400 di titanio contro 36 di acciaio, senza spiegazione nel codice). Le prove di `tests/azienda.test.ts` controllano le regole (pezzi, recupero, prestiti), non quanto tempo o quante missioni servono per arrivare al livello 3, al 4 o alla licenza Titan.
 - **Perché conta.** Se la progressione è troppo rapida il cliente finisce tutto in una sera; se è troppo lenta si ferma prima della fine della prova.
 - **Come correggere.** Uno script che simula una carriera con le regole vere (`useCompanyStore` in Node, come le prove) e stampa giorni e missioni per ogni traguardo; poi tarare le costanti su un obiettivo scritto (per esempio livello 3 in due ore di uso) e fissarlo in una prova.
 
 ### 12. Nessun percorso guidato per il primo avvio
+
+- **Stato: fatta** (commit `2191970`): percorso guidato di sei passi, saltabile e richiamabile dalle Opzioni.
 
 - **Oggi.** Non c'è un tutorial né una prima missione guidata: la ricerca di «tutorial», «benvenut», «primo avvio» in `src` non trova nulla. L'aiuto è la guida a schermo intero del tasto `H` (`src/components/ui/HelpOverlay.tsx`) e il manuale (`docs/manuale-operativo.md`). L'app si apre sulla panoramica, senza pannelli (`docs/manuale-operativo.md:7`), con nove pannelli d'azienda, sei baie, 58 moduli e quattro modalità.
 - **Perché conta.** Con la prova di 7 giorni, chi non capisce nei primi minuti come partire in missione non arriva mai a pagare.

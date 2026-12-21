@@ -25,12 +25,12 @@ Electron 45 · React 18 · Three.js 0.170 · React Three Fiber 8 · Rapier 1.5 �
 > **English.** Mech Simulator is a 3D desktop app (Electron, React Three Fiber, Rapier physics)
 > where you assemble, inspect and pilot a bipedal mech built in a military workshop. Every change
 > to chassis, legs, arms, reactor and weapons affects mass, power, centre of mass and stability:
-> an overloaded build can actually tip over, in the hangar and in the field.
+> an overloaded build can actually tip over in the hangar; in the field guided driving keeps it upright.
 > Download it above, or run it from source with `npm install` and `npm run dev`.
 
 Mech Simulator è un'applicazione desktop 3D in cui si monta, si controlla e si porta in missione un mech bipede costruito dentro un'officina militare. Sei baie indipendenti (cinque camminatori standard in prima fila e un **Titan** al centro, dietro di loro), 58 moduli, sei livree e una simulazione fisica reale: ogni modifica a telaio, gambe, braccia, reattore, elettronica e armamento cambia massa, potenza, baricentro, stabilità e comportamento in collaudo.
 
-L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica: una build sovraccarica o sbilanciata può davvero ribaltarsi, in hangar come in missione.
+L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica: una build sovraccarica o sbilanciata può davvero ribaltarsi in hangar; in missione la guida diretta la tiene in piedi.
 
 ---
 
@@ -96,6 +96,11 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - Fino a **quattro piloti nella stessa missione**, con una stanza e un codice di sei caratteri: stessi ostili, stessi edifici, stesso esito, ognuno con il mech e la paga della propria azienda.
 - Serve la connessione a Internet: il server delle stanze (`server/`) è su Cloudflare, non salva nulla e non tiene registri. Da soli l'app non ne ha bisogno. Vedi [manuale](docs/manuale-operativo.md#collaboratori) e [architettura](docs/architettura.md).
 
+### Primo avvio e errori
+- **Percorso guidato di sei passi** al primo avvio, saltabile e richiamabile dalle Opzioni (`P`): dalla scelta di una baia al rientro dal poligono, con un anello attorno al controllo da usare.
+- **Opzioni** (`P`): schermo intero (`F11`), campo visivo, ombre, volumi di effetti, ambiente e allarmi, asse verticale invertito, tasti di missione.
+- **Errori**: una schermata spiega cosa è successo, con «Riprova» e «Copia il rapporto» (senza dati personali); gli errori finiscono nel registro `errori.log` e la finestra riparte dopo un crash. Vedi [docs/troubleshooting.md](docs/troubleshooting.md#errori-e-registro).
+
 ### Collaudo fisico
 - Simulazione **Rapier** con passo fisso a 60 Hz e loop indipendente dal frame rate.
 - Massa, baricentro e inerzia dal **modello delle masse** di catalogo, senza densità arbitrarie.
@@ -113,7 +118,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - Al rientro un **rapporto** mostra com'è andata; resta nello **storico** delle missioni, salvato con la partita.
 
 - Premendo `T` **quattro elicotteri da trasporto a due rotori** portano il mech appeso, un cavo ciascuno, sopra un quartiere semidistrutto di **1,6 × 1,6 km** e lo sgancia sulla piazzola.
-- Si guida il mech **in prima o in terza persona** (`V`, o il pulsante in alto): `W`/`S` avanti e indietro, `A`/`D` virata, e il mouse muove lo sguardo: **scafo e gambe si girano verso dove guardi**. Un bipede arriva a una **settantina di km/h**, meno se carico o danneggiato. La marcia passa dalla fisica: accelerazione, frenata e virata sono limitate dal punto in cui il mech si ribalterebbe, calcolato dall'appoggio dei piedi e dall'altezza del baricentro.
+- Si guida il mech **in prima o in terza persona** (`V`, o il pulsante in alto): `W`/`S` avanti e indietro, `A`/`D` virata, e il mouse muove lo sguardo: **scafo e gambe si girano verso dove guardi**. Un bipede arriva a una **settantina di km/h**, meno se carico o danneggiato. La velocità massima dipende dal carico e dai danni; accelerazione, frenata e virata non cambiano con la massa, e il mech non cade mentre lo guidi (i limiti di ribaltamento, calcolati dall'appoggio dei piedi e dall'altezza del baricentro, valgono in hangar).
 - **Pilota automatico e lancio**: `G` lascia il mech al computer, che cerca l'ostile più vicino e spara da solo; `Z` lancia il pilota col paracadute, che resta a terra a piedi mentre il mech combatte. Vicino al mech `Z` riporta a bordo.
 - **A piedi** il pilota ha una carabina (clic per sparare, `R` per ricaricare) e una salute sua: i colpi dei mech lo uccidono in fretta, anche di striscio, e gli ostili mirano a lui quando è più vicino del mech. `V` lo mostra in terza persona.
 - **Soldati e carri** combattono accanto ai mech: alleati vicino al pilota, nemici che avanzano dagli ingressi degli ostili. Mirano all'ostile più vicino, aggirano i palazzi e sparano carabine e granate.
@@ -124,7 +129,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Plancia**: bussola con rotta e marcatori, vento, minimappa con edifici, depositi e ostili avvistati, integrità per zona, armi con munizioni e stato.
 - **Città piena di mezzi veri**: auto e furgoni abbandonati in strada, autotreni attorno all'hangar, carri armati a cuscino d'aria fermi nei depositi e droni di scorta con il loro modello, da modelli CC BY citati in `src/assets/models/CREDITS.md`.
 - **Il relitto di un colosso a quattro zampe** sta in una piazza vicino alla zona di sgancio: un riparo alto quanto un palazzo (modello di Moon dong hwa, CC BY 4.0).
-- Due missioni: **Poligono**, con 17 bersagli piccoli fissi e su rotaia, e **Scontro**, con tre mech ostili guidati dal computer. Gli ostili pattugliano le strade, ti cercano, tengono la distanza e sparano solo se ti vedono. Non correggono il vento.
+- Quattro modalità: **Poligono**, con 17 bersagli piccoli fissi e su rotaia; **Scontro**, con tre mech ostili guidati dal computer; **Resistenza**, tre ondate di ostili sempre più numerose; **Incursione**, tre edifici da demolire mentre gli ostili li difendono. Gli ostili pattugliano le strade, ti cercano, tengono la distanza e sparano solo se ti vedono. Non correggono il vento.
 - **Danni per zona**: struttura, nucleo, serbatoio, gambe e braccia. Un serbatoio perforato perde integrità da solo, un nucleo colpito toglie potenza alle armi a energia, gambe danneggiate rallentano. Le armi si **danneggiano, si inceppano o si distruggono**.
 - **Munizioni limitate**: si sceglie il carico prima di partire (25–100%). Ogni colpo pesa e la massa entra nella fisica. Si ricarica solo fermandosi su uno dei **tre depositi**, due volte ciascuno.
 - Sotto il **15% di integrità** il pilota viene **espulso** e la missione finisce: in prima persona, con il seggiolino a razzo, il paracadute e l'elicottero di recupero. Un telaio a terra si rialza da solo.
@@ -158,13 +163,13 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Mercato** con fornitori e tempi di consegna, **prestiti** di materiali da tre aziende con sovrapprezzo e scadenza: un insoluto costa reputazione e chiude il credito per un mese.
 
 ### Suoni
-- **Sintetizzati in tempo reale** con Web Audio, nessun file: spari (balistici, missili, armi a energia), impatti sui bersagli d'acciaio, sulla corazza e sul cemento, passi pesanti con il ronzio dei servomotori, turbina del generatore al minimo e a regime, avvitatore pneumatico quando si monta un modulo, crollo del bersaglio e del mecha.
+- **Registrazioni con licenza libera e suoni sintetizzati in tempo reale** con Web Audio: spari, esplosioni, impatti, passi, armi da fanteria, portelli ed elicottero sono registrazioni (CC0 e CC BY, in `src/assets/sounds/CREDITS.md`); ogni suono senza file è sintetizzato: spari (balistici, missili, armi a energia), impatti sui bersagli d'acciaio, sulla corazza e sul cemento, passi pesanti con il ronzio dei servomotori, turbina del generatore al minimo e a regime, avvitatore pneumatico quando si monta un modulo, crollo del bersaglio e del mecha.
 - Riverbero di un capannone di lamiera, posizione stereo e distanza calcolate dalla camera.
 - Rumore di fondo dell'officina: aria nelle condotte, ronzio delle lampade, attrezzi e catene lontani.
-- Tasto `A` o pulsante **Audio** nella barra in basso per accendere e spegnere; la scelta viene ricordata.
+- Tasto `A` o pulsante **Audio** nella barra in basso per accendere e spegnere; la scelta viene ricordata. Le **Opzioni** (`P`) hanno tre volumi: effetti, ambiente, allarmi.
 
 ### Prestazioni
-- **Pensato per 60 fps su una GPU integrata** (Intel UHD): la risoluzione adattiva scende quando serve, fino al 75% nelle scene più pesanti con lo schermo a 165 Hz. Misure in [docs/rendering-e-prestazioni.md](docs/rendering-e-prestazioni.md). Con due schede video usa quella dedicata.
+- **60 fps con una scheda video dedicata; con una integrata la risoluzione scende per restare fluidi** (misurati 41–55 fps nelle scene più pesanti sulla Intel UHD, 60 pieni sulla GeForce RTX 3050). Misure in [docs/rendering-e-prestazioni.md](docs/rendering-e-prestazioni.md). Con due schede video usa quella dedicata.
 - Tre luci, ombre morbide VSM congelate quando nulla si muove, mappa d'ambiente generata all'avvio, nessun post-processing. La luce di soffitto e pareti laterali, che non ricevono ombre, è cotta nel colore.
 - **Batch statico**: le centinaia di pezzi di un mecha si fondono in una dozzina di mesh; l'hangar in poche geometrie con colore per vertice.
 - Qualità **auto / alta / bassa** con rilevamento della GPU: cambia la risoluzione massima.
@@ -218,6 +223,8 @@ npm start
 | `D` | Scheda del mecha selezionato |
 | `T` | Parte in missione o rientra in hangar |
 | `Q` | Qualità grafica: auto → alta → bassa |
+| `P` | Opzioni: partite, schermo intero, campo visivo, ombre, volumi, tasti |
+| `F11` | Schermo intero (anche dalle Opzioni) |
 | `A` | Audio acceso / spento |
 | `H` | Apre/chiude la guida |
 | `Esc` | Chiude guida, scheda, pannelli dell'azienda e notifiche |
@@ -345,7 +352,7 @@ Il flusso completo è descritto in [docs/manuale-operativo.md](docs/manuale-oper
 - **Node.js 20+** e npm 10+
 - **Windows 10/11**, macOS 12+ o Linux con driver grafici aggiornati
 - WebGL 2 funzionante
-- Basta una GPU integrata: il riferimento è una Intel UHD a 60 fps
+- Una scheda video dedicata dà 60 fps a risoluzione piena; con una GPU integrata (riferimento: Intel UHD) il simulatore gira, ma la risoluzione scende e nelle scene più pesanti si misurano 41–55 fps
 
 L'app non richiede rete: tutto gira in locale e i salvataggi usano `localStorage`.
 
@@ -358,14 +365,13 @@ Il progetto è **completo e utilizzabile** come simulatore/portfolio, ma non è 
 - Un solo mech dell'utente alla volta è in missione; i mech ostili sono corpi cinematici che seguono le strade, non simulati con le sospensioni come quello del pilota.
 - I proiettili sono punti materiali con gravità, vento e raycast, non corpi rigidi: colpiscono ma non spostano il bersaglio.
 - Le esplosioni degli ostili feriscono il pilota solo se lo centrano: il loro fuoco è tarato così.
-- In marcia il controllo d'equilibrio tiene a terra, per la fisica, anche il piede in volo: senza un vero controllo del bilanciamento un bipede su un piede solo si ribalterebbe alla prima spinta. Il passo si vede solo nella posa del modello.
-- Un bipede alto con i piedi corti non può frenare più in fretta di circa 1 m/s² senza ribaltarsi: da 8 m/s servono una decina di secondi per fermarsi. In scontro, girare e frenare in retromarcia a piena velocità mentre si viene colpiti può ancora farlo cadere.
+- In missione la guida è diretta: la velocità comandata si impone allo scafo e i giroscopi lo tengono in piedi, quindi massa e inerzia non contano nell'accelerazione, nella frenata e nella virata (la velocità massima sì, dipende dal carico) e un Titan si guida come un mech leggero. I limiti di ribaltamento valgono in hangar, dove un bipede alto con i piedi corti non frena più in fretta di circa 1 m/s² senza cadere. In marcia il controllo d'equilibrio tiene a terra, per la fisica, anche il piede in volo; il passo si vede solo nella posa del modello.
 - La stazione attorno al capannone è scenografia con la luce cotta: non ci si cammina e non proietta ombre.
 - I detriti e le particelle sono solo visivi: non urtano il mech.
 - Il tempo simulato scorre solo con l'app aperta. I progressi dell'azienda sono in `localStorage`, come le build.
 - Su uno schermo a frequenza alta (per esempio 165 Hz) la risoluzione adattiva tiene la scena sotto la risoluzione piena: i fotogrammi si allineano a multipli di 6 ms invece che di 16,7.
-- I suoni sono sintetizzati: credibili, non registrazioni.
-- Sulla GPU integrata di riferimento la raffica del Titan e l'ingresso in una baia abbassano per qualche secondo la risoluzione della scena (fino all'80%) per restare a 60 fps.
+- Una parte dei suoni è sintetizzata, non registrata: ogni suono che non ha un file, come il generatore e i servomotori.
+- Sulla GPU integrata di riferimento la raffica del Titan e l'ingresso in una baia abbassano per qualche secondo la risoluzione della scena (fino all'80%) per restare fluidi.
 - Negli stress test i bipedi leggeri (baie 01, 02 e 05) possono cadere: è l'esito della simulazione, non un difetto.
 - I test automatici (`npm test`) coprono azienda, danni, salvataggi, mappe e marcia; interfaccia e missioni si verificano a mano.
 - I salvataggi sono locali (`localStorage` più i file delle partite), senza cloud né account. Versione di sviluppo e app installata hanno partite in corso separate, ma vedono gli stessi file.

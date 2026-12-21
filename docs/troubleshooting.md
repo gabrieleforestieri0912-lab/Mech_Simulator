@@ -54,7 +54,7 @@ Get-Process electron -ErrorAction SilentlyContinue | Stop-Process -Force
 ## Prestazioni
 
 ### FPS bassi
-Il riferimento è 60 fps su una Intel UHD integrata. Se sei sotto:
+Con una scheda video dedicata il riferimento è 60 fps a risoluzione piena; con una Intel UHD integrata la risoluzione scende per restare fluidi e nelle scene più pesanti si misurano 41–55 fps. Se sei sotto:
 - Controlla il suggerimento sul pulsante **Qualità**: se la scheda è `SwiftShader`/`llvmpipe`, stai usando il rendering software.
 - Premi `Q` fino a *bassa*.
 - Chiudi i programmi che usano la scheda video (browser con video, editor 3D, overlay).
