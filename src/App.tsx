@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { HangarScene } from './components/3d/HangarScene'
 import { BootScreen } from './components/ui/BootScreen'
 import { HangarHub } from './components/ui/HangarHub'
 import { HelpOverlay } from './components/ui/HelpOverlay'
-import { LicenzaScreen } from './components/ui/LicenzaScreen'
+import { LicenzaScreen, useSchermataLicenza } from './components/ui/LicenzaScreen'
 import { CompanyPanel } from './components/ui/CompanyPanel'
 import { ThumbnailStudio } from './components/thumbs/ThumbnailStudio'
 import { EmptyBayCard } from './components/ui/EmptyBayCard'
@@ -143,32 +143,45 @@ export function App() {
   // Baia rottamata: niente arsenale né collaudo, solo la scelta fra ricostruire e comprare.
   const activeBay = useHangarStore((state) => state.activeBay)
   const empty = useCompanyStore((state) => state.wear[activeBay]?.status === 'empty')
+  // Con la schermata della licenza sopra, tutto il resto è fuori portata: tastiera (Tab), puntatore e lettori di schermo.
+  // React 18 non ha la proprietà `inert`: l'attributo si imposta a mano, nello stesso passaggio in cui la schermata compare.
+  const schermataLicenza = useSchermataLicenza()
+  const contenuto = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const elemento = contenuto.current
+    if (!elemento) return
+    if (schermataLicenza) elemento.setAttribute('inert', '')
+    else elemento.removeAttribute('inert')
+  }, [schermataLicenza])
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-surface-page">
-      <div className="absolute inset-0">
-        <HangarScene />
+      <div ref={contenuto} className="absolute inset-0" data-contenuto>
+        <div className="absolute inset-0">
+          <HangarScene />
+        </div>
+        <PlaceFade place={testing ? 'campo' : overview ? 'hangar' : 'mech'} />
+
+        <TopBar />
+        <ResourceBar />
+        <CompanyPanel />
+
+        {testing ? <FieldHud /> : null}
+
+        {!overview && empty && !testing ? <EmptyBayCard /> : null}
+
+        {overview && !testing ? <HangarHub /> : null}
+        {!overview && !testing && !empty ? <MechScreen /> : null}
+
+        <MechDossier />
+        <MissionDebrief />
+        <HelpOverlay />
+        <OptionsPanel />
+        <ThumbnailStudio />
+        <BootScreen />
       </div>
-      <PlaceFade place={testing ? 'campo' : overview ? 'hangar' : 'mech'} />
-
-      <TopBar />
-      <ResourceBar />
-      <CompanyPanel />
-
-      {testing ? <FieldHud /> : null}
-
-      {!overview && empty && !testing ? <EmptyBayCard /> : null}
-
-      {overview && !testing ? <HangarHub /> : null}
-      {!overview && !testing && !empty ? <MechScreen /> : null}
-
-      <MechDossier />
+      {/* Fuori dal contenuto inerte: l'avviso «serve la licenza» si legge, e si annuncia, anche con la schermata sopra. */}
       <Toast />
-      <MissionDebrief />
-      <HelpOverlay />
-      <OptionsPanel />
-      <ThumbnailStudio />
-      <BootScreen />
       <LicenzaScreen />
     </div>
   )
