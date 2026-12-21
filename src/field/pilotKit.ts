@@ -47,6 +47,11 @@ export const FOOT_WEAPONS: Record<FootWeaponId, FootWeapon> = {
   knife: { id: 'knife', name: 'Coltello da combattimento', slot: 3, ammo: null, damage: 34, rate: 1.8, magazine: 0, reload: 0, speed: 0, spread: 0, pellets: 0, automatic: false, reach: 0.55, color: '#e5e7eb', weight: 0.3 }
 }
 
+/** Secondi per cambiare il caricatore: il tempo dell'arma, accorciato dalla manualità di chi la tiene. */
+export function reloadSeconds(weapon: FootWeapon, stats: Pick<FootStats, 'handling'>): number {
+  return weapon.reload / stats.handling
+}
+
 export const AMMO_LABEL: Record<AmmoId, string> = { rifle: '5,56 mm', pistol: '9 mm', shells: 'cartucce cal. 12' }
 /** Peso di un colpo, kg: si porta quello che si regge. */
 const AMMO_WEIGHT: Record<AmmoId, number> = { rifle: 0.012, pistol: 0.008, shells: 0.045 }

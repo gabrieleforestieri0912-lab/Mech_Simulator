@@ -7,7 +7,7 @@ import { interactionGroups } from '@react-three/rapier'
  * di sospensioni e proiettili vedono solo ciò che li riguarda.
  * ========================================================================== */
 
-const Layer = { world: 0, mech: 1, target: 2, fence: 3, projectile: 4, suspension: 5, mate: 6 } as const
+const Layer = { world: 0, mech: 1, target: 2, fence: 3, projectile: 4, suspension: 5, mate: 6, prop: 7 } as const
 
 /** Pavimento e piattaforme. */
 export const WORLD_GROUPS = interactionGroups(Layer.world)
@@ -17,7 +17,13 @@ export const WORLD_GROUPS = interactionGroups(Layer.world)
  * nei due sensi. I colpi del pilota non lo vedono comunque, perché il loro
  * filtro esclude il livello del mecha.
  */
-export const MECH_GROUPS = interactionGroups(Layer.mech, [Layer.world, Layer.target, Layer.fence, Layer.projectile, Layer.mate])
+export const MECH_GROUPS = interactionGroups(Layer.mech, [Layer.world, Layer.target, Layer.fence, Layer.projectile, Layer.mate, Layer.prop])
+/**
+ * Auto, chioschi, tralicci, casse e cisterne del campo: fermano il mech e nient'altro. I colpi e la
+ * camera li attraversano come prima, e i raggi delle sospensioni non li vedono: il mech non ci sale
+ * sopra come se fossero terreno. Il pilota a piedi urta contro gli stessi solidi con `solids.ts`.
+ */
+export const PROP_GROUPS = interactionGroups(Layer.prop, [Layer.mech])
 export const TARGET_GROUPS = interactionGroups(Layer.target)
 /**
  * Sagome del poligono in città: le vedono solo i colpi. Un pannello fisso fermerebbe di

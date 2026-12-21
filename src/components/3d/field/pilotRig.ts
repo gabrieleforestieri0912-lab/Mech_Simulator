@@ -256,6 +256,13 @@ export interface PilotMotion {
   progress: number
   /** Orologio, secondi: respiro e oscillazioni. */
   time: number
+  /** In aria (salto o caduta), e con che verso: da +1 (stacco) a −1 (impatto imminente). */
+  airborne: boolean
+  rise: number
+  /** Ginocchia piegate dopo l'atterraggio, 0-1: parte forte e si smorza. */
+  landing: number
+  /** Chi chiede meno movimento: lo scatto si china meno, l'atterraggio non fa piegare le ginocchia. */
+  calm: boolean
 }
 
 /** Arma in pugno: posizione e rotazione nel sistema della figura, e se si vede. */
@@ -263,6 +270,8 @@ export interface WeaponPose {
   position: THREE.Vector3
   quaternion: THREE.Quaternion
   visible: boolean
+  /** Il caricatore nell'arma (sistema dell'arma): nel pozzetto, o in mano alla sinistra mentre lo si cambia. */
+  magazine: { position: THREE.Vector3; hidden: boolean }
 }
 
 /** Dove sta l'arma rispetto al petto, e dove la prendono le mani (nel sistema dell'arma). */
@@ -312,6 +321,56 @@ function aimBone(bone: THREE.Bone, from: THREE.Vector3, to: THREE.Vector3, rest:
 }
 
 const flat = new THREE.Quaternion()
+const mag = new THREE.Vector3()
+const inverseTurn = new THREE.Quaternion()
+
+/**
+ * La mano sinistra cambia il caricatore. Fucile e pistola: la mano va al caricatore e lo sfila, lo porta alla
+ * tasca sul fianco e ne prende uno pieno, lo riporta e lo spinge su, poi tira l'otturatore. Fucile a pompa: tre
+ * cartucce una per una, dalla tasca al pozzetto, e un colpo di pompa. Il caricatore segue la mano mentre non è nell'arma.
+ */
+function reloadHand(motion: PilotMotion, weapon: Exclude<HeldWeapon, 'none'>, left: [number, number, number], weaponOut: WeaponPose, weaponTurn: THREE.Quaternion, chestTurn: THREE.Quaternion, chestAt: THREE.Vector3): void {
+  const t = motion.progress
+  const grip = v1.set(...left).applyQuaternion(weaponTurn).add(weaponOut.position).clone()
+  const pouch = v3.set(0.12, -0.32, 0.08).applyQuaternion(chestTurn).add(chestAt).clone()
+  if (weapon === 'shotgun') {
+    // Il portello sotto il castello: le cartucce ci entrano dal basso.
+    const port = v2.set(0, -0.05, 0.12).applyQuaternion(weaponTurn).add(weaponOut.position).clone()
+    const body = 0.82
+    if (t < body) {
+      const shell = Math.min(2, Math.floor((t / body) * 3))
+      const u = (t / body) * 3 - shell
+      if (u < 0.5) hand[0].lerpVectors(port, pouch, smooth(0, 0.5, u))
+      else hand[0].lerpVectors(pouch, port, smooth(0.5, 1, u))
+    } else if (t < 0.94) {
+      // La pompa: la mano va in avanti lungo la canna e indietro.
+      const pump = Math.sin(smooth(body, 0.94, t) * Math.PI)
+      hand[0].copy(grip).addScaledVector(v2.set(0, 0, -0.14).applyQuaternion(weaponTurn), pump)
+    } else hand[0].copy(grip)
+    weaponOut.magazine.hidden = true
+    return
+  }
+  const slot = v2.set(...MAGAZINE_SLOT[weapon]).applyQuaternion(weaponTurn).add(weaponOut.position).clone()
+  const down = v1.set(0, -0.2, 0.0).applyQuaternion(weaponTurn).clone()
+  const out = slot.clone().add(down)
+  const rack = v2.set(0, 0.06, -0.03).applyQuaternion(weaponTurn).add(weaponOut.position).clone()
+  if (t < 0.12) hand[0].lerpVectors(grip, slot, smooth(0, 0.12, t))
+  else if (t < 0.28) hand[0].lerpVectors(slot, out, smooth(0.12, 0.28, t))
+  else if (t < 0.48) hand[0].lerpVectors(out, pouch, smooth(0.28, 0.48, t))
+  else if (t < 0.56) hand[0].copy(pouch)
+  else if (t < 0.74) hand[0].lerpVectors(pouch, out, smooth(0.56, 0.74, t))
+  else if (t < 0.82) hand[0].lerpVectors(out, slot, smooth(0.74, 0.82, t))
+  else if (t < 0.9) hand[0].lerpVectors(slot, rack, smooth(0.82, 0.9, t))
+  else if (t < 0.96) hand[0].lerpVectors(rack, grip, smooth(0.9, 0.96, t)).addScaledVector(v3.set(0, 0, -0.08).applyQuaternion(weaponTurn), Math.sin(smooth(0.9, 0.96, t) * Math.PI))
+  else hand[0].copy(grip)
+  // Il caricatore segue la mano da quando lo si sfila a quando lo si è rimesso; al cambio nella tasca sparisce un istante.
+  if (t > 0.14 && t < 0.8) {
+    inverseTurn.copy(weaponTurn).invert()
+    mag.copy(hand[0]).sub(weaponOut.position).applyQuaternion(inverseTurn)
+    weaponOut.magazine.position.copy(mag)
+    weaponOut.magazine.hidden = t > 0.4 && t < 0.58
+  }
+}
 
 /**
  * Mette il pilota in posa: busto e testa che seguono lo sguardo, gambe che camminano
@@ -322,6 +381,13 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
   const gait = Math.min(1.6, motion.gait)
   const crouch = motion.crouch ? 1 : 0
   const climbing = motion.action === 'climb'
+  const airborne = motion.airborne && !climbing
+  const rise = THREE.MathUtils.clamp(motion.rise, -1, 1)
+  // Le ginocchia piegate all'atterraggio sono un'animazione: chi chiede meno movimento non le vede.
+  const dip = motion.calm || airborne ? 0 : THREE.MathUtils.clamp(motion.landing, 0, 1)
+  /** Scatto: andatura oltre la corsa. Meno marcato per chi chiede meno movimento. */
+  const sprint = gait > 1.05 && !airborne
+  const bold = motion.calm ? 0.4 : 1
 
   /* ------------------------------- Gambe ------------------------------- */
   // Direzione del passo nel piano del busto; da fermi, avanti.
@@ -335,11 +401,11 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
   const m = Math.hypot(mx, mz)
   mx /= m
   mz /= m
-  const stride = climbing ? 0.7 : moving ? (0.32 + 0.18 * Math.min(1, gait)) * (gait > 1.05 ? 1.25 : 1) : 0
+  const stride = climbing ? 0.7 : moving ? (0.32 + 0.18 * Math.min(1, gait)) * (sprint ? 1.2 + 0.4 * bold : 1) : 0
   const hipPos = [new THREE.Vector3(), new THREE.Vector3()]
   const pelvisAt = v3.copy(joints.pelvis)
   // Accucciati, il bacino scende e va indietro; scattando il busto va avanti.
-  const lean = (gait > 1.05 ? 0.28 : moving ? 0.1 * gait : 0) - crouch * 0.05
+  const lean = (sprint ? 0.2 + 0.26 * bold : moving ? 0.1 * gait : 0) - crouch * 0.05 + dip * 0.22 + (airborne ? 0.08 : 0)
   const pelvisTurn = rotX(lean * 0.5, new THREE.Quaternion()).multiply(q2.setFromAxisAngle(axisY, moving ? Math.sin(motion.phase) * 0.12 * stride : 0))
   const pelvisPoint = pelvisAt.clone()
   if (crouch) pelvisPoint.z -= 0.08
@@ -350,22 +416,36 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
   for (const k of [0, 1] as const) {
     hipPos[k].copy(joints.hip[k]).sub(joints.pelvis).applyQuaternion(pelvisTurn).add(pelvisPoint)
     const legPhase = motion.phase + (k === 0 ? 0 : Math.PI)
-    const swing = climbing ? Math.max(0, Math.sin(legPhase)) * 1.1 : Math.sin(legPhase) * stride + crouch * 0.75
-    // Il ginocchio si piega quando la gamba torna avanti, e accucciati.
+    let swing = climbing ? Math.max(0, Math.sin(legPhase)) * 1.1 : Math.sin(legPhase) * stride + crouch * 0.75
+    // Il ginocchio si piega quando la gamba torna avanti, e accucciati; nello scatto sale più in alto.
     const forwardSwing = Math.cos(legPhase)
-    const bend = (moving || climbing ? 0.15 + Math.max(0, forwardSwing) * (0.6 + 0.4 * Math.min(1, gait)) : 0.05) + crouch * 1.45
+    let bend = (moving || climbing ? 0.15 + Math.max(0, forwardSwing) * (0.6 + 0.4 * Math.min(1, gait)) * (sprint ? 1 + 0.35 * bold : 1) : 0.05) + crouch * 1.45
+    if (airborne) {
+      // Salto: allo stacco una gamba va avanti e le ginocchia si raccolgono, in discesa le gambe si distendono verso terra.
+      const up = (rise + 1) / 2
+      const lead = k === 0
+      swing = THREE.MathUtils.lerp(lead ? 0.3 : 0.08, lead ? 0.75 : -0.15, up)
+      bend = THREE.MathUtils.lerp(lead ? 0.5 : 0.3, lead ? 1.35 : 1.05, up)
+    } else if (dip > 0) {
+      // Atterraggio: le ginocchia assorbono il colpo.
+      swing = THREE.MathUtils.lerp(swing, 0.38, dip)
+      bend = THREE.MathUtils.lerp(bend, 1.05, dip)
+    }
     // Accucciati il passo si allarga di lato, non solo avanti.
     thighDir[k].set(mx * Math.sin(swing), -Math.cos(swing), mz * Math.sin(swing))
-    if (crouch && !moving) thighDir[k].set(0, -Math.cos(swing), Math.sin(swing))
+    if (airborne || (dip > 0.05 && !moving)) thighDir[k].set(0, -Math.cos(swing), Math.sin(swing))
+    else if (crouch && !moving) thighDir[k].set(0, -Math.cos(swing), Math.sin(swing))
     const shinAngle = swing - bend
     shinDir[k].set(mx * Math.sin(shinAngle), -Math.cos(shinAngle), mz * Math.sin(shinAngle))
-    if (crouch && !moving) shinDir[k].set(0, -Math.cos(shinAngle), Math.sin(shinAngle))
+    if (airborne || (dip > 0.05 && !moving)) shinDir[k].set(0, -Math.cos(shinAngle), Math.sin(shinAngle))
+    else if (crouch && !moving) shinDir[k].set(0, -Math.cos(shinAngle), Math.sin(shinAngle))
     knees[k].copy(hipPos[k]).addScaledVector(thighDir[k], rest.thighLength[k])
     ankles[k].copy(knees[k]).addScaledVector(shinDir[k], rest.shinLength[k])
   }
   // Il piede più basso tocca terra: tutto il corpo scende o sale di conseguenza.
   const drop = rest.ground - Math.min(ankles[0].y, ankles[1].y)
-  const lift = climbing ? 0 : drop
+  // In aria i piedi stanno un palmo sopra il punto d'appoggio, di più allo stacco.
+  const lift = climbing ? 0 : drop + (airborne ? 0.04 + 0.1 * Math.max(0, rise) : 0)
   const offset = v2.set(0, lift, 0)
 
   bones.pelvis.position.copy(pelvisPoint).add(offset)
@@ -388,7 +468,7 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
   /* ------------------------------ Busto e testa ------------------------------ */
   const pitch = THREE.MathUtils.clamp(motion.pitch, -1.1, 1.1)
   const breathe = Math.sin(motion.time * 1.7) * 0.015
-  const bob = moving ? Math.abs(Math.sin(motion.phase)) * 0.025 * gait : 0
+  const bob = moving && !airborne ? Math.abs(Math.sin(motion.phase)) * (sprint ? 0.025 + 0.02 * bold : 0.025) * gait : 0
   bones.pelvis.position.y += bob
   const spineTurn = new THREE.Quaternion().copy(pelvisTurn).multiply(rotX(lean * 0.6 + crouch * 0.25 - pitch * 0.3, q))
   const spineAt = new THREE.Vector3().subVectors(joints.spine, joints.pelvis).applyQuaternion(pelvisTurn).add(bones.pelvis.position)
@@ -409,9 +489,11 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
   // L'arma: dove la tiene il petto, girata verso lo sguardo che il busto non ha già preso.
   const weaponTurn = new THREE.Quaternion().copy(chestTurn).multiply(rotX(-pitch * 0.3 - motion.kick * 0.12, q))
   weaponOut.visible = weapon !== 'none' && motion.action !== 'heal' && motion.action !== 'plate' && !climbing
+  weaponOut.magazine.hidden = false
+  if (weapon !== 'none') weaponOut.magazine.position.set(...MAGAZINE_SLOT[weapon])
   if (weapon !== 'none') {
     const hold = HOLD[weapon]
-    const sprinting = gait > 1.05 && motion.action === 'none'
+    const sprinting = sprint && motion.action === 'none'
     const base = motion.aiming && !sprinting ? hold.aim : hold.ready
     anchor.set(base[0], base[1], base[2])
     anchor.z -= motion.kick * 0.05
@@ -419,6 +501,17 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
       // Di corsa l'arma va di traverso sul petto, canna in basso.
       anchor.set(-0.06, -0.08, 0.16)
       weaponTurn.multiply(q2.setFromAxisAngle(axisY, 0.7)).multiply(rotX(0.5, q))
+      // L'arma segue il ritmo della corsa: sale e scende a ogni passo, dondola con le spalle.
+      anchor.y += Math.abs(Math.sin(motion.phase)) * 0.035 * bold
+      anchor.x += Math.sin(motion.phase) * 0.03 * bold
+    }
+    if (motion.action === 'reload') {
+      // Per cambiare il caricatore l'arma si inclina verso la mano sinistra e si abbassa un poco.
+      const lift = smooth(0, 0.16, t) * (1 - smooth(0.88, 1, t))
+      const tilt = weapon === 'shotgun' ? 0.65 : weapon === 'pistol' ? 0.3 : 0.5
+      anchor.y -= 0.04 * lift * bold
+      anchor.z -= 0.03 * lift * bold
+      weaponTurn.multiply(q2.setFromAxisAngle(axisZ, -tilt * lift * (0.5 + 0.5 * bold))).multiply(rotX(0.28 * lift * bold, q))
     }
     if (motion.action === 'swap') {
       anchor.y -= Math.sin(t * Math.PI) * 0.22
@@ -449,16 +542,7 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
         weaponOut.quaternion.copy(chestTurn).multiply(q2.setFromAxisAngle(axisY, 0.6 - swing * 1.2))
       }
     }
-    if (motion.action === 'reload') {
-      // La sinistra va al caricatore, alla tasca sul fianco e torna.
-      const grip = v1.set(...hold.left).applyQuaternion(weaponTurn).add(weaponOut.position)
-      const magazine = v2.set(0, -0.08, 0.1).applyQuaternion(weaponTurn).add(weaponOut.position)
-      const pouch = v3.set(0.12, -0.32, 0.08).applyQuaternion(chestTurn).add(chestAt)
-      if (t < 0.3) hand[0].lerpVectors(grip, magazine, t / 0.3)
-      else if (t < 0.55) hand[0].lerpVectors(magazine, pouch, (t - 0.3) / 0.25)
-      else if (t < 0.8) hand[0].lerpVectors(pouch, magazine, (t - 0.55) / 0.25)
-      else hand[0].lerpVectors(magazine, grip, (t - 0.8) / 0.2)
-    }
+    if (motion.action === 'reload') reloadHand(motion, weapon, hold.left, weaponOut, weaponTurn, chestTurn, chestAt)
   }
   if (weapon === 'none' || !weaponOut.visible) {
     // Senza arma in mano: braccia che oscillano col passo.
@@ -501,12 +585,20 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
 
 /** Una posa vuota, per chi deve riempirla. */
 export function blankMotion(): PilotMotion {
-  return { phase: 0, gait: 0, along: 0, across: 0, pitch: 0, weapon: 'carbine', aiming: false, crouch: false, kick: 0, action: 'none', progress: 0, time: 0 }
+  return { phase: 0, gait: 0, along: 0, across: 0, pitch: 0, weapon: 'carbine', aiming: false, crouch: false, kick: 0, action: 'none', progress: 0, time: 0, airborne: false, rise: 0, landing: 0, calm: false }
 }
 
 /** Una posa d'arma vuota. */
 export function blankWeaponPose(): WeaponPose {
-  return { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), visible: false }
+  return { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), visible: false, magazine: { position: new THREE.Vector3(), hidden: false } }
+}
+
+/** Dove sta il caricatore nel pozzetto di ogni arma, nel sistema dell'arma. */
+export const MAGAZINE_SLOT: Record<Exclude<HeldWeapon, 'none'>, [number, number, number]> = {
+  carbine: [0, -0.05, 0.16],
+  shotgun: [0, 0, 0],
+  pistol: [0, -0.085, 0.01],
+  knife: [0, 0, 0]
 }
 
 export { axisZ }

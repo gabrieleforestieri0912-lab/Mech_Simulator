@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { CuboidCollider, RigidBody } from '@react-three/rapier'
+import { CuboidCollider, RigidBody, useRapier } from '@react-three/rapier'
 import { useGLTF } from '@react-three/drei'
 import colossusUrl from '@/assets/models/colossus.glb?inline'
 import carsUrl from '@/assets/models/cars.glb?inline'
@@ -15,7 +15,8 @@ import { spawnDebris, spawnPuffs } from '@/field/effects'
 import { getWeatheringTexture } from '@/lib/surfaces'
 import { drawingHeld, useBootStore } from '@/store/useBootStore'
 import type { BayId } from '@/types/mecha'
-import { RANGE_TARGET_GROUPS, WORLD_GROUPS } from '../mecha/collision'
+import { colliderSpec, fieldSolids, type SolidBox } from '@/field/solids'
+import { PROP_GROUPS, RANGE_TARGET_GROUPS, WORLD_GROUPS } from '../mecha/collision'
 import { mergeSolids } from '../staticGeometry'
 
 /* ============================================================================
@@ -92,6 +93,8 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
   const mapId = useFieldStore((state) => state.map)
   const map = fieldLayout()
   const meshes = useMemo(() => blockMeshes(mapId), [mapId])
+  // Auto, chioschi, tralicci, casse e cisterne: solidi per il mech come i palazzi, da un elenco solo con quello del pilota.
+  const propSolids = useMemo(() => fieldSolids(fieldLayout()).list.filter((item) => item.mech && item.footprint === undefined), [mapId])
   // Gli edifici crollati non hanno più collider: ci si passa sopra.
   const down = useDestruction((state) => state.down)
   const facade = getFacadeTextures()
@@ -152,16 +155,44 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
               key={index}
               args={[print.w / 2, print.h / 2, print.d / 2]}
               position={[print.x, print.h / 2, print.z]}
+              rotation={[0, print.yaw, 0]}
               collisionGroups={WORLD_GROUPS}
               friction={0.6}
             />
           ))}
         </RigidBody>
       )}
+      {solid && <PropColliders centre={centre} solids={propSolids} />}
       {solid && <Targets />}
       {solid && <Objectives />}
     </group>
   )
+}
+
+/**
+ * I collider fissi di ciò che non è un palazzo: un corpo solo con migliaia di forme, create a mano
+ * perché un elemento React per ognuna costerebbe a ogni partenza. Stanno nel gruppo dei solidi
+ * che fermano il mech e non i colpi né la camera.
+ */
+function PropColliders({ centre, solids }: { centre: { x: number; z: number }; solids: SolidBox[] }) {
+  const { world, rapier } = useRapier()
+  useEffect(() => {
+    const body = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(centre.x, 0, centre.z))
+    for (const item of solids) {
+      const spec = colliderSpec(item)
+      const desc = spec.shape === 'cuboid' ? rapier.ColliderDesc.cuboid(...spec.half) : rapier.ColliderDesc.cylinder(spec.half[1], spec.half[0])
+      desc.setTranslation(...spec.centre).setRotation({ x: 0, y: Math.sin(spec.yaw / 2), z: 0, w: Math.cos(spec.yaw / 2) }).setFriction(0.6).setCollisionGroups(PROP_GROUPS)
+      world.createCollider(desc, body)
+    }
+    return () => {
+      try {
+        world.removeRigidBody(body)
+      } catch {
+        // Il mondo fisico è già stato smontato: porta via anche questo corpo.
+      }
+    }
+  }, [world, rapier, centre.x, centre.z, solids])
+  return null
 }
 
 useGLTF.preload(colossusUrl)
