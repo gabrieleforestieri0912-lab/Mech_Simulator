@@ -1,13 +1,15 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { sound } from '@/audio/engine'
 import { getPilot } from '@/data/crew'
 import { EYE_HEIGHT } from '@/field/ejection'
 import { field, useFieldStore } from '@/field/fieldState'
 import { hijack, useRideStore, type ParkedMech, type RivalState } from '@/field/hijack'
-import { FOOT_PACE, pullFoot } from '@/field/infantry'
-import { FOOT_WEAPONS, type FootWeaponId } from '@/field/pilotKit'
+import { HARD_LANDING, JUMP_SPEED } from '@/field/footMotion'
+import { FOOT_PACE, pullFoot, reloadProgress } from '@/field/infantry'
+import { FOOT_WEAPONS, reloadSeconds, type FootWeaponId } from '@/field/pilotKit'
 import { getGlowTexture } from '@/lib/textures'
 import { WORLD_SCALE } from '@/lib/scale'
 import { createLegPose } from '@/sim/legKinematics'
@@ -18,7 +20,8 @@ import { FIGURE_SCALE, paintFigure, pilotFigure, pilotPalette, type FigurePalett
 import { MechaModel } from '../MechaModel'
 import { usePilotPoses } from '../pilotPoses'
 import { SegmentBatching } from '../StaticBatch'
-import { blankMotion, blankWeaponPose, buildPilotSkeleton, measureJoints, posePilot, skinWeights, type HeldWeapon, type PilotMotion, type PilotSkeleton } from './pilotRig'
+import { buildPilotGear } from './pilotGear'
+import { MAGAZINE_SLOT, blankMotion, blankWeaponPose, buildPilotSkeleton, measureJoints, posePilot, skinWeights, type HeldWeapon, type PilotMotion, type PilotSkeleton } from './pilotRig'
 
 /* ============================================================================
  * Il pilota a piedi, da vedere
@@ -50,6 +53,8 @@ const VIEW_AIM: Record<FootWeaponId, [number, number, number]> = {
  */
 const VIEW_SCALE = 3
 const PILOT_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true })
+/** «Riduci il movimento» del sistema: lo scatto si china meno e l'atterraggio non piega le ginocchia. */
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const METAL = new THREE.MeshLambertMaterial({ color: '#2b2e30' })
 const TRIM = new THREE.MeshLambertMaterial({ color: '#4a4f44' })
 const BLADE = new THREE.MeshLambertMaterial({ color: '#c9ccd1' })
@@ -68,7 +73,24 @@ function part(group: THREE.Group, geometry: THREE.BufferGeometry, material: THRE
 }
 
 /** Le armi da fanteria, in metri: forme semplici ma con le parti al loro posto. Restituisce l'arma e la sua volata. */
-function makeWeapon(id: FootWeaponId): { group: THREE.Group; muzzle: THREE.Vector3 } {
+interface Weapon {
+  group: THREE.Group
+  muzzle: THREE.Vector3
+  /** Il caricatore, staccato dal resto per muoverlo durante la ricarica (non ce l'ha il fucile a pompa, né il coltello). */
+  magazine?: THREE.Mesh
+}
+
+/** Un caricatore a parte: lo si sposta in MAGAZINE_SLOT e fuori. */
+function magazineOf(group: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], rotation: [number, number, number] = [0, 0, 0]): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.position.set(...position)
+  mesh.rotation.set(...rotation)
+  mesh.castShadow = true
+  group.add(mesh)
+  return mesh
+}
+
+function makeWeapon(id: FootWeaponId): Weapon {
   const group = new THREE.Group()
   const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
   const tube = (r: number, l: number) => new THREE.CylinderGeometry(r, r, l, 10)
@@ -77,11 +99,11 @@ function makeWeapon(id: FootWeaponId): { group: THREE.Group; muzzle: THREE.Vecto
     part(group, box(0.05, 0.08, 0.36), METAL, [0, 0.04, 0.08])
     part(group, box(0.055, 0.06, 0.2), TRIM, [0, 0.04, 0.33])
     part(group, tube(0.011, 0.2), METAL, [0, 0.05, 0.52], along)
-    part(group, box(0.032, 0.14, 0.06), METAL, [0, -0.05, 0.16], [0.25, 0, 0])
+    const magazine = magazineOf(group, box(0.032, 0.14, 0.06), METAL, MAGAZINE_SLOT.carbine, [0.25, 0, 0])
     part(group, box(0.03, 0.1, 0.04), TRIM, [0, -0.04, 0], [-0.3, 0, 0])
     part(group, box(0.04, 0.09, 0.22), TRIM, [0, 0.02, -0.19])
     part(group, box(0.022, 0.035, 0.09), METAL, [0, 0.1, 0.07])
-    return { group, muzzle: new THREE.Vector3(0, 0.05, 0.63) }
+    return { group, muzzle: new THREE.Vector3(0, 0.05, 0.63), magazine }
   }
   if (id === 'shotgun') {
     part(group, box(0.05, 0.07, 0.26), METAL, [0, 0.04, 0.06])
@@ -95,7 +117,8 @@ function makeWeapon(id: FootWeaponId): { group: THREE.Group; muzzle: THREE.Vecto
   if (id === 'pistol') {
     part(group, box(0.03, 0.035, 0.19), METAL, [0, 0.05, 0.05])
     part(group, box(0.028, 0.11, 0.045), TRIM, [0, -0.005, -0.005], [-0.25, 0, 0])
-    return { group, muzzle: new THREE.Vector3(0, 0.055, 0.15) }
+    const magazine = magazineOf(group, box(0.024, 0.05, 0.04), METAL, MAGAZINE_SLOT.pistol, [-0.25, 0, 0])
+    return { group, muzzle: new THREE.Vector3(0, 0.055, 0.15), magazine }
   }
   part(group, box(0.025, 0.03, 0.11), TRIM, [0, 0, 0])
   part(group, box(0.05, 0.035, 0.012), METAL, [0, 0, 0.06])
@@ -113,7 +136,7 @@ function makeFlash(color: string): THREE.Sprite {
 interface PilotRig {
   root: THREE.Group
   skeleton: PilotSkeleton
-  weapons: Record<FootWeaponId, { group: THREE.Group; muzzle: THREE.Vector3 }>
+  weapons: Record<FootWeaponId, Weapon>
   flash: THREE.Sprite
 }
 
@@ -123,11 +146,15 @@ export function usePilotRig(palette: FigurePalette, pilotId: string | undefined)
     const source = poses.fermo
     const pilot = pilotId ? getPilot(pilotId) : undefined
     // La figura con i colori e la corazza di chi la porta; il rivale con i colori di chi sta dall'altra parte.
-    const geometry = (pilotId ? pilotFigure(source, pilot) : paintFigure(source, palette)).clone()
+    const painted = (pilotId ? pilotFigure(source, pilot) : paintFigure(source, palette)).clone()
+    // Il corredo disegnato in codice (visiera, giunture, protezioni, zaino, strisce) si fonde alla figura: stesso scheletro, nessuna draw call in più.
     const joints = measureJoints(source)
+    const gear = buildPilotGear(pilotId ? pilotPalette(pilot) : palette, source, joints, Boolean(painted.index))
+    const geometry = mergeGeometries([painted, gear], false) ?? painted
     // Il peso del braccio per vertice, nell'ordine della geometria dipinta.
     const arm = source.attributes._arm as THREE.BufferAttribute
     let weights: number[]
+    // I pezzi del corredo non hanno il peso del braccio nel modello: `skinWeights` li lega dalla posizione.
     if (geometry.index) weights = Array.from({ length: arm.count }, (_, i) => arm.getX(i))
     else weights = source.index ? Array.from(source.index.array, (vertex) => arm.getX(vertex)) : Array.from({ length: arm.count }, (_, i) => arm.getX(i))
     skinWeights(geometry, joints, weights)
@@ -167,6 +194,10 @@ export function applyPose(rig: PilotRig, motion: PilotMotion, shotAt: number, fa
     if (!weapon.group.visible) continue
     weapon.group.position.copy(weaponPose.position)
     weapon.group.quaternion.copy(weaponPose.quaternion)
+    if (weapon.magazine) {
+      weapon.magazine.visible = !weaponPose.magazine.hidden
+      weapon.magazine.position.copy(weaponPose.magazine.position)
+    }
   }
   const flashing = held !== null && held !== 'knife' && field.time - shotAt < 0.05
   rig.flash.visible = flashing
@@ -219,7 +250,10 @@ function FootBody() {
     if (!root.visible) return
     const metres = foot.speed * WORLD_SCALE
     const climbing = foot.action.kind === 'climb'
-    motion.phase += delta * (climbing ? 5 : (metres / 1.5) * Math.PI)
+    // Nello scatto il ritmo dei passi sale più della velocità: si vede che si corre.
+    const sprinting = foot.speed > FOOT_PACE.run * 1.1
+    // In aria le gambe non seguono più il passo: restano dove le ha messe lo stacco.
+    if (foot.grounded) motion.phase += delta * (climbing ? 5 : (metres / 1.5) * Math.PI * (sprinting && !REDUCED_MOTION ? 1.18 : 1))
     motion.gait = foot.speed / FOOT_PACE.run
     motion.along = foot.stride.along
     motion.across = foot.stride.across
@@ -229,14 +263,19 @@ function FootBody() {
     motion.crouch = foot.crouch
     motion.kick = Math.max(0, 1 - (field.time - foot.shotAt) * 10)
     motion.time = field.time
+    motion.calm = REDUCED_MOTION
+    motion.airborne = !foot.grounded
+    motion.rise = THREE.MathUtils.clamp(foot.vy / JUMP_SPEED, -1, 1)
+    // Il colpo dell'atterraggio: più forte più è dura la caduta, e si smorza in un quarto di secondo.
+    motion.landing = Math.max(0, 1 - (field.time - foot.landedAt) / 0.28) * (0.4 + 0.6 * Math.min(1, foot.impact / HARD_LANDING))
     const action = foot.action
+    const reload = reloadProgress(foot, field.time)
     if (action.kind !== 'none' && field.time < action.until) {
       motion.action = action.kind
       motion.progress = (field.time - action.at) / Math.max(0.05, action.until - action.at)
-    } else if (foot.reloadUntil > 0) {
-      const weapon = FOOT_WEAPONS[foot.weapon]
+    } else if (reload !== null) {
       motion.action = 'reload'
-      motion.progress = THREE.MathUtils.clamp(1 - (foot.reloadUntil - field.time) / (weapon.reload / foot.stats.handling), 0, 1)
+      motion.progress = reload
     } else {
       motion.action = 'none'
       motion.progress = 0
@@ -256,7 +295,7 @@ function ViewModel() {
   const camera = useThree((state) => state.camera)
   const { group, models, flash } = useMemo(() => {
     const group = new THREE.Group()
-    const models = {} as Record<FootWeaponId, { group: THREE.Group; muzzle: THREE.Vector3 }>
+    const models = {} as Record<FootWeaponId, Weapon>
     for (const id of Object.keys(FOOT_WEAPONS) as FootWeaponId[]) {
       const weapon = makeWeapon(id)
       weapon.group.scale.setScalar(FIGURE_SCALE * VIEW_SCALE)
@@ -301,15 +340,25 @@ function ViewModel() {
       offset.z -= Math.sin(t * Math.PI) * 0.07
       offset.x -= Math.sin(t * Math.PI) * (id === 'knife' ? 0.05 : 0.01)
     }
-    if (foot.reloadUntil > 0) {
-      const reload = FOOT_WEAPONS[id].reload / foot.stats.handling
-      const r = THREE.MathUtils.clamp(1 - (foot.reloadUntil - field.time) / reload, 0, 1)
+    const r = reloadProgress(foot, field.time)
+    if (r !== null) {
       offset.y -= Math.sin(r * Math.PI) * 0.035
       tilt -= Math.sin(r * Math.PI) * 0.5
+    }
+    // Il caricatore esce verso il basso, sparisce un istante e rientra dal basso; a ricarica finita sta nel suo posto.
+    for (const key of Object.keys(models) as FootWeaponId[]) {
+      const magazine = models[key].magazine
+      if (!magazine) continue
+      const slot = MAGAZINE_SLOT[key as Exclude<HeldWeapon, 'none'>]
+      const out = r === null ? 0 : r < 0.3 ? THREE.MathUtils.smoothstep(r, 0.12, 0.3) : r < 0.55 ? 1 : r < 0.8 ? 1 - THREE.MathUtils.smoothstep(r, 0.55, 0.8) : 0
+      magazine.visible = r === null || r < 0.36 || r > 0.5
+      magazine.position.set(slot[0], slot[1] - 0.22 * out, slot[2])
     }
     if (foot.sprint && foot.speed > FOOT_PACE.run) {
       offset.x += 0.01
       tilt -= 0.35
+      // L'arma segue il passo: sale e scende, a meno che il sistema chieda meno movimento.
+      if (!REDUCED_MOTION) offset.y += Math.abs(Math.cos(field.time * 12)) * 0.004
     }
     group.position.copy(camera.position).add(offset.multiplyScalar(VIEW_SCALE).applyQuaternion(camera.quaternion))
     group.quaternion.copy(camera.quaternion)

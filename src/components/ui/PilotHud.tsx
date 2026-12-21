@@ -128,7 +128,7 @@ export function PilotWeapon() {
         ))}
       </ul>
       <p className="mt-2 text-meta text-fg-3">
-        Clic fuoco · destro mira · {keyName(bindings.repair)} ricarica · {keyName(bindings.fireAll)} corpo a corpo · {keyName(bindings.smoke)} accucciati · Maiusc scatto · rotella cambia arma · I zaino
+        Clic fuoco · destro mira · {keyName(bindings.repair)} ricarica · {keyName(bindings.fireAll)} corpo a corpo · {keyName(bindings.smoke)} accucciati · {keyName(bindings.jump)} salto · Maiusc scatto · rotella cambia arma · I zaino
       </p>
     </div>
   )

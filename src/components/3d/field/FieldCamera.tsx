@@ -4,7 +4,10 @@ import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
 import { callStrike } from '@/field/support'
 import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
-import { DROP_ALTITUDE, DROP_INSIDE_FROM, ammoMassOf, dropPose, field, pushMessage, useFieldStore } from '@/field/fieldState'
+import { DROP_ALTITUDE, DROP_INSIDE_FROM, ammoMassOf, dropPose, field, fieldLayout, pushMessage, useFieldStore } from '@/field/fieldState'
+import { useDestruction } from '@/field/destruction'
+import { HARD_LANDING, JUMP, newWalker, stepWalker } from '@/field/footMotion'
+import { WALKER_RADIUS, fieldSolids } from '@/field/solids'
 import { launchSmoke } from '@/field/smoke'
 import { claim } from '@/net/claims'
 import { leading } from '@/net/role'
@@ -13,7 +16,7 @@ import { EJECTION, EYE_HEIGHT } from '@/field/ejection'
 import { toggleAutopilot } from '@/field/autopilot'
 import { startBailout, tryBoard } from '@/field/bailout'
 import { playerIntegrity } from '@/field/damage'
-import { FOOT_PACE, cycleFootWeapon, footPace, footSlot, melee, pickUp, reloadFoot } from '@/field/infantry'
+import { FOOT_PACE, canJump, cycleFootWeapon, footPace, footSlot, melee, pickUp, reloadFoot } from '@/field/infantry'
 import { EJECT_THRESHOLD } from '@/field/fieldState'
 import { sound } from '@/audio/engine'
 import { ejectBus, shakeBus, stepBus } from '@/lib/events'
@@ -62,8 +65,8 @@ const LOCK_LOST = LOCK_RANGE * 1.3
 const MISSION_FAR = 900
 /** Durante l'espulsione si guarda quasi in verticale, in su e in giù. */
 const EJECT_PITCH = 1.4
-/** A piedi: aria fra il pilota e un muro, unità. */
-const FOOT_GAP = 0.25
+/** A piedi: aria fra il pilota e un muro, unità: il raggio con cui urta i solidi della mappa. */
+const FOOT_GAP = WALKER_RADIUS
 /** A piedi, mirando con l'arma alla spalla: campo stretto. */
 const AIM_FOV = 46
 /** Ondeggiare della testa a piedi: passi al secondo e ampiezza, unità. */
@@ -219,7 +222,8 @@ export function FieldCamera() {
       drop: new THREE.Vector3(),
       base: new THREE.Vector3(),
       pit: new THREE.Vector3(),
-      pivot: new THREE.Vector3()
+      pivot: new THREE.Vector3(),
+      walker: newWalker()
     }),
     [rapier]
   )
@@ -294,7 +298,11 @@ export function FieldCamera() {
         else popSmoke()
       }
       if (event.code === bindings.eject && !event.repeat && !onFoot) ejectSelected(scene, activeBay)
-      if (event.code === bindings.jump && !event.repeat && !onFoot) field.input.jump = true
+      // A piedi il salto è del pilota (altezza, gravità e fiato suoi), non del mech che ha lasciato.
+      if (event.code === bindings.jump && !event.repeat) {
+        if (onFoot) field.foot.jump = true
+        else field.input.jump = true
+      }
       if (event.code === bindings.lock && !event.repeat) {
         if (onFoot) pickUp()
         else toggleLock(camera)
@@ -406,7 +414,10 @@ export function FieldCamera() {
     if (tapped(PAD.previous)) cycleWeapon(-1)
     if (tapped(PAD.next)) cycleWeapon(1)
     if (tapped(PAD.options)) useSettingsStore.getState().setOpen(true)
-    if (tapped(PAD.jump)) field.input.jump = true
+    if (tapped(PAD.jump)) {
+      if (field.foot.active) field.foot.jump = true
+      else field.input.jump = true
+    }
     if (tapped(PAD.lock)) toggleLock(camera)
     pad.current.held = new Set(device.buttons.flatMap((button, index) => (button.pressed ? [index] : [])))
 
@@ -481,20 +492,59 @@ export function FieldCamera() {
       foot.speed = length > 0 ? pace : 0
       foot.stride.along = length > 0 ? along / length : 0
       foot.stride.across = length > 0 ? across / length : 0
-      if (length > 0) {
-        const dx = ((along * sin + across * cos) / length) * pace * Math.min(delta, 0.1)
-        const dz = ((along * cos - across * sin) / length) * pace * Math.min(delta, 0.1)
-        const reach = Math.hypot(dx, dz)
-        ray.origin.x = foot.position.x
-        ray.origin.y = EYE_HEIGHT * 0.5
-        ray.origin.z = foot.position.z
-        ray.dir.x = dx / reach
-        ray.dir.y = 0
-        ray.dir.z = dz / reach
-        if (!world.castRay(ray, reach + FOOT_GAP, true, undefined, CAMERA_QUERY)) foot.position.set(foot.position.x + dx, 0, foot.position.z + dz)
+      // Salita su un mech: la quota la comanda l'arrampicata, non i piedi.
+      if (foot.action.kind === 'climb') {
+        foot.vy = 0
+        foot.grounded = true
+        foot.jump = false
+      } else {
+        // I palazzi, le auto, i tralicci, le casse: i solidi della mappa fermano il corpo e lo fanno scivolare lungo il bordo.
+        // Il raggio fisico resta per ciò che non sta nell'elenco (la piattaforma, la pista).
+        const walker = scratch.walker
+        const step = Math.min(delta, 0.1)
+        const cx = field.centre.x
+        const cz = field.centre.z
+        walker.x = foot.position.x - cx
+        walker.z = foot.position.z - cz
+        walker.y = foot.position.y
+        walker.vy = foot.vy
+        walker.grounded = foot.grounded
+        const dx = length > 0 ? ((along * sin + across * cos) / length) * pace * step : 0
+        const dz = length > 0 ? ((along * cos - across * sin) / length) * pace * step : 0
+        const jumping = foot.jump && canJump(foot)
+        foot.jump = false
+        const event = stepWalker(walker, fieldSolids(fieldLayout()), dx, dz, jumping, step, useDestruction.getState().down)
+        let nextX = walker.x + cx
+        let nextZ = walker.z + cz
+        const reach = Math.hypot(nextX - foot.position.x, nextZ - foot.position.z)
+        if (reach > 1e-6) {
+          ray.origin.x = foot.position.x
+          ray.origin.y = foot.position.y + EYE_HEIGHT * 0.5
+          ray.origin.z = foot.position.z
+          ray.dir.x = (nextX - foot.position.x) / reach
+          ray.dir.y = 0
+          ray.dir.z = (nextZ - foot.position.z) / reach
+          if (world.castRay(ray, reach + FOOT_GAP, true, undefined, CAMERA_QUERY)) {
+            nextX = foot.position.x
+            nextZ = foot.position.z
+          }
+        }
+        foot.position.set(nextX, walker.y, nextZ)
+        foot.vy = walker.vy
+        foot.grounded = walker.grounded
+        if (event === 'jump') {
+          foot.stamina -= JUMP.stamina
+          foot.jumpedAt = field.time
+          sound.footstepFoot([foot.position.x, foot.position.y, foot.position.z], true)
+        } else if (event === 'land') {
+          foot.impact = walker.impact
+          foot.landedAt = field.time
+          sound.footstepFoot([foot.position.x, foot.position.y, foot.position.z], walker.impact > HARD_LANDING)
+        }
       }
       const before = Math.floor(footStep.current / Math.PI)
-      footStep.current += length > 0 ? delta * FOOT_BOB.rate * (pace / FOOT_PACE.run) : 0
+      // In aria non si cammina: l'ondeggio e i passi si fermano.
+      footStep.current += length > 0 && foot.grounded ? delta * FOOT_BOB.rate * (pace / FOOT_PACE.run) : 0
       // Ogni mezzo periodo dell'ondeggio è un passo: lo si sente.
       if (Math.floor(footStep.current / Math.PI) !== before) sound.footstepFoot([foot.position.x, foot.position.y, foot.position.z], foot.sprint)
       euler.set(field.look.pitch, heading + Math.PI, 0)
@@ -502,7 +552,7 @@ export function FieldCamera() {
       // Occhi più bassi accucciati; sulla scaletta di un mech salgono con lui.
       const eyes = foot.position.y + EYE_HEIGHT * (foot.crouch ? 0.62 : 1) + (foot.hp <= 0 ? -EYE_HEIGHT * 0.75 : 0)
       if (field.view === 'cockpit') {
-        camera.position.set(foot.position.x, eyes + Math.abs(Math.sin(footStep.current)) * FOOT_BOB.size, foot.position.z)
+        camera.position.set(foot.position.x, eyes + (foot.grounded ? Math.abs(Math.sin(footStep.current)) * FOOT_BOB.size : 0), foot.position.z)
       } else {
         // Terza persona: alle spalle del pilota, un po' a destra e più in alto.
         camera.position.set(foot.position.x - sin * FOOT_CHASE.back - cos * FOOT_CHASE.side, eyes + FOOT_CHASE.up, foot.position.z - cos * FOOT_CHASE.back + sin * FOOT_CHASE.side)

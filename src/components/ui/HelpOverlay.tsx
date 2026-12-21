@@ -35,6 +35,16 @@ const pilotKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; la
   { keys: [key.repair], label: 'Tenuto, da fermi: riparazione in campo' }
 ]
 
+/** Comandi del pilota sceso dal mech: salto, scatto e ricarica sono quelli nuovi. */
+const footKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; label: string }> => [
+  { keys: [key.forward, key.back], label: 'Cammina: i muri e gli oggetti fermano, non si attraversano' },
+  { keys: [key.jump], label: 'Salta: un metro e dieci, non in aria' },
+  { keys: ['ShiftLeft'], label: 'Scatto: più veloce, consuma fiato' },
+  { keys: [key.repair], label: "Ricarica: l'arma si inclina, si cambia il caricatore" },
+  { keys: [key.smoke], label: 'Ti accucci' },
+  { keys: [key.fireAll], label: 'Colpo corpo a corpo' }
+]
+
 const STEPS: Array<{ title: string; body: string }> = [
   {
     title: 'Scegli un mech',
@@ -141,6 +151,23 @@ export function HelpOverlay() {
                   {shortcut.keys.map((key, index) => (
                     <Fragment key={key}>
                       {index > 0 ? <span aria-hidden>{shortcut.keys[0] === '1' ? '–' : '·'}</span> : null}
+                      <KeyHint>{keyName(key)}</KeyHint>
+                    </Fragment>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <h3 className="label mt-4">A piedi</h3>
+          <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
+            {footKeys(bindings).map((shortcut) => (
+              <div key={shortcut.label} className="flex h-8 items-center justify-between gap-3">
+                <dt className="truncate text-body text-fg-2">{shortcut.label}</dt>
+                <dd className="flex shrink-0 items-center gap-1 text-fg-3">
+                  {shortcut.keys.map((key, index) => (
+                    <Fragment key={key}>
+                      {index > 0 ? <span aria-hidden>·</span> : null}
                       <KeyHint>{keyName(key)}</KeyHint>
                     </Fragment>
                   ))}

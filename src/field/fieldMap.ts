@@ -54,6 +54,31 @@ export interface Footprint {
   parts?: { block: number; facades?: [number, number]; props?: [number, number] }
 }
 
+/**
+ * Un oggetto solido della mappa che non è un palazzo: ciò che si vede e non si deve poter
+ * attraversare. Niente di tutto questo crolla. Le auto stanno a parte (`CarSpot`): le misure
+ * le dà `CAR_BOUNDS`. `fieldSolids` (`solids.ts`) li raccoglie tutti con le impronte, e da
+ * quell'unico elenco nascono i collider del mech e i muri contro cui urta il pilota a piedi.
+ */
+export interface Obstacle {
+  kind: 'rubble' | 'kiosk' | 'pylon' | 'mast' | 'cistern' | 'crate'
+  x: number
+  z: number
+  /** Ingombro in pianta (per i cilindri `w` = `d` = diametro) e quota della cima, unità. */
+  w: number
+  d: number
+  h: number
+  /** Quota da cui parte, se non sta a terra. */
+  bottom?: number
+  yaw: number
+  round?: boolean
+  /** Ferma anche il mech: le macerie basse le calpesta, il pilota a piedi no. */
+  mech: boolean
+}
+
+/** Cima minima delle macerie perché fermino il pilota: sotto, sono un gradino che si scavalca. */
+export const RUBBLE_MIN_TOP = 0.2
+
 export interface Depot {
   id: number
   x: number
@@ -114,21 +139,96 @@ export interface FieldLayout {
   tanks: TankSpot[]
   /** Impianti abbandonati nelle piazze: il cementificio e i serbatoi del carburante. */
   industry: Array<{ model: 'cement-works' | 'oil-tank'; x: number; z: number; yaw: number }>
+  /** Chioschi, tralicci, casse, cisterne e macerie: i solidi che non sono palazzi né auto. */
+  obstacles: Obstacle[]
 }
 
-/** Ingombri degli impianti, unità: misure dei modelli ridotti, un po' strette sui bordi. */
-const INDUSTRY_FOOTPRINT = { 'cement-works': { w: 17.4, d: 16.4, h: 6 }, 'oil-tank': { w: 5.4, d: 4.6, h: 4.4 } } as const
+/**
+ * Misure dei modelli del pacco, unità, lette dagli accessor dei file `.glb` (la prova delle
+ * collisioni le rilegge e le confronta): mezza larghezza, mezza lunghezza e cima.
+ */
+export const MODEL_BOUNDS = {
+  'cement-works': { hw: 9.07, hd: 8.5, h: 6.18 },
+  'oil-tank': { hw: 2.97, hd: 2.5, h: 4.45 },
+  hovertank: { hw: 1.43, hd: 1.5, h: 1.63 },
+  colossus: { hw: 2.85, hd: 2.76, h: 4.15 }
+} as const
 
-/** Ingombro solido del carro a cuscino d'aria: tre unità per lato, alto poco più di metà. */
-const TANK_FOOTPRINT = { w: 3, d: 3, h: 1.6 }
+/** Auto e furgoni: mezza larghezza (X) e mezza lunghezza (Z) del modello e cima, nell'ordine di `CAR_MODELS`. */
+export const CAR_BOUNDS: Array<{ hw: number; hd: number; h: number }> = [
+  { hw: 0.2, hd: 0.485, h: 0.4 },
+  { hw: 0.25, hd: 0.63, h: 0.38 },
+  { hw: 0.25, hd: 0.59, h: 0.39 },
+  { hw: 0.25, hd: 0.65, h: 0.39 },
+  { hw: 0.25, hd: 0.58, h: 0.3 },
+  { hw: 0.26, hd: 0.655, h: 0.4 },
+  { hw: 0.3, hd: 0.58, h: 0.47 },
+  { hw: 0.26, hd: 0.68, h: 0.52 },
+  { hw: 0.27, hd: 0.77, h: 0.51 },
+  { hw: 0.31, hd: 0.675, h: 0.51 }
+]
+
+/** Ingombri degli impianti: quelli dei modelli, a filo. */
+const INDUSTRY_FOOTPRINT = {
+  'cement-works': { w: MODEL_BOUNDS['cement-works'].hw * 2, d: MODEL_BOUNDS['cement-works'].hd * 2, h: MODEL_BOUNDS['cement-works'].h },
+  'oil-tank': { w: MODEL_BOUNDS['oil-tank'].hw * 2, d: MODEL_BOUNDS['oil-tank'].hd * 2, h: MODEL_BOUNDS['oil-tank'].h }
+} as const
+
+/** Ingombro solido del carro a cuscino d'aria: quello del modello. */
+const TANK_FOOTPRINT = { w: MODEL_BOUNDS.hovertank.hw * 2, d: MODEL_BOUNDS.hovertank.hd * 2, h: MODEL_BOUNDS.hovertank.h }
 
 /** Scala del relitto: il modello è largo 5,7 unità, nel campo una quarantina di metri. */
 const MONUMENT_SCALE = 2.4
-/** Ingombro solido del relitto: un po' meno del suo contorno, perché ha le zampe ad arco. */
-const MONUMENT_FOOTPRINT = { w: 11, d: 11, h: 8 }
+/** Ingombro solido del relitto, ruotato come lui: le zampe ad arco restano appena fuori dal rettangolo. */
+const MONUMENT_FOOTPRINT = { w: MODEL_BOUNDS.colossus.hw * 2 * MONUMENT_SCALE * 0.95, d: MODEL_BOUNDS.colossus.hd * 2 * MONUMENT_SCALE * 0.95, h: MODEL_BOUNDS.colossus.h * MONUMENT_SCALE }
 
 function pick<T>(random: Random, list: T[]): T {
   return list[Math.floor(random() * list.length)] ?? list[0]
+}
+
+/* -------------------------------------------------------------------------- */
+/* Solidi: dalla geometria disegnata all'ingombro che ferma                    */
+/* -------------------------------------------------------------------------- */
+
+/** Lato minimo di un oggetto perché valga la pena fermare qualcuno: una sbarra sottile non è un muro. */
+const MIN_SIDE = 0.15
+
+/**
+ * L'ingombro in pianta di un parallelepipedo già messo in scena, rotazioni comprese (stesso
+ * ordine di Eulero di `mergeSolids`), o `null` se la cima sta sotto `minTop` o è troppo sottile.
+ */
+function boxObstacle(solid: Solid, kind: Obstacle['kind'], mech: boolean, minTop: number): Obstacle | null {
+  const { width, height, depth } = (solid.geometry as THREE.BoxGeometry).parameters
+  const [rx, ry, rz] = solid.rotation ?? [0, 0, 0]
+  const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ'))
+  const corner = new THREE.Vector3()
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  let minZ = Infinity
+  let maxZ = -Infinity
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        corner.set((sx * width) / 2, (sy * height) / 2, (sz * depth) / 2).applyQuaternion(turn)
+        minX = Math.min(minX, corner.x + solid.position[0])
+        maxX = Math.max(maxX, corner.x + solid.position[0])
+        minY = Math.min(minY, corner.y + solid.position[1])
+        maxY = Math.max(maxY, corner.y + solid.position[1])
+        minZ = Math.min(minZ, corner.z + solid.position[2])
+        maxZ = Math.max(maxZ, corner.z + solid.position[2])
+      }
+    }
+  }
+  if (maxY < minTop || Math.min(maxX - minX, maxZ - minZ) < MIN_SIDE) return null
+  return { kind, x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, w: maxX - minX, d: maxZ - minZ, h: maxY, bottom: Math.max(0, minY), yaw: 0, mech }
+}
+
+/** Traliccio della linea elettrica come ingombro: le quattro gambe, dal piede alla cima. */
+function pylonObstacle(x: number, z: number, height: number): Obstacle {
+  const foot = height * 0.1
+  return { kind: 'pylon', x, z, w: foot * 2 + 0.1, d: foot * 2 + 0.1, h: height, yaw: 0, mech: true }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -142,7 +242,7 @@ function pick<T>(random: Random, list: T[]): T {
  * Le finestre le mette la texture delle facciate, non la geometria: un
  * palazzo intero costa poche decine di parallelepipedi.
  */
-function shell(x: number, z: number, w: number, d: number, floors: number, damage: number, random: Random, facades: Solid[], props: Solid[]): Footprint {
+function shell(x: number, z: number, w: number, d: number, floors: number, damage: number, random: Random, facades: Solid[], props: Solid[], obstacles: Obstacle[]): Footprint {
   const tone = pick(random, PLASTER)
   const full = floors * FLOOR_HEIGHT
   const collapse = random() < 0.5 ? -1 : 1
@@ -186,6 +286,8 @@ function shell(x: number, z: number, w: number, d: number, floors: number, damag
         [random() * 0.5, random() * Math.PI, random() * 0.5]
       )
     )
+    const rubble = boxObstacle(props[props.length - 1], 'rubble', false, RUBBLE_MIN_TOP)
+    if (rubble) obstacles.push(rubble)
   }
   return { x, z, w: w + 0.4, d: d + 0.4, h: full, yaw: 0 }
 }
@@ -231,7 +333,7 @@ const CAR_PAINT = ['#b9b6ae', '#2c2f33', '#7a3128', '#3b4c5c', '#8f8a78', '#4d55
  * Ciò che resta in strada e nei cortili, a misura d'uomo: auto e furgoni abbandonati,
  * blocchi di macerie, chioschi e baracche. Solo da vedere: il mech ci passa sopra.
  */
-function carpet(bx: number, bz: number, count: number, keep: number, footprints: Footprint[], random: Random, props: Solid[], cars: CarSpot[]): void {
+function carpet(bx: number, bz: number, count: number, keep: number, footprints: Footprint[], random: Random, props: Solid[], cars: CarSpot[], obstacles: Obstacle[]): void {
   const taken = footprints.filter((print) => Math.abs(print.x - bx) < BLOCK_PITCH && Math.abs(print.z - bz) < BLOCK_PITCH)
   for (let k = 0; k < count; k += 1) {
     const roll = random()
@@ -253,23 +355,32 @@ function carpet(bx: number, bz: number, count: number, keep: number, footprints:
     } else if (roll < 0.8) {
       const size = 0.3 + random() * random() * 1.3
       props.push(box([size, size * (0.3 + random() * 0.4), size * (0.6 + random() * 0.7)], [x, size * 0.15, z], random() < 0.25 ? BURNT : pick(random, CONCRETE), [random() * 0.5, random() * Math.PI, random() * 0.5]))
+      const rubble = boxObstacle(props[props.length - 1], 'rubble', false, RUBBLE_MIN_TOP)
+      if (rubble) obstacles.push(rubble)
     } else {
       // Chiosco, garage o baracca: un piano scarso.
       const height = 0.75 + random() * 0.35
       props.push(box([1.2 + random() * 1.6, height, 1.2 + random() * 1.6], [x, height / 2, z], random() < 0.15 ? '#8a5d48' : pick(random, PLASTER), [0, random() < 0.5 ? 0 : Math.PI / 2, 0]))
+      const kiosk = boxObstacle(props[props.length - 1], 'kiosk', true, 0)
+      if (kiosk) obstacles.push(kiosk)
     }
   }
 }
 
 /** Deposito di munizioni: magazzini, hangar, cisterna, antenna e piazzola segnata. */
-function depotProps(x: number, z: number, random: Random, props: Solid[], facades: Solid[]): void {
+function depotProps(x: number, z: number, random: Random, props: Solid[], facades: Solid[], obstacles: Obstacle[]): void {
   lowrise(x - 8, z - 6, 6.3, 2.6, 1.5, random, facades)
   lowrise(x - 8, z + 6, 6.3, 2.6, 1.5, random, facades)
   for (let k = 0; k < 8; k += 1) {
     props.push(box([1.1, 0.6, 0.7], [x + 4 + (k % 4) * 1.2, 0.3 + Math.floor(k / 4) * 0.62, z - 8], OLIVE))
+    const crate = boxObstacle(props[props.length - 1], 'crate', true, 0)
+    if (crate) obstacles.push(crate)
   }
   props.push(cylinder(1.6, 1.1, [x + 7, 0.55, z + 7], '#2e3329', 16))
+  obstacles.push({ kind: 'cistern', x: x + 7, z: z + 7, w: 3.2, d: 3.2, h: 1.1, yaw: 0, round: true, mech: true })
   props.push(rod([x + 10, 0, z - 10], [x + 10, 9, z - 10], 0.06, STEEL, 6))
+  // Il palo dell'antenna: sottile, ma si vede e non si attraversa.
+  obstacles.push({ kind: 'mast', x: x + 10, z: z - 10, w: 0.3, d: 0.3, h: 9, yaw: 0, mech: true })
   props.push(box([1.6, 1.0, 0.04], [x + 10.8, 8.4, z - 10], '#8a2a22'))
   // Piazzola di rifornimento: quadrato giallo e croce bianca.
   for (const [dx, dz, w, d] of [
@@ -323,13 +434,13 @@ function silo(x: number, z: number, radius: number, height: number, props: Solid
  * Isolato industriale: un capannone lungo e basso e, di fronte, una fila di silos
  * o una schiera di magazzini. Più aperto di un isolato di palazzi: si combatte da lontano.
  */
-function industrialBlock(bx: number, bz: number, block: number, random: Random, facades: Solid[], props: Solid[], footprints: Footprint[]): void {
+function industrialBlock(bx: number, bz: number, block: number, random: Random, facades: Solid[], props: Solid[], footprints: Footprint[], obstacles: Obstacle[]): void {
   const side = random() < 0.5 ? -1 : 1
   const w = 24 + random() * 14
   const d = 13 + random() * 4
   const f0 = facades.length
   const p0 = props.length
-  const shed = shell(bx + (random() - 0.5) * 6, bz + side * 12, w, d, 2 + Math.floor(random() * 2), 0.15 + random() * 0.5, random, facades, props)
+  const shed = shell(bx + (random() - 0.5) * 6, bz + side * 12, w, d, 2 + Math.floor(random() * 2), 0.15 + random() * 0.5, random, facades, props, obstacles)
   footprints.push({ ...shed, kind: 'building', parts: { block, facades: [f0, facades.length], props: [p0, props.length] } })
 
   if (random() < 0.5) {
@@ -341,7 +452,7 @@ function industrialBlock(bx: number, bz: number, block: number, random: Random, 
       const z = bz - side * 12
       const s0 = props.length
       silo(x, z, radius, height, props)
-      footprints.push({ x, z, w: radius * 1.8, d: radius * 1.8, h: height + 1, yaw: 0, kind: 'building', parts: { block, props: [s0, props.length] } })
+      footprints.push({ x, z, w: (radius + 0.4) * 2, d: (radius + 0.4) * 2, h: height + 1, yaw: 0, kind: 'building', parts: { block, props: [s0, props.length] } })
     }
   } else {
     for (let k = 0; k < 5; k += 1) {
@@ -370,6 +481,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
   const depots: Depot[] = []
   const targets: TargetSpot[] = []
   const tanks: TankSpot[] = []
+  const obstacles: Obstacle[] = []
 
   for (const bx of BLOCK_CENTRES) {
     for (const bz of BLOCK_CENTRES) {
@@ -383,7 +495,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
       kerbs(bx, bz, facades)
 
       if (kind === 'ruins' && map === 'industrial') {
-        industrialBlock(bx, bz, blocks.length, random, facades, props, footprints)
+        industrialBlock(bx, bz, blocks.length, random, facades, props, footprints, obstacles)
       } else if (kind === 'ruins') {
         // Da due a quattro palazzi sul bordo dell'isolato, con un cortile in mezzo.
         const half = BLOCK_SIZE / 2
@@ -402,7 +514,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
           const floors = 2 + Math.floor(random() * 5)
           const f0 = facades.length
           const p0 = props.length
-          const print = shell(x, z, w, d, floors, 0.3 + random() * 0.7, random, facades, props)
+          const print = shell(x, z, w, d, floors, 0.3 + random() * 0.7, random, facades, props, obstacles)
           footprints.push({ ...print, kind: 'building', parts: { block: blocks.length, facades: [f0, facades.length], props: [p0, props.length] } })
         }
         for (let k = 0; k < 3; k += 1) props.push(...crater(bx + (random() - 0.5) * 14, bz + (random() - 0.5) * 14, 1.2 + random() * 2))
@@ -412,7 +524,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
         lowrise(bx - 8, bz + 6, 4.4, 4.4, 1.6, random, facades)
         footprints.push({ x: bx - 8, z: bz + 6, w: 4.4, d: 4.4, h: 1.6, yaw: 0, kind: 'prop', parts: { block: blocks.length, facades: [f0, facades.length] } })
       } else if (kind === 'depot') {
-        depotProps(bx, bz, random, props, facades)
+        depotProps(bx, bz, random, props, facades, obstacles)
         depots.push({ id: depots.length, x: bx, z: bz })
         footprints.push({ x: bx - 8, z: bz - 6, w: 6.3, d: 2.6, h: 1.5, yaw: 0 }, { x: bx - 8, z: bz + 6, w: 6.3, d: 2.6, h: 1.5, yaw: 0 })
         // Un carro armato a cuscino d'aria parcheggiato dietro il serbatoio, con il muso verso la strada.
@@ -422,6 +534,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
       } else if (kind === 'range') {
         // Poligono: un'area sgomberata, con i tralicci ai lati e bersagli a più distanze.
         props.push(...pylon(bx - 20, bz, 8), ...pylon(bx + 20, bz, 8))
+        obstacles.push(pylonObstacle(bx - 20, bz, 8), pylonObstacle(bx + 20, bz, 8))
         targets.push({ id: targets.length, x: bx - 10, z: bz + 4 }, { id: targets.length + 1, x: bx + 12, z: bz - 6 })
         targets.push({ id: targets.length, x: bx, z: bz + 8, rail: { axis: 'x', amplitude: 14, speed: 0.35 } })
       } else {
@@ -433,6 +546,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
         facades.push(box([2.6, 6.2, 2.6], [-16, 3.1, -14], PLASTER[2]), box([3.4, 0.7, 3.4], [-16, 6.5, -14], PLASTER[4]))
         const f2 = facades.length
         props.push(...pylon(16, -16, 8), ...pylon(-18, 16, 8))
+        obstacles.push(pylonObstacle(16, -16, 8), pylonObstacle(-18, 16, 8))
         footprints.push(
           { x: 17, z: 2, w: 2.6, d: 6.3, h: 2.2, yaw: 0, kind: 'prop', parts: { block: blocks.length, facades: [f0, f1] } },
           { x: -16, z: -14, w: 3.4, d: 3.4, h: 6.9, yaw: 0, kind: 'prop', parts: { block: blocks.length, facades: [f1, f2] } }
@@ -453,11 +567,16 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
           lowrise(cx, cz, 2, 4.4, 1.3, random, facades)
           footprints.push({ x: cx, z: cz, w: 2.0, d: 4.4, h: 1.3, yaw: 0, kind: 'prop', parts: { block: blocks.length, facades: [f0, facades.length] } })
         }
-        if (random() < 0.6) props.push(...pylon(bx - BLOCK_SIZE / 2 - 1.2, bz + (random() - 0.5) * 40))
+        if (random() < 0.6) {
+          const px = bx - BLOCK_SIZE / 2 - 1.2
+          const pz = bz + (random() - 0.5) * 40
+          props.push(...pylon(px, pz))
+          obstacles.push(pylonObstacle(px, pz, 6))
+        }
         if (random() < 0.4) props.push(...crater(bx + BLOCK_PITCH / 2, bz + (random() - 0.5) * 30, 1 + random() * 2.5))
         if (random() < 0.25) props.push(floorPatch([STREET_WIDTH - 2, 6 + random() * 8], [bx + BLOCK_PITCH / 2, 0.011, bz + (random() - 0.5) * 20], ASPHALT_PATCH))
       }
-      carpet(bx, bz, isDrop ? 80 : 70, isDrop ? 11 : kind === 'depot' || kind === 'range' ? 8 : 0, footprints, random, props, cars)
+      carpet(bx, bz, isDrop ? 80 : 70, isDrop ? 11 : kind === 'depot' || kind === 'range' ? 8 : 0, footprints, random, props, cars, obstacles)
       blocks.push({ x: bx, z: bz, kind, facades, props, cars })
     }
   }
@@ -488,7 +607,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
   if (square) {
     // Nella metà della piazza lasciata libera dal casotto, che sta a (−8, +6) dal centro.
     monument = { x: square.x + 6, z: square.z - 6, yaw: random() * Math.PI * 2, scale: MONUMENT_SCALE }
-    footprints.push({ x: monument.x, z: monument.z, ...MONUMENT_FOOTPRINT, yaw: 0 })
+    footprints.push({ x: monument.x, z: monument.z, ...MONUMENT_FOOTPRINT, yaw: monument.yaw })
   }
 
   // Perimetro: una fascia di palazzi alti e macerie che chiude la mappa.
@@ -502,7 +621,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
       ] as const) {
         const f0 = edge.facades.length
         const p0 = edge.props.length
-        const print = shell(x, z, w, d, floors, 0.4 * random(), random, edge.facades, edge.props)
+        const print = shell(x, z, w, d, floors, 0.4 * random(), random, edge.facades, edge.props, obstacles)
         footprints.push({ ...print, kind: 'building', parts: { block: blocks.length, facades: [f0, edge.facades.length], props: [p0, edge.props.length] } })
       }
     }
@@ -518,7 +637,7 @@ export function buildFieldLayout(map: MapId = 'district'): FieldLayout {
     [-210, -150]
   ]
 
-  return { blocks, footprints, depots, targets, nodes, spawns, monument, tanks, industry }
+  return { blocks, footprints, depots, targets, nodes, spawns, monument, tanks, industry, obstacles }
 }
 
 /* -------------------------------------------------------------------------- */

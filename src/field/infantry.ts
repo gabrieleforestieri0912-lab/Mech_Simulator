@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import {
   FOOT_WEAPONS,
   ITEMS,
+  reloadSeconds,
   carriedWeight,
   countOf,
   footStats,
@@ -20,6 +21,7 @@ import {
 import { sound } from '@/audio/engine'
 import { fireBus } from '@/lib/events'
 import { EYE_HEIGHT } from './ejection'
+import { JUMP } from './footMotion'
 import { DEPOT_RADIUS, field, fieldLayout, pushMessage } from './fieldState'
 
 /* ============================================================================
@@ -103,6 +105,14 @@ export interface FootState {
   bagOpen: boolean
   /** Il colpo di un'arma bianca è già andato a segno in questo fendente. */
   struck: boolean
+  /** Salto: velocità verticale (unità/s), se i piedi toccano terra, la richiesta del tasto e la velocità dell'ultimo atterraggio. */
+  vy: number
+  grounded: boolean
+  jump: boolean
+  impact: number
+  /** Orologio del campo all'ultimo salto e all'ultimo atterraggio: chi anima il corpo ne ricava la fase. */
+  jumpedAt: number
+  landedAt: number
 }
 
 function blankRecord(): FootRecord {
@@ -137,8 +147,30 @@ export function createFoot(stats: FootStats = footStats('maran', 1)): FootState 
     record: blankRecord(),
     loot: [],
     bagOpen: false,
-    struck: false
+    struck: false,
+    vy: 0,
+    grounded: true,
+    jump: false,
+    impact: 0,
+    jumpedAt: -100,
+    landedAt: -100
   }
+}
+
+/** Il pilota può staccarsi da terra adesso? Vivo, in piedi o accucciato, non intento a medicarsi, a salire su un mech né a frugare nello zaino, con il fiato che serve. */
+export function canJump(foot: FootState = field.foot): boolean {
+  if (!foot.active || foot.hp <= 0 || !foot.grounded || foot.bagOpen || foot.stamina < JUMP.stamina) return false
+  return foot.action.kind !== 'heal' && foot.action.kind !== 'plate' && foot.action.kind !== 'climb'
+}
+
+/**
+ * Quanto è avanzata la ricarica, da 0 a 1, o `null` se non si sta ricaricando. Dura quanto il
+ * tempo di ricarica dell'arma impugnata (`reloadSeconds`): a 1 il caricatore è pieno e l'arma pronta.
+ */
+export function reloadProgress(foot: Pick<FootState, 'reloadUntil' | 'weapon' | 'stats'>, time: number): number | null {
+  if (foot.reloadUntil <= 0) return null
+  const seconds = reloadSeconds(FOOT_WEAPONS[foot.weapon], foot.stats)
+  return Math.min(1, Math.max(0, 1 - (foot.reloadUntil - time) / Math.max(0.05, seconds)))
 }
 
 /** Salute in quota, 0-1: per chi deve solo sapere se sta bene. */
@@ -312,7 +344,7 @@ export function reloadFoot(): void {
   const weapon = FOOT_WEAPONS[foot.weapon]
   if (!foot.active || !weapon.ammo || foot.reloadUntil > 0 || foot.action.kind !== 'none') return
   if (loadedRounds() >= weapon.magazine || foot.inventory.ammo[weapon.ammo] <= 0) return
-  foot.reloadUntil = field.time + weapon.reload / foot.stats.handling
+  foot.reloadUntil = field.time + reloadSeconds(weapon, foot.stats)
   sound.reload([foot.position.x, EYE_HEIGHT, foot.position.z])
 }
 
