@@ -34,7 +34,28 @@ function percorsiPersonali(): void {
   assert.equal(anonimizza('c:\\users\\Mario Rossi\\Documents\\x.js:3:4'), '~\\Documents\\x.js:3:4')
   assert.equal(anonimizza('C:\\\\Users\\\\Mario\\\\x.js'), '~\\\\x.js')
   assert.equal(anonimizza('file:///C:/Users/Mario/app/index.html'), 'file:///~/app/index.html')
-  assert.equal(anonimizza('apertura di C:\\Users\\Mario non riuscita'), 'apertura di ~ non riuscita')
+  // Senza separatore finale il nome si ferma a fine riga o a un segno di punteggiatura, non al primo spazio: meglio nascondere di più.
+  assert.equal(anonimizza('apertura di C:\\Users\\Mario non riuscita'), 'apertura di ~')
+  for (const [entrata, atteso] of [
+    ['C:\\Users\\Mario Rossi', '~'],
+    ['C:\\Users\\Mario Rossi: errore', '~: errore'],
+    ["scandir 'C:\\Users\\Mario Rossi'", "scandir '~'"],
+    ['(C:\\Users\\Mario Rossi)', '(~)'],
+    ['/Users/Mario Rossi', '~'],
+    ['/Users/Mario Rossi: errore', '~: errore'],
+    ['/home/mario rossi', '~'],
+    ['/home/mario rossi: errore', '~: errore'],
+    ["open '/home/mario rossi'", "open '~'"],
+    ['riga\n/home/mario rossi\naltra', 'riga\n~\naltra']
+  ] as const) {
+    const risultato = anonimizza(entrata)
+    assert.equal(risultato, atteso, entrata)
+    assert.doesNotMatch(risultato, /Rossi/i, entrata)
+  }
+  // `file` non perde la «e» finale: la lettera di unità non può essere dentro una parola.
+  assert.equal(anonimizza('file:///Users/mario/x.html'), 'file://~/x.html')
+  assert.equal(anonimizza('file:///home/mario/x.html'), 'file://~/x.html')
+  assert.equal(anonimizza('file:///C:/Users/Mario Rossi/x.html'), 'file:///~/x.html')
   // macOS e Linux.
   assert.equal(anonimizza('/Users/mario/Library/app.js'), '~/Library/app.js')
   assert.equal(anonimizza('/home/mario/.config/app/x.js'), '~/.config/app/x.js')

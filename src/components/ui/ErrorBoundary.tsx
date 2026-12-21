@@ -24,7 +24,12 @@ export class ErrorBoundary extends Component<Props, Stato> {
     return { errore: errore instanceof Error ? errore : new Error(String(errore)), copiato: 'no' }
   }
 
+  /** Con la schermata dell'errore sopra, l'app non risponde più alla richiesta di scrivere la partita: si risponde subito, senza scrivere nulla, così chiudere la finestra non aspetta 10 secondi. */
+  private smettiDiRispondere: (() => void) | undefined
+
   componentDidCatch(errore: Error, info: ErrorInfo): void {
+    this.smettiDiRispondere?.()
+    this.smettiDiRispondere = window.aegis?.saves.onFlush(() => Promise.resolve())
     // I componenti prima: la traccia di React in sviluppo è lunga e il rapporto la taglia.
     registraErrore(`Schermata di errore: ${errore.name}: ${errore.message}`, `Componenti:${info.componentStack ?? ''}\n${errore.stack ?? ''}`)
   }
@@ -42,7 +47,13 @@ export class ErrorBoundary extends Component<Props, Stato> {
     else navigator.clipboard.writeText(testo).then(riuscita, fallita)
   }
 
+  componentWillUnmount(): void {
+    this.smettiDiRispondere?.()
+  }
+
   private riprova = (): void => {
+    this.smettiDiRispondere?.()
+    this.smettiDiRispondere = undefined
     this.setState((stato) => ({ errore: null, tentativo: stato.tentativo + 1, copiato: 'no' }))
   }
 

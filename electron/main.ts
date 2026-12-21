@@ -97,7 +97,7 @@ ipcMain.handle('errori:scrivi', async (_event, testo: unknown) => {
   }
 })
 
-/** Pagina mostrata se la finestra si ferma due volte di fila: spiega, e «Riavvia il simulatore» lo chiede cambiando il titolo della pagina (non ha altri canali). */
+/** Pagina mostrata se la finestra si ferma due volte di fila: spiega, e «Riavvia il simulatore» lo chiede cambiando il titolo della pagina. La pagina è statica, senza script se non quel gesto, e il motivo passa da `escapeHtml`: il preload della finestra c'è, ma non viene usato. */
 const TITOLO_RIAVVIO = 'mech-riavvia'
 const escapeHtml = (testo: string): string => testo.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 function paginaErrore(motivo: string): string {
@@ -145,8 +145,10 @@ function createWindow(): void {
 
   // Prima di chiudere, la partita va su file: una volta sola, poi la finestra si chiude davvero.
   let flushed = false
+  // Con la pagina di errore del crash non c'è nessuna partita da scrivere e nessuno risponderebbe: si chiude senza aspettare i 10 secondi.
+  let paginaErroreAttiva = false
   win.on('close', (event) => {
-    if (flushed || win.webContents.isCrashed()) return
+    if (flushed || paginaErroreAttiva || win.webContents.isCrashed()) return
     event.preventDefault()
     flushed = true
     // Mentre carica una scena la pagina risponde anche dopo secondi: la finestra sparisce subito, il salvataggio finisce dietro.
@@ -163,7 +165,11 @@ function createWindow(): void {
   win.webContents.on('will-navigate', (event, url) => {
     if (url !== win.webContents.getURL()) event.preventDefault()
   })
-  // Il pulsante della pagina di errore: la pagina non ha preload né messaggi, cambia solo il titolo.
+  // Un caricamento riuscito che non è la pagina di errore (ricarica dopo un crash, avvio) la toglie.
+  win.webContents.on('did-finish-load', () => {
+    if (!win.webContents.getURL().startsWith('data:')) paginaErroreAttiva = false
+  })
+  // Il pulsante della pagina di errore: la pagina non parla con il processo principale, cambia solo il titolo.
   win.webContents.on('page-title-updated', (_event, titolo) => {
     if (titolo !== TITOLO_RIAVVIO) return
     app.relaunch()
@@ -182,7 +188,10 @@ function createWindow(): void {
     registra(`[principale] la pagina si è fermata: ${dettagli.reason} (codice ${dettagli.exitCode}); ${decisione === 'ricarica' ? 'ricarico la finestra' : 'secondo crash entro un minuto: mostro la pagina di errore'}`)
     if (win.isDestroyed()) return
     if (decisione === 'ricarica') win.webContents.reload()
-    else void win.loadURL(paginaErrore(dettagli.reason))
+    else {
+      paginaErroreAttiva = true
+      void win.loadURL(paginaErrore(dettagli.reason))
+    }
   })
 
   if (isDev && process.env['ELECTRON_RENDERER_URL']) {

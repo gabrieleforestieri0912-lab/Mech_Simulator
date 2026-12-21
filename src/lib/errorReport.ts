@@ -21,15 +21,17 @@ export interface DatiRapporto {
 
 /*
  * Il nome dell'utente sta nei percorsi dei file: C:\Users\Mario\..., /Users/mario/..., /home/mario/...
- * Prima si prova con il nome seguito da un separatore (può contenere spazi), poi con il solo nome.
+ * Prima si prova con il nome seguito da un separatore, poi con il nome fino a fine riga o a un apice, una parentesi,
+ * i due punti. Il nome può contenere spazi (nome e cognome): meglio nascondere di più che lasciare il cognome.
+ * La lettera dell'unità non può stare dentro una parola (`file:///Users/...` non è un'unità «e:»).
  */
 const PERCORSI: Array<[RegExp, string]> = [
-  [/[A-Za-z]:[\\/]+Users[\\/]+[^\\/:*?"<>|\r\n]+(?=[\\/])/gi, '~'],
-  [/[A-Za-z]:[\\/]+Users[\\/]+[^\\/:*?"<>|\s]+/gi, '~'],
+  [/(?<![A-Za-z])[A-Za-z]:[\\/]+Users[\\/]+[^\\/:*?"<>|\r\n]+(?=[\\/])/gi, '~'],
+  [/(?<![A-Za-z])[A-Za-z]:[\\/]+Users[\\/]+[^\\/:*?"<>|\r\n'")\]]+/gi, '~'],
   [/\/Users\/[^/:*?"<>|\r\n]+(?=\/)/g, '~'],
-  [/\/Users\/[^/:*?"<>|\s]+/g, '~'],
+  [/\/Users\/[^/:*?"<>|\r\n'")\]]+/g, '~'],
   [/\/home\/[^/:*?"<>|\r\n]+(?=\/)/g, '~'],
-  [/\/home\/[^/:*?"<>|\s]+/g, '~']
+  [/\/home\/[^/:*?"<>|\r\n'")\]]+/g, '~']
 ]
 
 /** Toglie il nome dell'utente dai percorsi, nelle forme di Windows, macOS e Linux (anche dentro un indirizzo `file:///`). */
