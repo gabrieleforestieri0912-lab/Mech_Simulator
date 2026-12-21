@@ -1013,15 +1013,13 @@ polyline.elev-shape {
   color: var(--holo);
 }
 
-/* Righe di scansione e bordi più scuri del vetro. */
+/* Bordi più scuri del vetro. Niente righe di scansione: sopra la scena la facevano sembrare sgranata. */
 .field-hud::before {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    repeating-linear-gradient(0deg, rgba(140, 225, 255, 0.035) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at center, transparent 62%, rgba(2, 20, 28, 0.32) 100%);
+  background: radial-gradient(ellipse at center, transparent 62%, rgba(2, 20, 28, 0.32) 100%);
 }
 
 /* Una sola banda di scansione che scende piano lungo il vetro. */
@@ -1164,42 +1162,19 @@ polyline.elev-shape {
   animation: hud-alert-in 220ms var(--ease) both;
 }
 
-/* Bordo del casco: gli angoli del campo visivo li chiude la calotta, con il filo della visiera. */
-.helmet-rim {
-  position: absolute;
-  inset: 4% -5% -9%;
-  border-radius: 44% 44% 38% 38% / 56% 56% 40% 40%;
-  box-shadow:
-    0 0 0 60vw rgba(5, 7, 8, 0.97),
-    inset 0 0 0 2px rgba(150, 225, 250, 0.16),
-    inset 0 0 70px 18px rgba(3, 8, 11, 0.62);
+/* In cabina il vetro è quello del mech: nessun velo sopra. */
+.field-hud[data-inside='true']::before,
+.field-hud[data-inside='true']::after {
+  content: none;
 }
 
 .field-hud[data-inside='true'] .hud-objective {
-  left: 9%;
-  top: 170px;
+  left: 7%;
 }
 
 .field-hud[data-inside='true'] .hud-side {
-  right: 9%;
-  top: 170px;
+  right: 7%;
   width: 196px;
-}
-
-.visor-readout {
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--holo);
-}
-
-.visor-readout p.num {
-  font-size: 19px;
-  line-height: 25px;
-}
-
-.visor-readout span {
-  font-size: 12px;
-  color: var(--holo-3);
 }
 
 /* Accensione della visiera: tre lampi e poi resta. Una volta sola, all'atterraggio. */

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { sound, type EngineLevel } from '@/audio/engine'
 import { PLATFORM_TOP, TARGET_CENTER_Y, bayLocalToWorld, getBayLayout, targetLocalOffset } from '@/data/bays'
 import { blastBus, ejectBus, fallBus, fireBus, impactBus, stepBus } from '@/lib/events'
+import { ALARM_PERIOD } from '@/field/alarm'
 import { field, useFieldStore } from '@/field/fieldState'
 import { computeBuildStats } from '@/lib/stats'
 import { useHangarStore } from '@/store/useHangarStore'
@@ -103,6 +104,8 @@ export function SoundBridge() {
 
   const busyAt = useRef(-100)
   const alarmed = useRef(0)
+  /** Quando la cicala dell'allarme suona di nuovo. */
+  const ringAt = useRef(0)
   const confirmed = useRef(-100)
   const engineMission = useRef<EngineLevel>('idle')
 
@@ -131,7 +134,15 @@ export function SoundBridge() {
     const latest = field.messages[0]
     if (mission && latest && latest.id !== alarmed.current) {
       alarmed.current = latest.id
-      if (latest.level === 'critical' && field.cabin.active) sound.alarm()
+      if (latest.level === 'critical' && field.cabin.active) {
+        sound.alarm()
+        ringAt.current = field.time + ALARM_PERIOD
+      }
+    }
+    // Mech vicino alla fine: la cicala si ripete finché dura, al passo delle luci rosse.
+    if (mission && field.cabin.alarm && (field.time >= ringAt.current || ringAt.current - field.time > ALARM_PERIOD)) {
+      sound.alarm()
+      ringAt.current = field.time + ALARM_PERIOD
     }
   })
 

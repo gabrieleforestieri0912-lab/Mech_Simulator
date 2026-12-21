@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { stepTorso } from '@/components/3d/parts/motion'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
 import { damagePlayer, splashPlayer, strikeEnemy } from '@/field/damage'
-import { ammoCapacity, chambered, currentRate, field, loadoutWeapons, spendRounds, useFieldStore, type EnemyState } from '@/field/fieldState'
+import { EJECT_THRESHOLD, ammoCapacity, chambered, currentRate, field, loadoutWeapons, spendRounds, useFieldStore, type EnemyState } from '@/field/fieldState'
 import { fitsMount, getWeapon, normalizeLoadout } from '@/data/partsCatalog'
 import type { MountId } from '@/types/mecha'
 import { launchSmoke, smokeBlocks, type SmokeCloud } from '@/field/smoke'
@@ -12,6 +12,7 @@ import { armAir, jetPosition, stepAir } from '@/field/airstrike'
 import { effects } from '@/field/effects'
 import { fireBus } from '@/lib/events'
 import type { ProjectileEvent } from '@/types/mecha'
+import { ALARM_PERIOD, alarmGlow, isCritical } from '@/field/alarm'
 import { RIFLE, blastFoot, createFoot, equipFoot, hurtFoot, pickUp, reloadRifle, splinterFoot, stepFoot, strikesFoot, useItem } from '@/field/infantry'
 import { countOf, makeLoot } from '@/field/pilotKit'
 import { boardOrHijack, boardingHint, hijack, homeSnapshot, hurtRival, isHeld, resetHijack, setHomeLoadout, stepHijack, useRideStore } from '@/field/hijack'
@@ -40,6 +41,21 @@ test('la cortina copre davanti, non dietro, e svanisce', () => {
   assert.equal(smokeBlocks(clouds, me, at(0, 4, 60), 22), false)
   launchSmoke(clouds, me, 0, 40)
   assert.equal(clouds.length, 3, 'le nuvole vecchie escono dall elenco')
+})
+
+test('l allarme parte prima dell espulsione, non trema sulla soglia e cessa con la riparazione', () => {
+  let on = false
+  const step = (integrity: number) => (on = isCritical(on, integrity))
+  assert.equal(step(0.32), false, 'in calo, sopra la soglia tace')
+  assert.equal(step(0.3), true)
+  assert.equal(step(0.33), true, 'una riparazione piccola non basta')
+  assert.equal(step(0.36), false, 'riparato, cessa')
+  assert.equal(step(0.33), false, 'e non riparte subito')
+  assert.ok(isCritical(false, EJECT_THRESHOLD + 0.1), 'suona ben prima dell espulsione')
+  // Meno di tre lampi al secondo, il limite per chi è fotosensibile; fissa per chi chiede meno movimento.
+  assert.ok(1 / ALARM_PERIOD < 3)
+  assert.equal(alarmGlow(0.3, true), alarmGlow(1.1, true))
+  assert.ok(alarmGlow(ALARM_PERIOD / 2, false) > alarmGlow(0, false))
 })
 
 test('il busto parte dopo il bacino, lo supera e si assesta', () => {

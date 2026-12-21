@@ -22,7 +22,6 @@ const METAL = '#8d949a'
 const YELLOW = '#b8923a'
 const RED = '#9c3128'
 const SUIT = '#3b4238'
-const GLOVE = '#23241f'
 const STRAP = '#6b6348'
 
 export interface ScreenFrame {
@@ -33,30 +32,42 @@ export interface ScreenFrame {
   size: [number, number]
 }
 
-/** Schermi della plancia: sinistra del pilota (+X), centro, destra. */
-export const SCREENS: Record<'condition' | 'navigation' | 'armament', ScreenFrame> = {
-  condition: { position: [0.375, -0.342, 0.74], yaw: 0.42, tilt: 0.42, size: [0.31, 0.215] },
-  navigation: { position: [0, -0.352, 0.82], yaw: 0, tilt: 0.42, size: [0.31, 0.215] },
-  armament: { position: [-0.375, -0.342, 0.74], yaw: -0.42, tilt: 0.42, size: [0.31, 0.215] }
+/** Un riquadro spostato di lato e in alto rispetto a un altro, sullo stesso piano: `x` positivo verso la destra del pilota. */
+function beside({ position, yaw, tilt }: ScreenFrame, x: number, y: number, size: [number, number]): ScreenFrame {
+  const shift = new THREE.Vector3(x, y, 0).applyEuler(screenRotation({ position, yaw, tilt, size }))
+  return { position: shift.add(new THREE.Vector3(...position)).toArray() as Vec3, yaw, tilt, size }
 }
-export const CAUTION_FRAME: ScreenFrame = { position: [0, -0.204, 0.85], yaw: 0, tilt: 0.24, size: [0.6, 0.034] }
-/** Quadranti analogici sulla palpebra, due per lato: si leggono anche con gli schermi spenti. */
-export const DIALS: Array<{ id: 'speed' | 'heat' | 'fuel' | 'battery'; frame: ScreenFrame }> = [
-  { id: 'fuel', frame: { position: [0.5, -0.108, 0.862], yaw: 0.46, tilt: 0.12, size: [0.084, 0.084] } },
-  { id: 'battery', frame: { position: [0.392, -0.108, 0.908], yaw: 0.36, tilt: 0.12, size: [0.084, 0.084] } },
-  { id: 'heat', frame: { position: [-0.392, -0.108, 0.908], yaw: -0.36, tilt: 0.12, size: [0.084, 0.084] } },
-  { id: 'speed', frame: { position: [-0.5, -0.108, 0.862], yaw: -0.46, tilt: 0.12, size: [0.084, 0.084] } }
-]
-/** Quadretto delle armi e dei fumogeni, a destra, e orologio di missione, a sinistra. */
-export const SIDE_FRAMES: Record<'stores' | 'clock', ScreenFrame> = {
-  stores: { position: [-0.742, -0.222, 0.72], yaw: -0.8, tilt: 0.3, size: [0.19, 0.075] },
-  clock: { position: [0.742, -0.222, 0.72], yaw: 0.8, tilt: 0.3, size: [0.19, 0.075] }
-}
-/** Ventilatore orientabile in alto a destra. */
-export const FAN: ScreenFrame = { position: [-0.5, 0.37, 0.66], yaw: -0.5, tilt: -0.25, size: [0.1, 0.1] }
 
-/** Base delle due cloche: la sinistra guida, la destra mira e spara. */
-export const STICK_BASE: Vec3 = [0.61, -0.53, 0.6]
+/**
+ * Schermi in cima ai braccioli, sotto la linea dello sguardo: a sinistra del pilota (+X)
+ * integrità e mappa, a destra le armi. Davanti non c'è nulla.
+ */
+export const SCREENS: Record<'condition' | 'navigation' | 'armament', ScreenFrame> = {
+  condition: { position: [0.7, -0.325, 0.78], yaw: 0.72, tilt: 0.36, size: [0.3, 0.208] },
+  navigation: { position: [0.385, -0.355, 0.92], yaw: 0.4, tilt: 0.36, size: [0.26, 0.18] },
+  armament: { position: [-0.7, -0.325, 0.78], yaw: -0.72, tilt: 0.36, size: [0.3, 0.208] }
+}
+/** Le sei spie, tre per lato, sotto gli schermi esterni. */
+export const CAUTION_FRAMES: [ScreenFrame, ScreenFrame] = [beside(SCREENS.condition, 0, -0.148, [0.3, 0.034]), beside(SCREENS.armament, 0, -0.148, [0.3, 0.034])]
+/** Pannello dei quadranti, simmetrico alla mappa. */
+const DIAL_PANEL: ScreenFrame = { position: [-0.425, -0.355, 0.91], yaw: -0.43, tilt: 0.36, size: [0.2, 0.18] }
+/** Quadranti analogici: si leggono anche con gli schermi spenti. */
+export const DIALS: Array<{ id: 'speed' | 'heat' | 'fuel' | 'battery'; frame: ScreenFrame }> = [
+  { id: 'fuel', frame: beside(DIAL_PANEL, -0.049, 0.045, [0.078, 0.078]) },
+  { id: 'battery', frame: beside(DIAL_PANEL, 0.049, 0.045, [0.078, 0.078]) },
+  { id: 'heat', frame: beside(DIAL_PANEL, -0.049, -0.045, [0.078, 0.078]) },
+  { id: 'speed', frame: beside(DIAL_PANEL, 0.049, -0.045, [0.078, 0.078]) }
+]
+/** Quadretto delle armi e dei fumogeni, a destra, e orologio di missione, a sinistra: sotto le spie. */
+export const SIDE_FRAMES: Record<'stores' | 'clock', ScreenFrame> = {
+  stores: beside(SCREENS.armament, 0, -0.22, [0.19, 0.075]),
+  clock: beside(SCREENS.condition, 0, -0.22, [0.19, 0.075])
+}
+/** Ventilatore orientabile a destra, dietro il montante: fuori dal vetro. */
+export const FAN: ScreenFrame = { position: [-0.72, 0.34, 0.06], yaw: -1.3, tilt: -0.25, size: [0.1, 0.1] }
+
+/** Base delle due cloche, in punta ai braccioli: la sinistra guida, la destra mira e spara. */
+export const STICK_BASE: Vec3 = [0.42, -0.6, 0.62]
 
 /** Orientamento di uno schermo: il piano guarda il pilota. */
 export function screenRotation({ yaw, tilt }: ScreenFrame): THREE.Euler {
@@ -183,41 +194,21 @@ function furnishings(): Solid[] {
       ])
     )
   }
-  // Maniglioni sulla palpebra, per tenersi quando il mech cade.
+  add(...mounted(DIAL_PANEL, [box([0.21, 0.2, 0.03], [0, 0, -0.03], DARK), box([0.2, 0.19, 0.006], [0, 0, -0.013], PANEL)]))
   for (const s of [-1, 1]) {
-    add(
-      rod([s * 0.1, -0.098, 0.93], [s * 0.3, -0.098, 0.925], 0.0075, '#4b5155', 8),
-      rod([s * 0.1, -0.098, 0.93], [s * 0.1, -0.14, 0.945], 0.0075, '#4b5155', 8),
-      rod([s * 0.3, -0.098, 0.925], [s * 0.3, -0.14, 0.94], 0.0075, '#4b5155', 8)
-    )
-    // Bocchette d'aria rotonde ai capi della plancia.
-    const vent: ScreenFrame = { position: [s * 0.62, -0.235, 0.735], yaw: s * 0.62, tilt: 0.3, size: [0, 0] }
-    add(
-      ...mounted(vent, [
-        cylinder(0.034, 0.03, [0, 0, -0.012], DARK, 18, across),
-        { geometry: new THREE.TorusGeometry(0.034, 0.004, 6, 20), position: [0, 0, 0.004], color: SHELL },
-        ...[-0.018, -0.006, 0.006, 0.018].map((y) => box([0.058, 0.003, 0.014], [0, y, 0], SHELL, [0.5, 0, 0]))
-      ])
-    )
     // Viti sui bordi delle ali e dei pannelli laterali.
     for (let k = 0; k < 7; k += 1) add(cylinder(0.005, 0.004, [s * 0.862, -0.36, -0.7 + k * 0.26], METAL, 6, [0, 0, Math.PI / 2]), cylinder(0.005, 0.004, [s * 0.862, -1.05, -0.7 + k * 0.26], METAL, 6, [0, 0, Math.PI / 2]))
-    // Fasci di cavi sotto la plancia, con le fascette.
-    for (let k = 0; k < 4; k += 1) {
-      const x = s * (0.3 + k * 0.034)
-      add(rod([x, -0.58, 0.96], [x + s * 0.05, -0.86, 1.05], 0.009, k % 2 ? RUBBER : ['#5c2a24', '#3d4a35'][k / 2], 6), rod([x + s * 0.05, -0.86, 1.05], [x + s * 0.02, -1.18, 1.02], 0.009, k % 2 ? RUBBER : ['#5c2a24', '#3d4a35'][k / 2], 6))
-    }
-    add(box([0.15, 0.014, 0.03], [s * 0.4, -0.84, 1.04], METAL))
     // Gomito e braccio del pilota, fino alla spalla.
     add(
-      { geometry: new THREE.SphereGeometry(0.058, 18, 12), position: [s * 0.59, -0.615, 0.095], color: SUIT },
-      rod([s * 0.59, -0.615, 0.095], [s * 0.27, -0.27, -0.26], 0.06, SUIT, 18),
+      { geometry: new THREE.SphereGeometry(0.058, 18, 12), position: [s * 0.4, -0.685, 0.115], color: SUIT },
+      rod([s * 0.4, -0.685, 0.115], [s * 0.27, -0.27, -0.26], 0.06, SUIT, 18),
       { geometry: new THREE.SphereGeometry(0.085, 18, 12), position: [s * 0.25, -0.25, -0.28], color: SUIT },
-      box([0.1, 0.07, 0.012], [s * 0.47, -0.45, 0.03], STRAP, [-0.6, s * 0.5, 0])
+      box([0.1, 0.07, 0.012], [s * 0.35, -0.45, 0], STRAP, [-0.6, s * 0.3, 0])
     )
     // Pareti: due canaline con i collari, la scatola di derivazione, la rete portaoggetti.
     for (const y of [-0.33, -0.375]) {
-      add(rod([s * 0.852, y, 0.92], [s * 0.852, y, -0.8], 0.011, y < -0.35 ? '#5b4630' : RUBBER, 8))
-      for (let k = 0; k < 6; k += 1) add(box([0.03, 0.03, 0.014], [s * 0.852, y, 0.82 - k * 0.28], METAL))
+      add(rod([s * 0.852, y, 0.7], [s * 0.852, y, -0.8], 0.011, y < -0.35 ? '#5b4630' : RUBBER, 8))
+      for (let k = 0; k < 6; k += 1) add(box([0.03, 0.03, 0.014], [s * 0.852, y, 0.62 - k * 0.26], METAL))
     }
     add(prism({ bottom: [0.05, 0.16], top: [0.04, 0.14], height: 0.12 }, [s * 0.85, -0.46, 0.52], SHELL), rod([s * 0.845, -0.4, 0.52], [s * 0.852, -0.375, 0.52], 0.009, RUBBER, 6))
     for (const dz of [-0.06, 0.06]) for (const dy of [-0.045, 0.045]) add(cylinder(0.005, 0.006, [s * 0.822, -0.46 + dy, 0.52 + dz], METAL, 6, [0, 0, Math.PI / 2]))
@@ -242,9 +233,9 @@ function furnishings(): Solid[] {
   add(
     rod([0.825, -0.46, 0.22], [0.82, -0.63, 0.16], 0.019, '#b9b39d', 12),
     rod([0.826, -0.45, 0.17], [0.822, -0.63, 0.2], 0.015, '#8f9aa0', 12),
-    box([0.05, 0.13, 0.18], [-0.848, -0.46, 0.72], '#4c5b40'),
-    box([0.004, 0.07, 0.024], [-0.821, -0.46, 0.72], '#d9d6c8'),
-    box([0.004, 0.024, 0.07], [-0.821, -0.46, 0.72], '#d9d6c8')
+    box([0.05, 0.13, 0.18], [-0.848, -0.46, 0.4], '#4c5b40'),
+    box([0.004, 0.07, 0.024], [-0.821, -0.46, 0.4], '#d9d6c8'),
+    box([0.004, 0.024, 0.07], [-0.821, -0.46, 0.4], '#d9d6c8')
   )
 
   // Destra: estintore nella sua staffa, tastierino radio, torcia.
@@ -284,31 +275,45 @@ function toggles(x: number, y: number, z: number, count: number, up: boolean): S
   ])
 }
 
+/** Il vetro finisce qui: spigoli della cornice sul lato sinistro del pilota, dall'alto ai piedi. */
+const RIM = { top: [0.8, 0.6, 0.56], waist: [0.92, -0.27, 0.78], knee: [0.9, -0.8, 0.86], toe: [0.5, -1.18, 1.08] } satisfies Record<string, Vec3>
+
 /**
- * Montanti del parabrezza, uno schema per scafo: la feritoia del bastion, il
- * tettuccio libero dello stiletto, la gabbia del colossus, la fascia larga del
- * warden, le tre vetrate della citadel. Il centro resta sempre sgombro.
+ * Cornice del vetro unico: gira attorno al pilota, dalla traversa sopra la testa ai piedi,
+ * e davanti non ha montanti. Ogni scafo la porta con il suo spessore e i suoi rinforzi.
  */
 function windscreen(style: ChassisStyle): Solid[] {
   const solids: Solid[] = []
-  const mirrored = (make: (side: number) => Solid[]) => solids.push(...make(-1), ...make(1))
-  // Montanti principali e traversa alta, comuni a tutti.
-  mirrored((s) => [beam([s * 0.82, -0.26, 0.98], [s * 0.6, 0.56, 0.66], 0.085, 0.1, SHELL), beam([s * 0.75, -0.24, 0.945], [s * 0.555, 0.52, 0.645], 0.02, 0.05, RUBBER)])
-  solids.push(beam([-0.64, 0.5, 0.68], [0.64, 0.5, 0.68], 0.09, 0.1, SHELL))
-  if (style === 'bastion') {
-    solids.push(prism({ bottom: [1.3, 0.05], top: [1.2, 0.06], height: 0.16 }, [0, 0.4, 0.76], SHELL, [0.45, 0, 0]))
-    mirrored((s) => [beam([s * 0.36, -0.22, 1.0], [s * 0.3, 0.46, 0.72], 0.045, 0.07, SHELL)])
-  } else if (style === 'stiletto') {
-    const arch = new THREE.TorusGeometry(0.74, 0.026, 8, 28, Math.PI)
-    solids.push({ geometry: arch, position: [0, -0.16, 0.36], rotation: [0.12, 0, 0], color: SHELL })
-  } else if (style === 'colossus') {
-    mirrored((s) => [beam([s * 0.46, -0.22, 1.04], [s * 0.27, 0.52, 0.68], 0.034, 0.05, SHELL)])
-    solids.push(beam([-0.72, 0.31, 0.8], [0.72, 0.31, 0.8], 0.032, 0.04, SHELL))
-  } else if (style === 'citadel') {
-    mirrored((s) => [beam([s * 0.4, -0.22, 1.0], [s * 0.4, 0.52, 0.7], 0.06, 0.08, SHELL), box([0.012, 0.5, 0.01], [s * 0.4, 0.12, 0.8], METAL, [-0.39, 0, 0])])
+  const heavy = { bastion: 0.1, stiletto: 0.05, colossus: 0.12, citadel: 0.085 }[style as string] ?? 0.075
+  for (const s of [-1, 1]) {
+    const at = ([x, y, z]: Vec3): Vec3 => [s * x, y, z]
+    solids.push(
+      beam(at(RIM.waist), at(RIM.top), heavy, 0.1, SHELL),
+      beam(at(RIM.waist), at(RIM.knee), heavy * 0.8, 0.07, SHELL),
+      beam(at(RIM.knee), at(RIM.toe), heavy * 0.8, 0.07, SHELL),
+      // Guarnizione di gomma fra cornice e vetro.
+      beam([s * (RIM.waist[0] - heavy * 0.5), RIM.waist[1], RIM.waist[2]], [s * (RIM.top[0] - heavy * 0.5), RIM.top[1], RIM.top[2]], 0.018, 0.05, RUBBER)
+    )
+    if (style === 'colossus') solids.push(rod([s * 0.9, -0.2, 0.7], [s * 0.78, 0.55, 0.48], 0.022, METAL, 10))
+    if (style === 'citadel') solids.push(beam([s * 0.87, -0.24, 0.76], [s * 0.755, 0.56, 0.55], 0.012, 0.03, METAL))
   }
+  solids.push(beam([-RIM.top[0], RIM.top[1], RIM.top[2]], RIM.top, 0.09, 0.1, SHELL), beam([-RIM.toe[0], RIM.toe[1], RIM.toe[2]], RIM.toe, 0.07, 0.07, SHELL))
+  if (style === 'bastion') solids.push(prism({ bottom: [1.5, 0.05], top: [1.4, 0.06], height: 0.12 }, [0, 0.62, 0.62], SHELL, [0.45, 0, 0]))
   return solids
 }
+
+/** Strisce rosse d'emergenza lungo la cornice e sopra i braccioli: le accende l'allarme (`CockpitInterior`). */
+export function getAlarmLamps(): THREE.BufferGeometry {
+  alarmLamps ??= merge(
+    [-1, 1].flatMap((s) => [
+      beam([s * 0.845, -0.2, 0.745], [s * 0.775, 0.32, 0.62], 0.012, 0.012, '#ffffff'),
+      beam([s * 0.53, -0.615, 0.62], [s * 0.53, -0.7, 0.1], 0.014, 0.014, '#ffffff'),
+      box([0.16, 0.02, 0.03], [s * 0.4, 0.55, 0.54], '#ffffff')
+    ])
+  )
+  return alarmLamps
+}
+let alarmLamps: THREE.BufferGeometry | null = null
 
 /* -------------------------------------------------------------------------- */
 /* Pareti di strumenti                                                        */
@@ -423,24 +428,10 @@ function strut(points: Vec3[], radius: number): Solid[] {
   return solids
 }
 
-/** Schermo acceso su un pannello: cornice scura e, davanti, il rettangolo che brilla. */
-function lit(frame: ScreenFrame, color: string, out: Wiring): void {
-  out.solids.push(...mounted(frame, [box([frame.size[0] + 0.03, frame.size[1] + 0.03, 0.04], [0, 0, -0.022], DARK), box([frame.size[0] + 0.05, 0.014, 0.05], [0, frame.size[1] / 2 + 0.02, -0.02], SHELL)]))
-  const pane = new THREE.PlaneGeometry(frame.size[0], frame.size[1]).toNonIndexed()
-  out.glow.push(...mounted(frame, [{ geometry: pane, position: [0, 0, 0.001], color }]))
-  // Righe di testo più chiare, come su un quadro di stato.
-  for (let k = 0; k < 4; k += 1) {
-    const row = new THREE.PlaneGeometry(frame.size[0] * (0.35 + ((k * 37) % 50) / 100), frame.size[1] * 0.07).toNonIndexed()
-    out.glow.push(...mounted(frame, [{ geometry: row, position: [-frame.size[0] * 0.12, frame.size[1] * (0.3 - k * 0.2), 0.002], color: '#f08a7a' }]))
-  }
-}
-
 /**
- * Cabina a telaio aperto: niente pareti alte né tetto pieno. Ai lati del sedile due
- * colonne con lo schermo rosso dei sistemi, da dietro le spalle due bracci articolati
- * per parte che salgono, si piegano e vanno a prendere la traversa del parabrezza, e
- * fra un braccio e l'altro si vede fuori. In basso restano le rastrelliere di strumenti
- * e le luci azzurre del pavimento.
+ * Cabina a telaio aperto: niente pareti alte né tetto pieno. Da dietro le spalle due bracci
+ * articolati per parte salgono, si piegano e vanno a prendere la traversa del vetro, e fra un
+ * braccio e l'altro si vede fuori. In basso, lungo le pareti, le rastrelliere di strumenti.
  */
 function instrumentWalls(): Wiring {
   const out: Wiring = { solids: [], glow: [] }
@@ -448,28 +439,15 @@ function instrumentWalls(): Wiring {
   for (const s of [-1, 1]) {
     // Braccio esterno e braccio interno, dal montante dietro la spalla alla traversa.
     out.solids.push(
-      ...strut([[s * 0.86, -0.2, -0.78], [s * 0.98, 0.5, -0.42], [s * 0.86, 0.72, 0.22], [s * 0.62, 0.54, 0.67]], 0.034),
-      ...strut([[s * 0.5, -0.1, -0.84], [s * 0.56, 0.68, -0.5], [s * 0.4, 0.8, 0.16], [s * 0.3, 0.54, 0.68]], 0.026),
+      ...strut([[s * 0.86, -0.2, -0.78], [s * 0.98, 0.5, -0.42], [s * 0.86, 0.74, 0.2], [s * 0.78, 0.6, 0.55]], 0.034),
+      ...strut([[s * 0.5, -0.1, -0.84], [s * 0.56, 0.68, -0.5], [s * 0.4, 0.8, 0.16], [s * 0.3, 0.6, 0.56]], 0.026),
       // Traversine fra i due bracci, e i cavi che li seguono.
       rod([s * 0.98, 0.5, -0.42], [s * 0.56, 0.68, -0.5], 0.014, METAL, 6),
       rod([s * 0.86, 0.72, 0.22], [s * 0.4, 0.8, 0.16], 0.014, METAL, 6),
       rod([s * 0.9, -0.16, -0.76], [s * 1.0, 0.46, -0.4], 0.008, RUBBER, 5),
       rod([s * 1.0, 0.46, -0.4], [s * 0.89, 0.68, 0.2], 0.008, RUBBER, 5)
     )
-    // Colonna accanto al sedile, con lo schermo rosso girato verso il pilota.
-    out.solids.push(
-      prism({ bottom: [0.13, 0.16], top: [0.09, 0.11], height: 0.52 }, [s * 0.41, -0.95, 0.3], PANEL),
-      cylinder(0.05, 0.14, [s * 0.41, -0.69, 0.3], DARK, 12, [0, 0, Math.PI / 2]),
-      rod([s * 0.41, -0.69, 0.3], [s * 0.42, -0.6, 0.36], 0.03, SHELL, 8),
-      rod([s * 0.47, -1.2, 0.26], [s * 0.46, -0.72, 0.3], 0.012, RUBBER, 5)
-    )
-    lit({ position: [s * 0.43, -0.53, 0.4], yaw: s * 0.35, tilt: 0.7, size: [0.16, 0.17] }, '#9c261f', out)
-    // Luci azzurre basse, ai lati dei piedi.
-    const pad = new THREE.CylinderGeometry(0.06, 0.06, 0.012, 18).toNonIndexed()
-    out.glow.push({ geometry: pad, position: [s * 0.5, -1.02, 0.98], rotation: [1.1, 0, 0], color: '#46d8e6' })
-    out.solids.push(cylinder(0.075, 0.03, [s * 0.5, -1.03, 0.99], DARK, 18, [1.1, 0, 0]))
-    // Moduli bassi davanti, sotto il davanzale, e dietro la spalla.
-    rack([s * 0.86, -0.22, 0.66], [0, 0, 0.24], [-s * 0.06, 0.22, 0], { yaw: s * (Math.PI / 2), tilt: -0.3 }, random, out)
+    // Moduli bassi lungo la parete.
     rack([s * 0.855, -0.62, -0.1], [0, 0, 0.74], [0, 0.34, 0], { yaw: s * (Math.PI / 2), tilt: 0 }, random, out)
   }
   // Paratia dietro la testa: due file di moduli ai lati del poggiatesta.
@@ -487,22 +465,23 @@ function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
   const solids: Solid[] = [...windscreen(style), ...Object.values(SCREENS).flatMap(bezel), ...instrumentWalls().solids]
   const add = (...items: Solid[]) => solids.push(...items)
 
-  // Plancia: corpo inclinato, ali laterali, palpebra antiriflesso di gomma.
-  add(
-    prism({ bottom: [0.46, 0.06], top: [0.46, 0.06], height: 0.46 }, [0, -0.4, 0.872], PANEL, [0.42, 0, 0]),
-    prism({ bottom: [0.5, 0.06], top: [0.46, 0.06], height: 0.42 }, [0.4, -0.385, 0.792], PANEL, [0.42, 0.42, 0]),
-    prism({ bottom: [0.5, 0.06], top: [0.46, 0.06], height: 0.42 }, [-0.4, -0.385, 0.792], PANEL, [0.42, -0.42, 0]),
-    prism({ bottom: [1.66, 0.36], top: [1.5, 0.3], height: 0.04 }, [0, -0.155, 0.99], RUBBER),
-    cylinder(0.02, 1.5, [0, -0.156, 0.845], RUBBER, 10, [0, 0, Math.PI / 2]),
-    box([1.8, 1.1, 0.05], [0, -0.72, 1.12], DARK)
-  )
-
+  // Il cruscotto non c'è: ogni comando sta sui braccioli o ai lati.
   for (const s of [-1, 1]) {
     // Fianchi: parete bassa imbottita, davanzale, pannello cieco dietro la spalla.
     add(
-      prism({ bottom: [0.07, 1.9], top: [0.06, 1.95], height: 0.92 }, [s * 0.9, -0.72, 0.1], PANEL),
-      beam([s * 0.87, -0.25, 1.0], [s * 0.87, -0.25, -0.85], 0.07, 0.05, SHELL),
+      prism({ bottom: [0.07, 1.62], top: [0.06, 1.62], height: 0.92 }, [s * 0.9, -0.72, -0.05], PANEL),
+      beam([s * 0.87, -0.25, 0.78], [s * 0.87, -0.25, -0.85], 0.07, 0.05, SHELL),
       beam([s * 0.87, -0.22, -0.12], [s * 0.7, 0.58, -0.12], 0.07, 0.09, SHELL),
+      // Bracciolo: cuscino sotto l'avambraccio, testata con la cloche, due bracci che reggono gli schermi.
+      prism({ bottom: [0.16, 0.6], top: [0.18, 0.64], height: 0.05 }, [s * 0.42, -0.77, 0.16], RUBBER),
+      prism({ bottom: [0.13, 0.5], top: [0.16, 0.56], height: 0.12 }, [s * 0.42, -0.855, 0.16], PANEL),
+      prism({ bottom: [0.2, 0.26], top: [0.19, 0.22], height: 0.14 }, [s * 0.43, -0.68, 0.62], DARK),
+      prism({ bottom: [0.12, 0.2], top: [0.17, 0.2], height: 0.26 }, [s * 0.43, -0.86, 0.6], PANEL),
+      ...[0, 1, 2].map((k) => cylinder(0.009, 0.012, [s * 0.5, -0.605, 0.56 + k * 0.04], [YELLOW, METAL, METAL][k], 10)),
+      rod([s * 0.45, -0.66, 0.7], [s * 0.47, -0.4, 0.94], 0.018, SHELL, 10),
+      rod([s * 0.5, -0.66, 0.66], [s * 0.72, -0.37, 0.82], 0.018, SHELL, 10),
+      cylinder(0.026, 0.05, [s * 0.47, -0.4, 0.935], METAL, 12, [Math.PI / 2, 0, 0]),
+      cylinder(0.026, 0.05, [s * 0.72, -0.37, 0.82], METAL, 12, [Math.PI / 2, s * 0.7, 0]),
       // Console laterale con manopole e leve
       prism({ bottom: [0.3, 0.8], top: [0.26, 0.74], height: 0.2 }, [s * 0.7, -0.68, 0.2], PANEL),
       box([0.22, 0.006, 0.6], [s * 0.7, -0.577, 0.2], DARK),
@@ -511,21 +490,21 @@ function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
       cylinder(0.026, 0.03, [s * 0.65, -0.56, 0.26], DARK, 14),
       cylinder(0.026, 0.03, [s * 0.75, -0.56, 0.26], DARK, 14),
       // Cavi lungo il montante e maniglia d'uscita
-      rod([s * 0.8, -0.3, 0.86], [s * 0.6, 0.48, 0.58], 0.009, RUBBER, 6),
-      rod([s * 0.83, -0.3, 0.84], [s * 0.63, 0.48, 0.56], 0.005, '#5c2a24', 6),
+      rod([s * 0.895, -0.3, 0.7], [s * 0.77, 0.54, 0.46], 0.009, RUBBER, 6),
+      rod([s * 0.9, -0.3, 0.67], [s * 0.78, 0.54, 0.43], 0.005, '#5c2a24', 6),
       // La maniglia corre lungo il montante, dal lato del pilota, su due staffe.
       beam([s * 0.735, 0.13, -0.12], [s * 0.695, 0.32, -0.12], 0.022, 0.022, YELLOW),
       box([0.07, 0.02, 0.026], [s * 0.765, 0.15, -0.12], METAL, [0, 0, s * 0.21]),
       box([0.07, 0.02, 0.026], [s * 0.725, 0.3, -0.12], METAL, [0, 0, s * 0.21]),
       // Pedali: le gambe sono quelle del pilota (vedi `getPilotBody`).
-      box([0.15, 0.02, 0.22], [s * 0.13, -1.13, 0.66], METAL, [-0.6, 0, 0]),
+      box([0.13, 0.02, 0.2], [s * 0.13, -1.13, 0.66], METAL, [-0.6, 0, 0]),
       rod([s * 0.13, -1.14, 0.7], [s * 0.13, -1.2, 0.95], 0.012, METAL, 6)
     )
   }
 
   // Tetto con il vetro superiore fra la traversa e il pannello: da lì si vede l'elicottero.
   add(
-    beam([0, 0.56, 0.68], [0, 0.62, -0.86], 0.05, 0.06, SHELL),
+    beam([0, 0.6, 0.56], [0, 0.62, -0.86], 0.05, 0.06, SHELL),
     // Pannello a soffitto: interruttori, protezioni rosse, maniglia d'espulsione
     prism({ bottom: [0.52, 0.34], top: [0.58, 0.4], height: 0.06 }, [0, 0.565, -0.08], PANEL),
     ...toggles(-0.2, 0.53, -0.18, 10, false),
@@ -536,7 +515,7 @@ function buildCabin(style: ChassisStyle): THREE.BufferGeometry {
     // Paratia dietro, poggiatesta, pavimento
     box([1.8, 2, 0.06], [0, -0.35, -0.88], PANEL),
     prism({ bottom: [0.36, 0.12], top: [0.3, 0.1], height: 0.3 }, [0, 0.06, -0.72], RUBBER),
-    box([1.8, 0.05, 2.3], [0, -1.22, 0.1], DARK),
+    box([1.8, 0.05, 1.75], [0, -1.22, -0.05], DARK),
     // Sedile: seduta, schienale e i due fianchi che tengono il pilota.
     prism({ bottom: [0.5, 0.52], top: [0.46, 0.5], height: 0.1 }, [0, -0.89, 0.02], RUBBER),
     prism({ bottom: [0.46, 0.1], top: [0.4, 0.08], height: 0.8 }, [0, -0.46, -0.3], RUBBER, [-0.1, 0, 0]),
@@ -580,14 +559,14 @@ export function getCabin(style: ChassisStyle): THREE.BufferGeometry {
   return cabin
 }
 
-const sticks = new Map<number, THREE.BufferGeometry>()
+const sticks = new Map<string, THREE.BufferGeometry>()
 
 /**
  * Cloche con la mano guantata e l'avambraccio del pilota, origine nello snodo.
- * `side`: +1 la sinistra del pilota, −1 la destra.
+ * `side`: +1 la sinistra del pilota, −1 la destra. Tuta, guanti e fasce sono nei suoi colori.
  */
-export function getStick(side: 1 | -1, withArm = true): THREE.BufferGeometry {
-  const key = side * (withArm ? 2 : 1)
+export function getStick(side: 1 | -1, pilot?: PilotProfile): THREE.BufferGeometry {
+  const key = `${side}|${pilot?.id ?? '-'}`
   const ready = sticks.get(key)
   if (ready) return ready
   const solids: Solid[] = [
@@ -599,31 +578,27 @@ export function getStick(side: 1 | -1, withArm = true): THREE.BufferGeometry {
     box([0.044, 0.035, 0.05], [0, 0.262, 0.024], DARK, [0.15, 0, 0]),
     cylinder(0.009, 0.012, [side * 0.008, 0.283, 0.016], RED, 10)
   ]
-  // Senza braccio: mano e avambraccio li mette il modello del pilota (`pilotArms.ts`).
-  if (!withArm) {
-    const bare = light(merge(solids), [side * STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]])
-    sticks.set(key, bare)
-    return bare
-  }
+  const palette = pilotPalette(pilot)
+  const [suit, band, glove] = [palette[1], palette[2], palette[6]]
   // Dorso della mano e quattro dita chiuse attorno all'impugnatura, pollice sopra.
   solids.push(
-    prism({ bottom: [0.034, 0.07], top: [0.038, 0.076], height: 0.094 }, [side * 0.036, 0.182, -0.006], GLOVE, [0.16, 0, side * -0.06]),
-    prism({ bottom: [0.012, 0.05], top: [0.012, 0.052], height: 0.05 }, [side * 0.056, 0.19, -0.004], STRAP, [0.16, 0, side * -0.06])
+    prism({ bottom: [0.034, 0.07], top: [0.038, 0.076], height: 0.094 }, [side * 0.036, 0.182, -0.006], glove, [0.16, 0, side * -0.06]),
+    prism({ bottom: [0.012, 0.05], top: [0.012, 0.052], height: 0.05 }, [side * 0.056, 0.19, -0.004], band, [0.16, 0, side * -0.06])
   )
   for (let k = 0; k < 4; k += 1) {
     const y = 0.145 + k * 0.025
     const z = 0.012 + k * 0.004
     solids.push(
-      rod([side * 0.036, y, z + 0.026], [side * -0.006, y + 0.002, z + 0.038], 0.0125, GLOVE, 8),
-      rod([side * -0.006, y + 0.002, z + 0.038], [side * -0.027, y, z + 0.012], 0.0115, GLOVE, 8)
+      rod([side * 0.036, y, z + 0.026], [side * -0.006, y + 0.002, z + 0.038], 0.0125, glove, 8),
+      rod([side * -0.006, y + 0.002, z + 0.038], [side * -0.027, y, z + 0.012], 0.0115, glove, 8)
     )
   }
-  solids.push(rod([side * 0.032, 0.222, -0.012], [side * 0.004, 0.262, -0.008], 0.013, GLOVE, 8))
+  solids.push(rod([side * 0.032, 0.222, -0.012], [side * 0.004, 0.262, -0.008], 0.013, glove, 8))
   // Polso, manica e avambraccio che tornano verso il pilota.
   solids.push(
-    rod([side * 0.036, 0.16, -0.03], [side * 0.03, 0.12, -0.11], 0.032, GLOVE, 12),
-    cylinder(0.042, 0.03, [side * 0.028, 0.112, -0.125], STRAP, 14, [1.1, 0, 0]),
-    rod([side * 0.028, 0.11, -0.13], [side * -0.02, -0.08, -0.5], 0.052, SUIT, 14)
+    rod([side * 0.036, 0.16, -0.03], [side * 0.03, 0.12, -0.11], 0.032, glove, 12),
+    cylinder(0.042, 0.03, [side * 0.028, 0.112, -0.125], band, 14, [1.1, 0, 0]),
+    rod([side * 0.028, 0.11, -0.13], [side * -0.02, -0.08, -0.5], 0.052, suit, 14)
   )
   const stick = light(merge(solids), [side * STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]])
   sticks.set(key, stick)
@@ -773,8 +748,8 @@ function getPaper(): THREE.Texture {
 /** Dove sta ogni carta o targhetta; i quadranti si aggiungono da soli. */
 const PAPERS: Array<{ box: Paper; frame: ScreenFrame; turn?: number }> = [
   { box: 'checklist', frame: { position: [-0.17, -0.602, 0.31], yaw: 0, tilt: 1.35, size: [0.13, 0.19] }, turn: -0.06 },
-  { box: 'photo', frame: { position: [0.672, 0.16, 0.755], yaw: 0.75, tilt: -0.05, size: [0.062, 0.07] }, turn: 0.09 },
-  { box: 'danger', frame: { position: [0.71, -0.496, 0.585], yaw: 0.5, tilt: 0.6, size: [0.12, 0.026] } },
+  { box: 'photo', frame: { position: [0.79, 0.1, 0.62], yaw: 0.92, tilt: -0.05, size: [0.062, 0.07] }, turn: 0.09 },
+  { box: 'danger', frame: { position: [0.7, -0.572, 0.5], yaw: 0.3, tilt: 1.35, size: [0.12, 0.026] } },
   { box: 'eject', frame: { position: [0, 0.505, 0.105], yaw: 0, tilt: -0.9, size: [0.16, 0.026] } },
   { box: 'breakers', frame: { position: [0.752, 0.335, -0.42], yaw: Math.PI / 2, tilt: -0.2, size: [0.3, 0.036] } }
 ]

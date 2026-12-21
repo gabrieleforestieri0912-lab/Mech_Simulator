@@ -3,7 +3,7 @@ import type { ArmStyle, ArmsPart, PaintDefinition } from '@/types/mecha'
 import type { ArmRig } from '@/sim/rig'
 import { useMechaMaterials } from '../materials'
 import { Joint, Loft, Prism, shell } from './Armor'
-import { Bolt, Cable, Decal, Piston, VentSlats } from './Greebles'
+import { Bolt, Cable, Decal, Hatch, Piston, RivetRow, VentSlats } from './Greebles'
 import { skinSide } from '@/data/skins'
 import { SkinPiece } from './SkinParts'
 
@@ -141,6 +141,11 @@ function Pauldron({ style, materials }: { style: ArmStyle; materials: ReturnType
         <Prism key={end} bottom={[0.8, 0.1]} top={[0.74, 0.08]} height={heavy ? 0.34 : 0.24} position={[0, -0.1, end * 0.49]} rotation={[end * -0.14, 0, 0]} material={heavy ? materials.primary : materials.secondary} />
       ))}
       {heavy && <Prism bottom={[0.46, 0.5]} top={[0.36, 0.4]} height={0.06} position={[0, 0.3, 0]} material={materials.secondary} />}
+      {/* Rilievo che si legge da vicino: portello d'ispezione in cima, teste dei bulloni lungo i labbri. */}
+      <Hatch position={[0, heavy ? 0.34 : 0.28, 0]} rotation={[-Math.PI / 2, 0, 0]} size={[0.24, 0.28]} panel={materials.primary} hardware={materials.steel} />
+      {[-1, 1].map((end) => (
+        <RivetRow key={`bulloni${end}`} from={[-0.31, heavy ? 0.02 : -0.02, end * 0.53]} to={[0.31, heavy ? 0.02 : -0.02, end * 0.53]} count={5} material={materials.steel} size={0.016} />
+      ))}
       {[-1, 1].map((end) => (
         <mesh key={end} position={[0, 0.27, end * 0.36]} rotation={[0, Math.PI / 2, 0]} material={materials.steel}>
           <torusGeometry args={[0.06, 0.016, 6, 12, Math.PI]} />

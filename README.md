@@ -128,7 +128,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Danni per zona**: struttura, nucleo, serbatoio, gambe e braccia. Un serbatoio perforato perde integrità da solo, un nucleo colpito toglie potenza alle armi a energia, gambe danneggiate rallentano. Le armi si **danneggiano, si inceppano o si distruggono**.
 - **Munizioni limitate**: si sceglie il carico prima di partire (25–100%). Ogni colpo pesa e la massa entra nella fisica. Si ricarica solo fermandosi su uno dei **tre depositi**, due volte ciascuno.
 - Sotto il **15% di integrità** il pilota viene **espulso** e la missione finisce: in prima persona, con il seggiolino a razzo, il paracadute e l'elicottero di recupero. Un telaio a terra si rialza da solo.
-- **Cabina vera**: in prima persona si sta seduti in un abitacolo 3D, con le mani sulle cloche. Tre schermi mostrano danni e riserve, mappa con il radar e armi; le spie si accendono con i guasti e il vetro si crepa. Sulla **visiera del casco** restano bussola, mirino, velocità e arma scelta. Nella vista esterna (`V`) gli stessi strumenti tornano sul vetro.
+- **Cabina vera**: in prima persona si sta seduti in un abitacolo 3D, con le mani sulle cloche. Davanti c'è solo il vetro, dalla testa ai piedi; schermi e quadranti stanno sui braccioli. Le spie si accendono con i guasti, il vetro si crepa e sotto il 30% di integrità suona l'**allarme** con le luci rosse. Nella vista esterna (`V`) gli stessi strumenti tornano a schermo.
 - **Barra di missione** al posto di baie e materiali: munizioni per tipo, batteria, carburante, lamiere e bulloni.
 - **Carburante e batteria**: il reattore consuma carburante e ricarica la batteria; le armi a energia e l'elettronica vanno a batteria. A serbatoio vuoto si va a batteria, a batteria scarica il mech si ferma. Si fa il pieno ai depositi.
 - **Riparazioni in campo**: tenendo `R` da fermi, una lamiera e otto bulloni rimettono a posto la zona più colpita (il serbatoio si tappa).
@@ -164,7 +164,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - Tasto `A` o pulsante **Audio** nella barra in basso per accendere e spegnere; la scelta viene ricordata.
 
 ### Prestazioni
-- **Pensato per 60 fps su una GPU integrata** (Intel UHD): la risoluzione adattiva scende quando serve, fino al 75% nelle scene più pesanti con lo schermo a 165 Hz. Misure in [docs/rendering-e-prestazioni.md](docs/rendering-e-prestazioni.md).
+- **Pensato per 60 fps su una GPU integrata** (Intel UHD): la risoluzione adattiva scende quando serve, fino al 75% nelle scene più pesanti con lo schermo a 165 Hz. Misure in [docs/rendering-e-prestazioni.md](docs/rendering-e-prestazioni.md). Con due schede video usa quella dedicata.
 - Tre luci, ombre morbide VSM congelate quando nulla si muove, mappa d'ambiente generata all'avvio, nessun post-processing. La luce di soffitto e pareti laterali, che non ricevono ombre, è cotta nel colore.
 - **Batch statico**: le centinaia di pezzi di un mecha si fondono in una dozzina di mesh; l'hangar in poche geometrie con colore per vertice.
 - Qualità **auto / alta / bassa** con rilevamento della GPU: cambia la risoluzione massima.

@@ -18,6 +18,9 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
+// Sui portatili con due schede video Chromium sceglie l'integrata, e `powerPreference` sul canvas non basta:
+// la scena restava al 65% della risoluzione. Con questa va sulla dedicata; dove non c'è non cambia nulla.
+app.commandLine.appendSwitch('force_high_performance_gpu')
 
 /* Partite salvate: un file JSON per partita nella cartella dati dell'app. */
 const savesDir = (): string => join(app.getPath('userData'), 'partite')

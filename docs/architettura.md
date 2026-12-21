@@ -30,10 +30,11 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
+app.commandLine.appendSwitch('force_high_performance_gpu')
 // + backgroundThrottling: false nelle webPreferences
 ```
 
-Senza questi switch, coprendo la finestra con un altro programma `requestAnimationFrame` scende a ~1 Hz: la fisica si fermerebbe a metà collaudo e al ritorno in primo piano si troverebbe uno stato congelato.
+`force_high_performance_gpu` riguarda i portatili con due schede video: Chromium sceglierebbe l'integrata, ignorando `powerPreference`. Senza gli altri, coprendo la finestra con un altro programma `requestAnimationFrame` scende a ~1 Hz: la fisica si fermerebbe a metà collaudo e al ritorno in primo piano si troverebbe uno stato congelato.
 
 - I link esterni vengono aperti nel browser di sistema, mai in una nuova finestra Electron.
 
@@ -112,7 +113,8 @@ Nessun post-processing e nessuna nebbia: vedi [rendering-e-prestazioni.md](rende
 - `Helicopter.tsx`: il velivolo dello sgancio con i due cavi; `StaticMecha` con `hoist` appende il mech sotto di lui finché il modello simulato non tocca terra.
 - `Enemies.tsx`, `enemyRoster.ts`: i mech ostili, corpi cinematici con il loro rig e il modello fuso, che seguono la griglia delle strade, aggirano gli edifici, controllano la linea di vista ed emettono colpi veri su `fireBus` con `owner: 'enemy'`.
 - `ui/FieldHud.tsx`: la visiera, aggiornata dieci volte al secondo; nella vista esterna anche gli strumenti.
-- `CockpitInterior.tsx` e `cabinGeometry.ts`: l'abitacolo. `FieldCamera` scrive in `field.cabin` dove sono gli occhi del pilota, l'abitacolo si mette lì e nasconde il guscio esterno (`COCKPIT_SHELL`). Una sola mesh con la luce cotta nei vertici, più cloche e schermi.
+- `CockpitInterior.tsx` e `cabinGeometry.ts`: l'abitacolo. `FieldCamera` scrive in `field.cabin` dove sono gli occhi del pilota, l'abitacolo si mette lì e nasconde il guscio esterno (`COCKPIT_SHELL`). Una sola mesh con la luce cotta nei vertici, più cloche, schermi e strisce d'emergenza. Davanti c'è solo il vetro: la cornice (`RIM`) gira attorno al pilota e gli schermi stanno in cima ai braccioli.
+- `field/alarm.ts`: soglie e ritmo dell'allarme d'integrità. `CockpitInterior` tiene `field.cabin.alarm` e le luci rosse, `SoundBridge` ripete la cicala.
 - `field/smoke.ts`: cortine fumogene, di chiunque. `smokeBlocks` entra nella linea di vista degli ostili.
 - `FieldBackdrop.tsx`: la città oltre la mappa, i punti di riferimento, le colline e le colonne di fumo. Cinque mesh, senza ombre né collider.
 - `field/instruments.ts`: letture e disegno degli strumenti, condivisi fra schermi della cabina e visiera.

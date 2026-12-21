@@ -59,6 +59,7 @@ Il riferimento è 60 fps su una Intel UHD integrata. Se sei sotto:
 - Premi `Q` fino a *bassa*.
 - Chiudi i programmi che usano la scheda video (browser con video, editor 3D, overlay).
 - La risoluzione della scena scende da sola fino a 0,65 per tenere i 60 fps: se l'immagine 3D è sgranata, è quello.
+- Sui portatili con due schede video il suggerimento su **Qualità** deve nominare quella dedicata. Se nomina l'integrata, assegna all'app *Prestazioni elevate* in Windows, *Impostazioni → Sistema → Schermo → Grafica*.
 - Se il calo arriva solo durante il fuoco o a ogni comando, è React che ridisegna la scena: vedi [rendering-e-prestazioni.md](rendering-e-prestazioni.md#8-react-non-deve-ridisegnare-la-scena).
 
 ### Un mecha sparisce dopo una modifica al codice

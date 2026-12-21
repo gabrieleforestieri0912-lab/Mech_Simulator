@@ -15,6 +15,16 @@ Misure sulla macchina di riferimento (Intel UHD integrata, finestra Electron 152
 
 **Misure del 13 dicembre 2026, dopo campo di prova, interfacce d'attacco e dettagli.** Lo schermo della macchina di riferimento era passato a 165 Hz, quindi i numeri non si confrontano con la tabella sopra: i fotogrammi si allineano a multipli di 6 ms e la risoluzione adattiva, che punta ai 60, scende prima. Risoluzione scelta dalla regolazione: panoramica 85%, vista baia 85%, collaudo in città 80%, collaudo del Titan con fuoco 75%. Confronto nella stessa sessione, a risoluzione piena: i sei mecha pesano circa 6 ms per fotogramma, come prima dei dettagli; la panoramica ha 111 draw call e 262.000 triangoli.
 
+**Misure del 21 dicembre 2026, scheda integrata e dedicata.** Il portatile di riferimento ha anche una GeForce RTX 3050, ma Electron sceglieva l'integrata: ora l'app chiede la dedicata. Renderer di sviluppo in un browser senza finestra, 1536×816 punti con lo schermo al 125% (piena = 1920×1020), Windows in risparmio energia. I tempi della scheda video sono alla risoluzione piena.
+
+| Scena | Intel, prima | RTX, prima | RTX, dopo |
+| --- | --- | --- | --- |
+| Panoramica | 42 fps a 998×530 | 60 fps a 1920×1020, 3,8 ms | 60 fps a 1920×1020, 4,5 ms |
+| Vista baia | 60 fps a 1152×612 | 59 fps a 1536×816, 5,6 ms | 61 fps a 1920×1020, 4,8 ms |
+| Scontro in cabina | 37 fps a 998×530 | 60 fps a 1536×816, 7,5 ms | 58 fps a 1920×1020, 4,8 ms |
+
+Vernice più ricca e cabina nuova non spostano gli fps dell'integrata oltre il rumore: Scontro alternato quattro volte, 30 e 26 prima, 33 e 31 dopo. L'avvio costa circa 0,7 s in più, per disegnare le texture da 1024 punti.
+
 **Avvio e fine di un collaudo** costano da uno a tre fotogrammi di durata doppia (33 ms, a volte uno da 50–70), sparsi nel primo mezzo secondo: vedi §3.
 
 Costo di un fotogramma misurato con la sonda (vedi §7). Il timer della scheda video varia di ±1 ms fra una misura e l'altra:
@@ -168,6 +178,7 @@ In `auto` il livello si decide sul renderer WebGL realmente in uso (`classifyGpu
 
 `AdaptiveResolution` in `HangarScene.tsx` tiene i 60 fps regolando la risoluzione di rendering del solo canvas 3D; l'interfaccia è DOM e resta nitida.
 
+- A ogni fotogramma controlla che il `dpr` in uso sia il suo: a ogni render del `Canvas` R3F rimette quello della prop, e senza questo controllo la scena restava a 1.
 - Finestre di misura da 1 secondo. Soglia: 55,2 fps (il 92% di 60).
 - Si parte dalla risoluzione piena. Servono **tre finestre lente consecutive** per scendere di 0,1, fino a un minimo di 0,65. Con due, la raffica di un Titan abbassava la risoluzione senza motivo: lì il carico è della CPU e passa da solo.
 - Quando regge si risale di 0,05 alla volta, dopo 5 finestre di attesa. Se il rialzo non regge, quel livello resta escluso per 45 finestre.
@@ -234,7 +245,7 @@ Nessun asset esterno. `src/lib/surfaces.ts` e `src/lib/textures.ts` disegnano su
 | Lento sempre, anche in panoramica | renderer software? (tooltip del pulsante qualità). Poi `__hangar.measure()` |
 | Lento solo durante il fuoco | React che ridisegna (§8): profiler CPU |
 | Scatto a ogni comando | un componente pesante non memoizzato riceve una prop che cambia |
-| Immagine sgranata | la risoluzione adattiva è scesa: qualcosa tiene gli fps sotto 55 per più di tre secondi |
+| Immagine sgranata | scheda video sbagliata (tooltip del pulsante qualità: con due schede deve essere la dedicata), oppure la risoluzione adattiva è scesa: qualcosa tiene gli fps sotto 55 per più di tre secondi |
 | Hangar al buio, pavimento in ombra | una mesh grande ha `receiveShadow`: con le VSM proietta anche (§4) |
 | GPU lenta dopo aver aggiunto arredi | la nuova mesh non ha `renderOrder`, o una superficie grande usa un materiale PBR (§2, §3) |
 | Soffitto o pareti laterali di un colore diverso dal resto | le luci in `Lighting.tsx` sono cambiate e `BAKED_LIGHT` no (§3) |

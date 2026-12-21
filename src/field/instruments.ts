@@ -227,6 +227,14 @@ export function drawNavigation(ctx: CanvasRenderingContext2D, width: number, hei
   row('km/h', String(worldKmh(field.player.speed)), 106)
   row('Mira', field.player.rangeReading > 0 ? formatLength(field.player.rangeReading) : '—', 182)
   row('Vento', field.wind.speed.toLocaleString('it-IT', { maximumFractionDigits: 1 }), 258)
+  // Freccia del vento rispetto allo sguardo: a destra spinge i colpi a destra (+X sta a sinistra).
+  const look = field.player.heading + field.look.yaw
+  ctx.save()
+  ctx.translate(width - 34, 282)
+  ctx.rotate(look - field.wind.direction)
+  ctx.fillStyle = INK.warn
+  ctx.fill(pathOf('M0-20 9-4H3V18H-3V-4H-9Z'))
+  ctx.restore()
 }
 
 /** Schermo di destra: le armi, quella selezionata in evidenza. */
@@ -284,7 +292,7 @@ export function drawClock(ctx: CanvasRenderingContext2D, width: number, height: 
   text(ctx, `${field.player.plates} lamiere, ${field.player.bolts} bulloni`, width / 2, 124, 24, INK.soft, 'center')
 }
 
-/** Spie della plancia: etichetta e quando si accendono. Lampeggiano le critiche. */
+/** Spie dei braccioli: etichetta e quando si accendono. Lampeggiano le critiche. */
 export const CAUTIONS: Array<{ label: string; level: () => Level | null }> = [
   { label: 'NUCLEO', level: () => (field.player.zones.core < 0.3 ? 'crit' : field.player.zones.core < 0.6 ? 'warn' : null) },
   { label: 'SERBATOIO', level: () => (field.player.leak > 0 ? 'crit' : null) },
@@ -294,12 +302,14 @@ export const CAUTIONS: Array<{ label: string; level: () => Level | null }> = [
   { label: 'CARBUR.', level: () => (field.player.fuel <= 0 ? 'crit' : field.player.fuel <= 0.15 ? 'warn' : null) }
 ]
 
-export function drawCautions(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+/** Tre spie per bracciolo: `side` 0 le prime, 1 le altre. */
+export function drawCautions(ctx: CanvasRenderingContext2D, width: number, height: number, side: 0 | 1): void {
+  const row = CAUTIONS.slice(side * 3, side * 3 + 3)
   ctx.fillStyle = '#0b0d0f'
   ctx.fillRect(0, 0, width, height)
-  const cell = width / CAUTIONS.length
+  const cell = width / row.length
   const blink = field.time % 0.8 < 0.45
-  CAUTIONS.forEach(({ label, level }, index) => {
+  row.forEach(({ label, level }, index) => {
     const state = level()
     const lit = state === 'warn' || (state === 'crit' && blink)
     ctx.fillStyle = lit ? (state === 'crit' ? '#d8343a' : '#d98b1f') : '#1a1d20'

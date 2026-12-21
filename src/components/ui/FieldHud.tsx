@@ -65,7 +65,7 @@ export function FieldHud() {
   const integrity = playerIntegrity()
   const heading = headingDegrees()
   const player = field.player
-  // In cabina gli strumenti sono sugli schermi della plancia: sul casco resta l'essenziale.
+  // In cabina gli strumenti stanno sui braccioli: sul vetro restano mirino, bussola e avvisi brevi.
   const inside = field.cabin.active
   // Espulso, il pilota non ha più la plancia: restano la bussola, i messaggi e ciò che gli succede.
   const ejected = field.eject.active
@@ -77,7 +77,7 @@ export function FieldHud() {
 
   return (
     <div className="field-hud pointer-events-none absolute inset-0 z-20 select-none" data-inside={inside}>
-      {inside ? <div className="helmet-rim" aria-hidden /> : <VisorFrame />}
+      {inside ? null : <VisorFrame />}
       {/* La visiera si accende quando il mech prende vita, a cavi sganciati. */}
       <div key={phase === 'drop' ? 'attesa' : 'acceso'} className={phase === 'drop' ? undefined : 'visor-boot'}>
       {/* Bussola e mappa parlano del proprio mech: guardando un compagno trarrebbero in inganno. */}
@@ -86,19 +86,18 @@ export function FieldHud() {
       {phase === 'combat' ? <Reticle heading={heading} /> : null}
       {phase === 'combat' ? <MarkedEnemy /> : null}
       {phase === 'combat' ? <LockBracket /> : null}
-      {inside && phase !== 'drop' ? <VisorReadouts integrity={integrity} /> : null}
 
       {/* Obiettivi e messaggi */}
       <div className="hud-objective absolute left-4 top-[116px] w-[300px] space-y-2">
-        <div className="hud-panel">
-          <p className="hud-label">{missionOf(mode).label}</p>
+        <div className={inside ? 'hud-message' : 'hud-panel'}>
+          {inside ? null : <p className="hud-label">{missionOf(mode).label}</p>}
           <p className="num text-label text-fg">
             {mode === 'range'
               ? `Bersagli ${field.targets.filter((target) => target.alive).length} / ${field.targets.length}`
               : mode === 'raid'
                 ? `Da demolire ${standing().length} / ${field.objectives.length}`
                 : `${mode === 'waves' ? `Ondata ${wave + 1} / ${WAVES.length} · ` : ''}Ostili ${field.enemies.filter((enemy) => enemy.alive).length} / ${field.enemies.length}`}
-            <span className="text-fg-3"> · {formatClock(field.time)}</span>
+            {inside ? null : <span className="text-fg-3"> · {formatClock(field.time)}</span>}
           </p>
         </div>
         {inside && field.time - player.lastHit.at < 3 ? <p className="hud-message hud-alert text-crit">Colpito: {player.lastHit.label}</p> : null}
@@ -116,8 +115,8 @@ export function FieldHud() {
       {/* Colonna destra: la minimappa e, sotto, il vento. Impilate in flusso, non a coordinate fisse. */}
       <div className="hud-side absolute right-4 top-[116px] flex w-[232px] flex-col gap-2">
         {inside || ejected || followed ? null : <Minimap />}
-        {ejected ? null : <Wind heading={heading} />}
-        {ejected || phase !== 'combat' ? null : <Escort />}
+        {ejected || inside ? null : <Wind heading={heading} />}
+        {ejected || phase !== 'combat' ? null : <Escort brief={inside} />}
       </div>
 
       {/* Integrità: schema del mech con le zone colpite, e i valori. */}
@@ -287,11 +286,13 @@ function Compass({ heading }: { heading: number }) {
 }
 
 /** Nave appoggio e drone: quanto manca alla salva, e chi vola dietro la spalla. */
-function Escort() {
+function Escort({ brief }: { brief: boolean }) {
   const strikeKey = useSettingsStore((state) => keyName(state.bindings.strike))
   const charge = shipCharge()
   const { incoming, drone } = field.escort
   const arriving = incoming.length > 0
+  // Dalla cabina si vede solo quando serve: salva pronta o in arrivo.
+  if (brief && !arriving && charge < 1) return null
   return (
     <div className="hud-panel">
       <div className="flex items-baseline justify-between gap-2">
@@ -513,37 +514,5 @@ function Minimap() {
         <span>Radar {formatLength(field.player.sensors.range)}</span>
       </p>
     </div>
-  )
-}
-
-/**
- * Letture proiettate sul casco, ai lati del mirino: solo ciò che serve senza
- * abbassare gli occhi. Il resto sta sugli schermi della plancia.
- */
-function VisorReadouts({ integrity }: { integrity: number }) {
-  const { player } = field
-  const chosen = field.selection === 'all' ? null : player.weapons.find((state) => state.mount === field.selection)
-  const status = chosen ? weaponStatus(chosen) : null
-  const tone = integrity < 0.3 ? 'text-crit' : integrity < 0.55 ? 'text-warn' : ''
-  return (
-    <>
-      <div className="visor-readout absolute right-[calc(50%+170px)] top-1/2 -translate-y-1/2 text-right">
-        <p className="num">
-          {worldKmh(player.speed)} <span>km/h</span>
-        </p>
-        <p className={`num ${tone}`}>
-          {Math.round(integrity * 100)} <span>%</span>
-        </p>
-      </div>
-      <div className="visor-readout absolute left-[calc(50%+170px)] top-1/2 max-w-[260px] -translate-y-1/2">
-        <p className="truncate">{chosen ? chosen.weapon.name : 'Tutte le armi'}</p>
-        <p className={`num ${status?.level === 'crit' ? 'text-crit' : status?.level === 'warn' ? 'text-warn' : ''}`}>
-          {chosen && status ? (Number.isFinite(chosen.ammo) ? `${chosen.clip} · ${status.text}` : status.text) : `${player.weapons.filter((state) => state.weapon.weaponClass !== 'shield' && weaponStatus(state).level === 'ok').length} pronte`}
-        </p>
-        <p>
-          <span>Fumogeni {player.smokeCharges}</span>
-        </p>
-      </div>
-    </>
   )
 }

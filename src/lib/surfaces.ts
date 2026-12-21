@@ -140,51 +140,138 @@ export interface WornPaint {
   normalMap: THREE.Texture
 }
 
-const PAINT_SIZE = 512
+const PAINT_SIZE = 1024
 /**
  * File di lamiere: da riga, a riga, e dove cadono i giunti verticali. Misure tutte
  * diverse, come su una macchina vera: un passo regolare si legge come un muro di mattoni.
  */
 const PLATE_ROWS: Array<[from: number, to: number, joints: number[]]> = [
-  [0, 168, [70, 330]],
-  [168, 250, [205]],
-  [250, 420, [18, 260, 428]],
-  [420, 512, [350]]
+  [0, 214, [90, 402, 760]],
+  [214, 330, [236, 640]],
+  [330, 604, [48, 330, 512, 880]],
+  [604, 696, [420, 930]],
+  [696, 1024, [180, 566, 804]]
 ]
+/** Portelli imbullonati: x, y, larghezza, altezza. Uno per lamiera, mai sui giunti. */
+const HATCHES: Array<[number, number, number, number]> = [
+  [148, 42, 190, 124],
+  [470, 60, 110, 96],
+  [574, 384, 246, 158],
+  [96, 392, 168, 120],
+  [240, 762, 250, 176],
+  [858, 748, 108, 200]
+]
+/** Prese d'aria a lamelle: x, y, larghezza, altezza. */
+const LOUVRES: Array<[number, number, number, number]> = [
+  [820, 58, 132, 104],
+  [366, 380, 104, 168],
+  [612, 760, 150, 96]
+]
+/** Righe di scritte di servizio, troppo piccole per leggerle: x, y, larghezza. */
+const LEGENDS: Array<[number, number, number]> = [[596, 168, 96], [150, 530, 70], [838, 556, 38], [616, 890, 128], [36, 740, 90]]
 
 let wornPaint: WornPaint | null = null
 
 /**
- * Vernice militare consumata. Una piastrella copre circa 1,7 m di corazza
- * (le UV dei prismi sono in metri): giunti fra lamiere, rivetti, ammaccature,
- * sporco che cola verso il basso, graffi dove la vernice è andata via.
+ * Vernice militare consumata. Una piastrella copre 1,33 m di corazza
+ * (le UV sono in metri): lamiere di tono appena diverso, giunti, portelli, prese
+ * d'aria, bulloni, ammaccature, sporco che cola verso il basso, graffi.
  */
 export function getWornPaint(): WornPaint {
   if (wornPaint) return wornPaint
   const size = PAINT_SIZE
   const random = mulberry32(4242)
-  const dents = fbm(size, 17, [[8, 0.5], [24, 0.35], [64, 0.15]])
-  const grime = fbm(size, 63, [[3, 0.45], [7, 0.35], [19, 0.2]])
-  const speckle = tileNoise(size, 160, 91)
+  const dents = fbm(size, 17, [[16, 0.5], [48, 0.35], [128, 0.15]])
+  const grime = fbm(size, 63, [[5, 0.45], [13, 0.35], [37, 0.2]])
+  const speckle = tileNoise(size, 320, 91)
   // Scrostature: macchie a tutte le scale, stirate fino a usare l'intervallo intero.
-  const chips = fbm(size, 207, [[23, 0.32], [54, 0.38], [118, 0.3]]).map((value) => smoothstep(0.3, 0.72, value) * 0.8)
+  const chips = fbm(size, 207, [[46, 0.32], [108, 0.38], [236, 0.3]]).map((value) => smoothstep(0.3, 0.72, value) * 0.8)
 
   const height = new Float32Array(size * size)
   const albedo = new Float32Array(size * size)
   const rough = new Float32Array(size * size)
 
+  // Distanza dal giunto più vicino e lamiera di ogni colonna, una volta per fila: sul milione di punti si sente.
+  const columns = PLATE_ROWS.map(([, , joints]) =>
+    Array.from({ length: size }, (_, x) => ({
+      across: Math.min(...joints.map((joint) => Math.min(Math.abs(x - joint), size - Math.abs(x - joint)))),
+      plate: joints.filter((joint) => joint <= x).length % joints.length
+    }))
+  )
   for (let y = 0; y < size; y += 1) {
     const row = PLATE_ROWS.findIndex(([from, to]) => y >= from && y < to)
-    const [from, to, joints] = PLATE_ROWS[row]
+    const [from, to] = PLATE_ROWS[row]
     for (let x = 0; x < size; x += 1) {
       const i = y * size + x
-      const across = Math.min(...joints.map((joint) => Math.min(Math.abs(x - joint), size - Math.abs(x - joint))))
+      const { across, plate } = columns[row][x]
       const seamDistance = Math.min(across, y - from, to - 1 - y)
-      const seam = seamDistance < 1.2 ? 1 : 0
+      const seam = seamDistance < 1.8 ? 1 : 0
+      // Ogni lamiera ha preso sole e vernice a modo suo; accanto al giunto si ferma lo sporco.
+      const tone = (((row * 7 + plate * 5) % 9) / 9 - 0.5) * 0.13
+      const grimeLine = smoothstep(9, 0, seamDistance) * 0.13
       height[i] = (dents[i] - 0.5) * 0.35 - seam * 0.55
       const dirt = smoothstep(0.42, 0.78, grime[i])
-      albedo[i] = 1 - dirt * 0.32 - seam * 0.16 - (speckle[i] > 0.8 ? 0.06 : 0)
+      albedo[i] = 0.95 + tone - dirt * 0.3 - seam * 0.3 - grimeLine - (speckle[i] > 0.8 ? 0.05 : 0)
       rough[i] = 0.92 + dirt * 0.08 - smoothstep(0.55, 0.2, grime[i]) * 0.18
+    }
+  }
+
+  const at = (x: number, y: number) => ((y + size) % size) * size + ((x + size) % size)
+  const bolt = (cx: number, cy: number) => {
+    for (let dy = -4; dy <= 4; dy += 1) {
+      for (let dx = -4; dx <= 4; dx += 1) {
+        const d = Math.hypot(dx, dy)
+        if (d > 4) continue
+        height[at(cx + dx, cy + dy)] += d < 3 ? (1 - d / 3) * 0.8 : -0.12
+        if (d >= 3) albedo[at(cx + dx, cy + dy)] -= 0.14
+      }
+    }
+  }
+  // Portelli: un gradino in rilievo, la fuga scura attorno, i bulloni negli angoli e la maniglia incassata.
+  for (const [hx, hy, w, h] of HATCHES) {
+    for (let y = -3; y < h + 3; y += 1) {
+      for (let x = -3; x < w + 3; x += 1) {
+        const edge = Math.min(x, y, w - 1 - x, h - 1 - y)
+        const i = at(hx + x, hy + y)
+        if (edge < 0) {
+          height[i] -= 0.5
+          albedo[i] -= 0.3
+        } else {
+          height[i] += Math.min(1, edge / 4) * 0.5
+          albedo[i] += edge < 2 ? 0.05 : 0.02
+        }
+      }
+    }
+    for (const x of [13, w - 14]) for (const y of [13, h - 14]) bolt(hx + x, hy + y)
+    const grip = Math.round(w * 0.24)
+    for (let y = 0; y < 12; y += 1) {
+      for (let x = 0; x < grip; x += 1) {
+        const i = at(hx + Math.round((w - grip) / 2) + x, hy + Math.round(h * 0.7) + y)
+        const lip = y < 2 || x < 2 || x > grip - 3
+        height[i] -= lip ? 0.3 : 0.55
+        albedo[i] -= lip ? 0.15 : 0.34
+      }
+    }
+  }
+  // Prese d'aria: lamelle inclinate, ognuna in ombra sotto la precedente.
+  for (const [lx, ly, w, h] of LOUVRES) {
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const i = at(lx + x, ly + y)
+        const rim = Math.min(x, y, w - 1 - x, h - 1 - y) < 5
+        const slat = (y % 17) / 17
+        height[i] += rim ? 0.35 : slat * 0.9 - 0.7
+        albedo[i] -= rim ? 0.02 : 0.52 * (1 - slat)
+      }
+    }
+  }
+  // Scritte di servizio: righe spezzate, scure sulla vernice.
+  for (const [tx, ty, w] of LEGENDS) {
+    for (let line = 0; line < 3; line += 1) {
+      for (let x = 0; x < w * (1 - line * 0.18); x += 1) {
+        if (Math.floor(x / 3) % 2 === 1 || (x + line * 23) % 29 < 6) continue
+        for (let y = 0; y < 5; y += 1) albedo[at(tx + x, ty + line * 10 + y)] -= 0.4
+      }
     }
   }
 
@@ -193,26 +280,18 @@ export function getWornPaint(): WornPaint {
     // Quattro bulloni agli angoli di ogni lamiera: il resto è saldato.
     for (const joint of joints) {
       for (const [cx, cy] of [
-        [joint + 9, from + 9],
-        [joint - 9, from + 9],
-        [joint + 9, to - 10],
-        [joint - 9, to - 10]
+        [joint + 11, from + 11],
+        [joint - 11, from + 11],
+        [joint + 11, to - 12],
+        [joint - 11, to - 12]
       ]) {
-        for (let dy = -3; dy <= 3; dy += 1) {
-          for (let dx = -3; dx <= 3; dx += 1) {
-            const r = Math.hypot(dx, dy)
-            if (r > 3) continue
-            const px = (Math.round(cx) + dx + size) % size
-            const py = (cy + dy + size) % size
-            height[py * size + px] += (1 - r / 3) * 0.8
-          }
-        }
+        bolt(cx, cy)
       }
     }
   }
 
   // Colature di sporco: partono dai giunti e scendono, schiarendosi.
-  for (let n = 0; n < 70; n += 1) {
+  for (let n = 0; n < 240; n += 1) {
     const x0 = Math.floor(random() * size)
     const y0 = Math.floor(random() * size)
     const length = 30 + random() * 160
@@ -229,7 +308,7 @@ export function getWornPaint(): WornPaint {
   }
 
   // Graffi: segmenti sottili dove la vernice è andata via e il metallo luccica.
-  for (let n = 0; n < 160; n += 1) {
+  for (let n = 0; n < 560; n += 1) {
     let x = random() * size
     let y = random() * size
     const angle = random() * Math.PI

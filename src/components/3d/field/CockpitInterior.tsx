@@ -4,18 +4,17 @@ import * as THREE from 'three'
 import { getPilot } from '@/data/crew'
 import { getChassis } from '@/data/partsCatalog'
 import { playerIntegrity } from '@/field/damage'
-import { field, useFieldStore } from '@/field/fieldState'
+import { ALARM_ON, alarmGlow, isCritical } from '@/field/alarm'
+import { EJECT_THRESHOLD, field, pushMessage, useFieldStore } from '@/field/fieldState'
 import { useRideStore } from '@/field/hijack'
 import { drawArmament, drawCautions, drawClock, drawCondition, drawNavigation, drawStores } from '@/field/instruments'
 import { worldKmh } from '@/lib/scale'
 import { sound } from '@/audio/engine'
 import { useHangarStore } from '@/store/useHangarStore'
 import { usePilotPoses } from '../pilotPoses'
-import { getPilotForearm } from './pilotArms'
-import { pilotPalette } from '../figures'
 import { COCKPIT_SHELL } from '../parts/ChassisModel'
 import { useWhip } from '../parts/motion'
-import { CAUTION_FRAME, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getCabin, getCabinGlow, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame, getPilotBody } from './cabinGeometry'
+import { CAUTION_FRAMES, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getAlarmLamps, getCabin, getCabinGlow, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame, getPilotBody } from './cabinGeometry'
 
 /* ============================================================================
  * Cabina in prima persona
@@ -57,6 +56,11 @@ function createInstrument(frame: ScreenFrame, width: number, height: number, dra
     }
   }
 }
+
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** Strisce d'emergenza spente e accese. */
+const LAMP_OFF = new THREE.Color('#2b0c0a')
+const LAMP_ON = new THREE.Color('#ff3a28')
 
 /** Che cosa legge ogni quadrante, da 0 a 1. */
 const DIAL_VALUE: Record<(typeof DIALS)[number]['id'], () => number> = {
@@ -107,7 +111,8 @@ function Cabin() {
       createInstrument(SCREENS.condition, 512, 355, drawCondition),
       createInstrument(SCREENS.navigation, 512, 355, drawNavigation),
       createInstrument(SCREENS.armament, 512, 355, drawArmament),
-      createInstrument(CAUTION_FRAME, 820, 48, drawCautions),
+      createInstrument(CAUTION_FRAMES[0], 410, 48, (ctx, width, height) => drawCautions(ctx, width, height, 0)),
+      createInstrument(CAUTION_FRAMES[1], 410, 48, (ctx, width, height) => drawCautions(ctx, width, height, 1)),
       createInstrument(SIDE_FRAMES.stores, 380, 150, drawStores),
       createInstrument(SIDE_FRAMES.clock, 380, 150, drawClock)
     ],
@@ -115,13 +120,17 @@ function Cabin() {
   )
   const shell = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), [])
   const glow = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }), [])
+  const lamps = useMemo(() => new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }), [])
+  /** Condizioni critiche, e da quando. */
+  const critical = useRef({ on: false, since: 0 })
   useEffect(
     () => () => {
       for (const { texture } of instruments) texture.dispose()
       shell.dispose()
       glow.dispose()
+      lamps.dispose()
     },
-    [instruments, shell, glow]
+    [instruments, shell, glow, lamps]
   )
 
   const clock = useRef({ redraw: 0, turn: 0, survey: 0 })
@@ -133,6 +142,7 @@ function Cabin() {
     () => () => {
       for (const object of shells.current) object.visible = true
       sound.setCabin(false)
+      field.cabin.alarm = false
     },
     []
   )
@@ -144,6 +154,17 @@ function Cabin() {
     const { active, position, heading } = field.cabin
     group.visible = active
     sound.setCabin(active)
+
+    // Allarme: la soglia si segue sempre, ma suona e lampeggia solo per chi sta seduto qui dentro.
+    const integrity = playerIntegrity()
+    const danger = critical.current
+    const before = danger.on
+    danger.on = isCritical(before, integrity)
+    if (danger.on && !before) {
+      danger.since = field.time
+      if (active) pushMessage(`Integrità sotto il ${ALARM_ON * 100}%: ripara o ritirati, al ${EJECT_THRESHOLD * 100}% scatta l'espulsione`, 'critical')
+    }
+    field.cabin.alarm = active && danger.on
 
     // Da dentro il muso esterno non si deve vedere: coprirebbe la plancia.
     clock.current.survey -= delta
@@ -188,16 +209,16 @@ function Cabin() {
     // Il ventilatore va a batteria: con quella scarica si ferma.
     if (blades.current) blades.current.rotation.z -= delta * 26 * Math.min(1, field.player.battery * 4)
 
-    const integrity = playerIntegrity()
     CRACKS.forEach(({ below }, index) => {
       const mesh = cracks.current[index]
       if (mesh) mesh.visible = integrity < below
     })
 
-    // Sole dentro la cabina quando esplode qualcosa, e allarme rosso a fine corsa.
-    const alarm = integrity < 0.25 && field.time % 1 < 0.5 ? 0.35 : 0
+    // Sole dentro la cabina quando esplode qualcosa, e luce rossa d'emergenza con l'allarme.
+    const alarm = danger.on ? alarmGlow(field.time - danger.since, REDUCED_MOTION) : 0
+    lamps.color.lerpColors(LAMP_OFF, LAMP_ON, alarm)
     const struck = Math.max(0, 1 - (field.time - field.player.lastHit.at) * 5) * 0.5
-    shell.color.setRGB(1 + struck + alarm, 1 + struck - alarm * 0.4, 1 + struck - alarm * 0.4)
+    shell.color.setRGB(1 + struck + alarm * 0.4, 1 + struck - alarm * 0.82, 1 + struck - alarm * 0.84)
     // Le pareti di strumenti tremolano appena, e calano con la batteria.
     const power = 0.55 + 0.45 * Math.min(1, field.player.battery * 3)
     glow.color.setScalar(power * (0.94 + Math.sin(field.time * 23) * 0.03 + Math.sin(field.time * 7.3) * 0.03))
@@ -225,14 +246,11 @@ function Cabin() {
     <group ref={root} visible={false} name="cabin">
       <mesh geometry={getCabin(style)} material={shell} frustumCulled={false} />
       <mesh geometry={getCabinGlow()} material={glow} frustumCulled={false} />
+      <mesh geometry={getAlarmLamps()} material={lamps} frustumCulled={false} />
       <mesh geometry={getPilotBody(figures.seduto, pilot)} material={shell} frustumCulled={false} />
-      {/* Le cloche, con l'avambraccio e il guanto del pilota stretti sopra: si muovono insieme. */}
-      <mesh ref={left} geometry={getStick(1, false)} material={shell} position={STICK_BASE} frustumCulled={false}>
-        <mesh geometry={getPilotForearm(figures.fermo, 1, pilotPalette(pilot))} material={shell} frustumCulled={false} />
-      </mesh>
-      <mesh ref={right} geometry={getStick(-1, false)} material={shell} position={[-STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]]} frustumCulled={false}>
-        <mesh geometry={getPilotForearm(figures.fermo, -1, pilotPalette(pilot))} material={shell} frustumCulled={false} />
-      </mesh>
+      {/* Le cloche, con mano e avambraccio del pilota stretti sopra: si muovono insieme. */}
+      <mesh ref={left} geometry={getStick(1, pilot)} material={shell} position={STICK_BASE} frustumCulled={false} />
+      <mesh ref={right} geometry={getStick(-1, pilot)} material={shell} position={[-STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]]} frustumCulled={false} />
 
       {instruments.map(({ frame, texture }, index) => (
         <mesh key={index} position={frame.position} rotation={screenRotation(frame)} frustumCulled={false}>
@@ -261,8 +279,8 @@ function Cabin() {
         </group>
       </group>
 
-      {/* Piastrine appese alla traversa: oscillano con i passi. */}
-      <group position={[0.5, 0.46, 0.64]}>
+      {/* Piastrine appese al montante: oscillano con i passi. */}
+      <group position={[0.74, 0.54, 0.5]}>
         <group ref={tag}>
           <mesh position={[0, -0.05, 0]}>
             <cylinderGeometry args={[0.0015, 0.0015, 0.1, 4]} />
@@ -278,9 +296,9 @@ function Cabin() {
       </group>
 
       {/* Vetro: polvere sempre, crepe quando il mech è messo male. */}
-      <mesh position={[0, 0.16, 0.95]} rotation={[0.36, Math.PI, 0]} renderOrder={10}>
-        <planeGeometry args={[1.7, 0.95]} />
-        <meshBasicMaterial map={getSmudges()} transparent depthWrite={false} fog={false} opacity={0.8} />
+      <mesh position={[0, 0, 0.98]} rotation={[0.2, Math.PI, 0]} renderOrder={10}>
+        <planeGeometry args={[2.1, 1.7]} />
+        <meshBasicMaterial map={getSmudges()} transparent depthWrite={false} fog={false} opacity={0.4} />
       </mesh>
       {CRACKS.map((crack, index) => (
         <mesh key={index} ref={(node) => (cracks.current[index] = node)} visible={false} position={crack.position} rotation={[0.36, Math.PI, crack.turn]} renderOrder={11}>

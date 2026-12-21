@@ -234,8 +234,11 @@ function AdaptiveResolution({ highQuality }: { highQuality: boolean }) {
     setDpr(max)
   }, [max, setDpr])
 
-  useFrame(() => {
+  useFrame(({ viewport }) => {
     const sample = state.current
+    // R3F rimette il `dpr` del Canvas a ogni suo render: senza questo la scena restava a 1 dopo il primo cambio di vista.
+    const wanted = Number(sample.dpr.toFixed(3))
+    if (viewport.dpr !== wanted) setDpr(wanted)
     const now = performance.now()
     if (!sample.since) {
       sample.since = now

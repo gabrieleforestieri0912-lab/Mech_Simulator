@@ -144,18 +144,21 @@ Al rientro in hangar compare il **rapporto**: ostili, colpi sparati e a segno, p
 
 Tutto il progresso si salva da solo mentre lo usi: mech e livree, crediti, materiali, magazzino, lavori, prestiti, reputazione, storico. Chiudendo e riaprendo si riparte da lì. Non si salva una missione in corso: se chiudi sul campo, al riavvio il mech è in hangar. Da *Opzioni* → *Partite* (`P`) tieni altre copie, le esporti in un file e le riporti su un altro computer.
 
-### Visiera e schema dei danni
+### Cabina e schema dei danni
 
-In **cabina** gli strumenti sono tre schermi sulla plancia: basta abbassare lo sguardo.
+In **cabina** davanti c'è solo il vetro, dalla testa ai piedi. Comandi e strumenti stanno ai lati, in cima ai **braccioli** del sedile, accanto alle cloche.
 
-- **Sinistra**: integrità, schema del mech visto da dietro con il colore di ogni parte (azzurro, ambra, rosso; bianco appena colpita), carburante, batteria e ricambi.
-- **Centro**: mappa con il radar, rotta, velocità, distanza del punto mirato e vento.
-- **Destra**: armi con colpi, stato e calore; quella selezionata è in evidenza.
-- Sopra gli schermi sei **spie**: nucleo, serbatoio, gambe, calore, batteria, carburante. Ambra è un avviso, rossa lampeggiante è critica e suona la cicala.
+- **Bracciolo sinistro, schermo esterno**: integrità, schema del mech visto da dietro con il colore di ogni parte (azzurro, ambra, rosso; bianco appena colpita), carburante, batteria e ricambi.
+- **Bracciolo sinistro, schermo interno**: mappa con il radar, rotta, velocità, distanza del punto mirato e vento, con la freccia che dice dove spinge i colpi rispetto allo sguardo.
+- **Bracciolo destro, schermo esterno**: armi con colpi, stato e calore; quella selezionata è in evidenza.
+- **Bracciolo destro, quadranti**: carburante, batteria, calore dell'arma più calda e velocità.
+- Sotto gli schermi esterni sei **spie**, tre per lato: nucleo, serbatoio, gambe, calore, batteria, carburante. Ambra è un avviso, rossa lampeggiante è critica e suona la cicala.
 
-Sulla palpebra della plancia quattro **quadranti** ripetono carburante, batteria, calore dell'arma più calda e velocità; ai lati stanno l'orologio di missione con i ricambi e il quadretto con una spia per arma e le salve di fumogeni.
+Abbassando lo sguardo, sotto le spie si vedono l'orologio di missione con i ricambi, a sinistra, e il quadretto con una spia per arma e le salve di fumogeni, a destra.
 
-Sulla **visiera del casco** restano bussola, mirino, velocità, integrità, arma scelta e messaggi. Il vetro si crepa sotto il 75, il 50 e il 30% di integrità. Nella vista esterna (`V`) tutti gli strumenti tornano sul vetro, come pannelli.
+Sul **vetro** restano bussola, mirino con la distanza, obiettivo e messaggi; la nave appoggio compare solo quando la salva è pronta o in arrivo. Il vetro si crepa sotto il 75, il 50 e il 30% di integrità. Nella vista esterna (`V`) tutti gli strumenti tornano a schermo, come pannelli.
+
+**Allarme.** Quando l'integrità scende al 30% suona la cicala ogni due secondi e in cabina si accendono le luci rosse, che crescono e calano piano: è il momento di riparare o ritirarsi, perché al 15% scatta l'espulsione. L'allarme cessa quando l'integrità torna sopra il 35%. Si sente e si vede solo dalla cabina: non a piedi, non nella vista esterna, non dopo l'espulsione. Se il sistema chiede meno animazioni la luce resta fissa.
 
 
 ### Distruggere la città
@@ -219,7 +222,7 @@ Lanciato col paracadute (`Z`) il pilota tocca terra e combatte a piedi: il mech 
 - **Rubare un mech**: ai piedi di un mech ostile `Z` tenta l'abbordaggio. Il mech si ferma e il suo pilota salta giù a difenderlo, con pistola e coltello: se lo abbatti il mech è senza pilota, ti avvicini e con `Z` ti arrampichi in cabina. Da lì lo guidi come il tuo, con i suoi danni, le sue armi, metà serbatoio e il 60% delle munizioni. Il mech che lasci resta parcheggiato dov'era e con `Z` ci risali quando vuoi; il rapporto di fine missione parla sempre del mech della baia. Se ti allontani troppo dal duello, il pilota nemico torna a bordo e il mech riparte.
 ![Missione di scontro in cabina](assets/test.jpg)
 
-*Scontro dalla cabina del GOLIATH: visiera del casco, schermi della plancia, mani sulle cloche.*
+*Dalla cabina del GOLIATH: davanti solo il vetro, strumenti sui braccioli, mani sulle cloche.*
 
 - **Rotazione**: guardando di lato gira prima il busto, poi le gambe lo raggiungono a passi, e le armi puntano solo quando il busto è quasi allineato. Prima di sparare lascia che si assesti.
 - **Marcia**: il mech accelera e vira con gradualità e frena più deciso, in due o tre secondi. In velocità vira più largo, perché un mech alto su due piedi si rovescerebbe. Una build con deficit di potenza sulle gambe o fuori equilibrio può cadere anche solo camminando.
@@ -273,6 +276,8 @@ In missione va il 25% più veloce degli altri mech e vira il 30% più piano.
 ## 7. Qualità grafica
 
 Il pulsante `Qualità` (o il tasto `Q`) cicla **auto → alta → bassa**.
+
+Se il computer ha due schede video, l'app usa da sola quella più potente. Consuma di più: con il portatile a batteria conviene tenerlo collegato alla corrente.
 
 - **auto**: sceglie in base alla scheda video. Il suggerimento sul pulsante dice quale livello è in uso e su quale scheda.
 - **alta**: risoluzione fino a quella nativa dello schermo.
@@ -384,7 +389,7 @@ Pulsanti della scheda *Build*:
 | Sintomo | Soluzione |
 | --- | --- |
 | fps bassi | `Q` fino a *bassa*; chiudi altri programmi che usano la scheda video |
-| Immagine 3D sgranata | la risoluzione adattiva è scesa: vedi sopra |
+| Immagine 3D sgranata | la risoluzione adattiva è scesa: vedi sopra. Il suggerimento sul pulsante Qualità dice quale scheda video è in uso: con due schede deve essere quella dedicata |
 | Il mecha si ribalta subito | È una build instabile: controlla carico, equilibrio e stabilità |
 | I colpi non arrivano | Mira più in alto per la caduta e controvento; guarda le tacche del reticolo |
 | `T` non parte | Il mech è in officina o la baia è vuota: la scheda *Missione* dice perché |

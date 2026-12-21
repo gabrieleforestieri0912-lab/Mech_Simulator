@@ -119,8 +119,8 @@ function weathered(material: THREE.Material): THREE.Material {
   return variant
 }
 
-/** Metri di superficie per ripetizione delle texture della vernice. */
-const UV_PER_METRE = 1.5
+/** Ripetizioni delle texture della vernice per metro: una piastrella da 1024 punti copre 1,33 m. */
+const UV_PER_METRE = 0.75
 
 /**
  * UV proiettate sulle tre facce di un cubo: ogni triangolo prende le due

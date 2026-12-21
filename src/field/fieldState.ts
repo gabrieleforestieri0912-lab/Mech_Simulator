@@ -129,7 +129,8 @@ export interface FieldRuntime {
   /** Cortine fumogene aperte, di chiunque. */
   smoke: SmokeCloud[]
   /** Posto di guida: dove sono gli occhi del pilota, senza sobbalzi, e se la camera è lì. */
-  cabin: { active: boolean; position: THREE.Vector3; heading: number }
+  /** `alarm`: mech in condizioni critiche con il pilota seduto dentro (vedi `alarm.ts`). */
+  cabin: { active: boolean; alarm: boolean; position: THREE.Vector3; heading: number }
   player: {
     position: THREE.Vector3
     /** Velocità dello scafo dopo l'ultimo passo di fisica, unità al secondo. */
@@ -350,7 +351,7 @@ export const field: FieldRuntime = {
     return useFieldStore.getState().view
   },
   smoke: [],
-  cabin: { active: false, position: new THREE.Vector3(), heading: 0 },
+  cabin: { active: false, alarm: false, position: new THREE.Vector3(), heading: 0 },
   player: {
     position: new THREE.Vector3(),
     velocity: new THREE.Vector3(),

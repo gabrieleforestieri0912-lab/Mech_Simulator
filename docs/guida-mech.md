@@ -17,13 +17,13 @@ La grandezza non la fa il mech, la fanno le cose piccole attorno:
 
 ### Una serie di texture per tutti
 
-`getWornPaint()` in [`surfaces.ts`](../src/lib/surfaces.ts) disegna su canvas, una volta sola, tre texture da 512 px ripetibili:
+`getWornPaint()` in [`surfaces.ts`](../src/lib/surfaces.ts) disegna su canvas, una volta sola, tre texture da 1024 px ripetibili, una piastrella ogni 1,33 m:
 
 | Texture | Contenuto |
 |---|---|
-| `map` | grigi: sporco che cola, giunti fra lamiere, graffi. Moltiplica il colore della livrea |
+| `map` | grigi: lamiere di tono diverso, giunti, portelli, prese d'aria, scritte, sporco che cola, graffi. Moltiplica il colore della livrea |
 | `roughnessMap` | verde: rugosità. **Blu: dove la vernice si scrosta prima** |
-| `normalMap` | ammaccature, giunti e teste dei bulloni, ricavati da una mappa di altezze |
+| `normalMap` | ammaccature, giunti, portelli, lamelle e teste dei bulloni, ricavati da una mappa di altezze |
 
 Il colore sta nel materiale, quindi sei livree usano le stesse tre texture. Una livrea nuova si aggiunge in [`palette.ts`](../src/lib/palette.ts) e non costa memoria video.
 
