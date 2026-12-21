@@ -200,6 +200,9 @@ export interface FieldRuntime {
   downed: number
   /** Istante dell'ondata successiva; negativo se non è attesa. */
   nextWaveAt: number
+  /** Chi è partito in squadra, vuoto da soli, e gli ostili abbattuti per posto. */
+  squad: Array<{ seat: number; name: string; callsign: string }>
+  tally: Record<number, number>
   /** Esito della battaglia, deciso da chi la conduce. */
   outcome: 'won' | 'lost' | null
   /** La stanza si è chiusa a missione in corso. */
@@ -388,6 +391,8 @@ export const field: FieldRuntime = {
   enemies: [],
   downed: 0,
   nextWaveAt: -1,
+  squad: [],
+  tally: {},
   outcome: null,
   abandoned: false,
   objectives: [],
@@ -626,6 +631,16 @@ export interface MissionReport {
   targetsDown: number
   duration: number
   stats: MissionStats
+  /** Solo in squadra: chi c'era, quanti ostili ha abbattuto e se è arrivato in fondo. */
+  squad?: SquadEntry[]
+}
+
+export interface SquadEntry {
+  seat: number
+  name: string
+  callsign: string
+  kills: number
+  standing: boolean
 }
 
 type ReportListener = (report: MissionReport) => void
@@ -665,6 +680,8 @@ export function resetRuntime(): void {
   field.enemies = []
   field.downed = 0
   field.nextWaveAt = -1
+  field.squad = []
+  field.tally = {}
   field.outcome = null
   field.abandoned = false
   field.objectives = []

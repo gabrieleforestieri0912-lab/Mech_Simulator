@@ -1,4 +1,5 @@
-import { inSquad } from '@/net/role'
+import { inSquad, leading } from '@/net/role'
+import { useRoomStore } from '@/store/useRoomStore'
 import { field, useFieldStore } from './fieldState'
 import { WAVES, type FieldMode } from './missions'
 
@@ -9,6 +10,11 @@ export function battleOn(): boolean {
   const { phase } = useFieldStore.getState()
   if (!inSquad()) return phase === 'combat'
   return phase !== 'idle' && phase !== 'drop' && field.outcome === null && !field.abandoned
+}
+
+/** Chi ospita conduce la battaglia: se rientra lui, con altri ancora in stanza, finisce per tutti. */
+export function closesForAll(): boolean {
+  return (useRoomStore.getState().room?.pilots.length ?? 0) > 1 && leading() && field.outcome === null && !field.abandoned
 }
 
 export interface BattleTally {

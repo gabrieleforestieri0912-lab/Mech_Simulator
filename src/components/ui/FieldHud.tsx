@@ -10,6 +10,7 @@ import { formatDecimal, formatNumber } from '@/lib/format'
 import { formatLength, worldKmh } from '@/lib/scale'
 import { matePositions } from '@/net/mates'
 import { inSquad } from '@/net/role'
+import { watched, watching } from '@/field/spectator'
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
 import { PilotBag, PilotPanel, PilotPrompts, PilotWeapon, RivalBar } from './PilotHud'
 
@@ -71,6 +72,7 @@ export function FieldHud() {
   // A piedi: niente strumenti del mech, ma quelli del pilota.
   const onFoot = phase === 'combat' && field.foot.active
   // In squadra chi è fuori combattimento aspetta l'esito degli altri.
+  const followed = watching() ? watched() : null
   const waiting = inSquad() && field.outcome === null && !field.abandoned
 
   return (
@@ -165,7 +167,15 @@ export function FieldHud() {
           {field.eject.stage === 'rocket' ? 'Integrità critica · Espulsione' : field.eject.stage === 'chute' ? 'Paracadute aperto · elicottero di recupero in arrivo' : field.eject.stage === 'winch' ? 'Verricello agganciato' : 'A bordo: rientro in hangar'}
         </div>
       ) : null}
-      {phase === 'over' ? (
+      {phase === 'over' && followed ? (
+        <div className="hud-panel absolute bottom-6 left-1/2 w-[340px] -translate-x-1/2 text-center">
+          <p className="truncate text-label text-fg">Segui {followed.name}</p>
+          <span className="meter-track mt-1.5 block">
+            <span className="meter-fill block" data-status={followed.integrity < 0.35 ? 'crit' : 'neutral'} style={{ transform: `scaleX(${followed.integrity})` }} />
+          </span>
+          <p className="mt-1.5 text-meta text-fg-3">Sei fuori combattimento · ← → o clic per cambiare compagno</p>
+        </div>
+      ) : phase === 'over' ? (
         <div className="hud-panel absolute left-1/2 top-[28%] w-[420px] -translate-x-1/2 text-center">
           <p className={`text-[22px] font-medium ${result === 'won' ? 'text-fg' : 'text-crit'}`}>
             {result === 'won' ? 'Missione compiuta' : result === 'ejected' ? 'Pilota espulso' : waiting || field.outcome === 'lost' ? 'Fuori combattimento' : 'Missione interrotta'}

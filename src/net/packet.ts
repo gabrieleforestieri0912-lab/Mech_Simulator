@@ -85,6 +85,8 @@ export interface MatePacket {
   /** Disturbo elettronico, e se il mech va da solo: servono agli ostili per scegliere a chi mirare. */
   ecm: number
   autopilot: boolean
+  /** In grado di combattere, o arrivato in fondo alla missione. */
+  standing: boolean
   /** Massa del mech, tonnellate: quanto pesa contro un muro. */
   tons: number
   foot: { at: Vec3; heading: number; weapon: FootWeaponId; speed: number; down: boolean } | null
@@ -306,6 +308,7 @@ export function parsePacket(raw: Fields, fromHost = false): MatePacket | null {
     integrity,
     ecm: within(raw.ecm, 0, 5) ?? 0,
     autopilot: raw.autopilot === true,
+    standing: raw.standing === true,
     tons: within(raw.tons, 0, 500) ?? 30,
     foot: footFrom(raw.foot),
     wind: wind as MatePacket['wind'],

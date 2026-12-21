@@ -8,6 +8,7 @@ import { DROP_ALTITUDE, DROP_INSIDE_FROM, ammoMassOf, dropPose, field, pushMessa
 import { launchSmoke } from '@/field/smoke'
 import { claim } from '@/net/claims'
 import { leading } from '@/net/role'
+import { watchNext, watched, watching } from '@/field/spectator'
 import { EJECTION, EYE_HEIGHT } from '@/field/ejection'
 import { toggleAutopilot } from '@/field/autopilot'
 import { startBailout, tryBoard } from '@/field/bailout'
@@ -118,6 +119,8 @@ const VIEW_SECONDS = 0.45
 const SHOULDER = 2.6
 /** Aria fra la camera e il muro che ha dietro, metri. */
 const WALL_GAP = 0.8
+/** Prontezza con cui la camera segue un compagno, al secondo. */
+const SPECTATE_EASE = 9
 
 /** Centro dello scafo di un ostile: lì puntano le armi agganciate. */
 function lockCentre(id: number, out: THREE.Vector3): THREE.Vector3 | null {
@@ -242,6 +245,8 @@ export function FieldCamera() {
   const lastHeading = useRef(0)
   /** Quanto la camera è uscita dalla cabina, 0-1. */
   const out = useRef(0)
+  /** Inquadratura del compagno seguito: raggiunge il nuovo in poco meno di mezzo secondo. */
+  const spectate = useRef({ on: false, at: new THREE.Vector3(), heading: 0 })
   useEffect(() => stepBus.on((step) => (bob.current.rate -= 0.45 + Math.min(0.5, step.tons / 100))), [])
 
   // Comandi: tastiera per la marcia, mouse catturato per lo sguardo e il grilletto.
@@ -267,6 +272,11 @@ export function FieldCamera() {
     const down = (event: KeyboardEvent) => {
       const { open, bindings } = useSettingsStore.getState()
       if (event.target instanceof HTMLInputElement || open) return
+      if (watching()) {
+        if (event.code === 'ArrowRight') watchNext(1)
+        if (event.code === 'ArrowLeft') watchNext(-1)
+        return
+      }
       pressed.current.add(event.code)
       const onFoot = field.foot.active
       if (event.code === bindings.view && !event.repeat) useFieldStore.getState().toggleView()
@@ -318,6 +328,10 @@ export function FieldCamera() {
     const press = (event: MouseEvent) => {
       if (document.pointerLockElement !== canvas) {
         void canvas.requestPointerLock()
+        return
+      }
+      if (watching()) {
+        watchNext(event.button === 2 ? -1 : 1)
         return
       }
       if (event.button === 0) {
@@ -410,6 +424,36 @@ export function FieldCamera() {
 
     const dropping = phase === 'drop'
     field.cabin.active = false
+    if (watching()) {
+      const mate = watched()
+      // Rimasti senza compagni la camera resta dov'è.
+      if (!mate) return
+      if (!spectate.current.on) spectate.current = { on: true, at: mate.at.clone(), heading: mate.heading }
+      const view = spectate.current
+      const ease = 1 - Math.exp(-delta * SPECTATE_EASE)
+      view.at.lerp(mate.at, ease)
+      view.heading += Math.atan2(Math.sin(mate.heading - view.heading), Math.cos(mate.heading - view.heading)) * ease
+      const back = mate.onFoot ? FOOT_CHASE.back * 2 : 15 * mate.scale
+      euler.set(0, view.heading + field.look.yaw, 0)
+      forward.set(0, 0, 1).applyEuler(euler)
+      pivot.copy(view.at)
+      eye.copy(pivot).addScaledVector(forward, -back * Math.cos(field.look.pitch * 0.6))
+      eye.y = Math.max(mate.onFoot ? 0.4 : 1.2, eye.y + back * 0.28 - Math.sin(field.look.pitch) * back * 0.55)
+      const reach = eye.distanceTo(pivot)
+      ray.origin.x = pivot.x
+      ray.origin.y = pivot.y
+      ray.origin.z = pivot.z
+      ray.dir.x = (eye.x - pivot.x) / reach
+      ray.dir.y = (eye.y - pivot.y) / reach
+      ray.dir.z = (eye.z - pivot.z) / reach
+      const gap = mate.onFoot ? 0.15 : WALL_GAP
+      const wall = world.castRay(ray, reach + gap, true, undefined, CAMERA_QUERY)
+      if (wall) eye.lerpVectors(pivot, eye, Math.max(0.15, (wall.timeOfImpact - gap) / reach))
+      camera.position.copy(eye)
+      camera.lookAt(pivot)
+      return
+    }
+    spectate.current.on = false
     if (field.foot.active) {
       // A piedi: occhi a un metro e sessantacinque, corsa nella direzione dello sguardo, i muri fermano.
       const { foot } = field

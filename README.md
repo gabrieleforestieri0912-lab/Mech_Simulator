@@ -92,6 +92,10 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - Riepilogo di corazza, rinculo cumulato, altezza e numero di moduli.
 - Registro operativo e notifiche.
 
+### Collaboratori
+- Fino a **quattro piloti nella stessa missione**, con una stanza e un codice di sei caratteri: stessi ostili, stessi edifici, stesso esito, ognuno con il mech e la paga della propria azienda.
+- Il server delle stanze sta in `server/` e per ora gira solo in locale (`npm run relay`); quello pubblico non c'è ancora. Vedi [manuale](docs/manuale-operativo.md#collaboratori) e [architettura](docs/architettura.md).
+
 ### Collaudo fisico
 - Simulazione **Rapier** con passo fisso a 60 Hz e loop indipendente dal frame rate.
 - Massa, baricentro e inerzia dal **modello delle masse** di catalogo, senza densità arbitrarie.

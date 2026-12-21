@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { canStart, host, join, ownPilot, setReady } from '@/net/squad'
 import { NAME_LIMIT, showCode } from '@/net/protocol'
 import { useHangarStore } from '@/store/useHangarStore'
@@ -32,6 +32,14 @@ function SquadRoom() {
   const [code, setCode] = useState('')
   const [mistake, setMistake] = useState<string | null>(null)
   const problem = mistake ?? error
+  // Entrando e uscendo il modulo cambia: il fuoco va alla sezione, mai a «Pronto», che un secondo Invio premerebbe.
+  const section = useRef<HTMLElement>(null)
+  const inside = room !== null
+  const wasInside = useRef(inside)
+  useEffect(() => {
+    if (wasInside.current !== inside) section.current?.focus()
+    wasInside.current = inside
+  }, [inside])
 
   if (room) {
     const me = ownPilot(room)
@@ -41,7 +49,7 @@ function SquadRoom() {
         () => notify('warning', 'Copia non riuscita: detta il codice a voce')
       )
     return (
-      <section className="mb-4" aria-label="Collaboratori">
+      <section ref={section} tabIndex={-1} className="mb-4 outline-none" aria-label="Collaboratori">
         <p className="label">Collaboratori</p>
         <div className="mt-2 flex items-center justify-between gap-2">
           <span className="text-body text-fg-2">
@@ -101,7 +109,7 @@ function SquadRoom() {
     leave()
   }
   return (
-    <section className="mb-4" aria-label="Collaboratori">
+    <section ref={section} tabIndex={-1} className="mb-4 outline-none" aria-label="Collaboratori">
       <p className="label">Collaboratori</p>
       <div className="seg mt-2">
         <button type="button" className="seg-item" aria-pressed={!joining && !connecting} data-active={!joining && !connecting} onClick={() => choose(false)}>

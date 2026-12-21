@@ -29,6 +29,7 @@ import {
 } from '@/lib/economy'
 import { logMission, type MissionLog } from '@/lib/missionLog'
 import { missionBus, type MissionReport } from '@/field/fieldState'
+import { closesForAll } from '@/field/mission'
 import { missionOf, missionReward } from '@/field/missions'
 import { MATERIALS, MATERIAL_IDS, billOf, billValue, formatMaterial, laborHours, type Bill } from '@/lib/production'
 import { isWorn, partAt, planRepair, scrapYield, wearFromReport, type WearKey } from '@/lib/repair'
@@ -224,6 +225,10 @@ function earnsTitanLicense(clearance: number, reputation: number): boolean {
 /** Ore della squadra di recupero dopo un'espulsione, e del rientro in elicottero altrimenti. */
 const RECOVERY_HOURS = 8
 const AIRLIFT_HOURS = 2
+
+/** Entro quanto chi ospita deve ripetere il rientro, che chiude la missione a tutta la squadra. */
+const LEAVE_CONFIRM_MS = 3000
+let leaveAskedAt = -Infinity
 
 /** Perché con una stanza aperta non si parte da soli. */
 export const SQUAD_HOLD = 'In squadra si parte insieme: dichiarati pronto'
@@ -634,6 +639,10 @@ export const useCompanyStore = create<CompanyState>()(
             }
             // Un pannello rimasto aperto coprirebbe la missione.
             set({ view: null })
+          } else if (closesForAll() && Date.now() - leaveAskedAt > LEAVE_CONFIRM_MS) {
+            leaveAskedAt = Date.now()
+            notify('warning', 'Se rientri la missione finisce per tutti: premi ancora T')
+            return
           }
           hangar.toggleTestMode(bayId)
         },

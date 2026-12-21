@@ -224,6 +224,25 @@ Lanciato col paracadute (`Z`) il pilota tocca terra e combatte a piedi: il mech 
 - **Rotazione**: guardando di lato gira prima il busto, poi le gambe lo raggiungono a passi, e le armi puntano solo quando il busto è quasi allineato. Prima di sparare lascia che si assesti.
 - **Marcia**: il mech accelera e vira con gradualità e frena più deciso, in due o tre secondi. In velocità vira più largo, perché un mech alto su due piedi si rovescerebbe. Una build con deficit di potenza sulle gambe o fuori equilibrio può cadere anche solo camminando.
 
+### Collaboratori
+
+Fino a quattro piloti affrontano la stessa missione, ognuno con il proprio mech. Serve il server delle stanze: per ora gira solo sul computer di chi prova (`npm run relay`), quello pubblico non c'è ancora.
+
+1. Nella scheda *Missione* scrivi il **tuo nome in squadra**.
+2. Uno preme **Ospita** e passa agli altri il codice di sei caratteri (**Copia**). Gli altri premono **Unisciti**, scrivono il codice e **Entra**: maiuscole, spazi e trattino non contano. Serve la stessa versione dell'app.
+3. Chi ospita sceglie missione, mappa e difficoltà. Mech, munizioni, carburante e ricambi li sceglie ognuno per sé.
+4. Tutti premono **Pronto**, poi chi ospita **Avvia missione**. Cambiare mech toglie il pronto; un mech in officina non può partire.
+
+In campo:
+
+- **In comune**: ostili, reparti, caccia, vento, bersagli, edifici crollati, rifornimenti dei depositi ed esito. I compagni hanno nome e integrità sopra il mech e un segno azzurro su bussola e minimappa.
+- **Ostili**: uno in più per ogni pilota oltre al primo, fino a sei insieme, al livello medio della squadra. Mirano al pilota visibile più vicino.
+- **Niente fuoco amico**: i colpi attraversano i compagni. I mech invece si urtano.
+- **Niente pausa**: guida e opzioni non fermano la missione. In squadra non si rubano i mech ostili.
+- **Fuori combattimento**: resti sul campo e segui i compagni da fuori; `←` `→` o i tasti del mouse passano dall'uno all'altro, il mouse gira attorno. Si rientra tutti insieme, a esito deciso. La squadra perde quando nessuno può più combattere.
+- **Uscire**: chi rientra con `T` lascia continuare gli altri. Chi ospita conduce la battaglia: se rientra o si scollega la missione finisce per tutti, e per questo il suo `T` va premuto due volte.
+- **Paga**: ognuno la riceve nella propria azienda, piena se arriva in fondo. A chi è stato espulso non spetta, anche se la squadra vince. Il rapporto elenca la squadra con gli ostili abbattuti da ciascuno.
+
 ## 4. Come leggere i valori
 
 | Valore | Cosa significa | Soglie |

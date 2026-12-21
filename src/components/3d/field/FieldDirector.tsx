@@ -37,7 +37,7 @@ import {
 } from '@/field/fieldState'
 import { computeBuildStats } from '@/lib/stats'
 import { claim } from '@/net/claims'
-import { mateClock, mateFighters, mates, musterMates, stepMates } from '@/net/mates'
+import { mateClock, mateFighters, mates, musterMates, squadReport, stepMates } from '@/net/mates'
 import { inSquad, leading } from '@/net/role'
 import { battleOn, outcomeOf } from '@/field/mission'
 import type { Loadout } from '@/types/mecha'
@@ -174,7 +174,8 @@ export function FieldDirector() {
       targetsDown: field.targets.filter((target) => !target.alive).length,
       // Il volo dell'elicottero non è tempo di missione.
       duration: Math.max(0, field.time - DROP_SECONDS),
-      stats: { ...field.stats }
+      stats: { ...field.stats },
+      squad: squadReport(result === 'won')
     })
   }
 

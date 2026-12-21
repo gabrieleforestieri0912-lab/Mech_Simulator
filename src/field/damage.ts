@@ -172,6 +172,7 @@ function damageEnemy(enemy: EnemyState, location: HitLocation, damage: number, m
 export function downEnemy(enemy: EnemyState, seat: number): void {
   enemy.alive = false
   enemy.by = seat
+  field.tally[seat] = (field.tally[seat] ?? 0) + 1
   // Il relitto esplode e brucia a lungo.
   const wreck = enemy.position.clone()
   wreck.y = 1.5

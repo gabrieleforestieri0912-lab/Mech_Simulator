@@ -38,7 +38,7 @@ function Figures({ log }: { log: MissionLog }) {
   return (
     <div className="grid gap-x-8 sm:grid-cols-2">
       <dl>
-        {log.mode === 'range' ? <Row label="Bersagli abbattuti" value={String(log.targetsDown)} /> : <Row label="Ostili fuori combattimento" value={String(log.kills)} />}
+        {log.mode === 'range' ? <Row label="Bersagli abbattuti" value={String(log.targetsDown)} /> : <Row label={log.squad ? 'Ostili abbattuti dalla squadra' : 'Ostili fuori combattimento'} value={String(log.kills)} />}
         <Row label="Colpi sparati" value={formatNumber(stats.shots)} />
         <Row label="Colpi a segno" value={formatNumber(stats.hits)} />
         <Row label="Precisione" value={percent(accuracy(stats))} />
@@ -97,6 +97,26 @@ export function MissionDebrief() {
               ))}
             </ul>
           </div>
+          {log.squad ? (
+            <div>
+              <SectionLabel>Squadra</SectionLabel>
+              <ul className="mt-2 divide-y divide-line">
+                {log.squad.map((pilot) => (
+                  <li key={pilot.seat} className="flex items-baseline justify-between gap-4 py-1.5 text-label">
+                    <span className="min-w-0 truncate text-fg">
+                      <span className="num mr-2 text-fg-3">{pilot.seat}</span>
+                      {pilot.name}
+                      <span className="ml-2 text-fg-3">{pilot.callsign}</span>
+                    </span>
+                    <span className="shrink-0 text-fg-2">
+                      {log.mode === 'range' ? '' : `${pilot.kills} ${pilot.kills === 1 ? 'ostile' : 'ostili'}, `}
+                      {pilot.standing ? 'in piedi' : 'fuori combattimento'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <p className="text-label text-fg-2">{log.credits > 0 ? `Paga: ${formatNumber(log.credits)} crediti, reputazione +${log.reputation}.` : 'Nessuna paga per questa missione.'}</p>
           <div className="flex justify-end gap-2">
             <button

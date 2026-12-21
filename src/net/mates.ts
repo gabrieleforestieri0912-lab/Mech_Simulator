@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { create } from 'zustand'
 import { playerIntegrity } from '@/field/damage'
 import { resolveLoadout } from '@/data/partsCatalog'
-import { fellTarget, field, pushMessage, useFieldStore } from '@/field/fieldState'
+import { fellTarget, field, pushMessage, useFieldStore, type SquadEntry } from '@/field/fieldState'
 import { fireBus, shotBus } from '@/lib/events'
 import { muzzleName } from '@/lib/names'
 import { computeMechRig, type MechRig } from '@/sim/rig'
@@ -13,7 +13,7 @@ import type { BayId, Loadout, MountId, ProjectileEvent, Vec3 } from '@/types/mec
 import { applyClaim, applyWorld, moveWorld, resetBattle, writeWorld } from './battle'
 import { acceptClaims, pendingClaims, resetClaims } from './claims'
 import { PACKET_LIMIT, cleanLoadout, parsePacket, type MatePacket } from './packet'
-import { leading } from './role'
+import { leading, ownSeat } from './role'
 
 /* ============================================================================
  * Compagni in campo
@@ -151,7 +151,7 @@ function toWorld([x, y, z]: Vec3): Vec3 {
 /** Il pacchetto da mandare adesso; svuota i colpi in attesa. */
 export function collect(now: number): MatePacket {
   const { player, foot, wind } = field
-  const { phase } = useFieldStore.getState()
+  const { phase, result } = useFieldStore.getState()
   const packet: MatePacket = {
     sent: round(now),
     time: round(field.time),
@@ -161,6 +161,7 @@ export function collect(now: number): MatePacket {
     integrity: round(playerIntegrity()),
     ecm: player.sensors.ecm,
     autopilot: field.autopilot,
+    standing: phase === 'drop' || phase === 'combat' || result === 'won',
     tons: round(player.massKg / 1000),
     foot: foot.active ? { at: toMap(foot.position.toArray()), heading: round(foot.heading + field.look.yaw), weapon: foot.weapon, speed: round(foot.speed), down: foot.hp <= 0 } : null,
     wind: [round(wind.direction), round(wind.speed)],
@@ -231,6 +232,13 @@ export function matePositions(): THREE.Vector3[] {
   return [...mates.values()].flatMap((mate) => (mate.shown ? mate.seen.position : []))
 }
 
+/** La squadra per il rapporto; niente da soli. `standing`: com'è finita per il pilota di questo computer. */
+export function squadReport(standing: boolean): SquadEntry[] | undefined {
+  if (field.squad.length === 0) return undefined
+  const own = ownSeat()
+  return field.squad.map((entry) => ({ ...entry, kills: field.tally[entry.seat] ?? 0, standing: mates.has(entry.seat) ? (mates.get(entry.seat)?.packets.at(-1)?.standing ?? false) : entry.seat === own && standing }))
+}
+
 /** I compagni che possono ancora combattere, uno per uno; chi deve ancora farsi sentire conta. */
 export function mateFighters(): boolean[] {
   return [...mates.values()].map((mate) => {
@@ -272,6 +280,7 @@ export function musterMates(): void {
   resetClaims()
   resetBattle()
   mates.clear()
+  field.squad = (room?.pilots ?? []).map(({ seat, name, callsign }) => ({ seat, name, callsign }))
   for (const pilot of room?.pilots ?? []) if (pilot.seat !== room?.you) mates.set(pilot.seat, createMate(pilot.seat, pilot.name, cleanLoadout(pilot.loadout)))
   publish()
 }

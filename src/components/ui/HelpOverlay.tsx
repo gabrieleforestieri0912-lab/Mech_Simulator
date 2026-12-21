@@ -57,6 +57,10 @@ const STEPS: Array<{ title: string; body: string }> = [
     body: "Scegli poligono o scontro e quante munizioni caricare, poi premi T: gli elicotteri sganciano il mech nel quartiere. Le munizioni pesano e si ricaricano solo ai depositi."
   },
   {
+    title: 'Combatti in squadra',
+    body: 'Nella scheda Missione ospita una stanza o entra con il codice di un altro pilota: fino a quattro mech nella stessa battaglia. Fuori combattimento segui i compagni con le frecce, e si rientra tutti insieme.'
+  },
+  {
     title: 'Mira da solo',
     body: 'Le armi puntano dove guardi, non sul nemico: il calcolatore di tiro corregge l\'alzo e il colpo va sul mirino se la linea è libera. I missili si dirigono sul punto mirato. Sotto il 15% di integrità il pilota viene espulso.'
   },

@@ -12,7 +12,9 @@ import { activePilots, choosePilot, marksFrom, type FieldPilot } from '@/field/s
 import { hurtUnit, spawnUnits } from '@/field/units'
 import { applyClaim, applyWorld, moveWorld, resetBattle, writeWorld } from '@/net/battle'
 import { acceptClaims, acknowledged, claim, confirmClaims, pendingClaims, resetClaims } from '@/net/claims'
-import { collect } from '@/net/mates'
+import { watchNext, watched, watching } from '@/field/spectator'
+import { logMission } from '@/lib/missionLog'
+import { collect, mates, musterMates, squadReport } from '@/net/mates'
 import { parsePacket, type Claim, type WorldState } from '@/net/packet'
 import type { RoomPilot } from '@/net/protocol'
 import { useRoomStore } from '@/store/useRoomStore'
@@ -43,6 +45,7 @@ function setTheField(x: number, enemies = 3): void {
   field.outcome = null
   field.abandoned = false
   field.downed = 0
+  field.tally = {}
   field.stats.damageDealt = 0
   useFieldStore.setState({ mode: 'skirmish', difficulty: 'normal', wave: 0, phase: 'combat' })
   resetDestruction()
@@ -267,5 +270,67 @@ test('i colpi presi li conta solo chi li prende', () => {
   field.player.hp = 1000
   damagePlayer({ zone: 'structure', mount: null }, 100)
   assert.equal(field.player.hp, 900)
+  play(0)
+})
+
+/** Quattro piloti: io al posto `you`, gli altri in campo e a schermo. */
+function fullSquad(you: number): void {
+  useRoomStore.setState({ status: 'open', room: { t: 'room', code: 'K7M4QX', you, pilots: [pilot(1, 'Vega'), pilot(2, 'Falco'), pilot(3, 'Falco'), pilot(4, 'Orso')], setup: null, started: true } })
+  musterMates()
+  for (const mate of mates.values()) {
+    mate.packets.push(parsePacket(wire({ ...collect(1), phase: 'combat', standing: true }))!)
+    mate.shown = true
+    mate.seen.position.set(mate.seat * 10, 0, 0)
+  }
+}
+const say = (seat: number, extra: object) => mates.get(seat)!.packets.push(parsePacket(wire({ ...collect(2), ...extra }))!)
+
+test('chi è fuori combattimento segue i compagni, uno alla volta', () => {
+  setTheField(0)
+  fullSquad(1)
+  assert.equal(watching(), false, 'finché combatto guardo dal mio mech')
+  useFieldStore.setState({ phase: 'over' })
+  assert.equal(watching(), true)
+  assert.equal(watched()?.seat, 2)
+  watchNext(1)
+  assert.equal(watched()?.seat, 3)
+  say(3, { phase: 'over', standing: false })
+  assert.equal(watched()?.seat, 4, 'quello che guardavo è stato espulso')
+  watchNext(1)
+  assert.equal(watched()?.seat, 2)
+  watchNext(-1)
+  assert.equal(watched()?.seat, 4)
+  mates.get(4)!.seen.foot = { at: [7, 0, 8], heading: 1, weapon: 'carbine', speed: 1, down: false }
+  assert.ok(watched()!.onFoot && watched()!.at.x === field.centre.x + 7)
+  mates.clear()
+  assert.equal(watched(), null)
+  field.outcome = 'won'
+  assert.equal(watching(), false, "con l'esito torna il riquadro della missione")
+  play(0)
+  field.outcome = null
+  assert.equal(watching(), false, 'da soli mai')
+})
+
+test('il rapporto conta gli abbattimenti di ognuno e chi è rimasto in piedi', () => {
+  setTheField(0)
+  fullSquad(1)
+  const down = (seat: number) => strikeEnemy(field.enemies.find((enemy) => enemy.alive)!, { zone: 'structure', mount: null }, 1e6, undefined, undefined, seat)
+  down(2)
+  down(1)
+  field.enemies = spawnEnemies([DEFAULT_LOADOUTS[1]], 2)
+  down(2)
+  say(3, { phase: 'over', standing: false })
+  mates.delete(4)
+  const report = squadReport(false)!
+  assert.deepEqual(report.map(({ seat, kills, standing }) => [seat, kills, standing]), [[1, 1, false], [2, 2, true], [3, 0, false], [4, 0, false]])
+  say(2, { phase: 'over', standing: true })
+  assert.equal(squadReport(true)![1].standing, true, 'chi ha vinto resta in piedi anche a missione finita')
+  const zones = { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }
+  const base = { bayId: 1, result: 'won' as const, mode: 'skirmish' as const, map: 'district' as const, difficulty: 'easy' as const, zones, integrity: 1, weaponHealth: {}, kills: 3, targetsDown: 0, duration: 9, stats: { ...field.stats } }
+  const meta = { id: 1, callsign: 'X', time: 0, credits: 0, reputation: 0 }
+  assert.deepEqual(wire(logMission([], { ...base, squad: report }, meta))[0].squad, report)
+  field.squad = []
+  assert.equal(squadReport(true), undefined, 'da soli niente squadra')
+  mates.clear()
   play(0)
 })
