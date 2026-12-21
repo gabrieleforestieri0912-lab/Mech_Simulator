@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto'
-import { firmaChiave, verificaChiave } from '../electron/licenza'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { attivaChiave, firmaChiave, leggiFile, scriviFile, statoCorrente, verificaChiave } from '../electron/licenza'
 import {
   CONTROLLO_ONLINE_ATTIVO,
   GIORNI_PROVA,
@@ -34,7 +37,7 @@ function input(parziale: Partial<InputLicenza> = {}): InputLicenza {
   }
 }
 
-function main(): void {
+async function main(): Promise<void> {
   // Costanti
   assert.equal(GIORNI_PROVA, 7)
   assert.equal(GIORNI_SENZA_RETE, 30)
@@ -192,6 +195,158 @@ function main(): void {
   assert.equal(bloccato({ tipo: 'prova', giorniRimasti: 3 }), false)
   assert.equal(bloccato({ tipo: 'attiva' }), false)
   console.log('ok  bloccato: scaduta, da verificare e revocata')
+
+  // File di stato e attivazione
+  const iniziale = { primoAvvio: null, ultimoVisto: 0, chiave: null, ultimoControllo: null, revocata: false }
+  const provaInCartella = async (prova: (cartella: string) => Promise<void>): Promise<void> => {
+    const cartella = await mkdtemp(join(tmpdir(), 'licenza-test-'))
+    try {
+      await prova(cartella)
+    } finally {
+      await rm(cartella, { recursive: true, force: true })
+    }
+  }
+  const percorso = (cartella: string): string => join(cartella, 'licenza.json')
+
+  await provaInCartella(async (cartella) => {
+    assert.deepEqual(await leggiFile(cartella), iniziale)
+    assert.deepEqual(await statoCorrente(cartella, T0, pubblica), { tipo: 'prova', giorniRimasti: 7 })
+    assert.deepEqual(await leggiFile(cartella), { ...iniziale, primoAvvio: T0, ultimoVisto: T0 })
+    // Il primo avvio resta quello di prima, anche se si riavvia più tardi.
+    assert.deepEqual(await statoCorrente(cartella, T0 + 3 * GIORNO, pubblica), { tipo: 'prova', giorniRimasti: 4 })
+    assert.deepEqual(await leggiFile(cartella), { ...iniziale, primoAvvio: T0, ultimoVisto: T0 + 3 * GIORNO })
+    assert.deepEqual(await statoCorrente(cartella, T0 + 8 * GIORNO, pubblica), { tipo: 'scaduta' })
+
+    const esito = await attivaChiave(cartella, ` ${testo.slice(0, 30)}\n ${testo.slice(30)} `, T0 + 8 * GIORNO, pubblica)
+    assert.deepEqual(esito, { ok: true, stato: { tipo: 'attiva' } })
+    // Salvata la chiave normalizzata; la prova già cominciata resta registrata.
+    assert.deepEqual(await leggiFile(cartella), {
+      primoAvvio: T0,
+      ultimoVisto: T0 + 8 * GIORNO,
+      chiave: testo,
+      ultimoControllo: T0 + 8 * GIORNO,
+      revocata: false,
+    })
+    assert.deepEqual(await statoCorrente(cartella, T0 + 9 * GIORNO, pubblica), { tipo: 'attiva' })
+    assert.deepEqual(await statoCorrente(cartella, T0 + 400 * GIORNO, pubblica), { tipo: 'attiva' })
+    // Nessun file temporaneo lasciato in giro.
+    assert.deepEqual(await readdir(cartella), ['licenza.json'])
+  })
+  console.log('ok  primo avvio, prova scaduta, attivazione e nuova lettura dello stato')
+
+  await provaInCartella(async (cartella) => {
+    // Chiave rifiutata con il file ancora inesistente: il file non viene nemmeno creato.
+    assert.deepEqual(await attivaChiave(cartella, 'MECH-non-valida', T0, pubblica), { ok: false, motivo: 'formato' })
+    assert.deepEqual(await readdir(cartella), [])
+
+    await statoCorrente(cartella, T0, pubblica)
+    const prima = await readFile(percorso(cartella))
+    const alterata = `MECH-${cambiato}${parteDati.slice(1)}.${parteFirma}`
+    assert.deepEqual(await attivaChiave(cartella, alterata, T0 + GIORNO, pubblica), { ok: false, motivo: 'firma' })
+    assert.deepEqual(await attivaChiave(cartella, firmaChiave(dati, altraPrivata), T0 + GIORNO, pubblica), {
+      ok: false,
+      motivo: 'firma',
+    })
+    assert.deepEqual(await attivaChiave(cartella, v2, T0 + GIORNO, pubblica), { ok: false, motivo: 'versione' })
+    assert.ok((await readFile(percorso(cartella))).equals(prima))
+    assert.deepEqual(await statoCorrente(cartella, T0, pubblica), { tipo: 'prova', giorniRimasti: 7 })
+  })
+  console.log('ok  chiave rifiutata: il file non cambia byte per byte')
+
+  await provaInCartella(async (cartella) => {
+    // Il testo arriva dalla finestra: se non è una stringa si rifiuta senza toccare il file.
+    for (const strano of [undefined, null, 42, {}, ['MECH-x.y'], testo.length]) {
+      assert.deepEqual(await attivaChiave(cartella, strano as unknown as string, T0, pubblica), { ok: false, motivo: 'formato' })
+    }
+    assert.deepEqual(await readdir(cartella), [])
+  })
+  console.log('ok  testo non stringa: formato, nessun file')
+
+  await provaInCartella(async (cartella) => {
+    await writeFile(percorso(cartella), 'questo non è JSON {{{', 'utf8')
+    assert.deepEqual(await leggiFile(cartella), iniziale)
+    assert.deepEqual(await statoCorrente(cartella, T0, pubblica), { tipo: 'prova', giorniRimasti: 7 })
+    assert.deepEqual(await leggiFile(cartella), { ...iniziale, primoAvvio: T0, ultimoVisto: T0 })
+
+    // JSON valido ma di forma sbagliata: valori iniziali, mai un'eccezione.
+    const giusto = { primoAvvio: T0, ultimoVisto: T0, chiave: null, ultimoControllo: null, revocata: false }
+    const sbagliati: unknown[] = [
+      null,
+      5,
+      'testo',
+      [],
+      {},
+      { ...giusto, primoAvvio: '1700000000000' },
+      { ...giusto, ultimoVisto: null },
+      { ...giusto, chiave: 5 },
+      { ...giusto, ultimoControllo: 'ieri' },
+      { ...giusto, revocata: 'no' },
+      { primoAvvio: T0, ultimoVisto: T0 },
+    ]
+    for (const contenuto of sbagliati) {
+      await writeFile(percorso(cartella), JSON.stringify(contenuto), 'utf8')
+      assert.deepEqual(await leggiFile(cartella), iniziale)
+    }
+    // Un file della forma giusta si legge così com'è.
+    await writeFile(percorso(cartella), JSON.stringify(giusto), 'utf8')
+    assert.deepEqual(await leggiFile(cartella), giusto)
+  })
+  console.log('ok  file corrotto o di forma sbagliata: valori iniziali, prova da capo')
+
+  await provaInCartella(async (cartella) => {
+    const nuovaCartella = join(cartella, 'sotto', 'cartella')
+    const file = { primoAvvio: T0, ultimoVisto: T0 + GIORNO, chiave: testo, ultimoControllo: T0, revocata: true }
+    await scriviFile(nuovaCartella, file)
+    assert.deepEqual(await leggiFile(nuovaCartella), file)
+    await scriviFile(nuovaCartella, { ...file, revocata: false })
+    assert.deepEqual(await leggiFile(nuovaCartella), { ...file, revocata: false })
+    assert.deepEqual(await readdir(nuovaCartella), ['licenza.json'])
+  })
+  console.log('ok  scriviFile crea la cartella, sovrascrive e non lascia file temporanei')
+
+  await provaInCartella(async (cartella) => {
+    // Orologio portato indietro di 3 giorni dopo 5 di prova: restano 2 giorni, non 5.
+    assert.deepEqual(await statoCorrente(cartella, T0, pubblica), { tipo: 'prova', giorniRimasti: 7 })
+    assert.deepEqual(await statoCorrente(cartella, T0 + 5 * GIORNO, pubblica), { tipo: 'prova', giorniRimasti: 2 })
+    assert.deepEqual(await statoCorrente(cartella, T0 + 2 * GIORNO, pubblica), { tipo: 'prova', giorniRimasti: 2 })
+    assert.equal((await leggiFile(cartella)).ultimoVisto, T0 + 5 * GIORNO)
+    assert.deepEqual(await statoCorrente(cartella, T0 + 6 * GIORNO + GIORNO / 2, pubblica), { tipo: 'prova', giorniRimasti: 1 })
+    assert.deepEqual(await statoCorrente(cartella, T0 + 3 * GIORNO, pubblica), { tipo: 'prova', giorniRimasti: 1 })
+    assert.deepEqual(await statoCorrente(cartella, T0 + 7 * GIORNO, pubblica), { tipo: 'scaduta' })
+    assert.deepEqual(await statoCorrente(cartella, T0, pubblica), { tipo: 'scaduta' })
+  })
+  console.log('ok  orologio indietro: il tempo non torna mai indietro')
+
+  await provaInCartella(async (cartella) => {
+    // Una chiave salvata che non si verifica più (altra chiave pubblica) conta come nessuna chiave.
+    await statoCorrente(cartella, T0, pubblica)
+    assert.deepEqual(await attivaChiave(cartella, testo, T0 + GIORNO, pubblica), { ok: true, stato: { tipo: 'attiva' } })
+    assert.deepEqual(await statoCorrente(cartella, T0 + 2 * GIORNO, altra.publicKey.export({ type: 'spki', format: 'pem' }).toString()), {
+      tipo: 'prova',
+      giorniRimasti: 5,
+    })
+    assert.deepEqual(await statoCorrente(cartella, T0 + 8 * GIORNO, ''), { tipo: 'scaduta' })
+    // Con la chiave pubblica giusta la chiave salvata torna a valere.
+    assert.deepEqual(await statoCorrente(cartella, T0 + 9 * GIORNO, pubblica), { tipo: 'attiva' })
+    // Il segnaposto vuoto incorporato nel programma non verifica nessuna chiave.
+    assert.deepEqual(await statoCorrente(cartella, T0 + 10 * GIORNO), { tipo: 'scaduta' })
+  })
+  console.log('ok  chiave salvata non più verificabile: come senza chiave')
+
+  await provaInCartella(async (cartella) => {
+    // Chiave revocata nel file: lo stato lo riporta.
+    await statoCorrente(cartella, T0, pubblica)
+    await attivaChiave(cartella, testo, T0, pubblica)
+    await scriviFile(cartella, { ...(await leggiFile(cartella)), revocata: true })
+    assert.deepEqual(await statoCorrente(cartella, T0 + GIORNO, pubblica), { tipo: 'revocata' })
+    // Riattivare la chiave azzera la revoca.
+    assert.deepEqual(await attivaChiave(cartella, testo, T0 + 2 * GIORNO, pubblica), { ok: true, stato: { tipo: 'attiva' } })
+    assert.equal((await leggiFile(cartella)).revocata, false)
+  })
+  console.log('ok  revoca nel file e riattivazione')
 }
 
-main()
+main().catch((errore: unknown) => {
+  console.error(errore)
+  process.exit(1)
+})

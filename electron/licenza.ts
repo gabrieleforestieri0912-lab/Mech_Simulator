@@ -1,8 +1,17 @@
 import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto'
-import { normalizzaChiave, type DatiChiave } from '../src/lib/licenza'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+  CONTROLLO_ONLINE_ATTIVO,
+  normalizzaChiave,
+  valutaLicenza,
+  type DatiChiave,
+  type StatoLicenza,
+} from '../src/lib/licenza'
+import { CHIAVE_PUBBLICA_PEM } from './chiavePubblica'
 
 /**
- * Firma e verifica delle chiavi di licenza (Ed25519, `node:crypto`).
+ * Firma e verifica delle chiavi di licenza (Ed25519, `node:crypto`) e file di stato della licenza.
  * Formato del testo: `MECH-<dati JSON in base64url>.<firma in base64url>`; la firma copre
  * esattamente i byte dei dati così come sono nel testo, quindi non serve alcuna canonicalizzazione.
  */
@@ -51,4 +60,117 @@ export function verificaChiave(testo: string, chiavePubblicaPem: string): EsitoV
   const dati: DatiChiave = { v: 1, id, rilasciata }
   if (typeof email === 'string') dati.email = email
   return { ok: true, dati }
+}
+
+/** Ciò che il programma ricorda della licenza fra un avvio e l'altro. */
+export interface FileLicenza {
+  primoAvvio: number | null
+  ultimoVisto: number
+  /** Testo della chiave, già normalizzato. */
+  chiave: string | null
+  ultimoControllo: number | null
+  revocata: boolean
+}
+
+const NOME_FILE = 'licenza.json'
+
+function valoriIniziali(): FileLicenza {
+  return { primoAvvio: null, ultimoVisto: 0, chiave: null, ultimoControllo: null, revocata: false }
+}
+
+const numeroOppureNullo = (x: unknown): x is number | null => x === null || (typeof x === 'number' && Number.isFinite(x))
+
+/** File mancante, illeggibile, non JSON o di forma sbagliata: valori iniziali (la prova riparte da oggi). Non lancia mai. */
+export async function leggiFile(cartella: string): Promise<FileLicenza> {
+  let letto: unknown
+  try {
+    letto = JSON.parse(await readFile(join(cartella, NOME_FILE), 'utf8'))
+  } catch {
+    return valoriIniziali()
+  }
+  if (typeof letto !== 'object' || letto === null) return valoriIniziali()
+  const { primoAvvio, ultimoVisto, chiave, ultimoControllo, revocata } = letto as Record<string, unknown>
+  if (
+    !numeroOppureNullo(primoAvvio) ||
+    typeof ultimoVisto !== 'number' ||
+    !Number.isFinite(ultimoVisto) ||
+    !(chiave === null || typeof chiave === 'string') ||
+    !numeroOppureNullo(ultimoControllo) ||
+    typeof revocata !== 'boolean'
+  ) {
+    return valoriIniziali()
+  }
+  return { primoAvvio, ultimoVisto, chiave, ultimoControllo, revocata }
+}
+
+/** Su Windows un antivirus o l'indicizzazione possono tenere il file per un attimo: la rinomina si ritenta. */
+async function rinominaConRiprova(da: string, a: string): Promise<void> {
+  for (let tentativo = 1; ; tentativo++) {
+    try {
+      await rename(da, a)
+      return
+    } catch (errore) {
+      const codice = (errore as NodeJS.ErrnoException).code
+      const passeggero = codice === 'EPERM' || codice === 'EBUSY' || codice === 'EACCES'
+      if (!passeggero || tentativo >= 8) throw errore
+      await new Promise((risolvi) => setTimeout(risolvi, 15 * tentativo))
+    }
+  }
+}
+
+/** Scrive su un file temporaneo nella stessa cartella e lo rinomina sopra `licenza.json`: mai un file a metà. */
+export async function scriviFile(cartella: string, file: FileLicenza): Promise<void> {
+  await mkdir(cartella, { recursive: true })
+  const temporaneo = join(cartella, `${NOME_FILE}.${process.pid}.tmp`)
+  try {
+    await writeFile(temporaneo, JSON.stringify(file), 'utf8')
+    await rinominaConRiprova(temporaneo, join(cartella, NOME_FILE))
+  } catch (errore) {
+    await rm(temporaneo, { force: true })
+    throw errore
+  }
+}
+
+function valutaDaFile(file: FileLicenza, ora: number, pubblica: string): StatoLicenza {
+  // Una chiave salvata che non si verifica più (altra chiave pubblica, file rovinato) conta come nessuna chiave.
+  const verifica = file.chiave === null ? null : verificaChiave(file.chiave, pubblica)
+  return valutaLicenza({
+    ora,
+    ultimoVisto: file.ultimoVisto,
+    primoAvvio: file.primoAvvio,
+    chiave: verifica !== null && verifica.ok ? verifica.dati : null,
+    ultimoControllo: file.ultimoControllo,
+    revocata: file.revocata,
+    controlloAttivo: CONTROLLO_ONLINE_ATTIVO,
+  })
+}
+
+/** Stato della licenza all'avvio: registra il primo avvio e l'ora più recente vista, poi valuta. */
+export async function statoCorrente(cartella: string, ora: number, pubblica: string = CHIAVE_PUBBLICA_PEM): Promise<StatoLicenza> {
+  const letto = await leggiFile(cartella)
+  const file: FileLicenza = { ...letto, primoAvvio: letto.primoAvvio ?? ora, ultimoVisto: Math.max(ora, letto.ultimoVisto) }
+  await scriviFile(cartella, file)
+  return valutaDaFile(file, ora, pubblica)
+}
+
+/** Verifica e salva la chiave incollata dall'utente; se è rifiutata il file non cambia. Il testo arriva dalla finestra, quindi non ci si fida del tipo. */
+export async function attivaChiave(
+  cartella: string,
+  testo: string,
+  ora: number,
+  pubblica: string = CHIAVE_PUBBLICA_PEM,
+): Promise<{ ok: true; stato: StatoLicenza } | { ok: false; motivo: 'formato' | 'firma' | 'versione' }> {
+  if (typeof testo !== 'string') return { ok: false, motivo: 'formato' }
+  const esito = verificaChiave(testo, pubblica)
+  if (!esito.ok) return { ok: false, motivo: esito.motivo }
+  const letto = await leggiFile(cartella)
+  const file: FileLicenza = {
+    ...letto,
+    chiave: normalizzaChiave(testo),
+    ultimoControllo: ora,
+    revocata: false,
+    ultimoVisto: Math.max(ora, letto.ultimoVisto),
+  }
+  await scriviFile(cartella, file)
+  return { ok: true, stato: valutaDaFile(file, ora, pubblica) }
 }
