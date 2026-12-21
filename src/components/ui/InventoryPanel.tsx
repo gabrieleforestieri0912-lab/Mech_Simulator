@@ -3,7 +3,7 @@ import { getBayLayout } from '@/data/bays'
 import { ALL_MOUNTS, CATEGORY_META, MOUNT_LABELS, getMountAvailability, partsFor } from '@/data/partsCatalog'
 import { formatDecimal, formatNumber, formatPower, formatTons, titleCase } from '@/lib/format'
 import { formatLength } from '@/lib/scale'
-import { LABOR_RATE, productionMinutes } from '@/lib/economy'
+import { LABOR_RATE, productionMinutes, type CertifiedBays } from '@/lib/economy'
 import { laborHours } from '@/lib/production'
 import { formatSimSpan, partCanBeProduced, useCompanyStore } from '@/store/useCompanyStore'
 import { useActiveBay, useHangarStore } from '@/store/useHangarStore'
@@ -34,6 +34,8 @@ export function InventoryPanel() {
   const clearance = useCompanyStore((state) => state.clearance)
   const titanLicense = useCompanyStore((state) => state.titanLicense)
   const certified = useCompanyStore((state) => state.certified)
+  const certifiedBays = useCompanyStore((state) => state.certifiedBays)
+  const reputation = useCompanyStore((state) => state.reputation)
   const jobs = useCompanyStore((state) => state.jobs)
   const mechClass = getBayLayout(bayId).mechClass
 
@@ -152,7 +154,7 @@ export function InventoryPanel() {
               </dl>
 
               <p className="num mt-2 truncate text-meta text-fg-3">{detailLine(part)}</p>
-              <SupplyLine part={part} stock={stock[part.id] ?? 0} clearance={clearance} titanLicense={titanLicense} certified={certified} producing={jobs.some((job) => job.partId === part.id)} />
+              <SupplyLine part={part} stock={stock[part.id] ?? 0} clearance={clearance} titanLicense={titanLicense} certified={certified} certifiedBays={certifiedBays} reputation={reputation} producing={jobs.some((job) => job.partId === part.id)} />
 
               {part.category === 'weapon' ? (
                 <div className="mt-2 flex items-center gap-1">
@@ -193,10 +195,10 @@ export function InventoryPanel() {
 }
 
 /** Da dove arriva il modulo: magazzino, produzione con tempi e costo, oppure accesso mancante. */
-function SupplyLine({ part, stock, clearance, titanLicense, certified, producing }: { part: Part; stock: number; clearance: number; titanLicense: boolean; certified: number; producing: boolean }) {
+function SupplyLine({ part, stock, clearance, titanLicense, certified, certifiedBays, reputation, producing }: { part: Part; stock: number; clearance: number; titanLicense: boolean; certified: number; certifiedBays: CertifiedBays; reputation: number; producing: boolean }) {
   if (stock > 0) return <p className="mt-1 text-label text-fg-2">In magazzino: {stock}</p>
   if (producing) return <p className="mt-1 text-label text-fg-2">In produzione</p>
-  const access = partCanBeProduced(part, clearance, titanLicense, certified)
+  const access = partCanBeProduced(part, clearance, titanLicense, certified, certifiedBays, reputation)
   if (!access.ok) return <p className="mt-1 text-label text-warn">{access.reason}</p>
   const hours = laborHours(part)
   return (

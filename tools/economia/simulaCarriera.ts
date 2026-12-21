@@ -1,7 +1,7 @@
 /* ============================================================================
  * Carriera simulata con le regole vere (store dell'azienda e dell'hangar).
  *
- * Un giocatore ipotetico fa una missione dopo l'altra: sceglie ogni volta il
+ * Un utente ipotetico fa una missione dopo l'altra: sceglie ogni volta il
  * mech di livello più alto che può certificare e, se per il livello d'accesso
  * successivo manca un mech adatto, compra dal catalogo il più economico che
  * serve e aspetta la consegna con «Avanti». Non compra altro.
@@ -20,7 +20,7 @@ export interface Tappa {
   missioni: number
   /** Giorni simulati dall'apertura dell'officina (con «Avanti» compreso). */
   giorni: number
-  /** Minuti reali di gioco, secondo la durata assunta per ogni missione. */
+  /** Minuti reali d'uso, secondo la durata assunta per ogni missione. */
   minuti: number
   crediti: number
   reputazione: number
@@ -28,7 +28,7 @@ export interface Tappa {
 
 export interface EsitoCarriera {
   tappe: Tappa[]
-  /** Acquisti fatti dal giocatore, nell'ordine. */
+  /** Acquisti fatti dall'utente, nell'ordine. */
   acquisti: string[]
   /** Missioni fatte per baia, con l'esito di certificazione. */
   missioni: Array<{ baia: number; callsign: string; livello: number; certificata: boolean; modalita: string; difficolta: string }>
@@ -47,7 +47,9 @@ export interface OpzioniCarriera {
  * Minuti reali di una missione, dal lancio al ritorno in hangar. Dal codice si leggono
  * solo le parti fisse: calata dei cavi (`DROP_SECONDS` = 9 s) e rapporto (`DEBRIEF_SECONDS` = 5 s),
  * più 8 s di tregua tra le ondate. Il combattimento e la sosta in hangar sono un'assunzione
- * (nessuna misura di partite vere esiste nel repository): 2,5 minuti di scontro, 1 minuto in hangar.
+ * (nessuna misura di sessioni vere esiste nel repository): 2,5 minuti di scontro, 1 minuto in hangar.
+ * Le soglie di `src/lib/economy.ts` sono tarate su 4 minuti a missione: le missioni più brevi
+ * (il Poligono) accorciano il percorso, e non c'è un tetto di durata che lo impedisca.
  */
 export const DURATA_ASSUNTA: Record<'range' | 'skirmish' | 'waves' | 'raid', number> = {
   range: 3.5,
@@ -106,7 +108,6 @@ export async function simulaCarriera(opzioni: OpzioniCarriera = {}): Promise<Esi
     if (bay(id).testMode || bayBlock(id, stato.wear[id], stato.jobs, stato.clock)) return false
     return !stato.jobs.some((job) => job.kind === 'purchase' && job.bayId === id)
   }
-  const certificate = (): Array<{ bayId: number; level: number }> => company.getState().tests.filter((test) => test.passed)
   const ids = hangar.getState().bays.map((entry) => entry.id as BayId)
 
   /** Una missione vera nella baia: parte con `requestMission`, il tempo corre e si chiude con il rapporto. */
@@ -150,7 +151,7 @@ export async function simulaCarriera(opzioni: OpzioniCarriera = {}): Promise<Esi
     // Prossimo livello d'accesso da raggiungere, e quali baie lo hanno già soddisfatto.
     const bersaglio = stato.clearance < 4 ? stato.clearance + 1 : 0
     const regola = bersaglio ? CLEARANCE_REQUIREMENTS[bersaglio] : null
-    const usate = new Set(certificate().filter((test) => regola && test.level >= regola.level).map((test) => test.bayId))
+    const usate = new Set(Object.entries(stato.certifiedBays).filter(([, migliore]) => regola && migliore >= regola.level).map(([baia]) => Number(baia)))
     const valide = ids.filter((id) => libera(id) && !critico(id))
     const rende = (id: BayId) => livello(id) * (getBayLayout(id).mechClass === 'titan' ? 1.5 : 1)
 
@@ -173,7 +174,7 @@ export async function simulaCarriera(opzioni: OpzioniCarriera = {}): Promise<Esi
         company.getState().orderMech(offerta.id, baia)
         esito.acquisti.push(`${offerta.model} in baia ${baia} a ${offerPrice(offerta).toLocaleString('it-IT')} cr (giorno ${(stato.clock / DAY).toFixed(2)})`)
       }
-      // In attesa della consegna si preme «Avanti»: il tempo salta, i minuti di gioco no.
+      // In attesa della consegna si preme «Avanti»: il tempo salta, i minuti d'uso no.
       company.getState().skipToNextEvent()
       controlla()
       continue

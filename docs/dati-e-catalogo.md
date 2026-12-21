@@ -458,7 +458,7 @@ La **distinta** di un modulo (`billOf`) dipende da massa, categoria e tier: lo s
 | 4 | tier IV | collaudi certificati di 3 mecha di livello ≥ 3, in baie diverse, e 90 missioni superate |
 | Titan | moduli Titan | livello 4, reputazione 60 e 180 missioni superate |
 
-L'accesso serve per **produrre** un modulo; uno già in magazzino (per esempio smontato da un altro mecha) si monta sempre.
+L'accesso serve per **produrre** un modulo; uno già in magazzino (per esempio smontato da un altro mecha) si monta sempre. Il vincolo dei livelli regola la **produzione di pezzi nuovi** e la **licenza Titan**; non regola l'acquisto di mech completi dal catalogo, che per progetto non chiede livelli (un Titan resta legato alla licenza). Chi vuole un mech di livello alto subito può quindi comprarlo, al prezzo di catalogo.
 
 ### Collaudi
 
@@ -468,16 +468,16 @@ Ogni missione avviata costa 12.000 cr. È **certificata** se si chiude con succe
 
 I livelli d'accesso chiedono, oltre ai collaudi per baia, un numero di **missioni superate** (collaudi certificati in tutto, contatore `certified` dell'azienda): 30 per il livello 3, 90 per il 4, 180 per la licenza Titan (`MISSIONI_LIVELLO_3`, `MISSIONI_LIVELLO_4`, `MISSIONI_TITAN` in `src/lib/economy.ts`). Il pannello Licenze e l'arsenale mostrano «Servono N missioni superate (finora X)». Chi ha già un livello o la licenza li tiene; un salvataggio senza il contatore riparte dalle missioni ancora nel registro dei collaudi.
 
-`node tools/economia/carriera.mjs` fa giocare agli store veri (`useCompanyStore`, `useHangarStore`) un giocatore ipotetico: una missione dopo l'altra, sempre col mech che rende di più; quando le baie certificate non bastano per il livello successivo compra dal catalogo il mech più economico che serve (Ironclad GR-1, 997.000 cr, sei giorni) e preme *Avanti* in attesa della consegna. Non compra altro. Missioni, giorni simulati, crediti e reputazione sono misurati; le ore dipendono dalla durata di una missione, che il codice non fissa (solo 9 s di calata, 5 s di rapporto, 8 s di tregua tra le ondate): si assumono 4 minuti per lo scontro, sosta in hangar compresa. Non conta riparazioni né cambi d'equipaggiamento: è un limite inferiore. `tests/economia.test.ts` (nella catena di `npm test`) fissa gli obiettivi `OBIETTIVO_ORE_LIVELLO_3 = 2` e `OBIETTIVO_ORE_TITAN = 12` con tolleranza del 25%.
+`node tools/economia/carriera.mjs` fa usare agli store veri (`useCompanyStore`, `useHangarStore`) a un utente ipotetico: una missione dopo l'altra, sempre col mech che rende di più; quando le baie certificate non bastano per il livello successivo compra dal catalogo il mech più economico che serve (Ironclad GR-1, 997.000 cr, sei giorni) e preme *Avanti* in attesa della consegna. Non compra altro. Missioni, giorni simulati, crediti e reputazione sono misurati; le ore dipendono dalla durata di una missione, che il codice non fissa (solo 9 s di calata, 5 s di rapporto, 8 s di tregua tra le ondate): si assumono 4 minuti per lo scontro, sosta in hangar compresa; il passo è tarato su quei 4 minuti e le missioni più brevi, come il Poligono, accorciano il percorso (non c'è un tetto di durata). Non conta riparazioni né cambi d'equipaggiamento: è un limite inferiore. `tests/economia.test.ts` (nella catena di `npm test`) fissa gli obiettivi `OBIETTIVO_ORE_LIVELLO_3 = 2` e `OBIETTIVO_ORE_TITAN = 12` con tolleranza del 25%.
 
-| Traguardo | Missioni | Giorni simulati | Ore di gioco | Crediti | Reputazione |
+| Traguardo | Missioni | Giorni simulati | Ore d'uso | Crediti | Reputazione |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Livello 2 | 0 (c'è dall'apertura) | 0 | 0 | 2.400.000 | 20 |
 | Livello 3 | 30 | 60 | 2,0 | 18,2 M | 100 |
-| Livello 4 | 90 | 186 | 6,0 | 48,1 M | 100 |
-| Licenza Titan | 180 | 366 | 12,0 | 96,5 M | 100 |
+| Livello 4 | 90 | 186 | 6,0 | 49,1 M | 100 |
+| Licenza Titan | 180 | 366 | 12,0 | 97,5 M | 100 |
 
-Prima del vincolo i traguardi 3, 4 e Titan arrivavano dopo 2, 3 e 3 missioni (4, 12 e 12 giorni simulati; 0,13, 0,20 e 0,20 ore). Il registro dei collaudi tiene solo gli ultimi 40: chi gioca sempre con lo stesso mech deve alternare le baie perché i collaudi in baie diverse restino nel registro quando serve il livello. Con missioni da 5,5 minuti (resistenza, difficile) gli stessi traguardi valgono 2,75, 8,25 e 16,5 ore. I crediti non frenano la carriera: a fine percorso sono decine di volte il prezzo di un mech di livello 3 o 4 (1,0 a 1,5 M).
+Prima del vincolo i traguardi 3, 4 e Titan arrivavano dopo 2, 3 e 3 missioni (4, 12 e 12 giorni simulati; 0,13, 0,20 e 0,20 ore). Le baie diverse si leggono dal record del miglior livello certificato per baia (`certifiedBays`), che non si perde con il registro dei collaudi (gli ultimi 40): chi usa sempre lo stesso mech per cento missioni conserva le baie già certificate. Con missioni da 5,5 minuti (resistenza, difficile) gli stessi traguardi valgono 2,75, 8,25 e 16,5 ore. I crediti non frenano la carriera: a fine percorso sono decine di volte il prezzo di un mech di livello 3 o 4 (1,0 a 1,5 M).
 
 ### Mercato
 

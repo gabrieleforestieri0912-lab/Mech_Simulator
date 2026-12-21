@@ -35,7 +35,7 @@ const NOMI = { livello2: 'Livello 2 (accesso iniziale)', livello3: 'Livello 3', 
 
 function stampa(titolo, esito, minutiPerMissione) {
   console.log(`\n${titolo}`)
-  console.log('traguardo                     missioni  giorni sim.  ore di gioco  crediti      reputazione')
+  console.log("traguardo                     missioni  giorni sim.  ore d'uso  crediti      reputazione")
   for (const tappa of esito.tappe) {
     const riga = [
       NOMI[tappa.traguardo].padEnd(29),

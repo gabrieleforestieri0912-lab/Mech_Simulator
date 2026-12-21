@@ -18,11 +18,11 @@ import {
   START_MATERIALS,
   START_REPUTATION,
   TEST_FEE,
-  TITAN_LICENSE_REPUTATION,
-  MISSIONI_TITAN,
-  CLEARANCE_MISSIONS,
-  CLEARANCE_REQUIREMENTS,
   clearanceFrom,
+  earnsTitanLicense,
+  missingForClearance,
+  titanReason,
+  type CertifiedBays,
   lotPrice,
   productionMinutes,
   requiredClearance,
@@ -120,6 +120,8 @@ interface CompanyState {
   titanLicense: boolean
   /** Missioni superate in tutto, ognuna certificata una volta: il registro dei collaudi è corto, questo no. */
   certified: number
+  /** Il miglior livello certificato in ogni baia: non si perde con il registro dei collaudi, che è corto. */
+  certifiedBays: CertifiedBays
   materials: Bill
   /** Moduli pronti in magazzino, per id. */
   stock: Record<string, number>
@@ -203,13 +205,23 @@ function addMaterials(base: Bill, lot: Partial<Bill>, sign = 1): Bill {
   return next
 }
 
-export function partCanBeProduced(part: Part, clearance: number, titanLicense: boolean, certified = 0): { ok: boolean; reason?: string } {
+/** Se il modulo si può produrre; altrimenti dice solo i requisiti che mancano davvero. */
+export function partCanBeProduced(
+  part: Part,
+  clearance: number,
+  titanLicense: boolean,
+  certified: number,
+  certifiedBays: CertifiedBays,
+  reputation: number
+): { ok: boolean; reason?: string } {
   const need = requiredClearance(part)
   if (clearance < need) {
-    const rule = CLEARANCE_REQUIREMENTS[need]
-    return { ok: false, reason: `Serve l'accesso di livello ${need}: certifica in collaudo ${rule.bays} mecha di livello ${rule.level} o più, in baie diverse. Servono ${CLEARANCE_MISSIONS[need]} missioni superate (finora ${certified})` }
+    const missing = missingForClearance(need, certifiedBays, certified)
+    return { ok: false, reason: `Serve l'accesso di livello ${need}${missing.length > 0 ? `: ${missing.join('; ')}` : ''}` }
   }
-  if (part.mechClass === 'titan' && !titanLicense) return { ok: false, reason: `Serve la licenza Titan: accesso di livello 4, reputazione ${TITAN_LICENSE_REPUTATION} e ${MISSIONI_TITAN} missioni superate (finora ${certified})` }
+  if (part.mechClass === 'titan' && !titanLicense) {
+    return { ok: false, reason: titanReason(clearance, reputation, certified) }
+  }
   return { ok: true }
 }
 
@@ -221,11 +233,6 @@ export function paintJob(loadout: Loadout): { hours: number; cost: number } {
   const tons = computeBuildStats(loadout).totalWeight / 1000
   const hours = Math.round(6 + tons * 1.1)
   return { hours, cost: Math.round(hours * LABOR_RATE + tons * 420) }
-}
-
-/** La licenza Titan arriva appena ci sono entrambi i requisiti, da qualunque parte arrivi la reputazione. */
-function earnsTitanLicense(clearance: number, reputation: number, certified: number): boolean {
-  return clearance >= 4 && reputation >= TITAN_LICENSE_REPUTATION && certified >= MISSIONI_TITAN
 }
 
 /** Ore della squadra di recupero dopo un'espulsione, e del rientro in elicottero altrimenti. */
@@ -252,6 +259,27 @@ export function bayBlock(bayId: BayId, wear: BayWear | undefined, jobs: Job[], c
   if (wear.status === 'assess') return "Il mech è danneggiato: in officina decidi se ripararlo o rottamarlo"
   if (wear.status === 'repairing') return `Il mech è in riparazione${until}`
   return 'Baia vuota: il mech è stato rottamato'
+}
+
+/** Un numero finito e non negativo, o 0. */
+const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0)
+
+/**
+ * Missioni superate di un salvataggio: il contatore, se c'è; altrimenti (o se è più basso) i collaudi
+ * passati e le missioni vinte ancora nei registri, che sono corti ma non sbagliano.
+ */
+export function certifiedFrom(saved: Partial<Pick<CompanyState, 'certified' | 'tests' | 'missions'>>): number {
+  const passed = (saved.tests ?? []).filter((test) => test.passed).length
+  const won = (saved.missions ?? []).filter((log) => log.result === 'won').length
+  return Math.max(count(saved.certified), passed, won)
+}
+
+/** Il miglior livello certificato per baia: il record salvato, più il massimo dei collaudi passati nel registro. */
+export function certifiedBaysFrom(saved: Partial<Pick<CompanyState, 'certifiedBays' | 'tests'>>): CertifiedBays {
+  const bays: CertifiedBays = {}
+  for (const [id, level] of Object.entries(saved.certifiedBays ?? {})) if (count(level) > 0) bays[Number(id)] = count(level)
+  for (const test of saved.tests ?? []) if (test.passed && count(test.level) > 0) bays[test.bayId] = Math.max(bays[test.bayId] ?? 0, count(test.level))
+  return bays
 }
 
 export const useCompanyStore = create<CompanyState>()(
@@ -423,6 +451,7 @@ export const useCompanyStore = create<CompanyState>()(
         clearance: START_CLEARANCE,
         titanLicense: false,
         certified: 0,
+        certifiedBays: {},
         materials: { ...START_MATERIALS },
         stock: {},
         jobs: [],
@@ -564,7 +593,7 @@ export const useCompanyStore = create<CompanyState>()(
             notify('info', `${part.name} è già in produzione per questa baia`)
             return
           }
-          const access = partCanBeProduced(part, state.clearance, state.titanLicense, state.certified)
+          const access = partCanBeProduced(part, state.clearance, state.titanLicense, state.certified, state.certifiedBays, state.reputation)
           if (!access.ok) {
             notify('warning', `${part.name}: ${access.reason}`)
             return
@@ -793,9 +822,8 @@ export const useCompanyStore = create<CompanyState>()(
           if (entry) wear[Number(id) as BayId] = { ...entry, loadout: normalizeLoadout(entry.loadout) }
         }
         const jobs = (saved.jobs ?? []).map((job) => (job.partId && RETIRED_PARTS[job.partId] ? { ...job, partId: RETIRED_PARTS[job.partId] } : job))
-        // Un salvataggio di prima non contava le missioni superate: valgono quelle ancora nel registro.
-        const certified = saved.certified ?? (saved.tests ?? []).filter((test) => test.passed).length
-        return { ...current, ...saved, stock, wear, jobs, certified }
+        // Un salvataggio di prima non contava le missioni superate né il livello per baia: si ricostruiscono dai registri.
+        return { ...current, ...saved, stock, wear, jobs, certified: certifiedFrom(saved), certifiedBays: certifiedBaysFrom(saved) }
       },
       partialize: (state) => {
         const { view: _view, debrief: _debrief, ...rest } = state
@@ -883,7 +911,8 @@ function certify(report: MissionReport, active: TestSession, callsign: string): 
   const titan = getBayLayout(bayId).mechClass === 'titan'
   const reward = testReward(active.level, titan, missionReward(report.mode, report.difficulty))
   const certified = current.certified + 1
-  const clearance = clearanceFrom([entry, ...current.tests].filter((test) => test.passed), current.clearance, certified)
+  const certifiedBays = { ...current.certifiedBays, [bayId]: Math.max(current.certifiedBays[bayId] ?? 0, active.level) }
+  const clearance = clearanceFrom(certifiedBays, current.clearance, certified)
   const reputation = Math.min(100, current.reputation + reward.reputation)
   const titanLicense = current.titanLicense || earnsTitanLicense(clearance, reputation, certified)
   useCompanyStore.setState({
@@ -894,7 +923,8 @@ function certify(report: MissionReport, active: TestSession, callsign: string): 
     reputation,
     clearance,
     titanLicense,
-    certified
+    certified,
+    certifiedBays
   })
   const unlocked = clearance > current.clearance ? ` Accesso salito al livello ${clearance}.` : ''
   const license = titanLicense && !current.titanLicense ? ' Licenza Titan ottenuta.' : ''

@@ -52,7 +52,9 @@ export const TITAN_LICENSE_REPUTATION = 60
  * Missioni superate (collaudi certificati, ognuna una volta) che servono, in più dei
  * collaudi per baia, per ogni passo della carriera. Tarate con `tools/economia/carriera.mjs`
  * su una missione da circa 4 minuti: 30 missioni sono circa due ore di uso per l'accesso
- * di livello 3, 180 circa dodici per la licenza Titan (`tests/economia.test.ts`).
+ * di livello 3, 180 circa dodici per la licenza Titan (`tests/economia.test.ts`). Il passo è
+ * quello: le missioni più brevi, come il Poligono, accorciano il percorso, e non c'è un tetto
+ * di durata che lo impedisca.
  */
 export const MISSIONI_LIVELLO_3 = 30
 export const MISSIONI_LIVELLO_4 = 90
@@ -77,19 +79,57 @@ export const CLEARANCE_REQUIREMENTS: Record<number, { bays: number; level: numbe
   4: { bays: 3, level: 3 }
 }
 
+/** Il miglior livello certificato in ogni baia: resta anche quando il registro dei collaudi, corto, lo dimentica. */
+export type CertifiedBays = Record<number, number>
+
+/** Baie che hanno certificato un mecha di almeno quel livello. */
+export function baysAtLevel(bays: CertifiedBays, level: number): number {
+  return Object.values(bays).filter((best) => best >= level).length
+}
+
 /**
- * Livello d'accesso raggiunto con i collaudi certificati finora. `certified` è il numero di missioni
- * superate in tutto, che il registro dei collaudi (tenuto corto) non basta a contare. Il livello già
- * ottenuto non si perde mai.
+ * Livello d'accesso raggiunto. `bays` è il record persistente del miglior livello certificato per baia;
+ * `certified` il numero di missioni superate in tutto. Il livello già ottenuto non si perde mai.
  */
-export function clearanceFrom(passed: Array<{ bayId: number; level: number }>, current: number, certified: number): number {
+export function clearanceFrom(bays: CertifiedBays, current: number, certified: number): number {
   let clearance = current
   for (const target of [3, 4]) {
     const need = CLEARANCE_REQUIREMENTS[target]
-    const bays = new Set(passed.filter((test) => test.level >= need.level).map((test) => test.bayId))
-    if (bays.size >= need.bays && certified >= CLEARANCE_MISSIONS[target]) clearance = Math.max(clearance, target)
+    if (baysAtLevel(bays, need.level) >= need.bays && certified >= CLEARANCE_MISSIONS[target]) clearance = Math.max(clearance, target)
   }
   return clearance
+}
+
+/** La licenza Titan arriva appena ci sono tutti i requisiti, da qualunque parte arrivi la reputazione. */
+export function earnsTitanLicense(clearance: number, reputation: number, certified: number): boolean {
+  return clearance >= 4 && reputation >= TITAN_LICENSE_REPUTATION && certified >= MISSIONI_TITAN
+}
+
+/** I requisiti del livello d'accesso che mancano davvero, in italiano; vuoto se non ne manca nessuno. */
+export function missingForClearance(target: number, bays: CertifiedBays, certified: number): string[] {
+  const rule = CLEARANCE_REQUIREMENTS[target]
+  const missions = CLEARANCE_MISSIONS[target]
+  if (!rule || missions === undefined) return []
+  const missing: string[] = []
+  const have = baysAtLevel(bays, rule.level)
+  if (have < rule.bays) missing.push(`certifica in collaudo ${rule.bays} mecha di livello ${rule.level} o più, in baie diverse (finora ${have})`)
+  if (certified < missions) missing.push(`servono ${missions} missioni superate (finora ${certified})`)
+  return missing
+}
+
+/** I requisiti della licenza Titan che mancano davvero, in italiano; vuoto se ci sono tutti. */
+export function missingForTitan(clearance: number, reputation: number, certified: number): string[] {
+  const missing: string[] = []
+  if (clearance < 4) missing.push('accesso di livello 4')
+  if (reputation < TITAN_LICENSE_REPUTATION) missing.push(`reputazione ${TITAN_LICENSE_REPUTATION} (finora ${reputation})`)
+  if (certified < MISSIONI_TITAN) missing.push(`${MISSIONI_TITAN} missioni superate (finora ${certified})`)
+  return missing
+}
+
+/** Perché la licenza Titan non c'è ancora, con solo ciò che manca. */
+export function titanReason(clearance: number, reputation: number, certified: number): string {
+  const missing = missingForTitan(clearance, reputation, certified)
+  return `Serve la licenza Titan${missing.length > 0 ? `: ${missing.join(', ')}` : ''}`
 }
 
 export const CLEARANCE_NAMES: Record<number, string> = {

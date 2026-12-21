@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { getBayLayout } from '@/data/bays'
 import { MECH_CATALOG, offerPrice } from '@/data/mechCatalog'
 import { getPart } from '@/data/partsCatalog'
-import { CLEARANCE_MISSIONS, CLEARANCE_NAMES, CLEARANCE_REQUIREMENTS, LABOR_RATE, MISSIONI_TITAN, LENDERS, MARKET, TEST_FEE, TITAN_LICENSE_REPUTATION, lotPrice, testReward } from '@/lib/economy'
+import { CLEARANCE_MISSIONS, CLEARANCE_NAMES, CLEARANCE_REQUIREMENTS, LABOR_RATE, MISSIONI_TITAN, baysAtLevel, titanReason, LENDERS, MARKET, TEST_FEE, TITAN_LICENSE_REPUTATION, lotPrice, testReward } from '@/lib/economy'
 import { formatNumber } from '@/lib/format'
 import { MATERIALS, MATERIAL_IDS, billValue, emptyBill, formatMaterial, type Bill } from '@/lib/production'
 import { INTACT, WEAR_LABEL, partAt, planRepair, scrapYield, type WearKey } from '@/lib/repair'
@@ -327,6 +327,9 @@ function RepairCard({ bayId, wear }: { bayId: BayId; wear: BayWear }) {
 function Catalog() {
   const credits = useCompanyStore((state) => state.credits)
   const titanLicense = useCompanyStore((state) => state.titanLicense)
+  const clearance = useCompanyStore((state) => state.clearance)
+  const reputation = useCompanyStore((state) => state.reputation)
+  const certified = useCompanyStore((state) => state.certified)
   const jobs = useCompanyStore((state) => state.jobs)
   const orderMech = useCompanyStore((state) => state.orderMech)
   const activeBay = useHangarStore((state) => state.activeBay)
@@ -358,7 +361,7 @@ function Catalog() {
             const fits = offer.mechClass === layout.mechClass
             const licensed = offer.mechClass !== 'titan' || titanLicense
             const pending = jobs.some((job) => job.kind === 'purchase' && job.bayId === activeBay)
-            const reason = !fits ? (offer.mechClass === 'titan' ? 'Solo baia Titan' : 'Non per la baia Titan') : !licensed ? 'Serve la licenza Titan' : pending ? 'Già un mech in arrivo' : null
+            const reason = !fits ? (offer.mechClass === 'titan' ? 'Solo baia Titan' : 'Non per la baia Titan') : !licensed ? titanReason(clearance, reputation, certified) : pending ? 'Già un mech in arrivo' : null
             return (
               <tr key={offer.id}>
                 <td>
@@ -480,16 +483,13 @@ function Loans() {
   )
 }
 
-function certifiedBays(tests: Array<{ passed: boolean; level: number; bayId: number }>, level: number): number {
-  return new Set(tests.filter((test) => test.passed && test.level >= level).map((test) => test.bayId)).size
-}
-
 function Licenses() {
   const clearance = useCompanyStore((state) => state.clearance)
   const reputation = useCompanyStore((state) => state.reputation)
   const titanLicense = useCompanyStore((state) => state.titanLicense)
   const tests = useCompanyStore((state) => state.tests)
   const certified = useCompanyStore((state) => state.certified)
+  const certifiedBays = useCompanyStore((state) => state.certifiedBays)
 
   return (
     <div className="grid grid-cols-12 gap-8">
@@ -503,7 +503,7 @@ function Licenses() {
                 <span className="block text-label text-fg-3">
                   {level === 2
                     ? 'Concesso all\'apertura dell\'officina'
-                    : `Certifica in collaudo ${CLEARANCE_REQUIREMENTS[level].bays} mecha di livello ${CLEARANCE_REQUIREMENTS[level].level} o più, in baie diverse (oggi ${certifiedBays(tests, CLEARANCE_REQUIREMENTS[level].level)}). Servono ${CLEARANCE_MISSIONS[level]} missioni superate (finora ${certified})`}
+                    : `Certifica in collaudo ${CLEARANCE_REQUIREMENTS[level].bays} mecha di livello ${CLEARANCE_REQUIREMENTS[level].level} o più, in baie diverse (oggi ${baysAtLevel(certifiedBays, CLEARANCE_REQUIREMENTS[level].level)}). Servono ${CLEARANCE_MISSIONS[level]} missioni superate (finora ${certified})`}
                 </span>
               </span>
               <span className={`text-label ${clearance >= level ? 'text-fg' : 'text-fg-3'}`}>{clearance >= level ? 'ottenuto' : 'da ottenere'}</span>
