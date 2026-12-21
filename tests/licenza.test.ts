@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { attivaChiave, firmaChiave, leggiFile, scriviFile, statoCorrente, verificaChiave } from '../electron/licenza'
+import { attivaChiave, firmaChiave, leggiFile, rinominaConRiprova, scriviFile, statoCorrente, verificaChiave } from '../electron/licenza'
 import {
   CONTROLLO_ONLINE_ATTIVO,
   GIORNI_PROVA,
   GIORNI_SENZA_RETE,
+  LUNGHEZZA_MASSIMA_CHIAVE,
   PAGINA_ACQUISTO,
   bloccato,
   normalizzaChiave,
+  testoChiaveAccettabile,
   valutaLicenza,
   type DatiChiave,
   type InputLicenza,
@@ -113,18 +115,51 @@ async function main(): Promise<void> {
     tipo: 'revocata',
   })
   assert.deepEqual(valutaLicenza(input({ chiave: CHIAVE, revocata: true })), { tipo: 'revocata' })
-  // L'orologio indietro non nasconde i 30 giorni senza rete.
+  console.log('ok  chiave revocata, controllo mai fatto')
+
+  // I 30 giorni senza rete si contano con l'ora vera del computer, non con la più alta mai vista:
+  // un solo avvio con l'orologio molto avanti non deve bloccare per sempre chi ha pagato.
   assert.deepEqual(valutaLicenza(input({ ...controllo, ora: T0 + 1 * GIORNO, ultimoVisto: T0 + 40 * GIORNO })), {
+    tipo: 'attiva',
+  })
+  assert.deepEqual(valutaLicenza(input({ ...controllo, ora: T0 + 31 * GIORNO, ultimoVisto: T0 + 40 * GIORNO })), {
     tipo: 'da-verificare',
   })
-  console.log('ok  chiave revocata, controllo mai fatto, orologio indietro')
+  console.log('ok  controllo acceso: i 30 giorni si contano con l\'ora vera, non con ultimoVisto')
+  // Chiave con controllo acceso, ultimo controllo a +10 giorni; un solo avvio con l'orologio a +400 giorni, poi l'ora giusta.
+  const pagante = { chiave: CHIAVE, controlloAttivo: true, ultimoControllo: T0 + 10 * GIORNO }
+  assert.deepEqual(valutaLicenza(input({ ...pagante, ora: T0 + 11 * GIORNO, ultimoVisto: T0 + 11 * GIORNO })), { tipo: 'attiva' })
+  assert.deepEqual(valutaLicenza(input({ ...pagante, ora: T0 + 400 * GIORNO, ultimoVisto: T0 + 11 * GIORNO })), {
+    tipo: 'da-verificare',
+  })
+  // Tornato l'orologio giusto, anche con ultimoVisto rimasto a +400 giorni, la licenza è di nuovo attiva.
+  assert.deepEqual(valutaLicenza(input({ ...pagante, ora: T0 + 12 * GIORNO, ultimoVisto: T0 + 400 * GIORNO })), { tipo: 'attiva' })
+  assert.deepEqual(valutaLicenza(input({ ...pagante, ora: T0 + 12 * GIORNO, ultimoVisto: T0 + 400 * GIORNO, revocata: true })), {
+    tipo: 'revocata',
+  })
+  console.log('ok  orologio molto avanti una volta sola: poi di nuovo attiva (controllo acceso)')
 
   // Normalizzazione
   assert.equal(normalizzaChiave(' MECH-aB_c.dE-f \n\u200b'), 'MECH-aB_c.dE-f')
   assert.equal(normalizzaChiave('MECH-ab\t cd\r\n-ef\u200c\u200d\u2060\ufeff'), 'MECH-abcd-ef')
   assert.equal(normalizzaChiave('AbCdEf'), 'AbCdEf')
   assert.equal(normalizzaChiave('MECH-\u00ADab\u200E\u200Fcd\u202A\u202B\u202C\u202D\u202E-ef'), 'MECH-abcd-ef')
-  console.log('ok  normalizzaChiave toglie spazi e caratteri invisibili, non tocca le lettere')
+  // Altri caratteri invisibili: isolamenti bidirezionali, separatore mongolo, segno arabo.
+  assert.equal(normalizzaChiave('MECH-\u2066ab\u2067cd\u2068\u2069-\u180Eef\u061C'), 'MECH-abcd-ef')
+  // Il prefisso vale in maiuscolo o minuscolo e viene riportato in maiuscolo; il resto non si tocca.
+  assert.equal(normalizzaChiave('mech-AbC.dEf'), 'MECH-AbC.dEf')
+  assert.equal(normalizzaChiave('  Mech-AbC.dEf\n'), 'MECH-AbC.dEf')
+  assert.equal(normalizzaChiave('MECH-AbC.dEf'), 'MECH-AbC.dEf')
+  assert.equal(normalizzaChiave('mechanical'), 'mechanical')
+  console.log('ok  normalizzaChiave toglie spazi e caratteri invisibili, prefisso in maiuscolo, non tocca le lettere')
+
+  // Limite di lunghezza del testo che arriva dalla finestra.
+  assert.equal(LUNGHEZZA_MASSIMA_CHIAVE, 4096)
+  assert.equal(testoChiaveAccettabile('x'.repeat(4096)), true)
+  assert.equal(testoChiaveAccettabile('x'.repeat(4097)), false)
+  assert.equal(testoChiaveAccettabile(''), true)
+  for (const strano of [undefined, null, 42, {}, ['MECH-x'], true]) assert.equal(testoChiaveAccettabile(strano), false)
+  console.log('ok  testoChiaveAccettabile: solo stringhe fino a 4096 caratteri')
 
   // Chiavi firmate
   const coppia = generateKeyPairSync('ed25519')
@@ -155,6 +190,22 @@ async function main(): Promise<void> {
   assert.deepEqual(verificaChiave('MECH-.', pubblica), { ok: false, motivo: 'formato' })
   assert.deepEqual(verificaChiave('', pubblica), { ok: false, motivo: 'formato' })
   console.log('ok  testo senza MECH- o senza punto: formato')
+
+  // Due punti, firma ritoccata, giro completo senza email, testo non stringa.
+  assert.deepEqual(verificaChiave(`MECH-${parteDati}.${parteFirma}.${parteFirma}`, pubblica), { ok: false, motivo: 'formato' })
+  assert.deepEqual(verificaChiave(`MECH-${parteDati}..`, pubblica), { ok: false, motivo: 'formato' })
+  const firmaRitoccata = `${parteFirma[0] === 'A' ? 'B' : 'A'}${parteFirma.slice(1)}`
+  assert.deepEqual(verificaChiave(`MECH-${parteDati}.${firmaRitoccata}`, pubblica), { ok: false, motivo: 'firma' })
+  const senzaEmail: DatiChiave = { v: 1, id: 'senza-email', rilasciata: T0 }
+  const esitoSenzaEmail = verificaChiave(firmaChiave(senzaEmail, privata), pubblica)
+  assert.deepEqual(esitoSenzaEmail, { ok: true, dati: senzaEmail })
+  assert.equal(esitoSenzaEmail.ok && 'email' in esitoSenzaEmail.dati, false)
+  for (const strano of [undefined, null, 42, {}, ['MECH-x.y']]) {
+    assert.deepEqual(verificaChiave(strano as unknown as string, pubblica), { ok: false, motivo: 'formato' })
+  }
+  // Il prefisso in minuscolo, dopo normalizzaChiave, si verifica come l'originale.
+  assert.deepEqual(verificaChiave(`mech-${testo.slice('MECH-'.length)}`, pubblica), { ok: true, dati })
+  console.log('ok  due punti, firma ritoccata, chiave senza email, testo non stringa, prefisso minuscolo')
 
   const v2 = firmaChiave({ ...dati, v: 2 } as unknown as DatiChiave, privata)
   assert.deepEqual(verificaChiave(v2, pubblica), { ok: false, motivo: 'versione' })
@@ -189,7 +240,12 @@ async function main(): Promise<void> {
   // Chiave pubblica vuota o rovinata: mai un'eccezione.
   assert.deepEqual(verificaChiave(testo, ''), { ok: false, motivo: 'firma' })
   assert.deepEqual(verificaChiave(testo, 'non è una chiave'), { ok: false, motivo: 'firma' })
-  console.log('ok  chiave pubblica vuota o rovinata: firma, senza eccezioni')
+  // Una chiave pubblica valida ma di un altro tipo (RSA, EC): niente eccezioni, firma rifiutata.
+  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  const ec = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  assert.deepEqual(verificaChiave(testo, rsa), { ok: false, motivo: 'firma' })
+  assert.deepEqual(verificaChiave(testo, ec), { ok: false, motivo: 'firma' })
+  console.log('ok  chiave pubblica RSA o EC: firma, senza eccezioni')
 
   // Blocco
   assert.equal(bloccato({ tipo: 'scaduta' }), true)
@@ -365,17 +421,62 @@ async function main(): Promise<void> {
   })
   console.log('ok  scrittura impossibile: statoCorrente risponde, attivaChiave rifiuta la promessa')
 
-  // Nessuna scrittura inutile quando nulla è cambiato.
+  // Nessuna scrittura inutile quando nulla è cambiato: la data di modifica del file non si muove.
   await provaInCartella(async (cartella) => {
     await statoCorrente(cartella, T0, pubblica)
+    const passato = new Date('2001-02-03T04:05:06Z')
+    await utimes(percorso(cartella), passato, passato)
     const prima = await readFile(percorso(cartella))
-    await rm(percorso(cartella))
-    await writeFile(percorso(cartella), prima)
     assert.deepEqual(await statoCorrente(cartella, T0, pubblica), { tipo: 'prova', giorniRimasti: 7 })
     assert.deepEqual(await statoCorrente(cartella, T0 - GIORNO, pubblica), { tipo: 'prova', giorniRimasti: 7 })
+    assert.equal((await stat(percorso(cartella))).mtimeMs, passato.getTime())
     assert.ok((await readFile(percorso(cartella))).equals(prima))
+    // Controprova: quando qualcosa cambia davvero, il file viene riscritto e la data si muove.
+    await statoCorrente(cartella, T0 + GIORNO, pubblica)
+    assert.notEqual((await stat(percorso(cartella))).mtimeMs, passato.getTime())
+    assert.equal((await leggiFile(cartella)).ultimoVisto, T0 + GIORNO)
   })
-  console.log('ok  stato invariato: il file non viene riscritto')
+  console.log('ok  stato invariato: il file non viene riscritto (data di modifica), cambiato sì')
+
+  // Attivazione con la chiave giusta e nessun file: lo crea, la prova non è mai cominciata.
+  await provaInCartella(async (cartella) => {
+    assert.deepEqual(await attivaChiave(cartella, testo, T0, pubblica), { ok: true, stato: { tipo: 'attiva' } })
+    assert.deepEqual(await leggiFile(cartella), { primoAvvio: null, ultimoVisto: T0, chiave: testo, ultimoControllo: T0, revocata: false })
+    assert.deepEqual(await readdir(cartella), ['licenza.json'])
+  })
+  console.log('ok  attivaChiave senza file: lo crea con la chiave')
+
+  // Una chiave data con l'orologio molto avanti una volta sola non deve restare «da verificare» quando l'ora torna normale.
+  await provaInCartella(async (cartella) => {
+    assert.deepEqual(await attivaChiave(cartella, testo, T0, pubblica), { ok: true, stato: { tipo: 'attiva' } })
+    // Un avvio con l'orologio a +400 giorni: il file ricorda l'ora alta (il caso con il controllo acceso è nel test puro sopra).
+    assert.deepEqual(await statoCorrente(cartella, T0 + 400 * GIORNO, pubblica), { tipo: 'attiva' })
+    assert.equal((await leggiFile(cartella)).ultimoVisto, T0 + 400 * GIORNO)
+    // Tornato l'orologio normale, resta attiva.
+    assert.deepEqual(await statoCorrente(cartella, T0 + 2 * GIORNO, pubblica), { tipo: 'attiva' })
+  })
+  console.log('ok  chiave attiva dopo un avvio con l\'orologio molto avanti')
+
+  // La rinomina si ritenta solo per gli errori passeggeri di Windows.
+  {
+    const chiamate: string[] = []
+    const guasto = (codice: string, volte: number) => async (da: string, a: string): Promise<void> => {
+      chiamate.push(`${da}>${a}`)
+      if (chiamate.length <= volte) throw Object.assign(new Error(codice), { code: codice })
+    }
+    await rinominaConRiprova('a', 'b', guasto('EBUSY', 2))
+    assert.equal(chiamate.length, 3)
+    chiamate.length = 0
+    await rinominaConRiprova('a', 'b', guasto('EPERM', 1))
+    assert.equal(chiamate.length, 2)
+    chiamate.length = 0
+    await assert.rejects(rinominaConRiprova('a', 'b', guasto('ENOENT', 99)), { code: 'ENOENT' })
+    assert.equal(chiamate.length, 1)
+    chiamate.length = 0
+    await assert.rejects(rinominaConRiprova('a', 'b', guasto('EACCES', 99)), { code: 'EACCES' })
+    assert.equal(chiamate.length, 8)
+  }
+  console.log('ok  rinomina: ritenta EBUSY/EPERM/EACCES fino a 8 volte, ENOENT subito')
 
   // Chiamate sovrapposte: in coda, nessuna si perde.
   await provaInCartella(async (cartella) => {

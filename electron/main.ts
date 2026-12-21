@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { flushSaves } from './flush'
+import { GIORNI_PROVA, testoChiaveAccettabile, type StatoLicenza } from '../src/lib/licenza'
 import { attivaChiave, statoCorrente } from './licenza'
 import { startUpdates } from './updates'
 
@@ -65,10 +66,16 @@ ipcMain.handle('saves:write', async (_event, id: unknown, text: unknown) => {
 ipcMain.handle('saves:remove', (_event, id: unknown) => rm(savePath(id), { force: true }))
 
 /* Licenza: la finestra chiede lo stato e manda la chiave incollata; file, firma e coda stanno in ./licenza. */
-ipcMain.handle('licenza:stato', () => statoCorrente(app.getPath('userData'), Date.now()))
+const PROVA_SEMPRE: StatoLicenza = { tipo: 'prova', giorniRimasti: GIORNI_PROVA }
+/*
+ * Con `npm run dev` la licenza non tocca il file e non blocca mai, così lo sviluppo non si chiude fuori dopo 7 giorni.
+ * Per provare la licenza vera da sviluppo: MECH_LICENZA=1. Nelle build impacchettate vale sempre la logica vera.
+ */
+const licenzaVera = app.isPackaged || process.env['MECH_LICENZA'] === '1'
+ipcMain.handle('licenza:stato', () => (licenzaVera ? statoCorrente(app.getPath('userData'), Date.now()) : PROVA_SEMPRE))
 ipcMain.handle('licenza:attiva', async (_event, testo: unknown) => {
-  // Il testo arriva dalla pagina: se non è una stringa è una chiave sbagliata, non un errore del programma.
-  if (typeof testo !== 'string') return { ok: false, motivo: 'formato' } as const
+  // Il testo arriva dalla pagina: se non è una stringa (o è assurdamente lungo) è una chiave sbagliata, non un errore del programma.
+  if (!testoChiaveAccettabile(testo)) return { ok: false, motivo: 'formato' } as const
   try {
     return await attivaChiave(app.getPath('userData'), testo, Date.now())
   } catch (errore) {

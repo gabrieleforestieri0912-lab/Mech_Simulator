@@ -10,8 +10,9 @@ export const GIORNI_PROVA = 7
 export const GIORNI_SENZA_RETE = 30
 /**
  * Spento finché non c'è il server di controllo: senza server nessuno resta bloccato.
- * Prima di accenderlo: il confronto con `ultimoControllo` deve usare l'ora vera del computer, non max(ora, ultimoVisto);
- * altrimenti un solo avvio con l'orologio molto avanti lascerebbe per sempre in `da-verificare` anche chi ha pagato.
+ * I 30 giorni senza rete si contano con l'ora vera del computer, non con la più alta mai vista: un solo avvio
+ * con l'orologio molto avanti non lascia in `da-verificare` chi ha pagato. Chi riporta indietro l'orologio
+ * guadagna tempo senza rete, ma solo finché non si collega: è il prezzo accettato di una protezione leggera.
  */
 export const CONTROLLO_ONLINE_ATTIVO: boolean = false
 /** Indirizzo della pagina di acquisto; vuoto finché non esiste. */
@@ -49,26 +50,40 @@ export type StatoLicenza =
   | { tipo: 'da-verificare' }
   | { tipo: 'revocata' }
 
-/** Il tempo non torna indietro: vale il più recente fra l'ora e l'ultimo avvio visto. */
+/**
+ * La prova non torna indietro: vale il più recente fra l'ora e l'ultimo avvio visto.
+ * Con una chiave i 30 giorni senza rete si contano invece con l'ora vera (vedi `CONTROLLO_ONLINE_ATTIVO`).
+ */
 export function valutaLicenza(input: InputLicenza): StatoLicenza {
-  const ora = Math.max(input.ora, input.ultimoVisto)
-
   if (input.chiave !== null) {
     if (input.revocata) return { tipo: 'revocata' }
-    if (input.controlloAttivo && input.ultimoControllo !== null && ora - input.ultimoControllo > GIORNI_SENZA_RETE * GIORNO) {
+    if (input.controlloAttivo && input.ultimoControllo !== null && input.ora - input.ultimoControllo > GIORNI_SENZA_RETE * GIORNO) {
       return { tipo: 'da-verificare' }
     }
     return { tipo: 'attiva' }
   }
 
+  const ora = Math.max(input.ora, input.ultimoVisto)
   if (input.primoAvvio === null) return { tipo: 'prova', giorniRimasti: GIORNI_PROVA }
   const giorniRimasti = Math.ceil(GIORNI_PROVA - Math.max(0, ora - input.primoAvvio) / GIORNO)
   return giorniRimasti <= 0 ? { tipo: 'scaduta' } : { tipo: 'prova', giorniRimasti }
 }
 
-/** Toglie spazi, a capo e caratteri invisibili da una chiave incollata; le lettere restano com'erano. */
+/** Il testo di una chiave vera è lungo qualche centinaio di caratteri: oltre questo limite non vale la pena nemmeno controllarlo. */
+export const LUNGHEZZA_MASSIMA_CHIAVE = 4096
+
+/** Il testo arriva dalla finestra: accettabile solo se è una stringa non assurdamente lunga. */
+export function testoChiaveAccettabile(testo: unknown): testo is string {
+  return typeof testo === 'string' && testo.length <= LUNGHEZZA_MASSIMA_CHIAVE
+}
+
+/**
+ * Toglie spazi, a capo e caratteri invisibili da una chiave incollata e riporta il prefisso `MECH-` in maiuscolo
+ * (chi lo scrive a mano lo scrive come capita); il resto, firma compresa, resta com'era.
+ */
 export function normalizzaChiave(testo: string): string {
-  return testo.replace(/[\s\u00AD\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '')
+  const pulito = testo.replace(/[\s\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '')
+  return pulito.replace(/^mech-/i, 'MECH-')
 }
 
 /** Vero quando il simulatore non deve partire finché la licenza non è a posto. */

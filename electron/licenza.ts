@@ -28,8 +28,9 @@ export function firmaChiave(dati: DatiChiave, chiavePrivataPem: string): string 
   return `${PREFISSO}${byteDati.toString('base64url')}.${firma.toString('base64url')}`
 }
 
-/** Non lancia mai: ogni errore diventa un motivo. Normalizza il testo, quindi spazi e a capo incollati non contano. */
-export function verificaChiave(testo: string, chiavePubblicaPem: string): EsitoVerifica {
+/** Non lancia mai: ogni errore diventa un motivo, anche un testo che non è una stringa. Normalizza il testo, quindi spazi e a capo incollati non contano. */
+export function verificaChiave(testo: unknown, chiavePubblicaPem: string): EsitoVerifica {
+  if (typeof testo !== 'string') return { ok: false, motivo: 'formato' }
   const pulito = normalizzaChiave(testo)
   if (!pulito.startsWith(PREFISSO)) return { ok: false, motivo: 'formato' }
   const parti = pulito.slice(PREFISSO.length).split('.')
@@ -104,10 +105,10 @@ export async function leggiFile(cartella: string): Promise<FileLicenza> {
 }
 
 /** Su Windows un antivirus o l'indicizzazione possono tenere il file per un attimo: la rinomina si ritenta. */
-async function rinominaConRiprova(da: string, a: string): Promise<void> {
+export async function rinominaConRiprova(da: string, a: string, rinomina: typeof rename = rename): Promise<void> {
   for (let tentativo = 1; ; tentativo++) {
     try {
-      await rename(da, a)
+      await rinomina(da, a)
       return
     } catch (errore) {
       const codice = (errore as NodeJS.ErrnoException).code
@@ -126,7 +127,8 @@ export async function scriviFile(cartella: string, file: FileLicenza): Promise<v
     await writeFile(temporaneo, JSON.stringify(file), 'utf8')
     await rinominaConRiprova(temporaneo, join(cartella, NOME_FILE))
   } catch (errore) {
-    await rm(temporaneo, { force: true })
+    // Se anche la pulizia fallisce, l'errore che interessa è quello della scrittura, non questo.
+    await rm(temporaneo, { force: true }).catch(() => {})
     throw errore
   }
 }
