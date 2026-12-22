@@ -6,6 +6,7 @@ import { BAY_LAYOUTS, DEFAULT_BAY, getBayLayout, isBayId } from '@/data/bays'
 import { computeBuildStats } from '@/lib/stats'
 import { formatTime } from '@/lib/format'
 import { PAINT_SCHEMES } from '@/lib/palette'
+import { mettiDaParte } from '@/lib/guardiaSalvataggi'
 import { CHIAVI, VERSIONI, campiBuoni, eTesto, migra, voci } from '@/lib/statoSalvato'
 import type {
   WeaponPart,
@@ -513,6 +514,9 @@ export const useHangarStore = create<HangarStore>()(
       name: CHIAVI.hangar,
       version: VERSIONI.hangar,
       migrate: migra<HangarStore>,
+      onRehydrateStorage: () => (_stato, errore) => {
+        if (errore) mettiDaParte(CHIAVI.hangar)
+      },
       partialize: (state) => ({ bays: state.bays, activeBay: state.activeBay }),
       merge: (persisted, current) => {
         const saved = campiBuoni('hangar', persisted) as Partial<HangarStore>

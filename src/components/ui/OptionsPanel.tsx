@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { StatoLicenza } from '@/lib/licenza'
-import { backup, exportSave, listSaves, loadSave, newGame, parseSave, restoreIfMissing, saveLive, writeSave, type SaveEntry } from '@/lib/saves'
+import { partiteRotte } from '@/lib/guardiaSalvataggi'
+import { avvisoRipristino, backup, exportSave, listSaves, loadSave, newGame, parseSave, restoreIfMissing, saveLive, writeSave, type SaveEntry } from '@/lib/saves'
 import { useAudioStore } from '@/store/useAudioStore'
 import { useGuidaStore } from '@/store/useGuidaStore'
 import { useHangarStore } from '@/store/useHangarStore'
@@ -366,6 +367,16 @@ function Slider({ label, value, min, max, step = 0.05, display, onChange }: { la
 /** Ogni quanto la partita in corso si riscrive nel suo file. */
 const LIVE_EVERY_MS = 2 * 60 * 1000
 
+/** Sopra la schermata d'avvio l'avviso non si leggerebbe: aspetta che il simulatore sia partito. */
+function quandoAvviato(azione: () => void): void {
+  if (useHangarStore.getState().booted) return azione()
+  const smetti = useHangarStore.subscribe((state) => {
+    if (!state.booted) return
+    smetti()
+    azione()
+  })
+}
+
 /**
  * All'avvio: ripristino se la memoria interna è vuota, poi una copia che protegge
  * dalla sessione che sta per cominciare. Durante l'uso la partita si riscrive
@@ -374,8 +385,10 @@ const LIVE_EVERY_MS = 2 * 60 * 1000
 export function useStartupBackup(): void {
   useEffect(() => {
     void (async () => {
-      const restored = await restoreIfMissing()
-      if (restored) useHangarStore.getState().notify('success', `Partita ripristinata dal file del ${new Date(restored.savedAt).toLocaleString('it-IT')}`)
+      const rotte = partiteRotte()
+      const restored = await restoreIfMissing().catch(() => null)
+      const avviso = avvisoRipristino(rotte, restored)
+      if (avviso) quandoAvviato(() => useHangarStore.getState().notify(rotte.length === 0 ? 'success' : restored ? 'warning' : 'critical', avviso))
       await backup()
       await saveLive()
     })().catch(() => undefined)

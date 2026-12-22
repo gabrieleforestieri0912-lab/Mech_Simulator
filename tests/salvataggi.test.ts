@@ -18,11 +18,21 @@ const localStorage = {
 }
 Object.assign(globalThis, { localStorage, window: { localStorage }, document: { pointerLockElement: null } })
 
+/* Com'è la memoria all'avvio: partita buona, opzioni illeggibili. */
+memoria.set('aegis.mechbay.company.v1', JSON.stringify({ state: { clock: 0, credits: 2_400_000, jobs: [] }, version: 1 }))
+memoria.set('aegis-hangar-state-v1', JSON.stringify({ state: { bays: [{ id: 1, loadout: {} , }] }, version: 1 }).replace('"loadout":{}', '"loadout":{"weapons":{}}'))
+memoria.set('mechsim.settings.v1', '{rotto')
+
 async function main(): Promise<void> {
   const { useHangarStore: hangar } = await import('@/store/useHangarStore')
   const { useCompanyStore: company } = await import('@/store/useCompanyStore')
   const { useCrewStore: crew } = await import('@/store/useCrewStore')
   const saves = await import('@/lib/saves')
+  const guardia = await import('@/lib/guardiaSalvataggi')
+  const daParte = (key: string) => [...memoria.keys()].filter((k) => k.startsWith(`${key}.rotta.`))
+  assert.equal(daParte('mechsim.settings.v1').length, 1, 'il controllo gira prima che gli store nascano')
+  assert.equal(memoria.get(daParte('mechsim.settings.v1')[0]), '{rotto')
+  assert.equal(guardia.copieBloccate(), false, 'le opzioni rovinate non fermano le copie della partita')
 
   /** Le parti salvate di uno store, come finiscono nel file (le funzioni e la vista restano fuori). */
   const salvato = (store: { persist: { getOptions: () => { partialize?: (state: never) => unknown } } }, stato: unknown) =>
@@ -107,6 +117,96 @@ async function main(): Promise<void> {
     assert.deepEqual([opzioni.getState().sensitivity, opzioni.getState().pilotName], [1, ''])
     console.log('ok  tipi sbagliati: al loro posto i valori di partenza, mai NaN')
   }
+
+  const AZIENDA = 'aegis.mechbay.company.v1'
+  const EQUIPAGGIO = 'aegis.mechbay.crew.v1'
+  const disco = new Map<string, string>()
+  Object.assign(window, {
+    aegis: {
+      saves: {
+        list: async () => [...disco].map(([id, text]) => ({ id, text })),
+        write: async (id: string, text: string) => void disco.set(id, text),
+        remove: async (id: string) => void disco.delete(id)
+      }
+    }
+  })
+  /** Una partita buona in memoria, da cui partire. */
+  const partitaBuona = (crediti: number) => {
+    company.setState({ ...company.getInitialState(), credits: crediti }, true)
+    hangar.setState({ ...hangar.getInitialState() }, true)
+    crew.setState({ ...crew.getInitialState(), shipLevel: 2 }, true)
+  }
+
+  {
+    partitaBuona(4242)
+    const prima = new Map(memoria)
+    assert.deepEqual(guardia.controllaChiavi(), [])
+    assert.deepEqual(memoria, prima)
+    console.log('ok  dati buoni: il controllo non tocca nulla')
+  }
+
+  const rovine: Array<[string, (buono: string) => string]> = [
+    ['JSON illeggibile', (buono) => buono.slice(0, 40)],
+    ['credits null', (buono) => buono.replace(/"credits":\d+/, '"credits":null')],
+    ['campi mancanti', () => JSON.stringify({ state: { reputation: 3 }, version: 1 })]
+  ]
+  for (const [caso, rovina] of rovine) {
+    partitaBuona(4242)
+    disco.clear()
+    await saves.writeSave('Buona', saves.LIVE_ID)
+    const copia = disco.get(saves.LIVE_ID)!
+    const rotto = rovina(memoria.get(AZIENDA)!)
+    memoria.set(AZIENDA, rotto)
+    assert.throws(() => saves.parseSave(JSON.stringify({ ...JSON.parse(copia), company: rotto })), /danneggiato/, caso)
+    assert.deepEqual(guardia.controllaChiavi(), [AZIENDA], caso)
+    assert.equal(memoria.has(AZIENDA), false, 'la chiave rotta si toglie')
+    assert.ok(daParte(AZIENDA).some((k) => memoria.get(k) === rotto), 'e si mette da parte')
+    // Lo store riparte dai valori iniziali e l'orologio li scrive: sul disco non deve arrivare nulla.
+    company.setState(company.getInitialState(), true)
+    await saves.saveLive()
+    await saves.backup()
+    assert.deepEqual([...disco], [[saves.LIVE_ID, copia]], 'le copie su disco restano com’erano')
+    const ripristinata = await saves.restoreIfMissing()
+    assert.equal(company.getState().credits, 4242, caso)
+    assert.match(saves.avvisoRipristino([AZIENDA], ripristinata)!, /^La partita salvata era rovinata: ho ripristinato la copia del /)
+    assert.equal(guardia.copieBloccate(), false)
+  }
+  console.log('ok  partita rovinata: messa da parte e ripresa dalla copia su disco')
+
+  {
+    partitaBuona(4242)
+    disco.clear()
+    await saves.writeSave('Buona', saves.LIVE_ID)
+    memoria.set(EQUIPAGGIO, '[')
+    guardia.controllaChiavi()
+    crew.setState(crew.getInitialState(), true)
+    company.setState({ credits: 99 })
+    await saves.restoreIfMissing()
+    assert.deepEqual([crew.getState().shipLevel, company.getState().credits], [2, 99], 'torna solo la parte rovinata')
+    console.log('ok  equipaggio rovinato: torna dalla copia senza toccare il resto')
+  }
+
+  for (const sblocca of ['newGame', 'loadSave', 'writeSave'] as const) {
+    partitaBuona(4242)
+    disco.clear()
+    const buona = saves.snapshot('di prima')!
+    memoria.set(AZIENDA, 'null')
+    guardia.controllaChiavi()
+    company.setState(company.getInitialState(), true)
+    const ripristinata = await saves.restoreIfMissing()
+    assert.equal(ripristinata, null)
+    assert.match(saves.avvisoRipristino([AZIENDA], ripristinata)!, /non c'era una copia: riparti da una partita nuova; il file rovinato è stato messo da parte/)
+    await saves.saveLive()
+    await saves.backup()
+    assert.equal(disco.size, 0, 'finché non si fa qualcosa, nessuna copia')
+    if (sblocca === 'newGame') await saves.newGame()
+    else if (sblocca === 'loadSave') await saves.loadSave(buona)
+    else await saves.writeSave('mia')
+    await saves.saveLive()
+    assert.ok(disco.has(saves.LIVE_ID), `dopo ${sblocca} si torna a salvare`)
+  }
+  assert.equal(daParte(AZIENDA).length, 3, 'se ne tengono al massimo tre')
+  console.log('ok  senza copia: disco fermo finché chi usa il simulatore non agisce')
 }
 
 void main().catch((errore) => {

@@ -19,6 +19,7 @@ import {
 import { setTuning } from '@/data/tuning'
 import { missionBus } from '@/field/fieldState'
 import type { BayId } from '@/types/mecha'
+import { mettiDaParte } from '@/lib/guardiaSalvataggi'
 import { VERSIONI, campiBuoni, eNumero, eOggetto, eTesto, migra, voci } from '@/lib/statoSalvato'
 import { useCompanyStore } from './useCompanyStore'
 import { useHangarStore } from './useHangarStore'
@@ -167,6 +168,9 @@ export const useCrewStore = create<CrewState>()(
       name: CREW_KEY,
       version: VERSIONI.crew,
       migrate: migra<CrewState>,
+      onRehydrateStorage: () => (_stato, errore) => {
+        if (errore) mettiDaParte(CREW_KEY)
+      },
       partialize: ({ pilots, assignments, partLevels, droneStock, bayDrones, shipLevel }) => ({ pilots, assignments, partLevels, droneStock, bayDrones, shipLevel }),
       merge: (persisted, current) => {
         const saved = campiBuoni('crew', persisted) as Partial<CrewState>

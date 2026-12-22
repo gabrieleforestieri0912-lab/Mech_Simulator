@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import '@/lib/guardiaSalvataggi'
 import { PASSI_GUIDA, type SchedaMech } from '@/lib/guida'
 
 /* ============================================================================

@@ -43,6 +43,7 @@ import { useCrewStore } from './useCrewStore'
 import { firstFreeMount, useHangarStore } from './useHangarStore'
 import { licenzaBloccata } from './useLicenzaStore'
 import { useRoomStore } from './useRoomStore'
+import { mettiDaParte } from '@/lib/guardiaSalvataggi'
 import { CHIAVI, VERSIONI, campiBuoni, eNumero, migra, voci } from '@/lib/statoSalvato'
 
 /* ============================================================================
@@ -813,6 +814,10 @@ export const useCompanyStore = create<CompanyState>()(
       name: CHIAVI.company,
       version: VERSIONI.company,
       migrate: migra<CompanyState>,
+      // Se l'unione inciampa in qualcosa che il controllo all'avvio non vede, la chiave va da parte lo stesso.
+      onRehydrateStorage: () => (_stato, errore) => {
+        if (errore) mettiDaParte(CHIAVI.company)
+      },
       // Salvataggi di versioni precedenti: i pezzi ritirati diventano quelli che li sostituiscono.
       merge: (persisted, current) => {
         // Un salvataggio di prima porta ancora la velocità del tempo (pausa, ×10): non esiste più, il tempo corre alla velocità normale.

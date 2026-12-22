@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import '@/lib/guardiaSalvataggi'
 import { sound } from '@/audio/engine'
 import { useSettingsStore } from './useSettingsStore'
 

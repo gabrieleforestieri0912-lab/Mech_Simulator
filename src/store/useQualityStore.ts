@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import '@/lib/guardiaSalvataggi'
 
 /* ============================================================================
  * Qualità grafica.
