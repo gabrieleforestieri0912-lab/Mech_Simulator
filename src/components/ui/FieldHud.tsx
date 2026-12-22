@@ -200,7 +200,7 @@ export function FieldHud() {
         <div className="hud-hint absolute bottom-[42%] left-1/2 -translate-x-1/2">Clic sulla scena per prendere i comandi · Esc per rilasciarli</div>
       ) : null}
       {player.repair > 0 ? <div className="hud-banner absolute left-1/2 top-[60%] -translate-x-1/2">Riparazione {Math.round(player.repair * 100)}%</div> : null}
-      {field.resupply.current.depot >= 0 && field.resupply.current.held > 0 ? (
+      {field.resupply.current.held > 0 ? (
         <div className="hud-banner absolute left-1/2 top-[60%] -translate-x-1/2">Rifornimento {Math.round((field.resupply.current.held / 3) * 100)}%</div>
       ) : null}
       </div>

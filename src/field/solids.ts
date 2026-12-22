@@ -286,6 +286,56 @@ export function penetration(solid: SolidBox, x: number, z: number): number {
   return Math.max(0, -signedDistance(solid, x, z))
 }
 
+/** Quanta strada dentro un solido ferma uno scoppio, unità: sotto, lo si è solo sfiorato o si parte dalla sua faccia. */
+const MIN_THROUGH = 0.2
+
+/** La parte di [t0, t1] in cui `a + t·d` sta fra `low` e `high`. */
+function slab(a: number, d: number, low: number, high: number, span: [number, number]): boolean {
+  if (Math.abs(d) < 1e-9) return a >= low && a <= high
+  const enter = (low - a) / d
+  const leave = (high - a) / d
+  span[0] = Math.max(span[0], Math.min(enter, leave))
+  span[1] = Math.min(span[1], Math.max(enter, leave))
+  return span[0] < span[1]
+}
+
+/** Il segmento (coordinate della mappa) attraversa un solido ancora in piedi? */
+export function segmentBlocked(solids: FieldSolids, ax: number, ay: number, az: number, bx: number, by: number, bz: number, down?: ReadonlySet<number>): boolean {
+  const dx = bx - ax
+  const dy = by - ay
+  const dz = bz - az
+  const length = Math.hypot(dx, dy, dz)
+  if (length < MIN_THROUGH) return false
+  let blocked = false
+  near(solids, (ax + bx) / 2, (az + bz) / 2, length / 2 + 1, (solid) => {
+    if (blocked || !standing(solid, down)) return
+    const span: [number, number] = [0, 1]
+    if (!slab(ay, dy, solid.bottom, solid.top, span)) return
+    const x = ax - solid.x
+    const z = az - solid.z
+    if (solid.round) {
+      const a = dx * dx + dz * dz
+      const b = 2 * (x * dx + z * dz)
+      const c = x * x + z * z - (solid.w / 2) ** 2
+      if (a < 1e-9) {
+        if (c > 0) return
+      } else {
+        const root = b * b - 4 * a * c
+        if (root <= 0) return
+        span[0] = Math.max(span[0], (-b - Math.sqrt(root)) / (2 * a))
+        span[1] = Math.min(span[1], (-b + Math.sqrt(root)) / (2 * a))
+      }
+    } else {
+      const cos = Math.cos(solid.yaw)
+      const sin = Math.sin(solid.yaw)
+      if (!slab(x * cos - z * sin, dx * cos - dz * sin, -solid.w / 2, solid.w / 2, span)) return
+      if (!slab(x * sin + z * cos, dx * sin + dz * cos, -solid.d / 2, solid.d / 2, span)) return
+    }
+    blocked = (span[1] - span[0]) * length > MIN_THROUGH
+  })
+  return blocked
+}
+
 /** Come costruire il collider del mech per un solido: forma, mezze misure, centro e rotazione (yaw). */
 export interface ColliderSpec {
   shape: 'cuboid' | 'cylinder'

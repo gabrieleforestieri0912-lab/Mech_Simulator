@@ -3,6 +3,7 @@ import { fireBus } from '@/lib/events'
 import { claim } from '@/net/claims'
 import { leading } from '@/net/role'
 import { useFieldStore, field, fieldLayout } from './fieldState'
+import { blastReaches } from './sight'
 import { activePilots, nearestPilot } from './squad'
 
 /* ============================================================================
@@ -252,7 +253,7 @@ export function blastUnits(point: THREE.Vector3, damage: number, radius: number)
     if (!self.alive) continue
     const spec = UNIT_SPEC[self.kind]
     const distance = point.distanceTo(unitCentre(self, centre))
-    if (distance > radius + spec.radius) continue
+    if (distance > radius + spec.radius || !blastReaches(point, centre)) continue
     hurtUnit(self, damage * (1 - 0.6 * Math.min(1, Math.max(0, distance - spec.radius) / radius)))
   }
 }

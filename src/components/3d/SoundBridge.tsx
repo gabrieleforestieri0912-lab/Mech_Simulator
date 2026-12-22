@@ -119,6 +119,8 @@ export function SoundBridge() {
     // Il generatore va a regime quando si marcia o si spara e torna al minimo dopo due secondi di quiete:
     // senza l'isteresi a ogni colpo ripartirebbe l'avviamento.
     if (mission) {
+      // L'orologio riparte da zero a ogni missione: un istante «nel futuro» è di quella prima.
+      if (field.time < busyAt.current) busyAt.current = -100
       if (field.player.speed > 0.6 || field.input.trigger || field.input.fireAll) busyAt.current = field.time
       engineMission.current = field.time - busyAt.current < 2 ? 'running' : 'idle'
     }

@@ -546,6 +546,8 @@ function Demolition({ meshes }: { meshes: BlockMeshes[] }) {
 
     /* ---- Pezzi che cadono ---- */
     if (pieces.current.length === 0) return
+    // L'orologio riparte da zero a ogni missione.
+    if (field.time < dustAt.current) dustAt.current = 0
     const dusty = field.time - dustAt.current > DUST_EVERY
     if (dusty) dustAt.current = field.time
     const touched = new Set<THREE.BufferGeometry>()

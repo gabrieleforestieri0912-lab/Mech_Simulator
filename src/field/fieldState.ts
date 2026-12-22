@@ -10,6 +10,7 @@ import { SMOKE_CHARGES, type SmokeCloud } from './smoke'
 import { createEjection, type EjectionState } from './ejection'
 import { createFoot, type FootState } from './infantry'
 import type { UnitState } from './units'
+import type { DepotStay } from './depot'
 
 /* ============================================================================
  * Stato della missione sul campo
@@ -213,7 +214,7 @@ export interface FieldRuntime {
   targets: TargetState[]
   depotUses: number[]
   /** Sosta in corso su un deposito: indice e secondi accumulati. */
-  resupply: { current: { depot: number; held: number } }
+  resupply: { current: DepotStay }
   stats: MissionStats
   messages: Array<{ id: number; at: number; text: string; level: 'info' | 'warning' | 'critical' }>
   ejectAt: number
@@ -399,7 +400,7 @@ export const field: FieldRuntime = {
   objectives: [],
   targets: [],
   depotUses: [],
-  resupply: { current: { depot: -1, held: 0 } },
+  resupply: { current: { depot: -1, held: 0, served: false } },
   stats: noStats(),
   messages: [],
   ejectAt: 0,
@@ -656,7 +657,14 @@ export const missionBus = {
   }
 }
 
+/** Stato di modulo che deve ripartire con la missione: chi lo tiene si iscrive qui. */
+const resetHooks = new Set<() => void>()
+export function onRuntimeReset(hook: () => void): void {
+  resetHooks.add(hook)
+}
+
 export function resetRuntime(): void {
+  for (const hook of resetHooks) hook()
   field.time = 0
   field.input = { forward: 0, strafe: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false }
   field.selection = 'all'

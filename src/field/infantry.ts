@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 // Il corredo prima dello stato della missione: `field` crea il pilota a piedi già al caricamento.
+import { blastReaches } from './sight'
 import {
   FOOT_WEAPONS,
   ITEMS,
@@ -264,7 +265,7 @@ export function splinterFoot(point: THREE.Vector3, damage: number): void {
 export function blastFoot(point: THREE.Vector3, damage: number, radius: number): void {
   if (!field.foot.active || radius <= 0) return
   const distance = point.distanceTo(footCentre(centre))
-  if (distance > radius + BODY_RADIUS) return
+  if (distance > radius + BODY_RADIUS || !blastReaches(point, footCentre(centre))) return
   hurtFoot(damage * (1 - 0.6 * Math.min(1, distance / Math.max(0.1, radius))), true)
 }
 
@@ -457,6 +458,8 @@ export function addMeleeSource(source: () => MeleeTarget[]): void {
 }
 
 const ahead = new THREE.Vector3()
+const chest = new THREE.Vector3()
+const chestAt = new THREE.Vector3()
 
 /** Un fendente o un colpo col calcio: chi sta davanti, entro la portata, lo prende. */
 export function melee(): void {
@@ -478,6 +481,8 @@ export function melee(): void {
       const dz = target.position.z - foot.position.z
       const distance = Math.hypot(dx, dz)
       if (distance > reach + 0.2 || (dx * ahead.x + dz * ahead.z) / Math.max(1e-3, distance) < 0.45) continue
+      // Niente fendenti attraverso un muro.
+      if (!blastReaches(chest.copy(foot.position).setY(foot.position.y + EYE_HEIGHT * 0.6), chestAt.copy(target.position).setY(target.position.y + EYE_HEIGHT * 0.6))) continue
       target.hit(damage)
       foot.record.hits += 1
       foot.record.damageDealt += damage

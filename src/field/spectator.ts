@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mates } from '@/net/mates'
 import { inSquad } from '@/net/role'
-import { field, useFieldStore } from './fieldState'
+import { field, onRuntimeReset, useFieldStore } from './fieldState'
 
 /* In squadra chi è fuori combattimento segue i compagni con la camera, finché la missione è aperta. */
 
@@ -22,6 +22,11 @@ let chosen = 0
 
 /** Una volta cominciato si resta sui compagni fino al rientro: il volo di recupero intanto è finito lontano. */
 let following = false
+
+onRuntimeReset(() => {
+  chosen = 0
+  following = false
+})
 
 export function watching(): boolean {
   if (useFieldStore.getState().phase !== 'over') following = false
