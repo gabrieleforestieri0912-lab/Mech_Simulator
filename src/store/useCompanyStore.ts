@@ -43,6 +43,7 @@ import { useCrewStore } from './useCrewStore'
 import { firstFreeMount, useHangarStore } from './useHangarStore'
 import { licenzaBloccata } from './useLicenzaStore'
 import { useRoomStore } from './useRoomStore'
+import { CHIAVI, VERSIONI, campiBuoni, eNumero, migra, voci } from '@/lib/statoSalvato'
 
 /* ============================================================================
  * Azienda: tempo simulato, cassa, materiali, magazzino dei moduli, lavori in
@@ -809,14 +810,15 @@ export const useCompanyStore = create<CompanyState>()(
       }
     },
     {
-      name: 'aegis.mechbay.company.v1',
-      version: 1,
+      name: CHIAVI.company,
+      version: VERSIONI.company,
+      migrate: migra<CompanyState>,
       // Salvataggi di versioni precedenti: i pezzi ritirati diventano quelli che li sostituiscono.
       merge: (persisted, current) => {
         // Un salvataggio di prima porta ancora la velocità del tempo (pausa, ×10): non esiste più, il tempo corre alla velocità normale.
-        const { speed: _speed, ...saved } = (persisted ?? {}) as Partial<CompanyState> & { speed?: unknown }
+        const { speed: _speed, ...saved } = campiBuoni('company', persisted) as Partial<CompanyState> & { speed?: unknown }
         const stock: Record<string, number> = {}
-        for (const [id, count] of Object.entries(saved.stock ?? {})) {
+        for (const [id, count] of Object.entries(voci(saved.stock, eNumero))) {
           const next = RETIRED_PARTS[id] ?? id
           stock[next] = (stock[next] ?? 0) + count
         }
@@ -826,7 +828,10 @@ export const useCompanyStore = create<CompanyState>()(
         }
         const jobs = (saved.jobs ?? []).map((job) => (job.partId && RETIRED_PARTS[job.partId] ? { ...job, partId: RETIRED_PARTS[job.partId] } : job))
         // Un salvataggio di prima non contava le missioni superate né il livello per baia: si ricostruiscono dai registri.
-        return { ...current, ...saved, stock, wear, jobs, certified: certifiedFrom(saved), certifiedBays: certifiedBaysFrom(saved) }
+        // Un materiale che il salvataggio non conosce (o storto) parte dalla dotazione iniziale: mai NaN.
+        const materials = { ...current.materials, ...voci(saved.materials, eNumero) }
+        const blacklist = voci(saved.blacklist, eNumero)
+        return { ...current, ...saved, materials, blacklist, stock, wear, jobs, certified: certifiedFrom(saved), certifiedBays: certifiedBaysFrom(saved) }
       },
       partialize: (state) => {
         const { view: _view, debrief: _debrief, ...rest } = state

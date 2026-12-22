@@ -19,6 +19,7 @@ import {
 import { setTuning } from '@/data/tuning'
 import { missionBus } from '@/field/fieldState'
 import type { BayId } from '@/types/mecha'
+import { VERSIONI, campiBuoni, eNumero, eOggetto, eTesto, migra, voci } from '@/lib/statoSalvato'
 import { useCompanyStore } from './useCompanyStore'
 import { useHangarStore } from './useHangarStore'
 
@@ -164,14 +165,21 @@ export const useCrewStore = create<CrewState>()(
     }),
     {
       name: CREW_KEY,
+      version: VERSIONI.crew,
+      migrate: migra<CrewState>,
       partialize: ({ pilots, assignments, partLevels, droneStock, bayDrones, shipLevel }) => ({ pilots, assignments, partLevels, droneStock, bayDrones, shipLevel }),
       merge: (persisted, current) => {
-        const saved = (persisted ?? {}) as Partial<CrewState>
+        const saved = campiBuoni('crew', persisted) as Partial<CrewState>
+        const pilota = (voce: unknown): voce is { xp: number } => eOggetto(voce) && eNumero(voce.xp)
+        const drone = (voce: unknown): voce is DroneKind => eTesto(voce) && voce in DRONES
         return {
           ...current,
           ...saved,
-          pilots: { [DEFAULT_PILOT_ID]: { xp: 0 }, ...saved.pilots },
-          droneStock: { repair: 0, gun: 0, shield: 0, ...saved.droneStock },
+          pilots: { [DEFAULT_PILOT_ID]: { xp: 0 }, ...voci(saved.pilots, pilota) },
+          assignments: voci(saved.assignments, eTesto),
+          partLevels: voci(saved.partLevels, eNumero),
+          bayDrones: voci(saved.bayDrones, drone),
+          droneStock: { repair: 0, gun: 0, shield: 0, ...voci(saved.droneStock, eNumero) },
           shipLevel: Math.min(SHIP_LEVELS.length, Math.max(1, saved.shipLevel ?? 1))
         }
       }

@@ -6,6 +6,7 @@ import { BAY_LAYOUTS, DEFAULT_BAY, getBayLayout, isBayId } from '@/data/bays'
 import { computeBuildStats } from '@/lib/stats'
 import { formatTime } from '@/lib/format'
 import { PAINT_SCHEMES } from '@/lib/palette'
+import { CHIAVI, VERSIONI, campiBuoni, eTesto, migra, voci } from '@/lib/statoSalvato'
 import type {
   WeaponPart,
   BayId,
@@ -509,12 +510,13 @@ export const useHangarStore = create<HangarStore>()(
       }
     }),
     {
-      name: 'aegis-hangar-state-v1',
-      version: 1,
+      name: CHIAVI.hangar,
+      version: VERSIONI.hangar,
+      migrate: migra<HangarStore>,
       partialize: (state) => ({ bays: state.bays, activeBay: state.activeBay }),
       merge: (persisted, current) => {
-        const saved = persisted as Partial<HangarStore> | undefined
-        if (!saved?.bays?.length) return current
+        const saved = campiBuoni('hangar', persisted) as Partial<HangarStore>
+        if (!saved.bays?.length) return current
         const activeBay = isBayId(saved.activeBay) ? saved.activeBay : current.activeBay
         const bays = current.bays.map((bay) => {
           const savedBay = saved.bays?.find((entry) => entry.id === bay.id)
@@ -524,8 +526,8 @@ export const useHangarStore = create<HangarStore>()(
             ...savedBay,
             loadout: normalizeLoadout({
               ...bay.loadout,
-              ...savedBay.loadout,
-              weapons: { ...savedBay.loadout.weapons }
+              ...voci(savedBay.loadout, (voce): voce is unknown => voce !== null && voce !== undefined),
+              weapons: voci(savedBay.loadout.weapons, (id): id is string | null => id === null || eTesto(id))
             }),
             testMode: false,
             engineOn: false,

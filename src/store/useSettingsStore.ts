@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DEFAULT_VIDEO_AUDIO, clampFov, clampSettings, clampVolume, type GroupVolumes, type SoundGroup } from '@/lib/impostazioni'
+import { CHIAVI, VERSIONI, eNumero, eTesto, migra, voci } from '@/lib/statoSalvato'
 
 export { clampSettings } from '@/lib/impostazioni'
 
@@ -152,18 +153,20 @@ export const useSettingsStore = create<SettingsStore>()(
       resetBindings: () => set({ bindings: DEFAULT_BINDINGS })
     }),
     {
-      name: 'mechsim.settings.v1',
+      name: CHIAVI.settings,
+      version: VERSIONI.settings,
+      migrate: migra<SettingsStore>,
       partialize: ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes }) => ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes }),
       merge: (saved, current) => {
         const stored = (saved ?? {}) as Partial<SettingsStore>
-        const bindings = { ...stored.bindings } as Partial<Record<PilotAction, string>>
+        const bindings = voci(stored.bindings, eTesto) as Partial<Record<PilotAction, string>>
         // Opzioni salvate prima del movimento laterale: A e D viravano, ora spostano di lato.
         if (!bindings.strafeLeft && !bindings.strafeRight) {
           if (bindings.left === DEFAULT_BINDINGS.strafeLeft) delete bindings.left
           if (bindings.right === DEFAULT_BINDINGS.strafeRight) delete bindings.right
         }
         // Campi nuovi mancanti nel file vecchio: valori di partenza; numeri fuori scala: il limite più vicino.
-        return { ...current, ...clampSettings(stored), sensitivity: stored.sensitivity ?? 1, pilotName: stored.pilotName ?? '', fpsLimit: FPS_CHOICES.includes(stored.fpsLimit ?? 'auto') ? (stored.fpsLimit ?? 'auto') : 'auto', bindings: { ...DEFAULT_BINDINGS, ...bindings } }
+        return { ...current, ...clampSettings(stored), sensitivity: eNumero(stored.sensitivity) ? stored.sensitivity : 1, pilotName: eTesto(stored.pilotName) ? stored.pilotName : '', fpsLimit: FPS_CHOICES.includes(stored.fpsLimit ?? 'auto') ? (stored.fpsLimit ?? 'auto') : 'auto', bindings: { ...DEFAULT_BINDINGS, ...bindings } }
       }
     }
   )
