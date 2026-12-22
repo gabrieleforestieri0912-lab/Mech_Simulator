@@ -159,7 +159,7 @@ export function TestPanel() {
           <KeyHint>T</KeyHint>
         </button>
       )}
-      <p className="mt-2 text-center text-label text-fg-3">WASD marcia · mouse mira · clic fuoco · 1–4 armi · F tutte · X sgancia · R ripara · V vista · T rientro</p>
+      <p className="mt-2 text-center text-label text-fg-3">WASD marcia · mouse mira · clic fuoco · 1–4 armi · F tutte · X sgancia · R ripara · V vista · Esc pausa · T abbandona</p>
     </Panel>
   )
 }

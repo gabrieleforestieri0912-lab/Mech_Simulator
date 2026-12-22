@@ -56,7 +56,7 @@ export function MissionBar() {
         <Gauge label="Lamiere" value={String(player.plates)} level={player.plates > 0 ? 1 : 0} />
         <Gauge label="Bulloni" value={String(player.bolts)} level={player.bolts >= 8 ? 1 : 0} />
       </dl>
-      <span className="shrink-0 text-label text-fg-3">{closesForAll() ? 'T due volte: chiude la missione a tutti' : 'T per rientrare'}</span>
+      <span className="shrink-0 text-label text-fg-3">{closesForAll() ? 'T due volte: chiude la missione a tutti' : 'T per abbandonare'}</span>
     </div>
   )
 }

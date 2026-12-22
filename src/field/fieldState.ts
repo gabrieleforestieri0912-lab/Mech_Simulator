@@ -22,7 +22,13 @@ import type { DepotStay } from './depot'
 
 export type { Difficulty, FieldMode, MapId } from './missions'
 export type FieldPhase = 'idle' | 'drop' | 'combat' | 'ejecting' | 'over'
-export type FieldResult = 'won' | 'ejected' | 'aborted'
+/** Com'è finita: vinta, pilota espulso, interrotta, pilota caduto a piedi, ritirata con il mech perduto. */
+export type FieldResult = 'won' | 'ejected' | 'aborted' | 'fallen' | 'withdrawn'
+
+/** Missione persa: collaudo bocciato e squadra di recupero, comunque sia andata. */
+export function isLoss(result: FieldResult): boolean {
+  return result !== 'won' && result !== 'aborted'
+}
 export type Zone = 'core' | 'tank' | 'legs' | 'arms' | 'structure'
 export type CameraView = 'cockpit' | 'chase'
 
@@ -222,6 +228,10 @@ export interface FieldRuntime {
   eject: EjectionState
   /** Il mech va da solo: cerca l'ostile più vicino, lo tiene a distanza di tiro e spara. */
   autopilot: boolean
+  /** Richiesta di ritirata dal menu: la esegue la regia. */
+  retreat: boolean
+  /** Da quando il pilota è a piedi con il mech fuori uso, orologio della missione; -1 se non lo è. */
+  strandedSince: number
   /** Il pilota sceso a terra col paracadute: dove sta, dove guarda, salute e fucile. */
   foot: FootState
   /** Soldati e carri armati, alleati e nemici: vedi `units.ts`. */
@@ -406,6 +416,8 @@ export const field: FieldRuntime = {
   ejectAt: 0,
   eject: createEjection(),
   autopilot: false,
+  retreat: false,
+  strandedSince: -1,
   foot: createFoot(),
   units: [],
   escort: createEscort(),
@@ -703,6 +715,8 @@ export function resetRuntime(): void {
   field.eject.active = false
   field.eject.bailout = false
   field.autopilot = false
+  field.retreat = false
+  field.strandedSince = -1
   field.foot = createFoot()
   field.units = []
   field.escort = createEscort()

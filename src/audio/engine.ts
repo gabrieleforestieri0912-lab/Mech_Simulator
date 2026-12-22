@@ -88,6 +88,8 @@ class SoundEngine {
   private outdoor = false
   private ambience: { reverb: GainNode; room: GainNode; air: GainNode; airFilter: BiquadFilterNode; hum: GainNode } | null = null
   private enabled = true
+  /** Missione in pausa: il contesto resta sospeso, qualunque tasto si prema. */
+  private paused = false
   private volume = 0.8
   private listener: Listener = { position: [0, 8, 40], right: [1, 0, 0] }
   /** Suoni registrati per ruolo (vedi `samples.ts`): dove ci sono, prendono il posto di quelli sintetici. */
@@ -98,7 +100,15 @@ class SoundEngine {
   /** Crea il contesto al primo gesto dell'utente, come chiedono i browser. */
   unlock(): void {
     if (!this.ctx) this.build()
-    if (this.ctx && this.ctx.state === 'suspended' && this.enabled) void this.ctx.resume()
+    if (this.ctx && this.ctx.state === 'suspended' && this.enabled && !this.paused) void this.ctx.resume()
+  }
+
+  /** Ferma o riprende tutti i suoni, cicli compresi, con la missione in pausa. */
+  setPaused(paused: boolean): void {
+    this.paused = paused
+    if (!this.ctx) return
+    if (paused || !this.enabled) void this.ctx.suspend()
+    else void this.ctx.resume()
   }
 
   setEnabled(enabled: boolean): void {
@@ -106,7 +116,7 @@ class SoundEngine {
     if (!this.ctx) return
     this.applyVolume()
     // Spento, il contesto si sospende: niente lavoro sul thread audio.
-    if (enabled) void this.ctx.resume()
+    if (enabled && !this.paused) void this.ctx.resume()
     else void this.ctx.suspend()
   }
 

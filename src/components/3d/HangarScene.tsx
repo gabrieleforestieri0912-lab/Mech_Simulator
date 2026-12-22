@@ -8,6 +8,7 @@ import { readGlRenderer, useQualityTier, useQualityStore } from '@/store/useQual
 import { useBootStore } from '@/store/useBootStore'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
+import { usePauseStore } from '@/store/usePauseStore'
 import { useRoomStore } from '@/store/useRoomStore'
 import { osservaContestoGrafico } from '@/store/useGraficaStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
@@ -63,13 +64,14 @@ export function HangarScene() {
   const dossier = useHangarStore((state) => state.dossierOpen)
   const companyView = useCompanyStore((state) => state.view)
   // In collaudo la scena non si ferma mai: proiettili e fisica devono andare avanti.
-  // Solo guida e opzioni la mettono in pausa: lì il pilota non ha le mani sui comandi.
+  // La fermano il menu di pausa, la guida e le opzioni: lì il pilota non ha le mani sui comandi.
   // In squadra no: gli altri vanno avanti.
   const help = useHangarStore((state) => state.helpOpen)
   const options = useSettingsStore((state) => state.open)
   const shadows = useSettingsStore((state) => state.shadows)
   const squad = useRoomStore((state) => state.room !== null)
-  const held = anyTestMode && (help || options) && !squad
+  const menu = usePauseStore((state) => state.view !== null)
+  const held = anyTestMode && (help || options || menu) && !squad
   // Dietro la copertina di caricamento la scena si prepara: i fotogrammi servono, la fisica aspetta.
   const covered = useBootStore((state) => state.stage !== 'ready')
   const assets = useBootStore((state) => state.stage === 'assets')

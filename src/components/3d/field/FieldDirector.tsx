@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { armAir, stepAir } from '@/field/airstrike'
 import { FRESH_STAY, needsResupply, stepDepot } from '@/field/depot'
-import { playerKills } from '@/field/outcomes'
+import { abandonResult, playerKills, stranded } from '@/field/outcomes'
 import { armEscort, stepEscort } from '@/field/support'
 import { getBayLayout } from '@/data/bays'
 import { playerIntegrity } from '@/field/damage'
@@ -85,7 +85,7 @@ export function FieldDirector() {
   useEffect(() => {
     const store = useFieldStore.getState()
     if (!testing) {
-      if (store.phase !== 'idle') report(retired.current ?? 'aborted')
+      if (store.phase !== 'idle') report(retired.current ?? abandonResult(store.phase, stranded()))
       store.setPhase('idle')
       return
     }
@@ -272,10 +272,21 @@ export function FieldDirector() {
     stepFoot(delta)
     stepHijack(delta)
     if (field.autopilot) stepAutopilot()
-    // Il pilota a terra colpito: per lui la missione finisce.
+    // Il pilota a terra colpito: per lui la missione finisce, con le conseguenze di un'espulsione.
     if (field.foot.active && field.foot.hp <= 0) {
-      retire('aborted')
+      retire('fallen')
       return
+    }
+    // A piedi con il mech perduto: da un po' la plancia propone la ritirata, che si sceglie dal menu di pausa.
+    if (!stranded()) field.strandedSince = -1
+    else if (field.strandedSince < 0) field.strandedSince = field.time
+    if (field.retreat) {
+      field.retreat = false
+      if (field.strandedSince >= 0) {
+        pushMessage('Ritirata: la squadra di recupero viene a prendere il pilota e il mech', 'warning')
+        retire('withdrawn')
+        return
+      }
     }
     // Espulsione: solo con l'integrità sotto soglia. Con il pilota già fuori il mech si ferma e basta.
     const outside = field.foot.active || field.eject.bailout

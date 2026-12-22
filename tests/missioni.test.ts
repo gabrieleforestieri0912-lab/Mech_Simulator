@@ -5,9 +5,18 @@ import { autopilotCourse, newCourse, stepAutopilot } from '@/field/autopilot'
 import { creditOf, splashEnemies, splashPlayer, strikeEnemy } from '@/field/damage'
 import { stepDepot, needsResupply, FRESH_STAY } from '@/field/depot'
 import { damageFromShot, destruction, resetDestruction } from '@/field/destruction'
-import { field, fieldLayout, loadoutWeapons, resetRuntime, type EnemyState } from '@/field/fieldState'
+import { field, fieldLayout, isLoss, loadoutWeapons, missionBus, resetRuntime, useFieldStore, type EnemyState, type FieldResult, type MissionReport } from '@/field/fieldState'
 import { blastFoot, createFoot } from '@/field/infantry'
-import { playerKills } from '@/field/outcomes'
+import { abandonResult, playerKills, stranded } from '@/field/outcomes'
+import { canPause, missionHeld, openPause, retreat } from '@/field/pause'
+import { missionXp } from '@/data/crew'
+import { useBootStore } from '@/store/useBootStore'
+import { useCompanyStore } from '@/store/useCompanyStore'
+import { useHangarStore } from '@/store/useHangarStore'
+import { useLicenzaStore } from '@/store/useLicenzaStore'
+import { usePauseStore } from '@/store/usePauseStore'
+import { useRoomStore } from '@/store/useRoomStore'
+import { useSettingsStore } from '@/store/useSettingsStore'
 import { blastReaches } from '@/field/sight'
 import { blastUnits, type UnitState } from '@/field/units'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
@@ -176,4 +185,88 @@ test('il deposito serve una volta per sosta, e solo se manca qualcosa', () => {
   assert.equal(needsResupply(field.player, 1, 2), true)
   gun.ejected = true
   assert.equal(needsResupply(field.player, 1, 2), false, 'un arma sganciata non si ricarica')
+})
+
+test('abbandonare non sconta un esito peggiore: espulsione in volo e mech perduto', () => {
+  assert.equal(abandonResult('combat', false), 'aborted')
+  assert.equal(abandonResult('drop', false), 'aborted')
+  assert.equal(abandonResult('ejecting', false), 'ejected')
+  assert.equal(abandonResult('combat', true), 'withdrawn')
+  for (const result of ['ejected', 'fallen', 'withdrawn'] as FieldResult[]) assert.ok(isLoss(result), result)
+  for (const result of ['won', 'aborted'] as FieldResult[]) assert.equal(isLoss(result), false, result)
+  resetRuntime()
+  field.player.maxHp = 1000
+  field.player.hp = 100
+  assert.equal(stranded(), false, 'con il pilota a bordo si espelle, non si ritira')
+  field.foot.active = true
+  assert.equal(stranded(), true)
+  field.player.hp = 900
+  assert.equal(stranded(), false)
+})
+
+const report = (result: FieldResult): MissionReport => ({ bayId: 1, result, mode: 'skirmish', map: 'district', difficulty: 'normal', zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, integrity: 1, weaponHealth: {}, kills: 1, targetsDown: 0, duration: 60, stats: { shots: 8, hits: 2, damageDealt: 600, damageTaken: 5, distance: 3, topSpeed: 1, buildings: 0, repairs: 0, smoke: 0 } })
+
+test('pilota caduto e ritirata pesano almeno quanto un espulsione', () => {
+  const after = (result: FieldResult) => {
+    useCompanyStore.setState(useCompanyStore.getInitialState(), true)
+    useHangarStore.setState(useHangarStore.getInitialState(), true)
+    useHangarStore.getState().toggleTestMode(1)
+    missionBus.emit(report(result))
+    useHangarStore.getState().toggleTestMode(1)
+    const { wear, jobs, tests, clock, credits, debrief, missions } = useCompanyStore.getState()
+    const job = jobs.find((entry) => entry.bayId === 1 && entry.kind === 'recovery')
+    return { status: wear[1]?.status, hours: job ? job.end - clock : 0, passed: tests[0]?.passed, reason: tests[0]?.reason, credits, logged: missions.find((entry) => entry.id === debrief)?.result }
+  }
+  const ejected = after('ejected')
+  for (const result of ['fallen', 'withdrawn'] as FieldResult[]) {
+    const lost = after(result)
+    assert.equal(lost.status, 'recovering', result)
+    assert.equal(lost.hours, ejected.hours, result)
+    assert.equal(lost.passed, false, result)
+    assert.equal(lost.credits, ejected.credits, result)
+    assert.equal(lost.logged, result)
+    assert.notEqual(lost.reason, ejected.reason, 'il registro dice com è andata')
+    assert.equal(missionXp(report(result)), missionXp(report('ejected')), result)
+  }
+})
+
+test('la pausa ferma la missione solo da soli, e mai dietro la schermata della licenza', () => {
+  useHangarStore.setState(useHangarStore.getInitialState(), true)
+  useHangarStore.setState({ booted: true })
+  useBootStore.setState({ stage: 'ready' })
+  resetRuntime()
+  useFieldStore.setState({ phase: 'combat' })
+  assert.equal(canPause(), false, 'in hangar non c è niente da fermare')
+  useHangarStore.getState().toggleTestMode(1)
+  assert.equal(missionHeld(), false)
+  useLicenzaStore.setState({ stato: { tipo: 'scaduta' } })
+  assert.equal(openPause(), false)
+  assert.equal(usePauseStore.getState().view, null)
+  useLicenzaStore.setState({ stato: null })
+  assert.equal(openPause('abandon'), true)
+  assert.equal(usePauseStore.getState().view, 'abandon')
+  assert.equal(missionHeld(), true)
+  useRoomStore.setState({ status: 'open', room: { t: 'room', code: 'K7M4QX', you: 1, pilots: [], setup: null, started: true } })
+  assert.equal(missionHeld(), false, 'in squadra la missione continua')
+  useRoomStore.setState({ status: 'off', room: null })
+  usePauseStore.getState().close()
+  useSettingsStore.setState({ open: true })
+  assert.equal(missionHeld(), true, 'anche le opzioni fermano la missione')
+  useSettingsStore.setState({ open: false })
+  useFieldStore.setState({ phase: 'over' })
+  assert.equal(canPause(), false, 'a missione finita non c è pausa')
+  useFieldStore.setState({ phase: 'combat' })
+  // La ritirata è offerta solo a chi è a piedi con il mech fuori uso.
+  openPause()
+  retreat()
+  assert.equal(field.retreat, false)
+  field.foot.active = true
+  field.player.maxHp = 1000
+  field.player.hp = 0
+  openPause()
+  retreat()
+  assert.equal(field.retreat, true)
+  assert.equal(usePauseStore.getState().view, null)
+  resetRuntime()
+  assert.equal(field.retreat, false)
 })

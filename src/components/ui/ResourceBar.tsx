@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { missionHeld } from '@/field/pause'
 import { ADVANCE_HOURS } from '@/lib/economy'
 import { formatNumber } from '@/lib/format'
 import { MATERIALS, MATERIAL_IDS, formatMaterial, type MaterialId } from '@/lib/production'
@@ -20,6 +21,8 @@ export function useCompanyClock() {
       last = now
       // Con la schermata della licenza sopra l'azienda non va avanti: l'orologio simulato non corre dietro.
       if (licenzaBloccata()) return
+      // Con la missione in pausa anche l'orologio dell'azienda è fermo.
+      if (missionHeld()) return
       // Dopo la sospensione del computer il salto vale ore: senza tetto passerebbero mesi e scadrebbero i prestiti.
       tick(Math.min(5, elapsed))
     }, 250)

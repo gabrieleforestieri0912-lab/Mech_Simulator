@@ -11,16 +11,16 @@ const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['O'], label: 'Schermata del mech o vista dell\'hangar' },
   { keys: ['S'], label: "Vista dell'intera stazione dall'alto: trascina per girare, rotella per zoomare, clic su una baia per aprirla" },
   { keys: ['D'], label: 'Scheda del mecha selezionato' },
-  { keys: ['T'], label: 'Parte in missione o rientra' },
+  { keys: ['T'], label: 'Parte in missione; sul campo chiede conferma per abbandonare' },
   { keys: ['Q'], label: 'Qualità grafica: auto, alta, bassa' },
   { keys: ['A'], label: 'Audio acceso o spento' },
   { keys: ['P'], label: 'Opzioni: partite, volume, tasti, gamepad' },
   { keys: ['H'], label: 'Apre o chiude la guida' },
-  { keys: ['Esc'], label: 'Chiude guida, pannelli e notifiche' }
+  { keys: ['Esc'], label: 'Chiude guida e pannelli; in missione apre la pausa' }
 ]
 
 /** Comandi del pilota in missione. */
-const pilotKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; label: string }> => [
+export const pilotKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; label: string }> => [
   { keys: [key.forward, key.back], label: 'Avanti e indietro a velocità costante: al rilascio si ferma' },
   { keys: [key.strafeLeft, key.strafeRight], label: 'Di lato, a sinistra e a destra' },
   { keys: [key.left, key.right], label: 'Virata a mano' },
@@ -38,7 +38,7 @@ const pilotKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; la
 ]
 
 /** Comandi del pilota sceso dal mech: salto, scatto e ricarica sono quelli nuovi. */
-const footKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; label: string }> => [
+export const footKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; label: string }> => [
   { keys: [key.forward, key.back], label: 'Cammina: i muri e gli oggetti fermano, non si attraversano' },
   { keys: [key.jump], label: 'Salta: un metro e dieci, non in aria' },
   { keys: ['ShiftLeft'], label: 'Scatto: più veloce, consuma fiato' },
@@ -67,6 +67,10 @@ const STEPS: Array<{ title: string; body: string }> = [
   {
     title: 'Parti in missione',
     body: "Scegli poligono o scontro e quante munizioni caricare, poi premi T: gli elicotteri sganciano il mech nel quartiere. Le munizioni pesano e si ricaricano solo ai depositi."
+  },
+  {
+    title: 'Pausa, abbandono e ritirata',
+    body: "In missione Esc, o la finestra che perde il fuoco, apre il menu di pausa: da soli il mondo si ferma, in squadra la missione continua. Abbandonare chiede conferma e la quota non torna. A piedi con il mech fuori uso puoi scegliere Ritirata, che costa quanto un'espulsione, come cadere a piedi."
   },
   {
     title: 'Combatti in squadra',
@@ -131,7 +135,7 @@ export function HelpOverlay() {
           <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
             {SHORTCUTS.map((shortcut) => (
               <div key={shortcut.label} className="flex h-8 items-center justify-between gap-3">
-                <dt className="truncate text-body text-fg-2">{shortcut.label}</dt>
+                <dt className="truncate text-body text-fg-2" title={shortcut.label}>{shortcut.label}</dt>
                 <dd className="flex shrink-0 items-center gap-1 text-fg-3">
                   {shortcut.keys.map((key, index) => (
                     <Fragment key={key}>
