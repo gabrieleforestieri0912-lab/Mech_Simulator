@@ -160,6 +160,8 @@ export async function loadSave(file: SaveFile): Promise<void> {
 
 export async function newGame(): Promise<void> {
   await backup()
+  // L'equipaggio per primo: i mech di fabbrica si allineano ai suoi piloti.
+  useCrewStore.setState(useCrewStore.getInitialState())
   const { bays, activeBay } = useHangarStore.getInitialState()
   useHangarStore.setState({ bays, activeBay, cameraMode: 'overview' })
   useCompanyStore.setState({ ...useCompanyStore.getInitialState(), stock: {} })
