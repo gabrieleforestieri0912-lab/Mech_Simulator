@@ -45,7 +45,7 @@ import { firstFreeMount, useHangarStore } from './useHangarStore'
 import { licenzaBloccata } from './useLicenzaStore'
 import { useRoomStore } from './useRoomStore'
 import { depositoRaggruppato } from '@/lib/depositoRaggruppato'
-import { mettiDaParte } from '@/lib/guardiaSalvataggi'
+import { memoriaProtetta, mettiDaParte } from '@/lib/guardiaSalvataggi'
 import { CHIAVI, VERSIONI, campiBuoni, eNumero, migra, voci } from '@/lib/statoSalvato'
 
 /* ============================================================================
@@ -288,7 +288,7 @@ export function certifiedBaysFrom(saved: Partial<Pick<CompanyState, 'certifiedBa
 }
 
 /** L'orologio scrive al massimo ogni cinque secondi; il resto subito. */
-export const scritturaAzienda = depositoRaggruppato<Omit<CompanyState, 'view' | 'debrief'>>()
+export const scritturaAzienda = depositoRaggruppato<Omit<CompanyState, 'view' | 'debrief'>>({ deposito: () => memoriaProtetta })
 
 // Chiusura, ricarica o finestra nascosta: ciò che aspetta va in memoria prima.
 if (typeof window !== 'undefined') {

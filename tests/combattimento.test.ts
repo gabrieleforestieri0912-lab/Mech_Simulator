@@ -1,3 +1,4 @@
+import './localStorage'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { stepTorso } from '@/components/3d/parts/motion'

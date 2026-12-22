@@ -23,6 +23,8 @@ function Question({ pending }: { pending: Pending }) {
     const onKey = (event: KeyboardEvent) => {
       // Sotto la schermata della licenza i tasti sono suoi.
       if (root.current?.closest('[inert]')) return
+      // Lo schermo intero è della finestra, non del simulatore: passa anche con la domanda aperta.
+      if (event.code === 'F11') return
       event.stopImmediatePropagation()
       if (event.key === 'Escape') {
         event.preventDefault()

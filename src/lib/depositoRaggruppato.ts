@@ -5,7 +5,8 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware'
  * quattro volte al secondo: se è l'unica cosa cambiata, la scrittura aspetta
  * fino a cinque secondi. Tutto il resto (crediti, lavori, prestiti, missioni)
  * si scrive subito, e `scrivi` porta su disco ciò che aspetta: alla chiusura
- * della pagina e prima di leggere la memoria per un file di partita.
+ * della pagina e prima di leggere la memoria per un file di partita. Se la
+ * memoria non c'è, non fa nulla.
  * ========================================================================== */
 
 export const ATTESA_OROLOGIO_MS = 5000
@@ -38,6 +39,13 @@ export function depositoRaggruppato<S extends object>({
   let ultimaScrittura = -Infinity
   let timer: unknown = null
 
+  const archivio = (): ReturnType<NonNullable<Ambiente['deposito']>> | undefined => {
+    try {
+      return deposito()
+    } catch {
+      return undefined
+    }
+  }
   const butta = () => {
     if (timer !== null) annulla(timer)
     timer = null
@@ -45,7 +53,7 @@ export function depositoRaggruppato<S extends object>({
   }
   const salva = (nome: string, valore: StorageValue<S>) => {
     butta()
-    deposito().setItem(nome, JSON.stringify(valore))
+    archivio()?.setItem(nome, JSON.stringify(valore))
     scritto = valore
     ultimaScrittura = ora()
   }
@@ -66,7 +74,7 @@ export function depositoRaggruppato<S extends object>({
       // Si rilegge quando la memoria è stata cambiata da fuori (partita caricata): ciò che aspettava è vecchio.
       butta()
       scritto = null
-      const testo = deposito().getItem(nome)
+      const testo = archivio()?.getItem(nome) ?? null
       return testo === null ? null : (JSON.parse(testo) as StorageValue<S>)
     },
     setItem: (nome, valore) => {
@@ -78,7 +86,7 @@ export function depositoRaggruppato<S extends object>({
     removeItem: (nome) => {
       butta()
       scritto = null
-      deposito().removeItem(nome)
+      archivio()?.removeItem(nome)
     }
   }
 }

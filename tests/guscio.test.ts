@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { indirizzoEsterno, paginaDellApp, scorciatoiaBloccata } from '../electron/guscio'
+import { PAGINA_ACQUISTO } from '@/lib/licenza'
 import { CC_BY_3_URL, CC_BY_URL, CC0_URL, MODEL_CREDITS, SOUND_CREDITS } from '@/data/credits'
 
 /* Il guscio Electron: collegamenti esterni, pagina ammessa, scorciatoie del pacchetto e politica dei contenuti. `npm test`. */
@@ -12,6 +13,10 @@ const crediti = [CC_BY_URL, CC_BY_3_URL, CC0_URL, ...SOUND_CREDITS.map((c) => c.
 for (const url of crediti) assert.ok(indirizzoEsterno(url)?.startsWith('https://'), `collegamento non ammesso: ${url}`)
 for (const url of ['https://example.com/', 'file:///C:/Windows/notepad.exe', 'javascript:alert(1)', 'https://github.com.example.com/', 'https://user@github.com/', 'non un indirizzo'])
   assert.equal(indirizzoEsterno(url), null, url)
+
+// La pagina di acquisto deve potersi aprire, altrimenti «Acquista» resta muto; un sito fuori elenco no.
+if (PAGINA_ACQUISTO) assert.ok(indirizzoEsterno(PAGINA_ACQUISTO), `pagina di acquisto fuori da HOST_ESTERNI: ${PAGINA_ACQUISTO}`)
+assert.equal(indirizzoEsterno('https://acquisto.fuori-elenco.example/mech'), null)
 
 const pagina = resolve('out prova/Mech Simulator/renderer/index.html')
 assert.ok(paginaDellApp(pathToFileURL(pagina).href, pagina))

@@ -395,9 +395,12 @@ export function useStartupBackup(): void {
   useEffect(() => {
     void (async () => {
       const rotte = partiteRotte()
-      const restored = await restoreIfMissing().catch(() => null)
-      const avviso = avvisoRipristino(rotte, restored)
-      if (avviso) quandoAvviato(() => useHangarStore.getState().notify(rotte.length === 0 ? 'success' : restored ? 'warning' : 'critical', avviso))
+      const esito = await restoreIfMissing({
+        avvisa: () => quandoAvviato(() => useHangarStore.getState().notify('warning', 'Non riesco a leggere le copie su disco: riprovo'))
+      }).catch(() => 'illeggibile' as const)
+      const avviso = avvisoRipristino(rotte, esito)
+      const ripresa = typeof esito === 'object' && esito !== null
+      if (avviso) quandoAvviato(() => useHangarStore.getState().notify(ripresa ? (rotte.length === 0 ? 'success' : 'warning') : 'critical', avviso))
       await backup()
       await saveLive()
     })().catch(segnalaErroreSalvataggio)

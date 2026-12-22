@@ -1,9 +1,9 @@
 // Controllo prima di una Release (usato anche da .github/workflows/release.yml): ferma una versione
 // che metterebbe in mano agli utenti una licenza impossibile da comprare o da sbloccare.
 //
-//   node tools/licenze/controlla-rilascio.mjs [<chiavePubblica.ts> [<licenza.ts> [<LICENSE>]]]
+//   node tools/licenze/controlla-rilascio.mjs [<chiavePubblica.ts> [<licenza.ts> [<LICENSE> [<guscio.ts>]]]]
 //
-// Senza argomenti legge electron/chiavePubblica.ts e src/lib/licenza.ts. Esce con 0 se va tutto bene,
+// Senza argomenti legge electron/chiavePubblica.ts, src/lib/licenza.ts, LICENSE ed electron/guscio.ts. Esce con 0 se va tutto bene,
 // con 1 e un messaggio per ogni problema altrimenti. Non apre la rete e non compila nulla: legge i due file come testo.
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -15,8 +15,24 @@ function valoreCostante(testo, nome) {
   return trovata === null ? null : trovata[2]
 }
 
+/** I siti elencati in `HOST_ESTERNI`, letti come testo (i commenti non contano); vuoto se l'elenco non c'è. */
+function hostAmmessi(testo) {
+  const elenco = /export const HOST_ESTERNI[^=]*=\s*\[([\s\S]*?)\]/.exec(testo)?.[1] ?? ''
+  return [...elenco.replace(/\/\/.*$/gm, '').matchAll(/['"]([^'"]+)['"]/g)].map((trovato) => trovato[1])
+}
+
+/** Le stesse condizioni di `indirizzoEsterno` in electron/guscio.ts. */
+function siApre(pagina, host) {
+  try {
+    const indirizzo = new URL(pagina)
+    return ['https:', 'http:'].includes(indirizzo.protocol) && !indirizzo.username && !indirizzo.password && !indirizzo.port && host.includes(indirizzo.hostname)
+  } catch {
+    return false
+  }
+}
+
 /** I problemi che impediscono il rilascio, in italiano; lista vuota se si può pubblicare. */
-export function controllaRilascio(testoChiave, testoLicenza, testoContratto) {
+export function controllaRilascio(testoChiave, testoLicenza, testoContratto, testoGuscio) {
   const problemi = []
   const chiave = valoreCostante(testoChiave, 'CHIAVE_PUBBLICA_PEM')
   if (chiave === null) {
@@ -33,6 +49,10 @@ export function controllaRilascio(testoChiave, testoLicenza, testoContratto) {
     problemi.push(
       'PAGINA_ACQUISTO in src/lib/licenza.ts è vuota: finita la prova gli utenti non avrebbero dove comprare la chiave. Imposta l\'indirizzo della pagina di acquisto.',
     )
+  } else if (testoGuscio !== undefined && !siApre(pagina, hostAmmessi(testoGuscio))) {
+    problemi.push(
+      `PAGINA_ACQUISTO (${pagina}) non si aprirebbe: aggiungi il suo host a HOST_ESTERNI in electron/guscio.ts, altrimenti «Acquista» non fa nulla.`,
+    )
   }
   if (testoContratto !== undefined && testoContratto.includes('[DA COMPILARE')) {
     problemi.push('LICENSE contiene ancora [DA COMPILARE]: scrivi il nome o la ragione sociale del titolare dei diritti.')
@@ -43,12 +63,14 @@ export function controllaRilascio(testoChiave, testoLicenza, testoContratto) {
 function esegui() {
   const radice = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
   const argomenti = process.argv.slice(2)
-  const [fileChiave = join(radice, 'electron', 'chiavePubblica.ts'), fileLicenza = join(radice, 'src', 'lib', 'licenza.ts'), fileArgomentoContratto] =
+  const [fileChiave = join(radice, 'electron', 'chiavePubblica.ts'), fileLicenza = join(radice, 'src', 'lib', 'licenza.ts'), fileArgomentoContratto, fileArgomentoGuscio] =
     argomenti
   // Senza argomenti si controllano i file veri, LICENSE compresa; con i file passati a mano solo quelli (per le prove).
   const fileContratto = argomenti.length === 0 ? join(radice, 'LICENSE') : fileArgomentoContratto
   const contratto = fileContratto !== undefined && existsSync(fileContratto) ? readFileSync(fileContratto, 'utf8') : undefined
-  const problemi = controllaRilascio(readFileSync(fileChiave, 'utf8'), readFileSync(fileLicenza, 'utf8'), contratto)
+  const fileGuscio = argomenti.length === 0 ? join(radice, 'electron', 'guscio.ts') : fileArgomentoGuscio
+  const guscio = fileGuscio !== undefined ? readFileSync(fileGuscio, 'utf8') : undefined
+  const problemi = controllaRilascio(readFileSync(fileChiave, 'utf8'), readFileSync(fileLicenza, 'utf8'), contratto, guscio)
   if (problemi.length > 0) {
     console.error('Rilascio fermato: la licenza non è pronta.')
     for (const problema of problemi) console.error(`  - ${problema}`)

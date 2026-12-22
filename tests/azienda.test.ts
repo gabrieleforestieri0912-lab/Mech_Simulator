@@ -348,7 +348,9 @@ async function main(): Promise<void> {
     }
     Object.assign((globalThis as unknown as { window: object }).window, { aegis })
     const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 4))
-    const { saveLive, backup } = await import('@/lib/saves')
+    const { saveLive, backup, restoreIfMissing } = await import('@/lib/saves')
+    // Come all'avvio: l'elenco dei file è vuoto, quindi non c'è niente da proteggere.
+    await restoreIfMissing()
     const reset = () => {
       company.setState(company.getInitialState(), true)
       hangar.setState(hangar.getInitialState(), true)

@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { DEFAULT_VIDEO_AUDIO, clampFov, clampSettings, clampVolume, type GroupVolumes, type SoundGroup } from '@/lib/impostazioni'
-import '@/lib/guardiaSalvataggi'
+import { memoriaProtetta } from '@/lib/guardiaSalvataggi'
 import { CHIAVI, VERSIONI, eNumero, eTesto, migra, voci } from '@/lib/statoSalvato'
 
 export { clampSettings } from '@/lib/impostazioni'
@@ -160,6 +160,7 @@ export const useSettingsStore = create<SettingsStore>()(
     }),
     {
       name: CHIAVI.settings,
+      storage: createJSONStorage(() => memoriaProtetta),
       version: VERSIONI.settings,
       migrate: migra<SettingsStore>,
       partialize: ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes, showFps }) => ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes, showFps }),

@@ -27,7 +27,7 @@ export interface AegisHostInfo {
   }
   /** Partite salvate come file nella cartella dell'app. */
   saves: {
-    list: () => Promise<Array<{ id: string; text: string }>>
+    list: () => Promise<Array<{ id: string; text: string; illeggibile?: boolean }>>
     write: (id: string, text: string) => Promise<void>
     remove: (id: string) => Promise<void>
     /** L'app sta per chiudersi o installare un aggiornamento: scrivere la partita e rispondere. */

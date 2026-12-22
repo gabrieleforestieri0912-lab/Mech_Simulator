@@ -647,6 +647,20 @@ async function provaControlloRilascio(): Promise<void> {
     assert.match(tutteDue.stderr, /CHIAVE_PUBBLICA_PEM/)
     assert.match(tutteDue.stderr, /PAGINA_ACQUISTO/)
 
+    // La pagina di acquisto deve stare su un sito che il programma apre: l'elenco si legge da guscio.ts.
+    const conGuscio = async (pagina: string) => {
+      const fileGuscio = join(cartella, 'guscio.ts')
+      await writeFile(fileGuscio, "export const HOST_ESTERNI: readonly string[] = [\n  // 'commento.it'\n  'github.com',\n  'buy.stripe.com'\n]\n")
+      await lancia(chiave(pem), licenza(pagina))
+      return spawnSync(process.execPath, [join(process.cwd(), 'tools', 'licenze', 'controlla-rilascio.mjs'), join(cartella, 'chiavePubblica.ts'), join(cartella, 'licenza.ts'), join(cartella, 'nessun-contratto'), fileGuscio], { encoding: 'utf8' })
+    }
+    assert.equal((await conGuscio('https://buy.stripe.com/abc')).status, 0)
+    for (const pagina of ['https://esempio.it/acquista', 'https://commento.it/x', 'non un indirizzo']) {
+      const fuori = await conGuscio(pagina)
+      assert.equal(fuori.status, 1, pagina)
+      assert.match(fuori.stderr, /HOST_ESTERNI/)
+    }
+
     // Una costante che non si trova è un problema, non un via libera.
     const illeggibile = await lancia('// niente\n', licenza('https://esempio.it/acquista'))
     assert.equal(illeggibile.status, 1)

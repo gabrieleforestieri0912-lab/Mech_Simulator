@@ -1,4 +1,7 @@
+import './localStorage'
 import assert from 'node:assert/strict'
+import { useConfirmStore } from '@/store/useConfirmStore'
+import { useHangarStore } from '@/store/useHangarStore'
 import { CONFIRM_THRESHOLD, missingCredits, needsConfirm, replaceEffect, reputationReason, spendSummary } from '@/lib/conferma'
 import { formatClock, formatCredits, formatNumber, formatTons } from '@/lib/format'
 
@@ -39,3 +42,11 @@ assert.match(replaceEffect('Baia 03', undefined) ?? '', /Baia 03 verrà smontato
 assert.match(replaceEffect('Baia 03', 'assess') ?? '', /rottamato/)
 assert.match(replaceEffect('Baia 03', 'repairing') ?? '', /non tornano in magazzino/)
 console.log('ok  motivi dei comandi spenti e sorte del mech sostituito')
+
+// Una missione di squadra parte senza che si tocchi nulla: la domanda rimasta aperta si chiude.
+useConfirmStore.getState().ask({ title: 'T', confirmLabel: 'C', rows: [], effects: [], onConfirm: () => assert.fail('non si conferma da sola') })
+useHangarStore.setState({ activeBay: 2 })
+assert.ok(useConfirmStore.getState().pending, 'un cambio qualsiasi non la chiude')
+useHangarStore.setState((state) => ({ bays: state.bays.map((bay) => (bay.id === 2 ? { ...bay, testMode: true } : bay)) }))
+assert.equal(useConfirmStore.getState().pending, null)
+console.log('ok  la conferma si chiude quando parte una missione')

@@ -1,4 +1,4 @@
-import { copieBloccate, partiteRotte, sbloccaCopie, chiaveValida } from '@/lib/guardiaSalvataggi'
+import { chiaveValida, conservata, contaQuarantene, copieBloccate, daConservare, mancavaPartita, partiteRotte, ripresaDiPrima, sbloccaCopie } from '@/lib/guardiaSalvataggi'
 import { CHIAVI } from '@/lib/statoSalvato'
 import { scritturaAzienda, useCompanyStore } from '@/store/useCompanyStore'
 import { useCrewStore } from '@/store/useCrewStore'
@@ -22,9 +22,6 @@ const APP = 'mech-simulator'
 const AUTO_KEEP = 5
 /** Il file della partita in corso: si sovrascrive, non entra nella rotazione delle copie. */
 export const LIVE_ID = 'ultima-sessione'
-
-/** Letto prima che la partita parta: se manca, all'avvio si ripristina dai file. */
-const missingAtLaunch = typeof localStorage !== 'undefined' && (!localStorage.getItem(HANGAR_KEY) || !localStorage.getItem(COMPANY_KEY))
 
 export interface SaveFile {
   app: typeof APP
@@ -90,8 +87,8 @@ export function applySave(file: SaveFile): void {
 
 const newId = (auto: boolean) => `${auto ? 'auto' : 'partita'}-${Date.now()}`
 
-export async function listSaves(): Promise<SaveEntry[]> {
-  const files = (await window.aegis?.saves.list()) ?? []
+/** Le partite leggibili, dalla più recente. */
+function ordinate(files: Array<{ id: string; text: string }>): SaveEntry[] {
   return files
     .flatMap(({ id, text }) => {
       try {
@@ -101,6 +98,10 @@ export async function listSaves(): Promise<SaveEntry[]> {
       }
     })
     .sort((a, b) => b.file.savedAt.localeCompare(a.file.savedAt))
+}
+
+export async function listSaves(): Promise<SaveEntry[]> {
+  return ordinate((await window.aegis?.saves.list()) ?? [])
 }
 
 export async function writeSave(name: string, id = newId(false)): Promise<void> {
@@ -125,12 +126,35 @@ export async function backup(): Promise<void> {
 
 let lastLive = ''
 
+/**
+ * Dopo un ripristino fallito o parziale il file dell'ultima sessione può essere l'unico con la
+ * partita buona: prima di riscriverlo se ne fa una copia datata, che la rotazione non tocca.
+ * Se non si riesce a leggerlo, non si riscrive.
+ */
+async function conservaUltimaSessione(): Promise<void> {
+  if (!daConservare() || !window.aegis) return
+  const ultima = (await window.aegis.saves.list()).find((file) => file.id === LIVE_ID)
+  if (ultima?.illeggibile) throw new Error("l'ultima sessione su disco non si legge: non la sovrascrivo")
+  if (ultima) {
+    let testo = ultima.text
+    try {
+      const file = parseSave(testo)
+      testo = JSON.stringify({ ...file, name: `Ultima sessione conservata del ${new Date(file.savedAt).toLocaleString('it-IT')}` })
+    } catch {
+      /* Non è una partita leggibile: si tiene com'è. */
+    }
+    await window.aegis.saves.write(newId(false), testo)
+  }
+  conservata()
+}
+
 /** Riscrive il file della partita in corso, se è cambiata dall'ultima volta. */
 export async function saveLive(): Promise<void> {
   const file = snapshot('Ultima sessione')
   if (!file || !window.aegis || copieBloccate()) return
   const signature = file.hangar + file.company + (file.builds ?? '') + (file.crew ?? '')
-  if (signature === lastLive) return
+  if (signature === lastLive && !daConservare()) return
+  await conservaUltimaSessione()
   await window.aegis.saves.write(LIVE_ID, JSON.stringify(file))
   lastLive = signature
 }
@@ -146,21 +170,52 @@ export function segnalaErroreSalvataggio(errore: unknown, ora = Date.now()): voi
   useHangarStore.getState().notify('critical', `Non riesco a salvare su disco: ${motivo}`)
 }
 
+/** Quanto si aspetta prima di rileggere un elenco fallito o con file saltati. */
+const ATTESE_RIPRISTINO = [2000, 5000, 10_000]
+
+/**
+ * L'esito del ripristino: la partita ripresa; `null` se non serviva o sul disco non c'è
+ * nulla; `illeggibile` se le copie ci sono (o non si sa) e non si è potuto riprenderle;
+ * `annullato` se nel frattempo chi usa il simulatore ha fatto da sé.
+ */
+export type Ripristino = SaveFile | null | 'illeggibile' | 'annullato'
+
 /**
  * Se all'avvio la memoria interna non aveva la partita (profilo nuovo, cartella
  * spostata, aggiornamento finito male) o era rovinata, si riprende dal file più
- * recente. Rovinati solo equipaggio o build, torna solo quella parte.
- * @returns la partita ripristinata, o null se non serviva o non c'era.
+ * recente. Rovinati solo equipaggio o build, torna solo quella parte. Finché non
+ * riesce, o il disco non risulta vuoto, le copie restano ferme.
  */
-export async function restoreIfMissing(): Promise<SaveFile | null> {
+export async function restoreIfMissing({ attese = ATTESE_RIPRISTINO, avvisa = () => {} }: { attese?: number[]; avvisa?: () => void } = {}): Promise<Ripristino> {
+  if (!copieBloccate()) return null
+  let files: Array<{ id: string; text: string; illeggibile?: boolean }> | null = null
+  let saltati = true
+  for (let giro = 0; ; giro += 1) {
+    files = await Promise.resolve(window.aegis ? window.aegis.saves.list() : []).catch(() => null)
+    saltati = files?.some((file) => file.illeggibile) ?? true
+    if (!saltati || giro >= attese.length) break
+    if (giro === 0) avvisa()
+    await new Promise((risolvi) => setTimeout(risolvi, attese[giro]))
+    if (!copieBloccate()) return 'annullato'
+  }
+  if (!files) return 'illeggibile'
+  // Le quarantene finite su disco non sono partite da riprendere.
+  const copie = files.filter((file) => !file.id.startsWith('rotta-'))
+  if (copie.length === 0) {
+    sbloccaCopie(true)
+    return null
+  }
   const rotte = partiteRotte()
-  if (!missingAtLaunch && rotte.length === 0) return null
   const parti = { [CREW_KEY]: 'crew', [BUILDS_KEY]: 'builds' } as Record<string, 'crew' | 'builds'>
-  const soloParti = !missingAtLaunch && rotte.every((key) => key in parti)
-  const entry = (await listSaves()).find((save) => !soloParti || rotte.every((key) => save.file[parti[key]]))
-  if (!entry) return null
+  const soloParti = !mancavaPartita() && rotte.every((key) => key in parti)
+  const entry = ordinate(copie).find((save) => !soloParti || rotte.every((key) => save.file[parti[key]]))
+  if (!entry) return 'illeggibile'
+  // Rimasto in sospeso da un altro avvio: ciò che si è giocato nel frattempo si tiene da parte.
+  const nelFrattempo = ripresaDiPrima() ? snapshot(`Prima del ripristino del ${new Date().toLocaleString('it-IT')}`) : null
+  if (nelFrattempo) await window.aegis?.saves.write(newId(false), JSON.stringify(nelFrattempo))
   // Si ripristina sotto la schermata d'avvio, senza saltarla.
   const { booted } = useHangarStore.getState()
+  const prima = contaQuarantene()
   if (soloParti) {
     for (const key of rotte) localStorage.setItem(key, entry.file[parti[key]]!)
     if (rotte.includes(CREW_KEY)) {
@@ -170,7 +225,9 @@ export async function restoreIfMissing(): Promise<SaveFile | null> {
     }
   } else applySave(entry.file)
   useHangarStore.setState({ booted })
-  sbloccaCopie()
+  if (contaQuarantene() !== prima) return 'illeggibile'
+  // Con un file saltato la copia ripresa può non essere la più recente: l'ultima sessione va conservata.
+  sbloccaCopie(!saltati)
   return entry.file
 }
 
@@ -178,8 +235,11 @@ export async function restoreIfMissing(): Promise<SaveFile | null> {
  * La riga da mostrare dopo l'avvio.
  * @param rotte le chiavi rovinate trovate all'avvio, lette prima del ripristino.
  */
-export function avvisoRipristino(rotte: string[], ripristinata: SaveFile | null): string | null {
-  const data = ripristinata && new Date(ripristinata.savedAt).toLocaleString('it-IT')
+export function avvisoRipristino(rotte: string[], esito: Ripristino): string | null {
+  if (esito === 'annullato') return null
+  const inizio = rotte.length === 0 ? '' : 'La partita salvata era rovinata. '
+  if (esito === 'illeggibile') return `${inizio}Non riesco a leggere le copie su disco: non le sovrascrivo e riprovo al prossimo avvio`
+  const data = esito && new Date(esito.savedAt).toLocaleString('it-IT')
   if (rotte.length === 0) return data ? `Partita ripristinata dal file del ${data}` : null
   if (data) return `La partita salvata era rovinata: ho ripristinato la copia del ${data}`
   if (rotte.every((key) => key === CREW_KEY || key === BUILDS_KEY)) return "Una parte della partita salvata era rovinata e non c'era una copia: quella parte riparte da capo; il file rovinato è stato messo da parte"

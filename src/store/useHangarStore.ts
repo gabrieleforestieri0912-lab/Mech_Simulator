@@ -1,12 +1,12 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { DEFAULT_LOADOUTS, createDefaultBays } from '@/data/defaultBays'
 import { ALL_MOUNTS, ALL_PARTS, MOUNT_LABELS, fitsMount, getMountAvailability, getPart, installBan, mountSize, partClass, resolveLoadout, normalizeLoadout, weaponSize } from '@/data/partsCatalog'
 import { BAY_LAYOUTS, DEFAULT_BAY, getBayLayout, isBayId } from '@/data/bays'
 import { computeBuildStats } from '@/lib/stats'
 import { formatTime } from '@/lib/format'
 import { PAINT_SCHEMES } from '@/lib/palette'
-import { mettiDaParte } from '@/lib/guardiaSalvataggi'
+import { memoriaProtetta, mettiDaParte } from '@/lib/guardiaSalvataggi'
 import { CHIAVI, VERSIONI, campiBuoni, eTesto, migra, voci } from '@/lib/statoSalvato'
 import type {
   WeaponPart,
@@ -512,6 +512,7 @@ export const useHangarStore = create<HangarStore>()(
     }),
     {
       name: CHIAVI.hangar,
+      storage: createJSONStorage(() => memoriaProtetta),
       version: VERSIONI.hangar,
       migrate: migra<HangarStore>,
       onRehydrateStorage: () => (_stato, errore) => {

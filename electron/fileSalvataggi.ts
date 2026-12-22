@@ -10,9 +10,11 @@ import { rinominaConRiprova } from './licenza'
 export interface PartitaLetta {
   id: string
   text: string
+  /** Il file c'è ma non si è potuto leggere: chi ripristina o riscrive deve saperlo. */
+  illeggibile?: boolean
 }
 
-/** Tutte le partite che si riescono a leggere: un file guasto o tenuto da un altro programma si salta e si annota. */
+/** Tutte le partite: un file guasto o tenuto da un altro programma si annota e si segna illeggibile, senza fermare le altre. */
 export async function elencaPartite(cartella: string, registra: (evento: string) => void): Promise<PartitaLetta[]> {
   const nomi = await readdir(cartella).catch((errore: NodeJS.ErrnoException) => {
     if (errore.code === 'ENOENT') return [] as string[]
@@ -20,10 +22,10 @@ export async function elencaPartite(cartella: string, registra: (evento: string)
   })
   const json = nomi.filter((nome) => nome.endsWith('.json'))
   const letti = await Promise.allSettled(json.map(async (nome) => ({ id: nome.slice(0, -5), text: await readFile(join(cartella, nome), 'utf8') })))
-  return letti.flatMap((esito, indice) => {
+  return letti.flatMap((esito, indice): PartitaLetta[] => {
     if (esito.status === 'fulfilled') return [esito.value]
     registra(`Partita illeggibile, saltata: ${json[indice]}: ${String(esito.reason)}`)
-    return []
+    return [{ id: json[indice].slice(0, -5), text: '', illeggibile: true }]
   })
 }
 

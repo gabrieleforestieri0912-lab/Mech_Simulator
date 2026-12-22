@@ -190,27 +190,189 @@ async function main(): Promise<void> {
     console.log('ok  equipaggio rovinato: torna dalla copia senza toccare il resto')
   }
 
-  for (const sblocca of ['newGame', 'loadSave', 'writeSave'] as const) {
+  const elencoBuono = window.aegis!.saves.list
+  /** Un nuovo avvio del programma: la guardia rilegge la memoria. */
+  const riavvia = () => guardia.controllaChiavi()
+  const subito = { attese: [0, 0] }
+  const elencoRotto = async () => {
+    throw new Error('EPERM')
+  }
+  const conservate = () => [...disco].filter(([id]) => id.startsWith('partita-')).map(([, text]) => JSON.parse(text))
+  /** Ripulisce memoria e disco: una partita buona su file, e basta. */
+  const scena = async (crediti: number) => {
+    window.aegis!.saves.list = elencoBuono
+    guardia.sbloccaCopie(true)
+    guardia.conservata()
+    disco.clear()
+    partitaBuona(crediti)
+    await saves.writeSave('Buona', saves.LIVE_ID)
+    return disco.get(saves.LIVE_ID)!
+  }
+  const orologio = () => {
+    company.setState(company.getInitialState(), true)
+    hangar.setState(hangar.getInitialState(), true)
+  }
+
+  {
     partitaBuona(4242)
     disco.clear()
-    const buona = saves.snapshot('di prima')!
     memoria.set(AZIENDA, 'null')
-    guardia.controllaChiavi()
-    company.setState(company.getInitialState(), true)
-    const ripristinata = await saves.restoreIfMissing()
+    riavvia()
+    orologio()
+    const ripristinata = await saves.restoreIfMissing(subito)
     assert.equal(ripristinata, null)
     assert.match(saves.avvisoRipristino([AZIENDA], ripristinata)!, /non c'era una copia: riparti da una partita nuova; il file rovinato è stato messo da parte/)
+    assert.equal(guardia.copieBloccate(), false, 'elenco riuscito e vuoto: non c’è niente da proteggere')
+    await saves.saveLive()
+    assert.ok(disco.has(saves.LIVE_ID))
+    console.log('ok  senza copia su disco: si riparte e si torna subito a salvare')
+  }
+  assert.equal(daParte(AZIENDA).length, 3, 'se ne tengono al massimo tre')
+
+  for (const [caso, rovina] of [
+    ['memoria vuota', () => [AZIENDA, 'aegis-hangar-state-v1', EQUIPAGGIO].forEach((key) => memoria.delete(key))],
+    ['chiave rovinata', () => void memoria.set(AZIENDA, '{')]
+  ] as const) {
+    const copia = await scena(4242)
+    rovina()
+    riavvia()
+    window.aegis!.saves.list = elencoRotto
+    let avvisi = 0
+    const esito = await saves.restoreIfMissing({ ...subito, avvisa: () => void (avvisi += 1) })
+    assert.equal(esito, 'illeggibile', caso)
+    assert.equal(avvisi, 1, 'si dice che si riprova')
+    const messaggio = saves.avvisoRipristino(guardia.partiteRotte(), esito)!
+    assert.match(messaggio, /Non riesco a leggere le copie su disco/i)
+    assert.doesNotMatch(messaggio, /non c'era una copia/)
+    orologio()
     await saves.saveLive()
     await saves.backup()
-    assert.equal(disco.size, 0, 'finché non si fa qualcosa, nessuna copia')
+    assert.deepEqual([...disco], [[saves.LIVE_ID, copia]], `${caso}: elenco fallito, disco fermo`)
+    // Al riavvio lo stato nuovo è valido, ma il ripristino è ancora da fare: le copie restano ferme.
+    riavvia()
+    assert.equal(guardia.copieBloccate(), true, `${caso}: il blocco passa il riavvio`)
+    await saves.saveLive()
+    assert.equal(disco.get(saves.LIVE_ID), copia)
+    window.aegis!.saves.list = elencoBuono
+    assert.notEqual(await saves.restoreIfMissing(subito), 'illeggibile')
+    assert.equal(company.getState().credits, 4242, `${caso}: al giro dopo la partita torna`)
+    assert.ok(conservate().some((file) => file.name.startsWith('Prima del ripristino')), 'lo stato giocato nel frattempo non si perde')
+    assert.equal(guardia.copieBloccate(), false)
+  }
+  console.log('ok  elenco fallito: copie ferme anche dopo il riavvio, poi la partita torna')
+
+  {
+    // Il file più recente è tenuto un attimo da un altro programma: si riprova, non si prende il più vecchio.
+    const vecchia = JSON.stringify({ ...JSON.parse(await scena(1111)), savedAt: '2020-01-01T00:00:00.000Z' })
+    const nuova = await scena(4242)
+    disco.set('partita-1', vecchia)
+    memoria.set(AZIENDA, '{')
+    riavvia()
+    let giri = 0
+    const bloccato = async () => [...disco].map(([id, text]) => (id === saves.LIVE_ID ? { id, text: '', illeggibile: true } : { id, text }))
+    window.aegis!.saves.list = async () => ((giri += 1) === 1 ? bloccato() : elencoBuono())
+    await saves.restoreIfMissing(subito)
+    assert.equal(company.getState().credits, 4242, 'al secondo giro il file si legge')
+    assert.equal(disco.get(saves.LIVE_ID), nuova)
+
+    // Resta bloccato: si riprende la copia più vecchia, ma l'ultima sessione non si perde.
+    memoria.set(AZIENDA, '{')
+    riavvia()
+    window.aegis!.saves.list = bloccato
+    await saves.restoreIfMissing(subito)
+    assert.equal(company.getState().credits, 1111)
+    company.setState({ credits: 1200 })
+    await assert.rejects(saves.saveLive(), /non la sovrascrivo/)
+    assert.equal(disco.get(saves.LIVE_ID), nuova, 'finché non si legge non si tocca')
+    window.aegis!.saves.list = elencoBuono
+    const prima = conservate().length
+    await saves.saveLive()
+    assert.equal(JSON.parse(JSON.parse(disco.get(saves.LIVE_ID)!).company).state.credits, 1200)
+    assert.equal(conservate().length, prima + 1)
+    assert.ok(conservate().some((file) => file.company === JSON.parse(nuova).company && /conservata/.test(file.name)), 'la vecchia ultima sessione è in una copia datata')
+    console.log('ok  file saltato: si riprova, e l’ultima sessione si conserva prima di riscriverla')
+  }
+
+  for (const sblocca of ['newGame', 'loadSave', 'writeSave'] as const) {
+    const copia = await scena(4242)
+    const buona = saves.parseSave(copia)
+    memoria.set(AZIENDA, 'null')
+    riavvia()
+    window.aegis!.saves.list = elencoRotto
+    await saves.restoreIfMissing(subito)
+    window.aegis!.saves.list = elencoBuono
+    orologio()
     if (sblocca === 'newGame') await saves.newGame()
     else if (sblocca === 'loadSave') await saves.loadSave(buona)
     else await saves.writeSave('mia')
+    company.setState({ credits: 55 })
     await saves.saveLive()
-    assert.ok(disco.has(saves.LIVE_ID), `dopo ${sblocca} si torna a salvare`)
+    assert.equal(JSON.parse(JSON.parse(disco.get(saves.LIVE_ID)!).company).state.credits, 55, `dopo ${sblocca} si torna a salvare`)
+    assert.ok(conservate().some((file) => file.company === buona.company), `${sblocca}: la partita di prima è conservata`)
   }
-  assert.equal(daParte(AZIENDA).length, 3, 'se ne tengono al massimo tre')
-  console.log('ok  senza copia: disco fermo finché chi usa il simulatore non agisce')
+  console.log('ok  chi usa il simulatore agisce: si salva di nuovo, senza perdere il file di prima')
+
+  {
+    await scena(4242)
+    memoria.set(AZIENDA, '{')
+    riavvia()
+    // La rilettura della partita ripresa fallisce: le copie restano ferme.
+    const leggi = localStorage.getItem
+    window.aegis!.saves.list = async () => {
+      let rotta = false
+      localStorage.getItem = (key: string) => {
+        if (key === AZIENDA && !rotta) {
+          rotta = true
+          throw new Error('memoria illeggibile')
+        }
+        return leggi(key)
+      }
+      return elencoBuono()
+    }
+    const errore = console.error
+    console.error = () => undefined
+    const esito = await saves.restoreIfMissing(subito)
+    console.error = errore
+    localStorage.getItem = leggi
+    assert.deepEqual([esito, guardia.copieBloccate()], ['illeggibile', true])
+    window.aegis!.saves.list = elencoBuono
+    console.log('ok  ripristino non riuscito a metà: niente sblocco')
+  }
+
+  {
+    // La copia di quarantena non si può scrivere: il testo va su disco e lo store non sovrascrive la chiave.
+    await scena(4242)
+    const scrivi = localStorage.setItem
+    localStorage.setItem = (key: string, value: string) => {
+      if (key.includes('.rotta.')) throw new Error('QuotaExceededError')
+      scrivi(key, value)
+    }
+    const errore = console.error
+    console.error = () => undefined
+    memoria.set(AZIENDA, '{quota')
+    memoria.set(EQUIPAGGIO, '{quota2')
+    riavvia()
+    console.error = errore
+    localStorage.setItem = scrivi
+    company.setState({ credits: 9 })
+    crew.setState({ shipLevel: 3 })
+    assert.deepEqual([memoria.get(AZIENDA), memoria.get(EQUIPAGGIO)], ['{quota', '{quota2'], 'la chiave rovinata resta com’è')
+    assert.ok([...disco.values()].includes('{quota'), 'e il testo è su disco')
+    await saves.restoreIfMissing(subito)
+    company.setState({ credits: 9 })
+    assert.equal(JSON.parse(memoria.get(AZIENDA)!).state.credits, 9, 'dopo il ripristino si torna a scrivere')
+    console.log('ok  quarantena impossibile: il testo grezzo si salva e la chiave non si tocca')
+  }
+
+  {
+    const { depositoRaggruppato } = await import('@/lib/depositoRaggruppato')
+    const senza = depositoRaggruppato<{ clock: number }>({ deposito: () => undefined as never })
+    assert.equal(senza.getItem('k'), null)
+    senza.setItem('k', { state: { clock: 1 } })
+    senza.removeItem('k')
+    senza.scrivi()
+    console.log('ok  archivio assente: il deposito non fa nulla')
+  }
 
   {
     const cartella = await mkdtemp(join(tmpdir(), 'partite-'))
@@ -248,7 +410,8 @@ async function main(): Promise<void> {
       await mkdir(join(cartella, 'guasta.json'))
       await writeFile(join(cartella, 'due.json'), 'b')
       const elenco = await elencaPartite(cartella, registra)
-      assert.deepEqual(elenco.map((voce) => voce.id).sort(), ['due', 'una'])
+      assert.deepEqual(elenco.filter((voce) => !voce.illeggibile).map((voce) => voce.id).sort(), ['due', 'una'])
+      assert.deepEqual(elenco.filter((voce) => voce.illeggibile).map((voce) => voce.id), ['guasta'], 'chi chiama sa che un file manca')
       assert.equal(errori.length, 1)
       assert.match(errori[0], /guasta\.json/)
       console.log('ok  file delle partite: riprova, nomi provvisori unici, un file guasto non ferma l’elenco')

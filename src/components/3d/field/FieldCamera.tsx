@@ -350,7 +350,9 @@ export function FieldCamera() {
     }
     const press = (event: MouseEvent) => {
       if (document.pointerLockElement !== canvas) {
-        void canvas.requestPointerLock()
+        // Dopo Esc il browser rifiuta un nuovo aggancio per circa un secondo: non è un errore, basta un altro clic.
+        const chiesto = canvas.requestPointerLock() as unknown as Promise<void> | undefined
+        chiesto?.catch(() => undefined)
         return
       }
       if (watching()) {

@@ -1,6 +1,6 @@
 import { formatCredits } from '@/lib/format'
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import {
   DEFAULT_PILOT_ID,
   DRONES,
@@ -20,7 +20,7 @@ import {
 import { setTuning } from '@/data/tuning'
 import { missionBus } from '@/field/fieldState'
 import type { BayId } from '@/types/mecha'
-import { mettiDaParte } from '@/lib/guardiaSalvataggi'
+import { memoriaProtetta, mettiDaParte } from '@/lib/guardiaSalvataggi'
 import { VERSIONI, campiBuoni, eNumero, eOggetto, eTesto, migra, voci } from '@/lib/statoSalvato'
 import { useCompanyStore } from './useCompanyStore'
 import { useHangarStore } from './useHangarStore'
@@ -166,6 +166,7 @@ export const useCrewStore = create<CrewState>()(
     }),
     {
       name: CREW_KEY,
+      storage: createJSONStorage(() => memoriaProtetta),
       version: VERSIONI.crew,
       migrate: migra<CrewState>,
       onRehydrateStorage: () => (_stato, errore) => {
