@@ -138,13 +138,16 @@ function paginaErrore(motivo: string): string {
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
 }
 
-/** Misura di partenza e minimo, mai più grandi dell'area di lavoro: a 1920 × 1080 con scala 150% restano circa 1280 × 672. */
+/**
+ * Misura di partenza e minimo, mai più grandi dell'area di lavoro: a 1920 × 1080 con scala 150% restano circa 1280 × 672.
+ * La larghezza minima è 1280 perché sotto l'interfaccia taglia la barra delle risorse e spezza i nomi dei mech.
+ */
 function misureFinestra(): { width: number; height: number; minWidth: number; minHeight: number } {
   const area = screen.getPrimaryDisplay().workAreaSize
   return {
     width: Math.min(1680, area.width),
     height: Math.min(960, area.height),
-    minWidth: Math.min(1024, area.width),
+    minWidth: Math.min(1280, area.width),
     minHeight: Math.min(640, area.height)
   }
 }
