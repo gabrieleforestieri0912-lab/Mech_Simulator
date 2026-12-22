@@ -97,6 +97,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - Serve la connessione a Internet: il server delle stanze (`server/`) è su Cloudflare, non salva nulla e non tiene registri. Da soli l'app non ne ha bisogno. Vedi [manuale](docs/manuale-operativo.md#collaboratori) e [architettura](docs/architettura.md).
 
 ### Primo avvio e errori
+- **Un hangar a tuo nome**: alla prima partenza scegli come si chiama; il nome sta in alto e sull'insegna del portone.
 - **Percorso guidato di sei passi** al primo avvio, saltabile e richiamabile dalle Opzioni (`P`): dalla scelta di una baia al rientro dal poligono, con un anello attorno al controllo da usare.
 - **Opzioni** (`P`): schermo intero (`F11`), campo visivo, ombre, volumi di effetti, ambiente e allarmi, asse verticale invertito, tasti di missione.
 - **Errori**: una schermata spiega cosa è successo, con «Riprova» e «Copia il rapporto» (senza dati personali); gli errori finiscono nel registro `errori.log` e la finestra riparte dopo un crash. Vedi [docs/troubleshooting.md](docs/troubleshooting.md#errori-e-registro).

@@ -8,6 +8,7 @@ import { useGuidaStore } from '@/store/useGuidaStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useLicenzaStore } from '@/store/useLicenzaStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
+import { useNomeDaChiedere } from './NomeHangar'
 
 /* ============================================================================
  * Primo avvio guidato
@@ -79,8 +80,10 @@ function useVisibile(): boolean {
   const opzioni = useSettingsStore((state) => state.open)
   const rapporto = useCompanyStore((state) => state.debrief !== null || state.view !== null)
   const licenza = useLicenzaStore((state) => state.stato !== null && bloccato(state.stato as StatoLicenza))
+  // Prima si dà il nome all'hangar, poi comincia il percorso.
+  const nome = useNomeDaChiedere()
   const archivio = useGuidaStore((state) => !state.saltata && !state.completata)
-  return archivio && avviato && !copertina && !guida && !opzioni && !rapporto && !licenza
+  return archivio && avviato && !copertina && !guida && !opzioni && !rapporto && !licenza && !nome
 }
 
 export function PrimoAvvio() {

@@ -87,6 +87,9 @@ export function targetFps(limit: FpsLimit, { hz }: Screen): number {
   return typeof limit === 'number' ? Math.min(limit, hz) : hz
 }
 
+/** Quanto può essere lungo il nome dell'hangar: deve stare in alto e sull'insegna. */
+export const HANGAR_NAME_LIMIT = 20
+
 interface SettingsStore {
   open: boolean
   /** Moltiplicatore della sensibilità di mouse e levetta, 0,25-3. */
@@ -95,6 +98,8 @@ interface SettingsStore {
   screen: Screen
   /** Nome mostrato ai collaboratori; vuoto finché non lo si sceglie. */
   pilotName: string
+  /** Nome dell'hangar: `null` finché non lo si è chiesto, vuoto se si è scelto di non darne. */
+  hangarName: string | null
   bindings: Record<PilotAction, string>
   /** Campo visivo verticale della camera di bordo, in gradi (60-110). */
   fov: number
@@ -109,6 +114,7 @@ interface SettingsStore {
   setOpen: (open: boolean) => void
   setSensitivity: (sensitivity: number) => void
   setPilotName: (pilotName: string) => void
+  setHangarName: (hangarName: string) => void
   setFpsLimit: (fpsLimit: FpsLimit) => void
   setFov: (fov: number) => void
   setShowFps: (showFps: boolean) => void
@@ -126,6 +132,7 @@ export const useSettingsStore = create<SettingsStore>()(
       open: false,
       sensitivity: 1,
       pilotName: '',
+      hangarName: null,
       showFps: false,
       fpsLimit: 'auto',
       screen: { hz: 60, unlocked: false },
@@ -138,6 +145,7 @@ export const useSettingsStore = create<SettingsStore>()(
       },
       setSensitivity: (sensitivity) => set({ sensitivity }),
       setPilotName: (pilotName) => set({ pilotName }),
+      setHangarName: (hangarName) => set({ hangarName: hangarName.trim().slice(0, HANGAR_NAME_LIMIT) }),
       setFpsLimit: (fpsLimit) => {
         set({ fpsLimit })
         // Solo all'avvio l'app può smettere di aspettare lo schermo: la scelta si lascia scritta per la prossima volta.
@@ -163,7 +171,7 @@ export const useSettingsStore = create<SettingsStore>()(
       storage: createJSONStorage(() => memoriaProtetta),
       version: VERSIONI.settings,
       migrate: migra<SettingsStore>,
-      partialize: ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes, showFps }) => ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes, showFps }),
+      partialize: ({ sensitivity, pilotName, hangarName, fpsLimit, bindings, fov, shadows, invertY, volumes, showFps }) => ({ sensitivity, pilotName, hangarName, fpsLimit, bindings, fov, shadows, invertY, volumes, showFps }),
       merge: (saved, current) => {
         const stored = (saved ?? {}) as Partial<SettingsStore>
         const bindings = voci(stored.bindings, eTesto) as Partial<Record<PilotAction, string>>
@@ -173,7 +181,7 @@ export const useSettingsStore = create<SettingsStore>()(
           if (bindings.right === DEFAULT_BINDINGS.strafeRight) delete bindings.right
         }
         // Campi nuovi mancanti nel file vecchio: valori di partenza; numeri fuori scala: il limite più vicino.
-        return { ...current, ...clampSettings(stored), sensitivity: eNumero(stored.sensitivity) ? stored.sensitivity : 1, showFps: stored.showFps === true, pilotName: eTesto(stored.pilotName) ? stored.pilotName : '', fpsLimit: FPS_CHOICES.includes(stored.fpsLimit ?? 'auto') ? (stored.fpsLimit ?? 'auto') : 'auto', bindings: { ...DEFAULT_BINDINGS, ...bindings } }
+        return { ...current, ...clampSettings(stored), sensitivity: eNumero(stored.sensitivity) ? stored.sensitivity : 1, showFps: stored.showFps === true, pilotName: eTesto(stored.pilotName) ? stored.pilotName : '', hangarName: eTesto(stored.hangarName) ? stored.hangarName.slice(0, HANGAR_NAME_LIMIT) : null, fpsLimit: FPS_CHOICES.includes(stored.fpsLimit ?? 'auto') ? (stored.fpsLimit ?? 'auto') : 'auto', bindings: { ...DEFAULT_BINDINGS, ...bindings } }
       }
     }
   )

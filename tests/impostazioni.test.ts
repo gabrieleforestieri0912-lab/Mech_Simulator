@@ -218,3 +218,15 @@ main().catch((error) => {
   console.error(error)
   process.exit(1)
 })
+
+{
+  const { merge, partialize } = useSettingsStore.persist.getOptions()
+  const letto = (saved: unknown) => merge!(saved, useSettingsStore.getInitialState()).hangarName
+  assert.equal(letto({ sensitivity: 1 }), null, 'chi aggiorna riceve la domanda')
+  assert.equal(letto({ hangarName: 7 }), null)
+  assert.equal(letto({ hangarName: '' }), '', '«Senza nome» è una risposta')
+  useSettingsStore.getState().setHangarName('  Hangar Vega con un nome lungo ')
+  assert.equal(useSettingsStore.getState().hangarName, 'Hangar Vega con un n')
+  assert.equal((partialize!(useSettingsStore.getState()) as { hangarName?: string }).hangarName, 'Hangar Vega con un n')
+  console.log("ok  nome dell'hangar: si chiede una volta sola, si accorcia, e un file vecchio o rovinato lo fa richiedere")
+}

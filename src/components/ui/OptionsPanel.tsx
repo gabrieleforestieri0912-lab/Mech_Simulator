@@ -9,7 +9,7 @@ import { useHangarStore } from '@/store/useHangarStore'
 import { useLicenzaStore } from '@/store/useLicenzaStore'
 import { useRoomStore } from '@/store/useRoomStore'
 import { FOV_MAX, FOV_MIN, SOUND_GROUPS, type SoundGroup } from '@/lib/impostazioni'
-import { ACTION_LABEL, FPS_CHOICES, isReserved, keyName, useSettingsStore, type FpsLimit, type PilotAction } from '@/store/useSettingsStore'
+import { ACTION_LABEL, FPS_CHOICES, HANGAR_NAME_LIMIT, isReserved, keyName, useSettingsStore, type FpsLimit, type PilotAction } from '@/store/useSettingsStore'
 import { CloseIcon } from './icons'
 import { ChiaveForm } from './LicenzaScreen'
 import { KeyHint, SectionLabel } from './primitives'
@@ -90,6 +90,29 @@ function PercorsoGuidato() {
 
 const dateOf = (iso: string) => new Date(iso).toLocaleString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
+/** Il nome dell'hangar. Si applica con «Rinomina», non a ogni lettera: ogni nome è una scritta da dipingere. */
+function HangarName() {
+  const hangarName = useSettingsStore((state) => state.hangarName)
+  const setHangarName = useSettingsStore((state) => state.setHangarName)
+  const [name, setName] = useState(hangarName ?? '')
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        setHangarName(name)
+      }}
+    >
+      <SectionLabel>Nome dell'hangar</SectionLabel>
+      <div className="mt-2 flex gap-2">
+        <input className="field flex-1" value={name} maxLength={HANGAR_NAME_LIMIT} placeholder="Senza nome" aria-label="Nome dell'hangar" onChange={(event) => setName(event.target.value)} />
+        <button type="submit" className="btn" disabled={name.trim() === (hangarName ?? '')}>
+          Rinomina
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function Saves() {
   const [saves, setSaves] = useState<SaveEntry[]>([])
   const [name, setName] = useState('')
@@ -117,6 +140,8 @@ function Saves() {
   const title = name.trim() || 'Partita'
   return (
     <div className="space-y-4">
+      <HangarName />
+      <div className="divider" />
       <form
         className="flex gap-2"
         onSubmit={(event) => {

@@ -6,11 +6,12 @@ import { BaySelector } from "./BaySelector";
 import { KeyHint } from "./primitives";
 import { UpdateButton } from "./UpdateButton";
 
-/** Barra superiore: nome del prodotto, baie, vista e guida. */
+/** Barra superiore: nome dell'hangar (o del prodotto, se non ne ha), baie, vista e guida. */
 export function TopBar() {
   const cameraMode = useHangarStore((state) => state.cameraMode);
   const setCameraMode = useHangarStore((state) => state.setCameraMode);
   const toggleHelp = useHangarStore((state) => state.toggleHelp);
+  const hangarName = useSettingsStore((state) => state.hangarName);
   const toggleDossier = useHangarStore((state) => state.toggleDossier);
   const dossierOpen = useHangarStore((state) => state.dossierOpen);
   const testing = useHangarStore(
@@ -21,7 +22,7 @@ export function TopBar() {
     <header className="topbar">
       <h1 className="wordmark shrink-0" title="Mech Simulator">
         <MechMark />
-        <span>Mech Simulator</span>
+        <span className="max-w-[170px] truncate leading-tight">{hangarName || "Mech Simulator"}</span>
       </h1>
 
       {/* In missione si guida un mech solo: la scelta delle baie torna in hangar. */}

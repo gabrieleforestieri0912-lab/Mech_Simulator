@@ -4,6 +4,7 @@ import { BAY_LAYOUTS, bayLabel, getBayLayout } from '@/data/bays'
 import { getCladdingTexture, getFloorSurface, getWeatheringTexture } from '@/lib/surfaces'
 import { getStencilTexture } from '@/lib/textures'
 import { useHangarStore } from '@/store/useHangarStore'
+import { useSettingsStore } from '@/store/useSettingsStore'
 import type { BayLayout, Vec3 } from '@/types/mecha'
 import { BACK, DOOR_HALF, DOOR_HEIGHT, FRONT, HALF_WIDTH, HEIGHT } from './hangarShell'
 import { StationExterior } from './StationExterior'
@@ -22,6 +23,8 @@ import { bakeLighting, bakedIrradiance, box, cone, cylinder, floorPatch, mergeSo
 
 const DEPTH = FRONT - BACK
 const MID_Z = (FRONT + BACK) / 2
+/** Insegna con il nome dell'hangar, larga quattro volte l'altezza come la sua texture. */
+const SIGN_WIDTH = 7.6
 
 const CLADDING = '#7d8388'
 const PLINTH = '#5b5d5c'
@@ -416,6 +419,24 @@ function WallNumber({ layout }: { layout: BayLayout }) {
   )
 }
 
+/** Il nome dell'hangar, su una lastra appesa nel vano del portone: più in alto lo coprono le barre dell'interfaccia. */
+function HangarSign() {
+  const name = useSettingsStore((state) => state.hangarName)
+  if (!name) return null
+  return (
+    <group position={[0, DOOR_HEIGHT - SIGN_WIDTH / 8, BACK]}>
+      <mesh renderOrder={FURNITURE}>
+        <boxGeometry args={[SIGN_WIDTH + 0.4, SIGN_WIDTH / 4, 0.12]} />
+        <meshLambertMaterial color={STEEL_DARK} />
+      </mesh>
+      <mesh position={[0, 0, 0.08]}>
+        <planeGeometry args={[SIGN_WIDTH, SIGN_WIDTH / 4]} />
+        <meshLambertMaterial map={getStencilTexture(name.toUpperCase(), WHITE)} transparent depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
+
 /** Colore di una parete laterale con la luce cotta: non riceve ombre, quindi non serve illuminarla a ogni pixel. */
 function bakedWall(color: string, side: number): THREE.Color {
   const light = bakedIrradiance(new THREE.Vector3(-side, 0, 0), new THREE.Color())
@@ -530,6 +551,7 @@ export function HangarEnvironment() {
       {BAY_LAYOUTS.filter((layout) => layout.mechClass === 'standard' && layout.position[0] !== 0).map((layout) => (
         <WallNumber key={layout.id} layout={layout} />
       ))}
+      <HangarSign />
     </group>
   )
 }
