@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { ALL_MOUNTS } from '@/data/partsCatalog'
 import { enemyGap, playerEffects, strikeEnemy } from '@/field/damage'
 import { damageAt } from '@/field/destruction'
+import { blastReaches } from '@/field/sight'
 import { ENERGY_SHOT_COST, MELT_DAMAGE, ammoMassOf, chambered, currentRate, field, heatPerShot, pushMessage, spendRounds, useFieldStore, type WeaponState } from '@/field/fieldState'
 import { spawnPuffs } from '@/field/effects'
 import { sound } from '@/audio/engine'
@@ -181,7 +182,8 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
         // Il fendente prende ciò che sta davanti alla lama, entro la sua portata.
         for (const enemy of field.enemies) {
           const ahead = (enemy.position.x - origin.x) * direction.x + (enemy.position.z - origin.z) * direction.z > 0
-          if (enemy.alive && ahead && enemyGap(enemy, origin) < weapon.range) strikeEnemy(enemy, { zone: 'structure', mount: null }, weapon.damage)
+          // La lama non passa i muri.
+          if (enemy.alive && ahead && enemyGap(enemy, origin) < weapon.range && blastReaches(origin, enemy.position.clone().setY(origin.y))) strikeEnemy(enemy, { zone: 'structure', mount: null }, weapon.damage)
         }
         if (leading()) damageAt(origin, weapon.damage, weapon.range / 2)
         else claim({ k: 'blast', at: [origin.x - field.centre.x, origin.y, origin.z - field.centre.z], damage: weapon.damage, radius: weapon.range / 2 })

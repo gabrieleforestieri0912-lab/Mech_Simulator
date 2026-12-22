@@ -17,9 +17,12 @@ import { MechDossier } from './components/ui/MechDossier'
 import { MechScreen } from './components/ui/MechScreen'
 import { ResourceBar, useCompanyClock } from './components/ui/ResourceBar'
 import { OptionsPanel, useStartupBackup } from './components/ui/OptionsPanel'
+import { PauseMenu } from './components/ui/PauseMenu'
 import { Toast } from './components/ui/Toast'
 import { TopBar } from './components/ui/TopBar'
 import { isBayId } from './data/bays'
+import { field } from './field/fieldState'
+import { canPause, inMission, openPause } from './field/pause'
 import { useMateLink } from './net/mates'
 import { useSquad } from './net/squad'
 import { loading } from './store/useBootStore'
@@ -27,8 +30,12 @@ import { useHangarStore } from './store/useHangarStore'
 import { useAudioStore } from './store/useAudioStore'
 import { useCompanyStore } from './store/useCompanyStore'
 import { licenzaBloccata, useLicenzaStore } from './store/useLicenzaStore'
+import { usePauseStore } from './store/usePauseStore'
 import { nextQualityPreference, useQualityStore } from './store/useQualityStore'
 import { useScreen, useSettingsStore } from './store/useSettingsStore'
+
+/** Entro questo tempo dall'apertura della pausa un Esc è ancora quello che l'ha aperta, ms. */
+const ESC_GRACE_MS = 250
 
 /** Scorciatoie globali. Gli input testuali hanno sempre la precedenza. */
 function useKeyboardShortcuts() {
@@ -61,8 +68,19 @@ function useKeyboardShortcuts() {
 
       const options = useSettingsStore.getState()
       if (event.key === 'Escape') {
+        const pause = usePauseStore.getState()
         if (options.open) options.setOpen(false)
         else if (store.helpOpen) store.toggleHelp()
+        else if (pause.view) {
+          // L'Esc che ha appena liberato il puntatore non richiude il menu che ha aperto.
+          if (performance.now() - pause.openedAt < ESC_GRACE_MS) return
+          if (pause.view === 'menu') pause.close()
+          else pause.show('menu')
+        } else if (inMission() && canPause()) {
+          // Con lo zaino aperto Esc chiude quello.
+          if (field.foot.bagOpen) field.foot.bagOpen = false
+          else openPause()
+        }
         else if (store.dossierOpen) store.toggleDossier()
         else if (useCompanyStore.getState().debrief !== null) useCompanyStore.getState().closeDebrief()
         else if (useCompanyStore.getState().view) useCompanyStore.getState().setView(null)
@@ -104,8 +122,10 @@ function useKeyboardShortcuts() {
           store.toggleHelp()
           break
         case 'KeyT':
+          // Sul campo un tasto solo non abbandona: si apre la conferma. A missione finita si rientra subito.
+          if (inMission() && canPause()) openPause('abandon')
           // Partenza e rientro passano dall'azienda: un mech in officina o rottamato non parte.
-          useCompanyStore.getState().requestMission(store.activeBay)
+          else useCompanyStore.getState().requestMission(store.activeBay)
           break
         case 'KeyD':
           store.toggleDossier()
@@ -199,6 +219,7 @@ export function App() {
         <MechDossier />
         <MissionDebrief />
         <PrimoAvvio />
+        <PauseMenu />
         <HelpOverlay />
         <OptionsPanel />
         <ConfirmDialog />

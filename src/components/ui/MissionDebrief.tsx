@@ -15,7 +15,13 @@ import { KeyHint, SectionLabel } from './primitives'
  * storico, che fa parte della partita e si salva con lei.
  * ========================================================================== */
 
-const RESULT: Record<MissionLog['result'], string> = { won: 'Missione compiuta', ejected: 'Pilota espulso', aborted: 'Missione interrotta' }
+const RESULT: Record<MissionLog['result'], string> = { won: 'Missione compiuta', ejected: 'Pilota espulso', aborted: 'Missione interrotta', fallen: 'Pilota caduto', withdrawn: 'Ritirata' }
+/** Cosa costa una missione persa, detto nel rapporto. */
+const LOSS: Partial<Record<MissionLog['result'], string>> = {
+  ejected: 'Collaudo non superato: la squadra di recupero riporta il mech in officina in 8 ore.',
+  fallen: 'Pilota caduto a piedi: collaudo non superato. La squadra di recupero riporta il pilota ferito e il mech in officina in 8 ore.',
+  withdrawn: 'Ritirata con il mech fuori uso: collaudo non superato. La squadra di recupero lo riporta in officina in 8 ore.'
+}
 
 function percent(value: number | null): string {
   return value === null ? '—' : `${Math.round(value * 100)}%`
@@ -68,7 +74,7 @@ export function MissionDebrief() {
       <section className="panel rise-in max-h-full w-[min(680px,100%)]" onClick={(event) => event.stopPropagation()} aria-modal="true" role="dialog" aria-label="Rapporto di missione">
         <header className="panel-head">
           <div>
-            <h2 className={`text-[22px] font-medium leading-7 ${log.result === 'ejected' ? 'text-crit' : 'text-fg'}`}>{RESULT[log.result]}</h2>
+            <h2 className={`text-[22px] font-medium leading-7 ${LOSS[log.result] ? 'text-crit' : 'text-fg'}`}>{RESULT[log.result]}</h2>
             <p className="panel-sub">
               {log.callsign}, {missionOf(log.mode).label.toLowerCase()} in {MAPS[log.map].place}
               {log.mode === 'range' ? '' : `, difficoltà ${DIFFICULTIES[log.difficulty].label.toLowerCase()}`}
@@ -80,6 +86,7 @@ export function MissionDebrief() {
           </div>
         </header>
         <div className="panel-body flex-1 space-y-5 overflow-y-auto">
+          {LOSS[log.result] ? <p className="text-label text-crit">{LOSS[log.result]}</p> : null}
           <Figures log={log} />
           <div>
             <SectionLabel right={percent(log.integrity)}>Stato del mech al rientro</SectionLabel>

@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { armAir, stepAir } from '@/field/airstrike'
+import { FRESH_STAY, needsResupply, stepDepot } from '@/field/depot'
+import { abandonResult, playerKills, stranded } from '@/field/outcomes'
 import { armEscort, stepEscort } from '@/field/support'
 import { getBayLayout } from '@/data/bays'
 import { playerIntegrity } from '@/field/damage'
@@ -83,7 +85,7 @@ export function FieldDirector() {
   useEffect(() => {
     const store = useFieldStore.getState()
     if (!testing) {
-      if (store.phase !== 'idle') report(retired.current ?? 'aborted')
+      if (store.phase !== 'idle') report(retired.current ?? abandonResult(store.phase, stranded()))
       store.setPhase('idle')
       return
     }
@@ -132,7 +134,7 @@ export function FieldDirector() {
       if (store.mode === 'raid') field.objectives = pickObjectives(fieldLayout())
       pushMessage(store.mode === 'raid' ? `Incursione: ${field.objectives.length} edifici da demolire, bandiera arancio sul tetto` : `${missionOf(store.mode).label}: ${field.enemies.length} mech ostili in arrivo`)
     }
-    field.resupply.current = { depot: -1, held: 0 }
+    field.resupply.current = FRESH_STAY()
     // Soldati e carri: i nemici ai loro ingressi, gli alleati attorno alla piazzola.
     if (leading()) field.units = spawnUnits()
     armEscort(activeBay)
@@ -173,7 +175,8 @@ export function FieldDirector() {
       zones: { ...zones },
       integrity: home ? (home.maxHp > 0 ? home.hp / home.maxHp : 0) : playerIntegrity(),
       weaponHealth: Object.fromEntries(weapons.map((state) => [state.mount, state.health])),
-      kills: field.downed + field.enemies.filter((enemy) => !enemy.alive).length,
+      // Da soli contano solo gli ostili del pilota, non quelli degli alleati.
+      kills: inSquad() ? field.downed + field.enemies.filter((enemy) => !enemy.alive).length : playerKills(),
       targetsDown: field.targets.filter((target) => !target.alive).length,
       // Il volo dell'elicottero non è tempo di missione.
       duration: Math.max(0, field.time - DROP_SECONDS),
@@ -269,10 +272,21 @@ export function FieldDirector() {
     stepFoot(delta)
     stepHijack(delta)
     if (field.autopilot) stepAutopilot()
-    // Il pilota a terra colpito: per lui la missione finisce.
+    // Il pilota a terra colpito: per lui la missione finisce, con le conseguenze di un'espulsione.
     if (field.foot.active && field.foot.hp <= 0) {
-      retire('aborted')
+      retire('fallen')
       return
+    }
+    // A piedi con il mech perduto: da un po' la plancia propone la ritirata, che si sceglie dal menu di pausa.
+    if (!stranded()) field.strandedSince = -1
+    else if (field.strandedSince < 0) field.strandedSince = field.time
+    if (field.retreat) {
+      field.retreat = false
+      if (field.strandedSince >= 0) {
+        pushMessage('Ritirata: la squadra di recupero viene a prendere il pilota e il mech', 'warning')
+        retire('withdrawn')
+        return
+      }
     }
     // Espulsione: solo con l'integrità sotto soglia. Con il pilota già fuori il mech si ferma e basta.
     const outside = field.foot.active || field.eject.bailout
@@ -289,38 +303,36 @@ export function FieldDirector() {
       return
     }
 
-    // Rifornimento: fermi su un deposito per qualche secondo.
+    // Rifornimento: fermi su un deposito per qualche secondo, una volta per sosta.
     const depots = fieldLayout().depots
     let near = -1
     depots.forEach((depot, index) => {
       if (Math.hypot(player.position.x - (field.centre.x + depot.x), player.position.z - (field.centre.z + depot.z)) < DEPOT_RADIUS) near = index
     })
-    if (near >= 0 && player.speed < 0.8 && field.depotUses[near] > 0) {
-      if (resupply.current.depot !== near) resupply.current = { depot: near, held: 0 }
-      resupply.current.held += delta
-      if (resupply.current.held >= RESUPPLY_SECONDS) {
-        const load = store.ammoLoad
-        for (const state of player.weapons) {
-          // Un'arma sganciata o fusa non si ricarica.
-          if (state.ejected || state.melted) continue
-          if (Number.isFinite(state.capacity)) state.ammo = Math.max(state.ammo, Math.round(state.capacity * load))
-          // Il deposito rimette in sesto anche lo scudo.
-          if (state.shieldMax > 0 && !state.ejected) state.shield = state.shieldMax
-          state.nextShot = 0
-        }
-        player.ammoMass = ammoMassOf(player.weapons)
-        // Al deposito c'è anche il carburante e una cassetta di ricambi.
-        player.fuel = 1
-        player.plates += SPARE_KIT.plates
-        player.bolts += SPARE_KIT.bolts
-        player.cargoMass = cargoMassOf(player)
-        player.smokeCharges = SMOKE_CHARGES
-        field.depotUses[near] -= 1
-        if (!leading()) claim({ k: 'depot', index: near })
-        resupply.current = { depot: -1, held: 0 }
-        pushMessage(`Munizioni, carburante, ricambi e fumogeni caricati. Al deposito restano ${field.depotUses[near]} rifornimenti`)
+    const still = near >= 0 && player.speed < 0.8 && field.depotUses[near] > 0
+    const stop = stepDepot(resupply.current, near, still, needsResupply(player, store.ammoLoad, store.spareKits), delta, RESUPPLY_SECONDS)
+    resupply.current = stop.stay
+    if (stop.serve) {
+      const load = store.ammoLoad
+      for (const state of player.weapons) {
+        // Un'arma sganciata o fusa non si ricarica.
+        if (state.ejected || state.melted) continue
+        if (Number.isFinite(state.capacity)) state.ammo = Math.max(state.ammo, Math.round(state.capacity * load))
+        // Il deposito rimette in sesto anche lo scudo.
+        if (state.shieldMax > 0 && !state.ejected) state.shield = state.shieldMax
+        state.nextShot = 0
       }
-    } else resupply.current = { depot: -1, held: 0 }
+      player.ammoMass = ammoMassOf(player.weapons)
+      // Al deposito c'è anche il carburante e una cassetta di ricambi.
+      player.fuel = 1
+      player.plates += SPARE_KIT.plates
+      player.bolts += SPARE_KIT.bolts
+      player.cargoMass = cargoMassOf(player)
+      player.smokeCharges = SMOKE_CHARGES
+      field.depotUses[near] -= 1
+      if (!leading()) claim({ k: 'depot', index: near })
+      pushMessage(`Munizioni, carburante, ricambi e fumogeni caricati. Al deposito restano ${field.depotUses[near]} rifornimenti`)
+    }
     // Priorità −3: l'orologio della missione avanza prima che qualunque altro lo legga in questo fotogramma.
   }, -3)
 

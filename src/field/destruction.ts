@@ -158,7 +158,7 @@ function removeCollider(index: number): void {
 }
 
 /** Colpo o esplosione in `point` (mondo): danno pieno all'edificio colpito, decrescente nel raggio. `mine`: conta nel rapporto. */
-export function damageAt(point: THREE.Vector3, damage: number, radius = 0, mine = true): void {
+export function damageAt(point: THREE.Vector3, damage: number, radius = 0, mine = true, hostile = false): void {
   const x = point.x - field.centre.x
   const z = point.z - field.centre.z
   const prints = fieldLayout().footprints
@@ -169,9 +169,16 @@ export function damageAt(point: THREE.Vector3, damage: number, radius = 0, mine 
     if (point.y > print.h + reach) continue
     const distance = distanceTo(print, x, z)
     if (distance > reach) continue
+    // Nell'incursione i colpi vaganti degli ostili non fanno il lavoro del pilota sui suoi obiettivi.
+    if (hostile && field.objectives.includes(index)) continue
     const falloff = radius > 0 ? 1 - (distance / reach) * 0.7 : 1
     damageStructure(index, damage * falloff, local.copy(point), mine)
   }
+}
+
+/** Il danno di un colpo al mondo: quello dei compagni e degli alleati non conta nel rapporto. */
+export function damageFromShot(shot: { owner?: 'player' | 'enemy'; ally?: boolean; remote?: boolean; damage: number; blast?: number }, point: THREE.Vector3): void {
+  damageAt(point, shot.damage, shot.blast ?? 0, !shot.remote && !shot.ally, shot.owner === 'enemy')
 }
 
 /**

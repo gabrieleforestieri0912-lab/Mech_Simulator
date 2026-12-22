@@ -120,7 +120,14 @@ Cronologia delle operazioni: installazioni, cambi di baia, avvio e fine dei coll
 5. **Salva** la build se vuoi poterla richiamare.
 6. **Prepara la missione** nella scheda *Missione*: **Poligono** (17 bersagli piccoli, fissi e su rotaia), **Scontro** (mech ostili da eliminare), **Resistenza** (tre ondate) o **Incursione** (tre edifici con la bandiera arancio da demolire); poi la **mappa**, la **difficoltà** e il **carico di munizioni** dal 25 al 100%. Il pannello mostra colpi e peso per arma e la massa in missione.
 7. **Parti** (`T`): quattro elicotteri a due rotori portano il mech appeso, un cavo ciascuno, e lo sganciano sulla piazzola. L'arrivo si vede da fuori, la discesa dal posto di guida: guarda in alto per vedere la macchina. Dopo nove secondi hai i comandi.
-8. **Guida e mira** (vedi sotto), poi **rientra** con `T` o aspetta la fine della missione: dopo cinque secondi si torna in hangar.
+8. **Guida e mira** (vedi sotto), poi **rientra** con `T` e **Abbandona**, o aspetta la fine della missione: dopo cinque secondi si torna in hangar.
+
+### Pausa, abbandono e ritirata
+
+- **Pausa**: in missione `Esc`, la perdita del puntatore o una finestra che perde il fuoco aprono il menu **In pausa**: *Riprendi* (`Esc`), *Comandi* (l'elenco dei tasti), *Opzioni* e *Abbandona la missione*. Da soli si fermano fisica, ostili, timer, audio e orologio dell'azienda; in squadra il menu si apre lo stesso, ma la missione continua.
+- **Abbandono**: `T` sul campo non abbandona con un tasto solo, apre la conferma. La quota di 12.000 cr non torna, la missione non viene certificata e i danni restano da riparare. Lasciare durante un'espulsione vale come espulsione.
+- **Ritirata**: a piedi (o appeso al paracadute) con il mech fuori uso, il menu offre **Ritirata**; dopo 20 secondi lo ricorda anche la plancia. Costa quanto un'espulsione: collaudo non superato e squadra di recupero per 8 ore simulate. Abbandonare in quella situazione vale allo stesso modo.
+- **Pilota caduto**: morire a piedi chiude la missione con le stesse conseguenze di un'espulsione.
 
 ### Mirare e colpire
 
@@ -184,7 +191,9 @@ Consuma decine di kW, non MW: sul bilancio energetico pesa poco, sulla distinta 
 
 | Comando | Azione |
 | --- | --- |
-| Clic sulla scena | Prende il mouse (`Esc` lo rilascia) |
+| Clic sulla scena | Prende il mouse |
+| `Esc` | Menu di pausa (e rilascia il mouse) |
+| `T` | Abbandona la missione, con conferma |
 | Mouse | Sguardo e mira: le armi ruotano verso il punto mirato, entro i limiti delle torrette e delle braccia, e scafo e gambe si girano verso dove guardi |
 | `W` / `S` | Avanti e indietro a velocità costante (indietro più piano): al rilascio il mech si ferma |
 | `A` / `D` | Di lato, a sinistra e a destra, a poco più di metà della velocità in avanti |
@@ -244,9 +253,9 @@ In campo:
 - **In comune**: ostili, reparti, caccia, vento, bersagli, edifici crollati, rifornimenti dei depositi ed esito. I compagni hanno nome e integrità sopra il mech e un segno azzurro su bussola e minimappa.
 - **Ostili**: uno in più per ogni pilota oltre al primo, fino a sei insieme, al livello medio della squadra. Mirano al pilota visibile più vicino.
 - **Niente fuoco amico**: i colpi attraversano i compagni. I mech invece si urtano.
-- **Niente pausa**: guida e opzioni non fermano la missione. In squadra non si rubano i mech ostili.
+- **Niente pausa**: menu di pausa, guida e opzioni non fermano la missione. In squadra non si rubano i mech ostili.
 - **Fuori combattimento**: resti sul campo e segui i compagni da fuori; `←` `→` o i tasti del mouse passano dall'uno all'altro, il mouse gira attorno. Si rientra tutti insieme, a esito deciso. La squadra perde quando nessuno può più combattere.
-- **Uscire**: chi rientra con `T` lascia continuare gli altri. Chi ospita conduce la battaglia: se rientra o si scollega la missione finisce per tutti, e per questo il suo `T` va premuto due volte.
+- **Uscire**: chi abbandona (`T`, poi *Abbandona*) lascia continuare gli altri. Chi ospita conduce la battaglia: se rientra o si scollega la missione finisce per tutti, e la conferma lo dice.
 - **Paga**: ognuno la riceve nella propria azienda, piena se arriva in fondo. A chi è stato espulso non spetta, anche se la squadra vince. Il rapporto elenca la squadra con gli ostili abbattuti da ciascuno.
 
 ## 4. Come leggere i valori
@@ -316,11 +325,11 @@ La seconda barra in alto mostra la **data simulata** (un giorno ogni due minuti,
 - **Ripristina** e **Carica** funzionano solo se i pezzi che mancano al mecha sono in magazzino.
 - **Mercato**: ordini di materiali con i giorni di consegna del fornitore.
 - **Prestiti**: tre aziende prestano lotti di materiali, da restituire in crediti con un sovrapprezzo entro una scadenza. Un insoluto costa 20 punti di reputazione e chiude il credito per 30 giorni.
-- **Licenze e collaudi**: all'inizio si producono solo moduli di tier I e II. Ogni missione costa 12.000 cr; è **certificata** se si chiude con successo, senza espulsione e senza avvisi critici nella build, e paga crediti, materiali e reputazione. Un'espulsione resta nel registro come collaudo bocciato. Due mecha di livello 2 certificati in baie diverse e 30 missioni superate danno l'accesso di livello 3; tre di livello 3 e 90 missioni il livello 4; i moduli Titan chiedono anche reputazione 60 e 180 missioni superate.
+- **Licenze e collaudi**: all'inizio si producono solo moduli di tier I e II. Ogni missione costa 12.000 cr; è **certificata** se si chiude con successo, senza espulsione e senza avvisi critici nella build, e paga crediti, materiali e reputazione. Un'espulsione, un pilota caduto o una ritirata restano nel registro come collaudo bocciato. Due mecha di livello 2 certificati in baie diverse e 30 missioni superate danno l'accesso di livello 3; tre di livello 3 e 90 missioni il livello 4; i moduli Titan chiedono anche reputazione 60 e 180 missioni superate.
 
 ### Recupero, officina e rottamazione
 
-1. Dopo un'**espulsione** parte la squadra di recupero: il mech arriva in officina dopo 8 ore simulate. Un mech che torna con dei danni senza espulsione rientra in elicottero in 2 ore. Nel frattempo la piattaforma è vuota.
+1. Dopo un'**espulsione** (o un pilota caduto, o una ritirata) parte la squadra di recupero: il mech arriva in officina dopo 8 ore simulate. Un mech che torna con dei danni senza espulsione rientra in elicottero in 2 ore. Nel frattempo la piattaforma è vuota.
 2. In **Officina → Mech danneggiati** c'è la perizia: per ogni pezzo la salute e l'intervento. Sopra il 15% si **ripara**, con materiali e ore proporzionali al danno. Sotto si **ricicla e si sostituisce**, con il ricambio dal magazzino se c'è, altrimenti prodotto da zero.
 3. **Ripara** consuma materiali e manodopera; i rottami riciclati entrano subito nel conto. Finito il lavoro il mech torna operativo.
 4. **Rottama e ricicla** recupera una parte dei materiali di tutto il mech, di più per i pezzi sani. La baia resta **vuota**: si può **ricostruire** lo stesso mech con tutta la sua distinta, oppure comprarne uno.
@@ -385,10 +394,10 @@ Pulsanti della scheda *Build*:
 ## 12. Comportamenti da conoscere
 
 - **Una sola missione alla volta**, con il mech della baia aperta.
-- **In missione la tastiera è del pilota**: i numeri scelgono le armi, non le baie. Restano attivi solo `T`, `H`, `Q` e `P`.
+- **In missione la tastiera è del pilota**: i numeri scelgono le armi, non le baie. Restano attivi solo `Esc`, `T`, `H`, `Q` e `P`.
 - **Modifiche bloccate in missione**: niente installazioni, smontaggi o caricamenti.
 - **Gli ostili non barano**: sparano solo se ti vedono e con la linea di tiro libera, e perdono le tue tracce dopo qualche secondo dietro un palazzo. Non correggono il vento.
-- **Finestra coperta**: la simulazione continua.
+- **Finestra che perde il fuoco**: da soli la missione va in pausa; in squadra continua.
 
 ## 13. Problemi rapidi
 

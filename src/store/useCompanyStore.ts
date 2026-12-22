@@ -30,7 +30,7 @@ import {
 } from '@/lib/economy'
 import { formatCredits } from '@/lib/format'
 import { logMission, type MissionLog } from '@/lib/missionLog'
-import { missionBus, type MissionReport } from '@/field/fieldState'
+import { missionBus, type MissionReport, isLoss } from '@/field/fieldState'
 import { closesForAll } from '@/field/mission'
 import { missionOf, missionReward } from '@/field/missions'
 import { MATERIALS, MATERIAL_IDS, billOf, billValue, formatMaterial, laborHours, type Bill } from '@/lib/production'
@@ -925,7 +925,7 @@ function certify(report: MissionReport, active: TestSession, callsign: string): 
       ? active.critical
         ? { passed: false, reason: 'missione compiuta, ma la build ha avvisi critici' }
         : { passed: true, reason: missionOf(report.mode).success }
-      : { passed: false, reason: 'pilota espulso' }
+      : { passed: false, reason: report.result === 'fallen' ? 'pilota caduto' : report.result === 'withdrawn' ? 'ritirata' : 'pilota espulso' }
   const entry = record(bayId, callsign, active.level, verdict.passed, verdict.reason)
   if (!verdict.passed) {
     useCompanyStore.setState({ tests: [entry, ...current.tests].slice(0, 40), nextId: current.nextId + 1 })
@@ -974,7 +974,8 @@ missionBus.on((report) => {
   }
 
   const parts = wearFromReport(report, bay.loadout)
-  const ejected = report.result === 'ejected'
+  // Pilota espulso, caduto o ritirato: parte la squadra di recupero.
+  const ejected = isLoss(report.result)
   if (!ejected && !isWorn(parts)) return
   const current = useCompanyStore.getState()
   const hours = ejected ? RECOVERY_HOURS : AIRLIFT_HOURS

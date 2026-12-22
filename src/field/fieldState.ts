@@ -10,6 +10,7 @@ import { SMOKE_CHARGES, type SmokeCloud } from './smoke'
 import { createEjection, type EjectionState } from './ejection'
 import { createFoot, type FootState } from './infantry'
 import type { UnitState } from './units'
+import type { DepotStay } from './depot'
 
 /* ============================================================================
  * Stato della missione sul campo
@@ -21,7 +22,13 @@ import type { UnitState } from './units'
 
 export type { Difficulty, FieldMode, MapId } from './missions'
 export type FieldPhase = 'idle' | 'drop' | 'combat' | 'ejecting' | 'over'
-export type FieldResult = 'won' | 'ejected' | 'aborted'
+/** Com'è finita: vinta, pilota espulso, interrotta, pilota caduto a piedi, ritirata con il mech perduto. */
+export type FieldResult = 'won' | 'ejected' | 'aborted' | 'fallen' | 'withdrawn'
+
+/** Missione persa: collaudo bocciato e squadra di recupero, comunque sia andata. */
+export function isLoss(result: FieldResult): boolean {
+  return result !== 'won' && result !== 'aborted'
+}
 export type Zone = 'core' | 'tank' | 'legs' | 'arms' | 'structure'
 export type CameraView = 'cockpit' | 'chase'
 
@@ -213,7 +220,7 @@ export interface FieldRuntime {
   targets: TargetState[]
   depotUses: number[]
   /** Sosta in corso su un deposito: indice e secondi accumulati. */
-  resupply: { current: { depot: number; held: number } }
+  resupply: { current: DepotStay }
   stats: MissionStats
   messages: Array<{ id: number; at: number; text: string; level: 'info' | 'warning' | 'critical' }>
   ejectAt: number
@@ -221,6 +228,10 @@ export interface FieldRuntime {
   eject: EjectionState
   /** Il mech va da solo: cerca l'ostile più vicino, lo tiene a distanza di tiro e spara. */
   autopilot: boolean
+  /** Richiesta di ritirata dal menu: la esegue la regia. */
+  retreat: boolean
+  /** Da quando il pilota è a piedi con il mech fuori uso, orologio della missione; -1 se non lo è. */
+  strandedSince: number
   /** Il pilota sceso a terra col paracadute: dove sta, dove guarda, salute e fucile. */
   foot: FootState
   /** Soldati e carri armati, alleati e nemici: vedi `units.ts`. */
@@ -399,12 +410,14 @@ export const field: FieldRuntime = {
   objectives: [],
   targets: [],
   depotUses: [],
-  resupply: { current: { depot: -1, held: 0 } },
+  resupply: { current: { depot: -1, held: 0, served: false } },
   stats: noStats(),
   messages: [],
   ejectAt: 0,
   eject: createEjection(),
   autopilot: false,
+  retreat: false,
+  strandedSince: -1,
   foot: createFoot(),
   units: [],
   escort: createEscort(),
@@ -656,7 +669,14 @@ export const missionBus = {
   }
 }
 
+/** Stato di modulo che deve ripartire con la missione: chi lo tiene si iscrive qui. */
+const resetHooks = new Set<() => void>()
+export function onRuntimeReset(hook: () => void): void {
+  resetHooks.add(hook)
+}
+
 export function resetRuntime(): void {
+  for (const hook of resetHooks) hook()
   field.time = 0
   field.input = { forward: 0, strafe: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false }
   field.selection = 'all'
@@ -695,6 +715,8 @@ export function resetRuntime(): void {
   field.eject.active = false
   field.eject.bailout = false
   field.autopilot = false
+  field.retreat = false
+  field.strandedSince = -1
   field.foot = createFoot()
   field.units = []
   field.escort = createEscort()

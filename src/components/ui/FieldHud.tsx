@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { playerIntegrity } from '@/field/damage'
 import { destruction } from '@/field/destruction'
 import { WAVES, missionOf } from '@/field/missions'
-import { DEPOT_USES, DROP_SECONDS, ZONE_LABEL, detected, field, fieldLayout, useFieldStore, type WeaponState } from '@/field/fieldState'
+import { DEPOT_USES, DROP_SECONDS, ZONE_LABEL, detected, field, fieldLayout, isLoss, useFieldStore, type WeaponState } from '@/field/fieldState'
 import { SCHEMATIC, ZONES, drawMap, partCondition, weaponStatus } from '@/field/instruments'
 import { formatClock, formatDecimal, formatNumber } from '@/lib/format'
 import { formatLength, worldKmh } from '@/lib/scale'
@@ -27,6 +27,8 @@ const COMPASS_WIDTH = 560
 /** Gradi visibili sulla bussola. */
 const COMPASS_SPAN = 120
 const MINIMAP = 216
+/** Secondi a piedi con il mech fuori uso prima che la plancia proponga la ritirata. */
+const RETREAT_HINT = 20
 
 /**
  * Rilevamento in gradi, in senso orario come su una bussola, con il nord
@@ -178,12 +180,12 @@ export function FieldHud() {
       ) : phase === 'over' ? (
         <div className="hud-panel absolute left-1/2 top-[28%] w-[420px] -translate-x-1/2 text-center">
           <p className={`text-[22px] font-medium ${result === 'won' ? 'text-fg' : 'text-crit'}`}>
-            {result === 'won' ? 'Missione compiuta' : result === 'ejected' ? 'Pilota espulso' : waiting || field.outcome === 'lost' ? 'Fuori combattimento' : 'Missione interrotta'}
+            {result === 'won' ? 'Missione compiuta' : result === 'ejected' ? 'Pilota espulso' : result === 'fallen' ? 'Pilota caduto' : result === 'withdrawn' ? 'Ritirata' : waiting || field.outcome === 'lost' ? 'Fuori combattimento' : 'Missione interrotta'}
           </p>
           <p className="mt-1 text-label text-fg-2">
             Integrità {Math.round(integrity * 100)}% · {mode === 'range' ? `${field.targets.filter((t) => !t.alive).length} bersagli abbattuti` : `${field.downed + field.enemies.filter((e) => !e.alive).length} ostili fuori combattimento`}
           </p>
-          <p className="mt-2 text-label text-fg-3">{waiting ? 'La squadra continua: si rientra tutti insieme' : result === 'ejected' ? 'La squadra di recupero riporta il mech in officina' : 'Fra pochi secondi si torna in hangar'}</p>
+          <p className="mt-2 text-label text-fg-3">{waiting ? 'La squadra continua: si rientra tutti insieme' : result && isLoss(result) ? 'La squadra di recupero riporta il mech in officina' : 'Fra pochi secondi si torna in hangar'}</p>
         </div>
       ) : null}
       {/* Pilota automatico, lancio e pilota a piedi: chi comanda il mech, e come si torna su. */}
@@ -196,11 +198,14 @@ export function FieldHud() {
       ) : phase === 'combat' && field.autopilot ? (
         <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">Pilota automatico · {keyName(bindings.autopilot)} per riprendere i comandi</div>
       ) : null}
+      {phase === 'combat' && field.strandedSince >= 0 && field.time - field.strandedSince >= RETREAT_HINT ? (
+        <div className="hud-banner hud-banner-crit absolute left-1/2 top-[30%] -translate-x-1/2">Mech fuori uso · Esc e scegli Ritirata</div>
+      ) : null}
       {phase === 'combat' && !locked && !(onFoot && field.foot.bagOpen) ? (
-        <div className="hud-hint absolute bottom-[42%] left-1/2 -translate-x-1/2">Clic sulla scena per prendere i comandi · Esc per rilasciarli</div>
+        <div className="hud-hint absolute bottom-[42%] left-1/2 -translate-x-1/2">Clic sulla scena per prendere i comandi · Esc per la pausa</div>
       ) : null}
       {player.repair > 0 ? <div className="hud-banner absolute left-1/2 top-[60%] -translate-x-1/2">Riparazione {Math.round(player.repair * 100)}%</div> : null}
-      {field.resupply.current.depot >= 0 && field.resupply.current.held > 0 ? (
+      {field.resupply.current.held > 0 ? (
         <div className="hud-banner absolute left-1/2 top-[60%] -translate-x-1/2">Rifornimento {Math.round((field.resupply.current.held / 3) * 100)}%</div>
       ) : null}
       </div>

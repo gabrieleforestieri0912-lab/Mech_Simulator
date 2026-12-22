@@ -23,6 +23,7 @@ import { ejectBus, shakeBus, stepBus } from '@/lib/events'
 import type { BayId } from '@/types/mecha'
 import { weaponSlotName } from '../MechaModel'
 import { useHangarStore } from '@/store/useHangarStore'
+import { usePauseStore } from '@/store/usePauseStore'
 import { FOV_DEFAULT } from '@/lib/impostazioni'
 import { useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
 import { cockpitFrame } from '@/sim/rig'
@@ -236,6 +237,8 @@ export function FieldCamera() {
   useEffect(() => {
     if (!testing) return
     rangeError.current = { value: 0, at: -Infinity }
+    // Gli ostili di una missione nuova hanno gli stessi numeri: niente velocità ereditata.
+    lockTrack.current.id = -1
     saved.current = { fov: camera.fov, far: camera.far }
     camera.fov = cockpitFov()
     camera.far = MISSION_FAR
@@ -287,7 +290,7 @@ export function FieldCamera() {
     const sprintHeld = () => pressed.current.has('ShiftLeft') || pressed.current.has('ShiftRight')
     const down = (event: KeyboardEvent) => {
       const { open, bindings } = useSettingsStore.getState()
-      if (event.target instanceof HTMLInputElement || open) return
+      if (event.target instanceof HTMLInputElement || open || usePauseStore.getState().view) return
       if (watching()) {
         if (event.code === 'ArrowRight') watchNext(1)
         if (event.code === 'ArrowLeft') watchNext(-1)
@@ -392,6 +395,7 @@ export function FieldCamera() {
     window.addEventListener('blur', blur)
     // In pausa il rilascio dei tasti può andare perso: si riparte da fermi.
     const offPause = useSettingsStore.subscribe((state, before) => state.open && !before.open && blur())
+    const offMenu = usePauseStore.subscribe((state, before) => state.view && !before.view && blur())
     return () => {
       window.removeEventListener('keydown', down)
       canvas.removeEventListener('wheel', wheel)
@@ -402,12 +406,14 @@ export function FieldCamera() {
       window.removeEventListener('mouseup', release)
       window.removeEventListener('blur', blur)
       offPause()
+      offMenu()
       blur()
     }
   }, [testing, gl, scene, activeBay, camera])
 
   /** Legge il gamepad. Scrive i comandi solo mentre lo si usa: altrimenti comanda la tastiera. */
   const readPad = (delta: number): void => {
+    if (usePauseStore.getState().view) return
     const device = navigator.getGamepads().find((entry) => entry?.connected && entry.mapping === 'standard')
     if (!device) return
     const held = (button: number) => device.buttons[button]?.pressed ?? false

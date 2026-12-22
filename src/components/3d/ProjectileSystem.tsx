@@ -6,15 +6,15 @@ import { sound } from '@/audio/engine'
 import { blastBus, impactBus, fireBus, sparkBus } from '@/lib/events'
 import { spawnFlames, spawnPuffs } from '@/field/effects'
 import { MISSILE_LAUNCH_FRACTION } from './mecha/useFireControl'
-import { damageAt } from '@/field/destruction'
+import { damageFromShot } from '@/field/destruction'
 import { GRAVITY } from '@/sim/suspension'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { ImpactEvent, ProjectileEvent, Vec3 } from '@/types/mecha'
 import { FxShaderKeeper, SparkBurst } from './FX'
-import { damagePlayer, locateHullHit, splashEnemies, splashPlayer, strikeEnemy } from '@/field/damage'
+import { creditOf, damagePlayer, locateHullHit, splashEnemies, splashPlayer, strikeEnemy } from '@/field/damage'
 import { fellTarget, field } from '@/field/fieldState'
 import { mates } from '@/net/mates'
-import { inSquad, ownSeat } from '@/net/role'
+import { ownSeat } from '@/net/role'
 import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/collision'
 import { blastFoot, creditFoot, hurtFoot, splinterFoot, strikesFoot } from '@/field/infantry'
 import { blastRival, hijack, hurtRival, rivalStruck } from '@/field/hijack'
@@ -137,11 +137,6 @@ function toBody(body: HitBody, point: THREE.Vector3): THREE.Vector3 {
   const r = body.rotation()
   turn.set(r.x, r.y, r.z, r.w).invert()
   return local.set(point.x - t.x, point.y - t.y, point.z - t.z).applyQuaternion(turn)
-}
-
-/** A chi va l'abbattimento: in squadra quelli dei reparti alleati a nessuno, da soli al pilota come sempre. */
-function creditOf(projectile: ProjectileEvent): number | undefined {
-  return projectile.ally && inSquad() ? 0 : undefined
 }
 
 /** Effetto di un colpo in missione: bersaglio, nemico, pilota o mondo. */
@@ -373,6 +368,7 @@ export function ProjectileSystem() {
         blast: projectile.blast,
         shieldBonus: projectile.shieldBonus,
         support: projectile.support,
+        ally: projectile.ally,
         splashPlayer: projectile.splashPlayer,
         life: 4,
         bomblet: true
@@ -492,13 +488,13 @@ export function ProjectileSystem() {
       if (projectile.owner === 'player' && surface !== 'floor' && !projectile.support && !projectile.remote) field.stats.hits += 1
       // Muri, auto e container si danneggiano; un'esplosione colpisce tutto nel suo raggio.
       const blast = projectile.blast ?? 0
-      if (surface === 'floor' || blast > 0) damageAt(projectile.position, projectile.damage, blast, !projectile.remote)
+      if (surface === 'floor' || blast > 0) damageFromShot(projectile, projectile.position)
       if (blast > 0 && projectile.owner === 'player' && !projectile.remote) splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id, creditOf(projectile))
       if (blast > 0 && projectile.splashPlayer && surface !== 'mech') splashPlayer(projectile.position, projectile.damage, blast, projectile.origin)
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })
       // Un'esplosione investe anche il pilota a piedi, se è vicino: anche quelle del suo mech, non quelle dei compagni.
       if (blast > 0 && !(projectile.remote && projectile.owner === 'player')) blastFoot(projectile.position, projectile.damage, blast)
-      if (blast > 0 && !projectile.remote) blastRival(projectile.position, projectile.damage, blast)
+      if (blast > 0 && !projectile.remote) blastRival(projectile.position, projectile.damage, blast, !projectile.ally)
       if (blast > 0 && !projectile.remote) blastUnits(projectile.position, projectile.damage, blast)
       else if (projectile.owner === 'enemy' && blast <= 0) splinterFoot(projectile.position, projectile.damage)
       // Le fiamme lambiscono quello che toccano: niente scintille, solo fuoco.

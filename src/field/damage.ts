@@ -2,6 +2,7 @@ import { blastBus } from '@/lib/events'
 import { claim } from '@/net/claims'
 import { leading, ownSeat, pilotName } from '@/net/role'
 import { addFire } from './effects'
+import { blastReaches } from './sight'
 import * as THREE from 'three'
 import type { MechRig } from '@/sim/rig'
 import type { MountId } from '@/types/mecha'
@@ -140,12 +141,24 @@ export function damagePlayer(location: HitLocation, damage: number, from?: reado
   }
 }
 
+/** Il centro e la cima dello scafo: basta che uno scoppio veda uno dei due. */
+function hullPoints(position: THREE.Vector3, rig: MechRig | null | undefined): THREE.Vector3[] {
+  const centre = rig ? rig.hull.centerY : 3
+  const top = rig ? rig.hull.bottomY + rig.hull.height : 4
+  return [position.clone().setY(position.y + centre), position.clone().setY(position.y + top)]
+}
+
+/** A chi va il danno di un colpo: quelli dei reparti e dei caccia alleati a nessuno (posto 0), gli altri al pilota di qui. */
+export function creditOf(projectile: { ally?: boolean }): number | undefined {
+  return projectile.ally ? 0 : undefined
+}
+
 /** Onda d'urto di un razzo d'aereo sul pilota: piena al centro, un terzo al bordo. */
 export function splashPlayer(point: THREE.Vector3, damage: number, radius: number, from?: readonly [number, number, number]): void {
   const player = field.player
   const rig = field.playerRig
   const gap = Math.max(0, Math.hypot(point.x - player.position.x, point.z - player.position.z) - (rig?.hull.width ?? 2) / 2)
-  if (gap >= radius) return
+  if (gap >= radius || !blastReaches(point, ...hullPoints(player.position, rig))) return
   const low = point.y < player.position.y + (rig?.hull.bottomY ?? 1)
   damagePlayer({ zone: low ? 'legs' : 'structure', mount: null }, damage * (1 - (gap / radius) * 0.7), from)
 }
@@ -228,6 +241,6 @@ export function splashEnemies(point: THREE.Vector3, damage: number, radius: numb
     if (!enemy.alive || enemy.id === direct) continue
     const gap = enemyGap(enemy, point)
     const bottom = field.enemyRigs.get(enemy.id)?.hull.bottomY ?? 0
-    if (gap < radius) strikeEnemy(enemy, { zone: point.y < bottom ? 'legs' : 'structure', mount: null }, damage * (1 - (gap / radius) * 0.7), undefined, undefined, seat)
+    if (gap < radius && blastReaches(point, ...hullPoints(enemy.position, field.enemyRigs.get(enemy.id)))) strikeEnemy(enemy, { zone: point.y < bottom ? 'legs' : 'structure', mount: null }, damage * (1 - (gap / radius) * 0.7), undefined, undefined, seat)
   }
 }

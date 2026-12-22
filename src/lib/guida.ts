@@ -70,7 +70,7 @@ export const PASSI_GUIDA: readonly PassoGuida[] = [
   {
     id: 'rientro',
     titolo: 'Rientra in hangar',
-    testo: 'Quando vuoi premi T per rientrare: il mech torna in baia e puoi montare, riparare e ripartire.',
+    testo: 'Quando vuoi premi T e scegli «Abbandona»: il mech torna in baia e puoi montare, riparare e ripartire.',
     bersaglio: '[data-guida="rientro"]',
     completatoQuando: (stato) => !stato.inCampo
   }

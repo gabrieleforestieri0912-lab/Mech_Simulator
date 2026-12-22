@@ -26,6 +26,7 @@ import {
 import { addMeleeSource, creditFoot, footCentre, hurtFoot, standDown } from './infantry'
 import { DIFFICULTIES } from './missions'
 import { makeLoot, type InventorySlot } from './pilotKit'
+import { blastReaches } from './sight'
 import { hurtUnit } from './units'
 
 /* ============================================================================
@@ -341,13 +342,14 @@ export function rivalStruck(from: THREE.Vector3, to: THREE.Vector3): THREE.Vecto
 }
 
 /** Uno scoppio vicino al rivale. */
-export function blastRival(point: THREE.Vector3, damage: number, radius: number): void {
+export function blastRival(point: THREE.Vector3, damage: number, radius: number, mine = true): void {
   const rival = hijack.rival
   if (!rival || rival.stage === 'down' || radius <= 0) return
   const distance = point.distanceTo(rivalCentre(rival, scratch.centre))
-  if (distance > radius + 0.2) return
+  if (distance > radius + 0.2 || !blastReaches(point, scratch.centre)) return
   const dealt = damage * (1 - 0.6 * Math.min(1, distance / radius))
-  creditFoot(dealt, hurtRival(dealt))
+  const killed = hurtRival(dealt)
+  if (mine) creditFoot(dealt, killed)
 }
 
 // Il coltello del pilota arriva anche al rivale.

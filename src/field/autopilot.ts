@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { field, fieldLayout, pushMessage } from './fieldState'
+import { field, fieldLayout, onRuntimeReset, pushMessage } from './fieldState'
 import { MAP_HALF } from './fieldMap'
 import { fieldSolids, signedDistance, type FieldSolids } from './solids'
 
@@ -255,6 +255,13 @@ export function unstick(course: Course, x: number, z: number, time: number, walk
 }
 
 const course = newCourse()
+// Percorso, passo di lato e controllo del blocco sono della missione in corso: l'orologio riparte da zero.
+onRuntimeReset(() => Object.assign(course, newCourse()))
+
+/** La guida del pilota automatico di questa missione, per le prove. */
+export function autopilotCourse(): Course {
+  return course
+}
 
 /** Il bersaglio del pilota automatico: ostile, bersaglio del poligono, o nessuno. */
 function pickTarget(): { position: THREE.Vector3; height: number; enemy: number | null } | null {
