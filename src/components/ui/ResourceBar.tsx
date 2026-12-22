@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { ADVANCE_HOURS } from '@/lib/economy'
-import { formatNumber } from '@/lib/format'
+import { formatCredits } from '@/lib/format'
 import { MATERIALS, MATERIAL_IDS, formatMaterial, type MaterialId } from '@/lib/production'
 import { Thumb } from '../thumbs/Thumb'
 import { formatSimDate, useCompanyStore, type CompanyView } from '@/store/useCompanyStore'
@@ -38,6 +38,9 @@ export function ResourceBar() {
   return testing ? <MissionBar /> : <CompanyBar />
 }
 
+/** Nomi dei materiali nelle finestre strette, dove quelli interi non stanno. */
+const BRIEF: Record<MaterialId, string> = { steel: 'Acc.', titanium: 'Tit.', electronics: 'Elet.', actuators: 'Att.', cells: 'Celle' }
+
 function CompanyBar() {
   const clock = useCompanyStore((state) => state.clock)
   const advance = useCompanyStore((state) => state.advanceHours)
@@ -71,9 +74,9 @@ function CompanyBar() {
       </div>
 
       <dl className="flex min-w-0 items-center gap-2.5 overflow-hidden">
-        <Resource label="" value={`${formatNumber(Math.round(credits))} cr`} warn={credits < 0} title="Crediti in cassa" />
+        <Resource label="" value={formatCredits(credits)} warn={credits < 0} title="Cassa" />
         {MATERIAL_IDS.map((id) => (
-          <Resource key={id} material={id} label={MATERIALS[id].short} value={formatMaterial(id, materials[id]).replace(' moduli', '').replace(' pz', '')} title={`${MATERIALS[id].name}: ${formatMaterial(id, materials[id])}. ${MATERIALS[id].description}`} />
+          <Resource key={id} material={id} label={MATERIALS[id].short} brief={BRIEF[id]} value={formatMaterial(id, materials[id]).replace(' moduli', '').replace(' pz', '')} title={`${MATERIALS[id].name}: ${formatMaterial(id, materials[id])}. ${MATERIALS[id].description}`} />
         ))}
         <Resource label="Rep." value={String(reputation)} title="Reputazione presso esercito e fornitori, 0–100" />
         <Resource label="Accesso" value={`${clearance}${titanLicense ? ' · Titan' : ''}`} title="Livello d'accesso ai moduli" />
@@ -90,11 +93,16 @@ function CompanyBar() {
   )
 }
 
-function Resource({ label, value, warn = false, title, material }: { label: string; value: string; warn?: boolean; title?: string; material?: MaterialId }) {
+function Resource({ label, brief, value, warn = false, title, material }: { brief?: string; label: string; value: string; warn?: boolean; title?: string; material?: MaterialId }) {
   return (
     <div className="flex shrink-0 items-center gap-1.5" title={title}>
       {material ? <Thumb subject={{ kind: 'material', material }} alt="" className="h-[18px] w-[24px] shrink-0 border-0 bg-transparent" /> : null}
       {label ? <dt className={`text-label text-fg-3 ${material ? 'resource-label' : ''}`}>{label}</dt> : null}
+      {brief ? (
+        <dt className="resource-brief text-label text-fg-3" aria-hidden>
+          {brief}
+        </dt>
+      ) : null}
       <dd className={`num text-label ${warn ? 'text-crit' : 'text-fg'}`}>{value}</dd>
     </div>
   )

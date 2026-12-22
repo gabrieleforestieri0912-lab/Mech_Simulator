@@ -22,7 +22,7 @@ export function BaySelector() {
             data-active={active}
             aria-current={active ? 'true' : undefined}
             className="bay-tab min-w-0"
-            title={`${layout.name}: ${bay.loadout.callsign}, ${bayRole(bay.id).toLowerCase()}${bay.testMode ? ' (in collaudo)' : ''}`}
+            title={`${layout.name}: ${bay.loadout.callsign}, ${bayRole(bay.id).toLowerCase()}${bay.testMode ? ' (in collaudo)' : ''} (tasto ${bay.id})`}
           >
             <span className="bay-num">{bayLabel(bay.id)}</span>
             <span className="hidden min-w-0 max-w-[80px] truncate text-body font-medium xl:block">{bay.loadout.callsign}</span>

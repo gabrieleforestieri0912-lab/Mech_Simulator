@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { getBayLayout } from '@/data/bays'
 import { ALL_MOUNTS, CATEGORY_META, MOUNT_LABELS, getMountAvailability, partsFor } from '@/data/partsCatalog'
-import { formatDecimal, formatNumber, formatPower, formatTons, titleCase } from '@/lib/format'
+import { formatCredits, formatDecimal, formatNumber, formatPower, formatTons, titleCase } from '@/lib/format'
+import { onTablistKey } from '@/lib/focus'
 import { formatLength } from '@/lib/scale'
 import { LABOR_RATE, productionMinutes, type CertifiedBays } from '@/lib/economy'
 import { laborHours } from '@/lib/production'
@@ -78,13 +79,14 @@ export function InventoryPanel() {
       bodyClassName="p-2"
       className="min-h-0 flex-1"
     >
-      <div className="seg grid grid-cols-3" role="tablist" aria-label="Categorie">
+      <div className="seg grid grid-cols-3" role="tablist" aria-label="Categorie" onKeyDown={onTablistKey}>
         {CATEGORY_ORDER.map((item) => (
           <button
             key={item}
             type="button"
             role="tab"
             aria-selected={category === item}
+            tabIndex={category === item ? 0 : -1}
             className="seg-item"
             data-active={category === item}
             onClick={() => setCategory(item)}
@@ -133,10 +135,14 @@ export function InventoryPanel() {
                 <Thumb subject={{ kind: 'part', partId: part.id }} alt={part.name} className="h-[78px] w-[104px] shrink-0" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="truncate text-body font-medium text-fg">{part.name}</h3>
+                    <h3 className="line-clamp-2 min-w-0 break-words text-body font-medium text-fg" title={part.name}>
+                      {part.name}
+                    </h3>
                     <Tier tier={part.tier} />
                   </div>
-                  <p className="truncate text-label text-fg-3">{makerName(part)}</p>
+                  <p className="line-clamp-2 text-label text-fg-3" title={makerName(part)}>
+                    {makerName(part)}
+                  </p>
                   {equipped ? (
                     <span className="mt-1 flex items-center gap-2 text-label text-fg-2">
                       <Dot status="accent" />
@@ -153,7 +159,9 @@ export function InventoryPanel() {
                 <Figure label={fourth.label} value={fourth.value} />
               </dl>
 
-              <p className="num mt-2 truncate text-meta text-fg-3">{detailLine(part)}</p>
+              <p className="num mt-2 text-meta text-fg-3" title={detailLine(part)}>
+                {detailLine(part)}
+              </p>
               <SupplyLine part={part} stock={stock[part.id] ?? 0} clearance={clearance} titanLicense={titanLicense} certified={certified} certifiedBays={certifiedBays} reputation={reputation} producing={jobs.some((job) => job.partId === part.id)} />
 
               {part.category === 'weapon' ? (
@@ -203,7 +211,7 @@ function SupplyLine({ part, stock, clearance, titanLicense, certified, certified
   const hours = laborHours(part)
   return (
     <p className="num mt-1 text-label text-fg-3">
-      Da produrre: {formatSimSpan(productionMinutes(hours))} · {formatNumber(hours * LABOR_RATE)} cr di manodopera
+      Da produrre: {formatSimSpan(productionMinutes(hours))} · {formatCredits(hours * LABOR_RATE)} di manodopera
     </p>
   )
 }
@@ -236,7 +244,7 @@ function keyFigure(part: Part): { label: string; value: string } {
 }
 
 function detailLine(part: Part): string {
-  const cost = `${formatNumber(part.cost)} cr`
+  const cost = formatCredits(part.cost)
   switch (part.category) {
     case 'weapon':
       return `${weaponSummary(part)} · ${cost}`

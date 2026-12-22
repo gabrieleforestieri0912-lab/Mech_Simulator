@@ -46,11 +46,11 @@ function Plate({ bay }: { bay: BayState }) {
   const empty = wear?.status === 'empty'
 
   return (
-    <button type="button" className="hub-plate" data-active={active} data-blocked={Boolean(blocked)} onClick={() => setActiveBay(bay.id)} title={blocked ?? `Apri la scheda di ${bay.loadout.callsign}`}>
+    <button type="button" className="hub-plate" data-active={active} data-blocked={Boolean(blocked)} onClick={() => setActiveBay(bay.id)} title={`${bay.loadout.callsign}: ${blocked ?? 'apri la scheda'}`}>
       <span className="num hub-plate-bay">{bayLabel(bay.id)}</span>
-      <span className="hub-plate-name">{empty ? 'vuota' : bay.loadout.callsign}</span>
-      <span className="hub-plate-line">{empty ? 'ricostruisci o compra' : `livello ${level}, ${formatDecimal(height)} m`}</span>
-      <span className="hub-plate-line">{blocked ? (wear?.status === 'repairing' ? 'in riparazione' : wear?.status === 'recovering' ? 'in rientro' : wear?.status === 'assess' ? 'da periziare' : empty ? '' : 'in verniciatura') : pilot ? `${pilot.callsign}` : ''}</span>
+      <span className="hub-plate-name">{empty ? 'Vuota' : bay.loadout.callsign}</span>
+      <span className="hub-plate-line">{empty ? 'Ricostruisci o compra' : `Livello ${level}, ${formatDecimal(height)} m`}</span>
+      <span className="hub-plate-line">{blocked ? (wear?.status === 'repairing' ? 'In riparazione' : wear?.status === 'recovering' ? 'In rientro' : wear?.status === 'assess' ? 'Da periziare' : empty ? '' : 'In verniciatura') : pilot ? `${pilot.callsign}` : ''}</span>
     </button>
   )
 }
@@ -93,34 +93,37 @@ export function HangarHub() {
           view="workshop"
           title="Officina"
           alert={toAssess > 0}
-          fact={toAssess > 0 ? `${toAssess} ${toAssess === 1 ? 'mech aspetta' : 'mech aspettano'} la perizia` : next ? `${work.length} ${work.length === 1 ? 'lavoro' : 'lavori'}, il primo fra ${formatSimSpan(next.end - clock)}` : `ferma, ${stocked} ${stocked === 1 ? 'modulo' : 'moduli'} in magazzino`}
+          fact={toAssess > 0 ? `${toAssess} ${toAssess === 1 ? 'mech aspetta' : 'mech aspettano'} la perizia` : next ? `${work.length} ${work.length === 1 ? 'lavoro' : 'lavori'}, il primo fra ${formatSimSpan(next.end - clock)}` : `Ferma, ${stocked} ${stocked === 1 ? 'modulo' : 'moduli'} in magazzino`}
         />
-        <Tile view="upgrades" title="Potenziamenti" fact={upgrades.length > 0 ? `${upgrades.length} sul banco, fra ${formatSimSpan(Math.min(...upgrades.map((job) => job.end)) - clock)}` : 'pezzi fino al livello 6'} />
-        <Tile view="market" title="Mercato" fact={deliveries > 0 ? `${deliveries} ${deliveries === 1 ? 'consegna' : 'consegne'} in viaggio` : 'acciaio, titanio, elettronica'} />
-        <Tile view="catalog" title="Catalogo mech" fact="mech finiti, consegnati in baia" />
+        <Tile view="upgrades" title="Potenziamenti" fact={upgrades.length > 0 ? `${upgrades.length} sul banco, fra ${formatSimSpan(Math.min(...upgrades.map((job) => job.end)) - clock)}` : 'Pezzi fino al livello 6'} />
+        <Tile view="market" title="Mercato" fact={deliveries > 0 ? `${deliveries} ${deliveries === 1 ? 'consegna' : 'consegne'} in viaggio` : 'Acciaio, titanio, elettronica'} />
+        <Tile view="catalog" title="Catalogo mech" fact="Mech finiti, consegnati in baia" />
       </nav>
 
       <nav className="hub-rail right-0" aria-label="Equipaggio e appoggi">
         <Tile view="pilots" title="Piloti" fact={`${hired.length} della casa, il migliore al livello ${best}`} />
-        <Tile view="drones" title="Droni" fact={mounted.length > 0 ? `${mounted.length} montati: ${[...new Set(mounted)].map((kind) => DRONES[kind].name).join(', ')}` : free > 0 ? `${free} da montare su un mech` : 'nessuno: riparazione, armato, scudi'} />
+        <Tile view="drones" title="Droni" fact={mounted.length > 0 ? `${mounted.length} montati: ${[...new Set(mounted)].map((kind) => DRONES[kind].name).join(', ')}` : free > 0 ? `${free} da montare su un mech` : 'Nessuno: riparazione, armato, scudi'} />
         <Tile view="ship" title="Nave appoggio" fact={`${SHIP_NAME}, livello ${shipLevel}: ${SHIP_LEVELS[shipLevel - 1].shells} granate per salva`} />
-        <Tile view="missions" title="Missioni" fact={missions.length > 0 ? `${missions.length} concluse, ${won} riuscite` : 'nessuna ancora: parti da qui sotto'} />
+        <Tile view="missions" title="Missioni" fact={missions.length > 0 ? `${missions.length} concluse, ${won} riuscite` : 'Nessuna ancora: parti da qui sotto'} />
       </nav>
 
-      <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-center gap-3">
-        <div className="hub-row pointer-events-auto h-[46px] items-center px-3">
+      <div className="hub-bottom">
+        <div className="hub-row hub-tools pointer-events-auto">
           <PerfMeter />
         </div>
-        <div className="hub-row pointer-events-auto" data-guida="baie">
+        <div className="hub-row hub-plates pointer-events-auto" data-guida="baie">
           {BAY_LAYOUTS.map(({ id }) => (bays[id - 1] ? <Plate key={id} bay={bays[id - 1]} /> : null))}
         </div>
-        <button type="button" className="fight pointer-events-auto" data-guida="partenza" disabled={Boolean(blocked)} title={blocked ?? undefined} onClick={() => requestMission(activeBay)}>
+        <div className="relative flex shrink-0">
+          {blocked ? <p className="fight-reason">{blocked}</p> : null}
+          <button type="button" className="fight pointer-events-auto" data-guida="partenza" disabled={Boolean(blocked)} onClick={() => requestMission(activeBay)}>
           <span className="fight-title">Al combattimento</span>
           <span className="fight-sub">
             {bay?.loadout.callsign}: {missionOf(mode).label.toLowerCase()}, {MAPS[map].place}
           </span>
           <KeyHint>T</KeyHint>
-        </button>
+          </button>
+        </div>
       </div>
     </div>
   )

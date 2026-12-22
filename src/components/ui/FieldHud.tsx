@@ -6,7 +6,7 @@ import { destruction } from '@/field/destruction'
 import { WAVES, missionOf } from '@/field/missions'
 import { DEPOT_USES, DROP_SECONDS, ZONE_LABEL, detected, field, fieldLayout, useFieldStore, type WeaponState } from '@/field/fieldState'
 import { SCHEMATIC, ZONES, drawMap, partCondition, weaponStatus } from '@/field/instruments'
-import { formatDecimal, formatNumber } from '@/lib/format'
+import { formatClock, formatDecimal, formatNumber } from '@/lib/format'
 import { formatLength, worldKmh } from '@/lib/scale'
 import { matePositions } from '@/net/mates'
 import { inSquad } from '@/net/role'
@@ -211,12 +211,6 @@ export function FieldHud() {
 /** Edifici dell'incursione ancora in piedi. */
 function standing(): number[] {
   return field.objectives.filter((index) => !destruction.structures[index]?.down)
-}
-
-function formatClock(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = Math.floor(seconds % 60)
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
 function Readout({ label, value, unit }: { label: string; value: string; unit: string }) {

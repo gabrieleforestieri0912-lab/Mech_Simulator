@@ -96,7 +96,7 @@ export function TestPanel() {
       <ul className="mt-2 space-y-1">
         {weapons.map((state) => (
           <li key={state.mount} className="flex items-baseline justify-between gap-2 text-label">
-            <span className="truncate text-fg-2">{state.weapon.name}</span>
+            <span className="min-w-0 text-fg-2">{state.weapon.name}</span>
             <span className="num text-fg-3">{Number.isFinite(state.ammo) ? `${state.ammo} colpi · ${formatNumber(Math.round(state.ammo * roundMass(state.weapon)))} kg` : 'lama'}</span>
           </li>
         ))}

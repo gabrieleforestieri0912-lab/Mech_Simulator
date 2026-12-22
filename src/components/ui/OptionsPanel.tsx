@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { onTablistKey, useModalFocus } from '@/lib/focus'
 import type { StatoLicenza } from '@/lib/licenza'
 import { backup, exportSave, listSaves, loadSave, newGame, parseSave, restoreIfMissing, saveLive, writeSave, type SaveEntry } from '@/lib/saves'
 import { useAudioStore } from '@/store/useAudioStore'
@@ -24,12 +25,14 @@ export function OptionsPanel() {
   const testing = useHangarStore((state) => state.bays.some((bay) => bay.testMode))
   const squad = useRoomStore((state) => state.room !== null)
   const [tab, setTab] = useState<'saves' | 'controls'>('saves')
+  const root = useRef<HTMLDivElement>(null)
+  useModalFocus(root, open)
   if (!open) return null
   // Cambiare partita a missione in corso lascerebbe il mech sul campo: lì restano solo i comandi.
   const shown = testing ? 'controls' : tab
 
   return (
-    <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/60 p-6" onClick={() => setOpen(false)} role="presentation">
+    <div ref={root} className="absolute inset-0 z-[70] flex items-center justify-center bg-black/60 p-6" onClick={() => setOpen(false)} role="presentation">
       <section className="panel rise-in max-h-full w-[min(680px,100%)]" onClick={(event) => event.stopPropagation()} aria-modal="true" role="dialog" aria-label="Opzioni">
         <header className="panel-head">
           <h2 className="panel-title">{!testing ? 'Opzioni' : squad ? 'Opzioni, la missione continua' : 'Opzioni, missione in pausa'}</h2>
@@ -40,9 +43,9 @@ export function OptionsPanel() {
         </header>
         <div className="panel-body flex-1 overflow-y-auto">
           {testing ? null : (
-            <div className="seg mb-4" role="tablist" aria-label="Opzioni">
+            <div className="seg mb-4" role="tablist" aria-label="Opzioni" onKeyDown={onTablistKey}>
               {TABS.map(({ id, label }) => (
-                <button key={id} type="button" role="tab" className="seg-item" aria-selected={shown === id} data-active={shown === id} onClick={() => setTab(id)}>
+                <button key={id} type="button" role="tab" className="seg-item" tabIndex={shown === id ? 0 : -1} aria-selected={shown === id} data-active={shown === id} onClick={() => setTab(id)}>
                   {label}
                 </button>
               ))}
@@ -243,12 +246,13 @@ function Controls() {
       <SectionLabel>Video</SectionLabel>
       <FullScreen />
       <FrameRate />
+      <ShowFps />
       <Slider label="Campo visivo" value={fov} min={FOV_MIN} max={FOV_MAX} step={1} display={`${Math.round(fov)}°`} onChange={setFov} />
       <Toggle label="Ombre" note="Spente, la scena costa meno alla scheda video." value={shadows} onChange={setShadows} />
 
       <div className="divider" />
       <SectionLabel>Audio</SectionLabel>
-      <Slider label="Volume" value={volume} min={0} max={1} display={enabled ? `${Math.round(volume * 100)}%` : 'spento'} onChange={setVolume} />
+      <Slider label="Volume" value={volume} min={0} max={1} display={enabled ? `${Math.round(volume * 100)}%` : 'Spento'} onChange={setVolume} />
       {SOUND_GROUPS.map((group) => (
         <Slider key={group} label={`Volume: ${GROUP_LABEL[group]}`} value={volumes[group]} min={0} max={1} display={`${Math.round(volumes[group] * 100)}%`} onChange={(value) => setGroupVolume(group, value)} />
       ))}
@@ -265,8 +269,8 @@ function Controls() {
       <SectionLabel>Tasti in missione</SectionLabel>
       <dl className="grid gap-x-8 sm:grid-cols-2">
         {(Object.keys(ACTION_LABEL) as PilotAction[]).map((action) => (
-          <div key={action} className="flex h-10 items-center justify-between gap-3">
-            <dt className="truncate text-body text-fg-2">{ACTION_LABEL[action]}</dt>
+          <div key={action} className="flex min-h-10 items-center justify-between gap-3 py-1">
+            <dt className="min-w-0 text-body text-fg-2">{ACTION_LABEL[action]}</dt>
             <dd>
               <button type="button" className="btn h-8 min-w-[88px]" aria-label={`Cambia il tasto: ${ACTION_LABEL[action]}`} onClick={() => setListening(action)}>
                 {listening === action ? 'Premi…' : keyName(bindings[action])}
@@ -325,6 +329,11 @@ function FullScreen() {
     }
   }, [host])
   return <Toggle label="Schermo intero (F11)" note={host ? undefined : "Lo schermo intero è nell'app, non nell'anteprima del browser."} value={on} disabled={!host} onChange={() => void host?.schermoIntero().then(setOn)} />
+}
+
+function ShowFps() {
+  const { showFps, setShowFps } = useSettingsStore()
+  return <Toggle label="Mostra fps" note="Il contatore dei fotogrammi al secondo accanto alla qualità grafica, in hangar." value={showFps} onChange={setShowFps} />
 }
 
 /** Limite di fps: automatico, fisso o nessuno. */

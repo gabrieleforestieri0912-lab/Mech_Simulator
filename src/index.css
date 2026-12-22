@@ -196,17 +196,34 @@
     white-space: nowrap;
   }
 
-  /* Finestra stretta (fino al minimo di 1280 px): restano i valori e i nominativi, cedono tasti ed etichette,
-     che si leggono comunque nei suggerimenti e nella guida. */
+  /* Finestra stretta (fino al minimo di 1280 px): i materiali prendono il nome breve, e tasti e marchio
+     cedono il posto; i tasti si leggono nei suggerimenti dei pulsanti e nella guida. */
+  .resource-bar dt.resource-brief {
+    display: none;
+  }
+
   @media (max-width: 1990px) {
     .resource-bar dt.resource-label {
       display: none;
+    }
+
+    .resource-bar dt.resource-brief {
+      display: block;
     }
   }
 
   @media (max-width: 1439px) {
     .topbar .kbd,
     .topbar .wordmark span {
+      display: none;
+    }
+
+    /* La foto del materiale lascia il posto al suo nome breve. */
+    .resource-bar .resource-brief ~ dd {
+      margin: 0;
+    }
+
+    .resource-bar div:has(> .resource-brief) > .thumb {
       display: none;
     }
   }
@@ -961,6 +978,23 @@ polyline.elev-shape {
   opacity: 0.6;
 }
 
+/* Anteprima in preparazione: il riquadro pulsa finché la foto non arriva. */
+.thumb[data-loading='true']::after {
+  animation: thumb-wait 900ms ease-in-out infinite alternate;
+}
+
+@keyframes thumb-wait {
+  to {
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb[data-loading='true']::after {
+    animation: none;
+  }
+}
+
 .paint-swatch[data-pending='true'] {
   outline: 1px dashed var(--accent);
   outline-offset: 2px;
@@ -1474,6 +1508,9 @@ polyline.elev-shape {
 .hub-plate {
   display: grid;
   width: 148px;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-content: start;
   grid-template-columns: auto 1fr;
   column-gap: 8px;
   align-items: baseline;
@@ -1509,28 +1546,81 @@ polyline.elev-shape {
 }
 
 .hub-plate-name {
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--fg);
   font-size: 13px;
   line-height: 18px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .hub-plate-line {
   grid-column: 2;
-  overflow: hidden;
   min-height: 16px;
   color: var(--fg-3);
   font-size: 11px;
-  line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 14px;
 }
 
 .hub-plate[data-blocked='true'] .hub-plate-line:last-child {
   color: var(--warn);
+}
+
+/* La fila in basso dell'hangar sta sempre su una riga: le targhette si stringono, non vanno a capo sul pavimento. */
+.hub-bottom {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+}
+
+.hub-plates {
+  min-width: 0;
+}
+
+.hub-tools {
+  align-items: center;
+}
+
+@media (max-width: 1599px) {
+  .hub-tools > span {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .hub-bottom .fight {
+    width: 208px;
+    min-width: 0;
+  }
+
+  .hub-bottom .fight-sub {
+    white-space: normal;
+  }
+}
+
+/* Perché non si parte: sopra il pulsante, senza allargare la fila. */
+.fight-reason {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  width: max-content;
+  max-width: 320px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(20, 20, 21, 0.92);
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
 }
 
 /* La partenza: l'unico pulsante pieno della schermata. */

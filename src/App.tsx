@@ -8,6 +8,7 @@ import { PrimoAvvio } from './components/ui/PrimoAvvio'
 import { StationHint } from './components/ui/StationHint'
 import { LicenzaScreen, useSchermataLicenza } from './components/ui/LicenzaScreen'
 import { CompanyPanel } from './components/ui/CompanyPanel'
+import { ConfirmDialog } from './components/ui/ConfirmDialog'
 import { ThumbnailStudio } from './components/thumbs/ThumbnailStudio'
 import { EmptyBayCard } from './components/ui/EmptyBayCard'
 import { FieldHud } from './components/ui/FieldHud'
@@ -200,6 +201,7 @@ export function App() {
         <PrimoAvvio />
         <HelpOverlay />
         <OptionsPanel />
+        <ConfirmDialog />
         <ThumbnailStudio />
         <BootScreen />
       </div>

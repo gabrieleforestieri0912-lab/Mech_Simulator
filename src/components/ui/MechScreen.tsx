@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { create } from 'zustand'
 import { BAY_IDS, bayLabel, getBayLayout } from '@/data/bays'
 import { DEFAULT_PILOT_ID, DRONES, PILOTS, SPECIALTIES, getPilot, levelOf, pilotSkills } from '@/data/crew'
 import { useFieldStore } from '@/field/fieldState'
 import { MAPS, missionOf } from '@/field/missions'
 import { sustainedDps } from '@/lib/combat'
+import { onTablistKey } from '@/lib/focus'
 import { formatDecimal, formatNumber, formatPower, formatTons } from '@/lib/format'
 import { WORLD_SCALE } from '@/lib/scale'
 import { computeBuildLevel, computeBuildStats } from '@/lib/stats'
@@ -36,6 +38,10 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'upgrade', label: 'Potenzia' },
   { id: 'mission', label: 'Missione' }
 ]
+
+/** L'arsenale sta nello store perché lo apre anche l'officina (magazzino vuoto). */
+const useArsenal = create<{ open: boolean }>()(() => ({ open: false }))
+export const openArsenal = () => useArsenal.setState({ open: true })
 
 /** Le schede che il percorso guidato può evidenziare. */
 const SCHEDA_GUIDA: Partial<Record<Tab, string>> = { build: 'scheda-build', mission: 'scheda-missione' }
@@ -123,7 +129,7 @@ function MechCard() {
       <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
         <span className="min-w-0">
           <span className="block text-label text-fg">Drone di scorta</span>
-          <span className="block truncate text-label text-fg-3">{drone ? DRONES[drone].role : 'nessuno'}</span>
+          <span className="block truncate text-label text-fg-3">{drone ? DRONES[drone].role : 'Nessuno'}</span>
         </span>
         <DroneSelect bayId={bay.id} value={drone} onChange={(kind) => setBayDrone(bay.id, kind)} />
       </div>
@@ -133,7 +139,7 @@ function MechCard() {
 
 export function MechScreen() {
   const [tab, setTab] = useState<Tab>('loadout')
-  const [arsenal, setArsenal] = useState(false)
+  const arsenal = useArsenal((state) => state.open)
   const bay = useActiveBay()
   const setActiveBay = useHangarStore((state) => state.setActiveBay)
   const setCameraMode = useHangarStore((state) => state.setCameraMode)
@@ -181,9 +187,9 @@ export function MechScreen() {
         </aside>
 
         <aside className="pointer-events-auto flex h-full min-h-0 w-[360px] shrink-0 flex-col gap-2">
-          <div className="seg shrink-0" role="tablist" aria-label="Schede del mech">
+          <div className="seg shrink-0" role="tablist" aria-label="Schede del mech" onKeyDown={onTablistKey}>
             {TABS.map((entry) => (
-              <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} className="seg-item" data-active={tab === entry.id} data-guida={SCHEDA_GUIDA[entry.id]} onClick={() => setTab(entry.id)}>
+              <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} tabIndex={tab === entry.id ? 0 : -1} className="seg-item" data-active={tab === entry.id} data-guida={SCHEDA_GUIDA[entry.id]} onClick={() => setTab(entry.id)}>
                 {entry.label}
               </button>
             ))}
@@ -216,7 +222,7 @@ export function MechScreen() {
           </button>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" className="btn btn-lg" aria-pressed={arsenal} data-active={arsenal} onClick={() => setArsenal((open) => !open)}>
+          <button type="button" className="btn btn-lg" aria-pressed={arsenal} data-active={arsenal} onClick={() => useArsenal.setState({ open: !arsenal })}>
             {arsenal ? 'Chiudi l’arsenale' : 'Arsenale'}
           </button>
           <button type="button" className="btn btn-lg" onClick={toggleDossier}>
@@ -225,13 +231,16 @@ export function MechScreen() {
           </button>
           <PerfMeter />
         </div>
-        <button type="button" className="fight fight-inline" data-guida="partenza" disabled={Boolean(blocked)} title={blocked ?? undefined} onClick={() => requestMission(bay.id)}>
+        <div className="relative flex">
+          {blocked ? <p className="fight-reason">{blocked}</p> : null}
+          <button type="button" className="fight fight-inline" data-guida="partenza" disabled={Boolean(blocked)} onClick={() => requestMission(bay.id)}>
           <span className="fight-title">Al combattimento</span>
           <span className="fight-sub">
             {missionOf(mode).label}, {MAPS[map].place}
           </span>
           <KeyHint>T</KeyHint>
-        </button>
+          </button>
+        </div>
       </div>
     </main>
   )

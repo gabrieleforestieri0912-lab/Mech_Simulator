@@ -17,10 +17,12 @@ export function PerfMeter() {
   const renderer = useQualityStore((state) => state.renderer)
   const setPreference = useQualityStore((state) => state.setPreference)
   const setOptionsOpen = useSettingsStore((state) => state.setOpen)
+  const showFps = useSettingsStore((state) => state.showFps)
   const [fps, setFps] = useState<number | null>(null)
   const windowStart = useRef(0)
 
   useEffect(() => {
+    if (!showFps) return
     let handle = 0
     windowStart.current = performance.now()
     let counted = rendered.frames
@@ -38,17 +40,19 @@ export function PerfMeter() {
 
     handle = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(handle)
-  }, [])
+  }, [showFps])
 
   // La cifra resta neutra a regime e prende colore solo quando il frame rate cala.
   const tone = fps === null || fps >= 50 ? 'text-fg' : fps >= 30 ? 'text-warn' : 'text-crit'
 
   return (
     <span className="pointer-events-auto flex items-center gap-3">
-      <span className="num flex items-baseline gap-1 text-label text-fg-3" title="Fotogrammi al secondo">
-        <span className={`inline-block min-w-[2ch] text-right ${tone}`}>{fps === null ? '–' : fps}</span>
-        fps
-      </span>
+      {showFps ? (
+        <span className="num flex items-baseline gap-1 text-label text-fg-3" title="Fotogrammi al secondo">
+          <span className={`inline-block min-w-[2ch] text-right ${tone}`}>{fps === null ? '–' : fps}</span>
+          fps
+        </span>
+      ) : null}
       <button
         type="button"
         className="btn btn-quiet h-7 px-2 text-label font-normal"
@@ -62,7 +66,7 @@ export function PerfMeter() {
         type="button"
         className="btn btn-quiet h-7 px-2 text-label font-normal"
         onClick={() => setOptionsOpen(true)}
-        title="Partite salvate, volume, sensibilità, tasti e gamepad"
+        title="Partite salvate, volume, sensibilità, tasti e gamepad (tasto P)"
       >
         Opzioni
         <KeyHint>P</KeyHint>

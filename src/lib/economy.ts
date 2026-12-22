@@ -112,7 +112,7 @@ export function missingForClearance(target: number, bays: CertifiedBays, certifi
   if (!rule || missions === undefined) return []
   const missing: string[] = []
   const have = baysAtLevel(bays, rule.level)
-  if (have < rule.bays) missing.push(`certifica in collaudo ${rule.bays} mecha di livello ${rule.level} o più, in baie diverse (finora ${have})`)
+  if (have < rule.bays) missing.push(`certifica in collaudo ${rule.bays} mech di livello ${rule.level} o più, in baie diverse (finora ${have})`)
   if (certified < missions) missing.push(`servono ${missions} missioni superate (finora ${certified})`)
   return missing
 }

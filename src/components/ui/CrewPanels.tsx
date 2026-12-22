@@ -21,16 +21,18 @@ import {
   KITS
 } from '@/data/crew'
 import { getPart } from '@/data/partsCatalog'
-import { formatNumber } from '@/lib/format'
-import { MATERIALS, MATERIAL_IDS, formatMaterial } from '@/lib/production'
+import { missingCredits, spendSummary } from '@/lib/conferma'
+import { formatCredits, formatNumber } from '@/lib/format'
+import { MATERIALS, MATERIAL_IDS, billValue, formatMaterial } from '@/lib/production'
 import { WORLD_SCALE } from '@/lib/scale'
+import { confirmSpend } from '@/store/useConfirmStore'
 import { formatSimSpan, useCompanyStore } from '@/store/useCompanyStore'
 import { useCrewStore } from '@/store/useCrewStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
 import type { BayId, Part } from '@/types/mecha'
 import { Thumb } from '../thumbs/Thumb'
-import { SectionLabel } from './primitives'
+import { Reason, SectionLabel } from './primitives'
 
 /* ============================================================================
  * Equipaggio e appoggi: le quattro schede dell'azienda che non riguardano la
@@ -86,6 +88,11 @@ export function LevelPips({ level, max = MAX_PART_LEVEL }: { level: number; max?
       ))}
     </span>
   )
+}
+
+/** Una spesa dell'equipaggio: sopra la soglia si conferma. */
+function spend(title: string, confirmLabel: string, cost: number, action: () => void, delivery?: string): void {
+  confirmSpend(cost, spendSummary({ title, confirmLabel, cost, credits: useCompanyStore.getState().credits, delivery }), action)
 }
 
 function bayOfPilot(pilotId: string, assignments: Partial<Record<BayId, string>>): BayId | null {
@@ -152,7 +159,7 @@ export function Pilots() {
                             value={bayId ?? ''}
                             onChange={(event) => (event.target.value ? assignPilot(Number(event.target.value) as BayId, pilot.id) : bayId ? assignPilot(bayId, DEFAULT_PILOT_ID) : undefined)}
                           >
-                            <option value="">nessuno</option>
+                            <option value="">Nessuno</option>
                             {BAY_LAYOUTS.map((bay) => (
                               <option key={bay.id} value={bay.id}>
                                 {bays[bay.id - 1]?.loadout.callsign} ({bay.name})
@@ -161,10 +168,16 @@ export function Pilots() {
                           </select>
                         </label>
                       )}
-                      <button type="button" className="btn" disabled={level >= SIMULATOR.maxLevel || credits < SIMULATOR.cost} onClick={() => trainPilot(pilot.id)}>
-                        Un turno al simulatore, {formatNumber(SIMULATOR.cost)} cr
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={level >= SIMULATOR.maxLevel || credits < SIMULATOR.cost}
+                        onClick={() => spend(`Un turno al simulatore per ${pilot.callsign}?`, 'Conferma il turno', SIMULATOR.cost, () => trainPilot(pilot.id))}
+                      >
+                        Un turno al simulatore, {formatCredits(SIMULATOR.cost)}
                       </button>
                     </div>
+                    <Reason>{level >= SIMULATOR.maxLevel ? `Il simulatore si ferma al livello ${SIMULATOR.maxLevel}: oltre si cresce in missione` : missingCredits(SIMULATOR.cost, credits)}</Reason>
                   </div>
                 </div>
               </li>
@@ -193,9 +206,15 @@ export function Pilots() {
                     {SPECIALTIES[pilot.specialty].name}, livello {pilot.startLevel}, {KITS[pilot.kit ?? 'tuta']}
                   </p>
                   <p className="mt-1 text-label text-fg-3">{pilot.bio}</p>
-                  <button type="button" className="btn mt-3" disabled={credits < pilot.cost} onClick={() => hirePilot(pilot.id)}>
-                    {pilot.kit === 'androide' ? 'Attiva' : 'Ingaggia'} per {formatNumber(pilot.cost)} cr
+                  <button
+                    type="button"
+                    className="btn mt-3"
+                    disabled={credits < pilot.cost}
+                    onClick={() => spend(`${pilot.kit === 'androide' ? 'Attivare' : 'Ingaggiare'} ${pilot.name}?`, pilot.kit === 'androide' ? 'Attiva' : 'Ingaggia', pilot.cost, () => hirePilot(pilot.id))}
+                  >
+                    {pilot.kit === 'androide' ? 'Attiva' : 'Ingaggia'} per {formatCredits(pilot.cost)}
                   </button>
+                  <Reason>{missingCredits(pilot.cost, credits)}</Reason>
                 </div>
               </li>
             ))}
@@ -243,7 +262,15 @@ export function UpgradeRow({ part, mounted, compact = false }: { part: Part; mou
   const requestUpgrade = useCompanyStore((state) => state.requestUpgrade)
   const quote = upgradeQuote(part, level)
   const needs = MATERIAL_IDS.filter((id) => quote.materials[id] > 0)
-  const short = credits < quote.credits || needs.some((id) => materials[id] + 1e-6 < quote.materials[id])
+  const lacking = needs.filter((id) => materials[id] + 1e-6 < quote.materials[id])
+  const short = credits < quote.credits || lacking.length > 0
+  const why = [missingCredits(quote.credits, credits), lacking.length > 0 ? `Mancano in officina: ${lacking.map((id) => `${MATERIALS[id].short} ${formatMaterial(id, quote.materials[id] - materials[id])}`).join(', ')}` : null].filter(Boolean).join(' · ')
+  const askUpgrade = () => {
+    const summary = spendSummary({ title: `Portare ${part.name} al livello ${level + 1}?`, confirmLabel: 'Potenzia', cost: quote.credits, credits, delivery: `${quote.hours} ore di officina` })
+    summary.rows.push(...needs.map((id): [string, string] => [MATERIALS[id].short, formatMaterial(id, quote.materials[id])]))
+    // Anche i materiali sono soldi: contano per la soglia.
+    confirmSpend(quote.credits + billValue(quote.materials), summary, () => requestUpgrade(part.id))
+  }
 
   return (
     <li className="py-3">
@@ -251,10 +278,12 @@ export function UpgradeRow({ part, mounted, compact = false }: { part: Part; mou
         <Thumb subject={{ kind: 'part', partId: part.id }} alt="" className={compact ? 'h-[30px] w-[40px] shrink-0' : 'h-[42px] w-[56px] shrink-0'} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3">
-            <p className="truncate text-label font-medium text-fg">{part.name}</p>
+            <p className="line-clamp-2 min-w-0 text-label font-medium text-fg" title={part.name}>
+              {part.name}
+            </p>
             <LevelPips level={level} />
           </div>
-          <p className="mt-1 truncate text-label text-fg-3">
+          <p className="mt-1 line-clamp-2 text-label text-fg-3" title={`${upgradeGain(part)}${mounted && mounted.length > 0 ? `, su ${mounted.join(', ')}` : ''}`}>
             {upgradeGain(part)}
             {mounted && mounted.length > 0 ? `, su ${mounted.join(', ')}` : mounted ? ', in magazzino' : ''}
           </p>
@@ -265,15 +294,18 @@ export function UpgradeRow({ part, mounted, compact = false }: { part: Part; mou
       ) : job ? (
         <p className="num mt-2 text-label text-fg-2">Sul banco per il livello {level + 1}: pronto fra {formatSimSpan(job.end - clock)}</p>
       ) : (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="num text-meta text-fg-3">
-            {formatNumber(quote.credits)} cr, {quote.hours} ore
-            {needs.map((id) => `, ${MATERIALS[id].short.toLowerCase()} ${formatMaterial(id, quote.materials[id])}`).join('')}
-          </p>
-          <button type="button" className="btn" disabled={short} title={short ? 'Mancano crediti o materiali' : undefined} onClick={() => requestUpgrade(part.id)}>
-            Porta al livello {level + 1}
-          </button>
-        </div>
+        <>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="num text-meta text-fg-3">
+              {formatCredits(quote.credits)}, {quote.hours} ore
+              {needs.map((id) => `, ${MATERIALS[id].short.toLowerCase()} ${formatMaterial(id, quote.materials[id])}`).join('')}
+            </p>
+            <button type="button" className="btn" disabled={short} onClick={askUpgrade}>
+              Porta al livello {level + 1}
+            </button>
+          </div>
+          <Reason className="mt-1 text-right">{why}</Reason>
+        </>
       )}
     </li>
   )
@@ -345,9 +377,10 @@ export function Drones() {
                     </p>
                   </div>
                   <p className="mt-1 max-w-[62ch] text-label text-fg-3">{drone.description}</p>
-                  <button type="button" className="btn mt-3" disabled={credits < drone.cost} onClick={() => buyDrone(kind)}>
-                    Compra per {formatNumber(drone.cost)} cr
+                  <button type="button" className="btn mt-3" disabled={credits < drone.cost} onClick={() => spend(`Comprare un drone ${drone.name}?`, 'Compra', drone.cost, () => buyDrone(kind))}>
+                    Compra per {formatCredits(drone.cost)}
                   </button>
+                  <Reason>{missingCredits(drone.cost, credits)}</Reason>
                 </div>
               </li>
             )
@@ -360,7 +393,9 @@ export function Drones() {
           {BAY_LAYOUTS.map((bay) => (
             <li key={bay.id} className="flex items-center justify-between gap-3 py-3">
               <span className="min-w-0">
-                <span className="block truncate text-label text-fg">{bays[bay.id - 1]?.loadout.callsign}</span>
+                <span className="line-clamp-2 text-label text-fg" title={bays[bay.id - 1]?.loadout.callsign}>
+                  {bays[bay.id - 1]?.loadout.callsign}
+                </span>
                 <span className="block text-label text-fg-3">{bay.name}</span>
               </span>
               <DroneSelect bayId={bay.id} value={bayDrones[bay.id] ?? null} onChange={(kind) => setBayDrone(bay.id, kind)} />
@@ -377,7 +412,7 @@ export function DroneSelect({ bayId, value, onChange }: { bayId: BayId; value: s
   const stock = useCrewStore((state) => state.droneStock)
   return (
     <select className="field h-8 w-[190px] shrink-0 py-0 text-label" aria-label={`Drone di ${getBayLayout(bayId).name}`} value={value ?? ''} onChange={(event) => onChange((event.target.value || null) as (typeof DRONE_KINDS)[number] | null)}>
-      <option value="">nessun drone</option>
+      <option value="">Nessun drone</option>
       {DRONE_KINDS.map((kind) => (
         <option key={kind} value={kind} disabled={value !== kind && stock[kind] < 1}>
           {DRONES[kind].name}, {DRONES[kind].role.toLowerCase()}
@@ -452,9 +487,12 @@ export function SupportShip() {
             <p className="text-label text-fg-2">
               Livello {level + 1}: {next.shells} granate da {formatNumber(next.damage)}, salva pronta dopo {formatNumber(next.charge)} di danno.
             </p>
-            <button type="button" className="btn" disabled={credits < next.cost} onClick={upgradeShip}>
-              Potenzia per {formatNumber(next.cost)} cr
-            </button>
+            <div className="text-right">
+              <button type="button" className="btn" disabled={credits < next.cost} onClick={() => spend(`Potenziare la ${SHIP_NAME} al livello ${level + 1}?`, 'Potenzia', next.cost, upgradeShip)}>
+                Potenzia per {formatCredits(next.cost)}
+              </button>
+              <Reason>{missingCredits(next.cost, credits)}</Reason>
+            </div>
           </div>
         ) : (
           <p className="mt-6 border-t border-line pt-4 text-label text-fg-3">La {SHIP_NAME} è al livello massimo.</p>

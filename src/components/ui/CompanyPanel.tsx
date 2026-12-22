@@ -1,19 +1,23 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { getBayLayout } from '@/data/bays'
 import { MECH_CATALOG, offerPrice } from '@/data/mechCatalog'
 import { getPart } from '@/data/partsCatalog'
-import { CLEARANCE_MISSIONS, CLEARANCE_NAMES, CLEARANCE_REQUIREMENTS, LABOR_RATE, MISSIONI_TITAN, baysAtLevel, titanReason, LENDERS, MARKET, TEST_FEE, TITAN_LICENSE_REPUTATION, lotPrice, testReward } from '@/lib/economy'
-import { formatNumber } from '@/lib/format'
+import { missingCredits, replaceEffect, reputationReason, spendSummary } from '@/lib/conferma'
+import { BLACKLIST_DAYS, DEFAULT_PENALTY, CLEARANCE_MISSIONS, CLEARANCE_NAMES, CLEARANCE_REQUIREMENTS, LABOR_RATE, MISSIONI_TITAN, baysAtLevel, titanReason, LENDERS, MARKET, TEST_FEE, TITAN_LICENSE_REPUTATION, lotPrice, testReward } from '@/lib/economy'
+import { onTablistKey, useModalFocus } from '@/lib/focus'
+import { formatCredits, formatNumber } from '@/lib/format'
 import { MATERIALS, MATERIAL_IDS, billValue, emptyBill, formatMaterial, type Bill } from '@/lib/production'
 import { INTACT, WEAR_LABEL, partAt, planRepair, scrapYield, type WearKey } from '@/lib/repair'
 import { computeBuildLevel } from '@/lib/stats'
 import { formatSimDate, formatSimSpan, useCompanyStore, type BayWear, type CompanyView, type Job } from '@/store/useCompanyStore'
+import { confirmSpend, useConfirmStore } from '@/store/useConfirmStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { Thumb } from '../thumbs/Thumb'
 import type { BayId, MountId } from '@/types/mecha'
 import { Drones, Pilots, SupportShip, Upgrades } from './CrewPanels'
 import { MissionHistory } from './MissionDebrief'
-import { KeyHint, SectionLabel } from './primitives'
+import { openArsenal } from './MechScreen'
+import { KeyHint, Reason, SectionLabel } from './primitives'
 
 /* ============================================================================
  * Pannello dell'azienda: quattro schede sopra la scena, aperte dalla barra
@@ -37,15 +41,18 @@ const TABS: Array<{ id: CompanyView; label: string }> = [
 export function CompanyPanel() {
   const view = useCompanyStore((state) => state.view)
   const setView = useCompanyStore((state) => state.setView)
+  const root = useRef<HTMLDivElement>(null)
+  // Le barre in alto restano usabili col mouse: da lì si cambia scheda e baia.
+  useModalFocus(root, view !== null, '.topbar, .resource-bar')
   if (!view) return null
 
   return (
-    <div className="dossier dossier-enter pointer-events-auto absolute inset-x-0 bottom-0 top-[100px] z-30 overflow-y-auto" role="dialog" aria-label="Azienda">
+    <div ref={root} className="dossier dossier-enter pointer-events-auto absolute inset-x-0 bottom-0 top-[100px] z-30 overflow-y-auto" role="dialog" aria-label="Azienda">
       <div className="mx-auto max-w-[1200px] px-8 pb-12 pt-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="seg flex-wrap" role="tablist" aria-label="Schede dell'azienda">
+          <div className="seg flex-wrap" role="tablist" aria-label="Schede dell'azienda" onKeyDown={onTablistKey}>
             {TABS.map((tab) => (
-              <button key={tab.id} type="button" role="tab" className="seg-item" aria-selected={view === tab.id} data-active={view === tab.id} onClick={() => setView(tab.id)}>
+              <button key={tab.id} type="button" role="tab" className="seg-item" tabIndex={view === tab.id ? 0 : -1} aria-selected={view === tab.id} data-active={view === tab.id} onClick={() => setView(tab.id)}>
                 {tab.label}
               </button>
             ))}
@@ -107,11 +114,23 @@ function Market() {
                 </td>
                 <td>{lot.supplier}</td>
                 <td className="num text-right">{lot.leadDays} giorni</td>
-                <td className="num text-right">{formatNumber(price)} cr</td>
+                <td className="num whitespace-nowrap text-right">{formatCredits(price)}</td>
                 <td className="text-right">
-                  <button type="button" className="btn h-8" disabled={credits < price} onClick={() => buyLot(lot.id)}>
+                  <button
+                    type="button"
+                    className="btn h-8"
+                    disabled={credits < price}
+                    onClick={() =>
+                      confirmSpend(
+                        price,
+                        spendSummary({ title: `Ordinare ${MATERIALS[lot.material].name}, ${formatMaterial(lot.material, lot.amount)}?`, confirmLabel: 'Ordina', cost: price, credits, delivery: `${lot.leadDays} giorni` }),
+                        () => buyLot(lot.id)
+                      )
+                    }
+                  >
                     Ordina
                   </button>
+                  <Reason>{missingCredits(price, credits)}</Reason>
                 </td>
               </tr>
             )
@@ -128,6 +147,12 @@ function Workshop() {
   const stock = useCompanyStore((state) => state.stock)
   const stocked = Object.entries(stock).filter(([, count]) => count > 0)
   const sorted = [...jobs].sort((a, b) => a.end - b.end)
+  const setView = useCompanyStore((state) => state.setView)
+  const toArsenal = () => {
+    setView(null)
+    useHangarStore.getState().setCameraMode('bay')
+    openArsenal()
+  }
 
   return (
     <div className="grid grid-cols-12 gap-8">
@@ -135,7 +160,17 @@ function Workshop() {
       <section className="col-span-12 lg:col-span-7">
         <SectionLabel right={jobs.length > 0 ? String(jobs.length) : undefined}>Lavori in corso</SectionLabel>
         {sorted.length === 0 ? (
-          <p className="mt-2 text-label text-fg-3">Nessun lavoro. Un modulo si mette in produzione dall'arsenale, i materiali si ordinano al mercato.</p>
+          <>
+            <p className="mt-2 text-label text-fg-3">Nessun lavoro in corso. Un modulo si mette in produzione dall'arsenale, i materiali si ordinano al mercato.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="btn" onClick={toArsenal}>
+                Apri l'arsenale
+              </button>
+              <button type="button" className="btn" onClick={() => setView('market')}>
+                Vai al mercato
+              </button>
+            </div>
+          </>
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {sorted.map((job) => {
@@ -152,7 +187,7 @@ function Workshop() {
                   <div className="meter-track mt-2">
                     <div className="meter-fill" data-status="neutral" style={{ transform: `scaleX(${progress})` }} />
                   </div>
-                  <p className="num mt-1 text-meta text-fg-3">pronto {formatSimDate(job.end)}</p>
+                  <p className="num mt-1 text-meta text-fg-3">Pronto {formatSimDate(job.end)}</p>
                 </li>
               )
             })}
@@ -162,7 +197,7 @@ function Workshop() {
       <section className="col-span-12 lg:col-span-5">
         <SectionLabel>Magazzino moduli</SectionLabel>
         {stocked.length === 0 ? (
-          <p className="mt-2 text-label text-fg-3">Vuoto. I moduli smontati dai mecha e quelli prodotti finiscono qui.</p>
+          <p className="mt-2 text-label text-fg-3">Magazzino vuoto. Qui finiscono i moduli smontati dai mech e quelli prodotti in officina, pronti da montare con un clic.</p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {stocked.map(([id, count]) => (
@@ -243,7 +278,19 @@ function RepairCard({ bayId, wear }: { bayId: BayId; wear: BayWear }) {
   const salvage = useMemo(() => scrapYield(wear.loadout, wear.parts), [wear])
   const short = MATERIAL_IDS.filter((id) => materials[id] + plan.recycled[id] + 1e-6 < plan.materials[id])
   const labor = plan.hours * LABOR_RATE
-  const status = { recovering: 'in arrivo con la squadra di recupero', assess: 'in attesa di perizia', repairing: 'in riparazione', empty: 'rottamato' }[wear.status]
+  const status = { recovering: 'In arrivo con la squadra di recupero', assess: 'In attesa di perizia', repairing: 'In riparazione', empty: 'Rottamato' }[wear.status]
+
+  const repairBlock = [short.length > 0 ? `Mancano: ${short.map((id) => MATERIALS[id].short).join(', ')}` : null, missingCredits(labor, credits)].filter(Boolean).join(' · ')
+  const askRepair = () =>
+    confirmSpend(labor, spendSummary({ title: `Riparare ${wear.loadout.callsign}?`, confirmLabel: 'Ripara', cost: labor, credits, delivery: `${plan.hours} ore di officina` }), () => startRepair(bayId))
+  const askScrap = () =>
+    useConfirmStore.getState().ask({
+      title: `Rottamare ${wear.loadout.callsign}?`,
+      confirmLabel: 'Rottama e ricicla',
+      rows: MATERIAL_IDS.filter((id) => salvage[id] > 0.01).map((id) => [`Recuperi: ${MATERIALS[id].short}`, formatMaterial(id, salvage[id])]),
+      effects: [`Il mech nella ${getBayLayout(bayId).name} verrà smontato per sempre: la baia resta vuota`],
+      onConfirm: () => scrapMech(bayId)
+    })
 
   return (
     <div className="rounded-[12px] border border-line p-4">
@@ -301,19 +348,19 @@ function RepairCard({ bayId, wear }: { bayId: BayId; wear: BayWear }) {
             <p className="label">Riparazione</p>
             <BillLine bill={plan.materials} />
             <p className="num mt-1 text-label text-fg-3">
-              {plan.hours} ore, {formatNumber(labor)} cr di manodopera
+              {plan.hours} ore, {formatCredits(labor)} di manodopera
               {MATERIAL_IDS.some((id) => plan.recycled[id] > 0.005) ? ', i rottami riciclati entrano nel conto' : ''}
             </p>
-            {short.length > 0 ? <p className="mt-1 text-label text-crit">Mancano: {short.map((id) => MATERIALS[id].short).join(', ')}</p> : null}
-            <button type="button" className="btn btn-primary mt-3 w-full" disabled={short.length > 0 || credits < labor} onClick={() => startRepair(bayId)}>
+            <button type="button" className="btn btn-primary mt-3 w-full" disabled={short.length > 0 || credits < labor} onClick={askRepair}>
               Ripara
             </button>
+            <Reason>{repairBlock}</Reason>
           </div>
           <div>
             <p className="label">Rottamazione</p>
             <BillLine bill={salvage} />
             <p className="mt-1 text-label text-fg-3">Tutto il mech si ricicla e la baia resta vuota</p>
-            <button type="button" className="btn mt-3 w-full" onClick={() => scrapMech(bayId)}>
+            <button type="button" className="btn mt-3 w-full" onClick={askScrap}>
               Rottama e ricicla
             </button>
           </div>
@@ -336,6 +383,7 @@ function Catalog() {
   const empty = useCompanyStore((state) => state.wear[activeBay]?.status === 'empty')
   const damaged = useCompanyStore((state) => state.wear[activeBay]?.status === 'assess')
   const layout = getBayLayout(activeBay)
+  const wearStatus = useCompanyStore((state) => state.wear[activeBay]?.status)
 
   return (
     <section>
@@ -376,14 +424,29 @@ function Catalog() {
                 <td>{offer.maker}</td>
                 <td className="num text-right">{computeBuildLevel(offer.loadout)}</td>
                 <td className="num text-right">{offer.leadDays} giorni</td>
-                <td className="num text-right">{formatNumber(price)} cr</td>
+                <td className="num whitespace-nowrap text-right">{formatCredits(price)}</td>
                 <td className="text-right">
                   {reason ? (
                     <span className="text-label text-fg-3">{reason}</span>
                   ) : (
-                    <button type="button" className="btn h-8" disabled={credits < price} onClick={() => orderMech(offer.id, activeBay)}>
-                      Ordina per {layout.name}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="btn h-8"
+                        disabled={credits < price}
+                        onClick={() => {
+                          const effect = replaceEffect(layout.name, wearStatus)
+                          confirmSpend(
+                            price,
+                            spendSummary({ title: `Ordinare il ${offer.model}?`, confirmLabel: 'Ordina', cost: price, credits, delivery: `${offer.leadDays} giorni, in ${layout.name}`, effects: effect ? [effect] : [] }),
+                            () => orderMech(offer.id, activeBay)
+                          )
+                        }}
+                      >
+                        Ordina per {layout.name}
+                      </button>
+                      <Reason>{missingCredits(price, credits)}</Reason>
+                    </>
                   )}
                 </td>
               </tr>
@@ -414,7 +477,7 @@ function Loans() {
     <div className="grid grid-cols-12 gap-8">
       <section className="col-span-12 lg:col-span-7">
         <SectionLabel>Aziende disposte a prestare</SectionLabel>
-        <p className="mt-1 text-label text-fg-3">I materiali arrivano subito. Alla scadenza il valore più il sovrapprezzo viene addebitato in crediti; se la cassa non basta il prestito resta insoluto.</p>
+        <p className="mt-1 text-label text-fg-3">I materiali arrivano subito. Alla scadenza il valore più il sovrapprezzo viene addebitato; se la cassa non basta il prestito resta insoluto.</p>
         <ul className="mt-3 space-y-3">
           {LENDERS.map((lender) => {
             const lot = lotOf(lender.lot)
@@ -422,6 +485,26 @@ function Loans() {
             const open = loans.some((loan) => loan.lenderId === lender.id && loan.status === 'open')
             const banned = (blacklist[lender.id] ?? 0) > clock
             const blocked = reputation < lender.minReputation
+            const materialsLine = MATERIAL_IDS.filter((id) => lot[id] > 0)
+              .map((id) => `${MATERIALS[id].short} ${formatMaterial(id, lot[id])}`)
+              .join(' · ')
+            const why = open
+              ? 'Hai già un prestito aperto con questa azienda'
+              : banned
+                ? `Rifiutato dopo un insoluto: di nuovo dal ${formatSimDate(blacklist[lender.id], false)}`
+                : reputationReason(lender.minReputation, reputation)
+            const askLoan = () =>
+              useConfirmStore.getState().ask({
+                title: `Chiedere il prestito a ${lender.name}?`,
+                confirmLabel: 'Chiedi il prestito',
+                rows: [
+                  ['Ricevi subito', materialsLine],
+                  ['Da restituire', formatCredits(due)],
+                  ['Scadenza', `fra ${lender.termDays} giorni`]
+                ],
+                effects: [`Alla scadenza la cifra viene addebitata. Se la cassa non basta il prestito resta insoluto: reputazione −${DEFAULT_PENALTY} e niente prestiti per ${BLACKLIST_DAYS} giorni`],
+                onConfirm: () => takeLoan(lender.id)
+              })
             return (
               <li key={lender.id} className="rounded-control border border-line p-4">
                 <div className="flex items-baseline justify-between gap-3">
@@ -431,17 +514,14 @@ function Loans() {
                   </span>
                 </div>
                 <p className="mt-1 text-label text-fg-2">{lender.terms}</p>
-                <p className="num mt-2 text-label text-fg">
-                  {MATERIAL_IDS.filter((id) => lot[id] > 0)
-                    .map((id) => `${MATERIALS[id].short} ${formatMaterial(id, lot[id])}`)
-                    .join(' · ')}
-                </p>
+                <p className="num mt-2 text-label text-fg">{materialsLine}</p>
                 <div className="mt-3 flex items-center justify-between gap-3">
-                  <span className="num text-label text-fg-3">da restituire {formatNumber(due)} cr</span>
-                  <button type="button" className="btn h-8" disabled={open || banned || blocked} onClick={() => takeLoan(lender.id)}>
-                    {open ? 'Prestito aperto' : banned ? 'Rifiutato dopo un insoluto' : blocked ? 'Reputazione insufficiente' : 'Chiedi il prestito'}
+                  <span className="num text-label text-fg-3">Da restituire {formatCredits(due)}</span>
+                  <button type="button" className="btn h-8" disabled={open || banned || blocked} onClick={askLoan}>
+                    Chiedi il prestito
                   </button>
                 </div>
+                <Reason className="mt-2 text-right">{why}</Reason>
               </li>
             )
           })}
@@ -460,19 +540,27 @@ function Loans() {
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-label text-fg">{lender?.name}</span>
                     <span className={`num text-label ${loan.status === 'defaulted' ? 'text-crit' : 'text-fg-2'}`}>
-                      {loan.status === 'open' ? `scade fra ${formatSimSpan(loan.due - clock)}` : loan.status === 'paid' ? 'rimborsato' : 'insoluto'}
+                      {loan.status === 'open' ? `Scade fra ${formatSimSpan(loan.due - clock)}` : loan.status === 'paid' ? 'Rimborsato' : 'Insoluto'}
                     </span>
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-3">
                     <span className="num text-meta text-fg-3">
-                      {formatNumber(loan.amountDue)} cr · scadenza {formatSimDate(loan.due, false)}
+                      {formatCredits(loan.amountDue)} · scadenza {formatSimDate(loan.due, false)}
                     </span>
                     {loan.status === 'open' ? (
-                      <button type="button" className="btn h-7 px-2 text-label" disabled={credits < loan.amountDue} onClick={() => repayLoan(loan.id)}>
+                      <button
+                        type="button"
+                        className="btn h-7 px-2 text-label"
+                        disabled={credits < loan.amountDue}
+                        onClick={() =>
+                          confirmSpend(loan.amountDue, spendSummary({ title: `Rimborsare ${lender?.name ?? 'il prestito'}?`, confirmLabel: 'Rimborsa', cost: loan.amountDue, credits }), () => repayLoan(loan.id))
+                        }
+                      >
                         Rimborsa ora
                       </button>
                     ) : null}
                   </div>
+                  {loan.status === 'open' ? <Reason className="mt-1 text-right">{missingCredits(loan.amountDue, credits)}</Reason> : null}
                 </li>
               )
             })}
@@ -503,10 +591,10 @@ function Licenses() {
                 <span className="block text-label text-fg-3">
                   {level === 2
                     ? 'Concesso all\'apertura dell\'officina'
-                    : `Certifica in collaudo ${CLEARANCE_REQUIREMENTS[level].bays} mecha di livello ${CLEARANCE_REQUIREMENTS[level].level} o più, in baie diverse (oggi ${baysAtLevel(certifiedBays, CLEARANCE_REQUIREMENTS[level].level)}). Servono ${CLEARANCE_MISSIONS[level]} missioni superate (finora ${certified})`}
+                    : `Certifica in collaudo ${CLEARANCE_REQUIREMENTS[level].bays} mech di livello ${CLEARANCE_REQUIREMENTS[level].level} o più, in baie diverse (oggi ${baysAtLevel(certifiedBays, CLEARANCE_REQUIREMENTS[level].level)}). Servono ${CLEARANCE_MISSIONS[level]} missioni superate (finora ${certified})`}
                 </span>
               </span>
-              <span className={`text-label ${clearance >= level ? 'text-fg' : 'text-fg-3'}`}>{clearance >= level ? 'ottenuto' : 'da ottenere'}</span>
+              <span className={`text-label ${clearance >= level ? 'text-fg' : 'text-fg-3'}`}>{clearance >= level ? 'Ottenuto' : 'Da ottenere'}</span>
             </li>
           ))}
           <li className="flex items-baseline justify-between gap-3 py-3">
@@ -514,7 +602,7 @@ function Licenses() {
               <span className="block text-label text-fg">Licenza Titan</span>
               <span className="block text-label text-fg-3">Accesso di livello 4, reputazione {TITAN_LICENSE_REPUTATION} (oggi {reputation}) e {MISSIONI_TITAN} missioni superate (finora {certified})</span>
             </span>
-            <span className={`text-label ${titanLicense ? 'text-fg' : 'text-fg-3'}`}>{titanLicense ? 'ottenuta' : 'da ottenere'}</span>
+            <span className={`text-label ${titanLicense ? 'text-fg' : 'text-fg-3'}`}>{titanLicense ? 'Ottenuta' : 'Da ottenere'}</span>
           </li>
         </ol>
         <div className="mt-6">
@@ -522,9 +610,9 @@ function Licenses() {
           <ul className="mt-2 space-y-1 text-label text-fg-2">
             <li>La missione si chiude con successo, senza espulsione</li>
             <li>La build non ha avvisi critici, per esempio un deficit di potenza</li>
-            <li>Ogni collaudo avviato costa {formatNumber(TEST_FEE)} cr di campo, munizioni e sicurezza</li>
+            <li>Ogni collaudo avviato costa {formatCredits(TEST_FEE)} di campo, munizioni e sicurezza</li>
             <li>
-              Un mecha di livello 3 certificato paga {formatNumber(testReward(3, false).credits)} cr e porta {testReward(3, false).reputation} punti di reputazione; un Titan due volte e mezzo. Missione e difficoltà cambiano la paga
+              Un mech di livello 3 certificato paga {formatCredits(testReward(3, false).credits)} e porta {testReward(3, false).reputation} punti di reputazione; un Titan due volte e mezzo. Missione e difficoltà cambiano la paga
             </li>
           </ul>
         </div>
@@ -541,7 +629,7 @@ function Licenses() {
                   <span className="text-label text-fg">
                     {test.callsign} · livello {test.level}
                   </span>
-                  <span className={`text-label ${test.passed ? 'text-fg' : 'text-warn'}`}>{test.passed ? 'certificato' : 'non certificato'}</span>
+                  <span className={`text-label ${test.passed ? 'text-fg' : 'text-warn'}`}>{test.passed ? 'Certificato' : 'Non certificato'}</span>
                 </div>
                 <p className="mt-1 text-label text-fg-3">
                   {getBayLayout(test.bayId).name} · {formatSimDate(test.time)} · {test.reason}

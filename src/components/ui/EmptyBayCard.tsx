@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import { getBayLayout } from '@/data/bays'
 import { LABOR_RATE } from '@/lib/economy'
-import { formatNumber } from '@/lib/format'
+import { spendSummary } from '@/lib/conferma'
+import { formatCredits } from '@/lib/format'
+import { confirmSpend } from '@/store/useConfirmStore'
 import { planRepair } from '@/lib/repair'
 import { formatSimDate, useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
@@ -40,11 +42,19 @@ export function EmptyBayCard() {
           <p className="label">Ricostruzione</p>
           <BillLine bill={plan.materials} />
           <p className="num mt-1 text-label text-fg-3">
-            {plan.hours} ore di lavoro, {formatNumber(plan.hours * LABOR_RATE)} cr di manodopera
+            {plan.hours} ore di lavoro, {formatCredits(plan.hours * LABOR_RATE)} di manodopera
           </p>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <button type="button" className="btn" onClick={() => rebuildMech(bayId)}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              const cost = plan.hours * LABOR_RATE
+              const credits = useCompanyStore.getState().credits
+              confirmSpend(cost, spendSummary({ title: `Ricostruire ${wear.loadout.callsign}?`, confirmLabel: 'Ricostruisci', cost, credits, delivery: `${plan.hours} ore di officina` }), () => rebuildMech(bayId))
+            }}
+          >
             Ricostruisci
           </button>
           <button type="button" className="btn btn-primary" onClick={() => setView('catalog')}>

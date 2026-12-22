@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { closesForAll } from '@/field/mission'
 import { field, useFieldStore } from '@/field/fieldState'
-import { formatNumber } from '@/lib/format'
+import { formatClock, formatNumber } from '@/lib/format'
 import type { WeaponPart } from '@/types/mecha'
 
 /* ============================================================================
@@ -37,14 +37,11 @@ export function MissionBar() {
     entry.capacity += state.capacity
     kinds.set(kind, entry)
   }
-  const minutes = Math.floor(field.time / 60)
-  const seconds = Math.floor(field.time % 60)
-
   return (
     <div className="resource-bar mission-bar" data-guida="rientro">
       <div className="flex shrink-0 items-center gap-3">
         <span className="num text-label text-fg" title="Tempo di missione">
-          {phase === 'drop' ? 'Sgancio' : `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`}
+          {phase === 'drop' ? 'Sgancio' : formatClock(field.time)}
         </span>
       </div>
       <dl className="flex min-w-0 items-center gap-5 overflow-hidden">
