@@ -144,6 +144,11 @@ export function KeyHint({ children }: { children: ReactNode }) {
   return <kbd className="kbd">{children}</kbd>
 }
 
+/** Perché il comando accanto è spento (o non c'è), in chiaro: un suggerimento su un pulsante disabilitato non lo legge nessuno. */
+export function Reason({ children, className = 'mt-1' }: { children: ReactNode; className?: string }) {
+  return children ? <p className={`text-label text-warn ${className}`}>{children}</p> : null
+}
+
 export function Divider({ className = '' }: { className?: string }) {
   return <div className={`divider my-4 ${className}`} />
 }

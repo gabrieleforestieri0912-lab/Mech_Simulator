@@ -75,13 +75,14 @@ export function LoadoutPanel() {
               <button
                 type="button"
                 onClick={() => setCategory(category)}
-                className="row row-action flex h-12 min-w-0 flex-1 items-center gap-3 px-2 text-left"
+                className="row row-action flex min-h-12 min-w-0 flex-1 items-center gap-3 px-2 text-left"
                 title={part ? `${part.name}: apri ${label.toLowerCase()} nell'arsenale` : `Scegli ${label.toLowerCase()} dall'arsenale`}
               >
                 <Thumb subject={part ? { kind: 'part', partId: part.id } : null} alt={part?.name ?? label} className="h-9 w-12 shrink-0" />
-                <span className="label w-[72px] shrink-0">{label}</span>
-                <span className={`min-w-0 flex-1 truncate text-body ${part ? 'font-medium text-fg' : 'text-crit'}`}>
-                  {part ? part.name : 'Non installato'}
+                {/* Il tipo sopra il nome: di fianco toglierebbe al nome metà della riga. */}
+                <span className="min-w-0 flex-1">
+                  <span className="label block">{label}</span>
+                  <span className={`line-clamp-2 text-body ${part ? 'font-medium text-fg' : 'text-crit'}`}>{part ? part.name : 'Non installato'}</span>
                 </span>
                 {part ? <Tier tier={part.tier} /> : null}
               </button>
@@ -130,7 +131,7 @@ export function LoadoutPanel() {
                   activate(mount)
                 }
               }}
-              className="row row-action hardpoint-row flex h-12 cursor-pointer items-center gap-3 px-2"
+              className="row row-action hardpoint-row flex min-h-12 cursor-pointer items-center gap-3 px-2"
               title={
                 available
                   ? weapon
@@ -142,11 +143,11 @@ export function LoadoutPanel() {
               <Thumb subject={weapon ? { kind: 'part', partId: weapon.id } : null} alt={weapon?.name ?? MOUNT_LABELS[mount].label} className="h-9 w-12 shrink-0" />
               <span className="label w-16 shrink-0">{MOUNT_LABELS[mount].short}</span>
               <div className="min-w-0 flex-1">
-                <p className={`truncate text-body ${weapon ? 'font-medium text-fg' : 'text-fg-3'}`}>
+                <p className={`line-clamp-2 text-body ${weapon ? 'font-medium text-fg' : 'text-fg-3'}`}>
                   {weapon ? weapon.name : available ? 'Libero' : 'Servono le braccia'}
                 </p>
                 {weapon ? (
-                  <p className="num truncate text-meta text-fg-3">
+                  <p className="num text-meta text-fg-3">
                     {WEAPON_CLASS_LABEL[weapon.weaponClass]} · danno {formatNumber(weapon.damage)} · {formatDecimal(weapon.rateOfFire)}/s
                   </p>
                 ) : null}

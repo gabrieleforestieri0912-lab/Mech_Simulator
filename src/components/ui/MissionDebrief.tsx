@@ -1,6 +1,8 @@
 import { ZONE_LABEL, type Zone } from '@/field/fieldState'
 import { DIFFICULTIES, MAPS, missionOf } from '@/field/missions'
-import { formatNumber } from '@/lib/format'
+import { useModalFocus } from '@/lib/focus'
+import { formatClock, formatCredits, formatNumber } from '@/lib/format'
+import { useRef } from 'react'
 import { accuracy, careerOf, type MissionLog } from '@/lib/missionLog'
 import { formatLength, worldKmh } from '@/lib/scale'
 import { formatSimDate, useCompanyStore } from '@/store/useCompanyStore'
@@ -14,10 +16,6 @@ import { KeyHint, SectionLabel } from './primitives'
  * ========================================================================== */
 
 const RESULT: Record<MissionLog['result'], string> = { won: 'Missione compiuta', ejected: 'Pilota espulso', aborted: 'Missione interrotta' }
-
-function clock(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
-}
 
 function percent(value: number | null): string {
   return value === null ? '—' : `${Math.round(value * 100)}%`
@@ -61,10 +59,12 @@ export function MissionDebrief() {
   const close = useCompanyStore((state) => state.closeDebrief)
   const setView = useCompanyStore((state) => state.setView)
   const testing = useHangarStore((state) => state.bays.some((bay) => bay.testMode))
+  const root = useRef<HTMLDivElement>(null)
+  useModalFocus(root, Boolean(log) && !testing)
   if (!log || testing) return null
 
   return (
-    <div className="absolute inset-0 z-[65] flex items-center justify-center bg-black/60 p-6" onClick={close} role="presentation">
+    <div ref={root} className="absolute inset-0 z-[65] flex items-center justify-center bg-black/60 p-6" onClick={close} role="presentation">
       <section className="panel rise-in max-h-full w-[min(680px,100%)]" onClick={(event) => event.stopPropagation()} aria-modal="true" role="dialog" aria-label="Rapporto di missione">
         <header className="panel-head">
           <div>
@@ -75,7 +75,7 @@ export function MissionDebrief() {
             </p>
           </div>
           <div className="text-right">
-            <p className="num text-[22px] leading-7 text-fg">{clock(log.duration)}</p>
+            <p className="num text-[22px] leading-7 text-fg">{formatClock(log.duration)}</p>
             <p className="panel-sub">durata</p>
           </div>
         </header>
@@ -110,14 +110,14 @@ export function MissionDebrief() {
                     </span>
                     <span className="shrink-0 text-fg-2">
                       {log.mode === 'range' ? '' : `${pilot.kills} ${pilot.kills === 1 ? 'ostile' : 'ostili'}, `}
-                      {pilot.standing ? 'in piedi' : 'fuori combattimento'}
+                      {pilot.standing ? 'In piedi' : 'Fuori combattimento'}
                     </span>
                   </li>
                 ))}
               </ul>
             </div>
           ) : null}
-          <p className="text-label text-fg-2">{log.credits > 0 ? `Paga: ${formatNumber(log.credits)} crediti, reputazione +${log.reputation}.` : 'Nessuna paga per questa missione.'}</p>
+          <p className="text-label text-fg-2">{log.credits > 0 ? `Paga: ${formatCredits(log.credits)}, reputazione +${log.reputation}.` : 'Nessuna paga per questa missione.'}</p>
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -129,7 +129,7 @@ export function MissionDebrief() {
             >
               Vedi lo storico
             </button>
-            <button type="button" className="btn btn-primary" onClick={close} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={close} data-autofocus>
               Torna all'hangar
               <KeyHint>Esc</KeyHint>
             </button>
@@ -153,7 +153,7 @@ export function MissionHistory() {
       <div className="mt-1 grid gap-x-8 sm:grid-cols-3">
         <dl>
           <Row label="Missioni compiute" value={`${total.won} su ${missions.length}`} />
-          <Row label="Tempo sul campo" value={clock(total.duration)} />
+          <Row label="Tempo sul campo" value={formatClock(total.duration)} />
         </dl>
         <dl>
           <Row label="Ostili fuori combattimento" value={formatNumber(total.kills)} />
@@ -161,7 +161,7 @@ export function MissionHistory() {
         </dl>
         <dl>
           <Row label="Distanza percorsa" value={formatLength(total.distance)} />
-          <Row label="Crediti guadagnati" value={formatNumber(total.credits)} />
+          <Row label="Guadagni" value={formatCredits(total.credits)} />
         </dl>
       </div>
       <table className="dossier-table mt-6 w-full">
@@ -188,7 +188,7 @@ export function MissionHistory() {
                 {missionOf(log.mode).label}, {MAPS[log.map].label.toLowerCase()}
               </td>
               <td className={log.result === 'won' ? 'text-fg' : undefined}>{RESULT[log.result]}</td>
-              <td className="num text-right">{clock(log.duration)}</td>
+              <td className="num text-right">{formatClock(log.duration)}</td>
               <td className="num text-right">{log.mode === 'range' ? '—' : log.kills}</td>
               <td className="num text-right">{percent(accuracy(log.stats))}</td>
               <td className="num text-right">{formatNumber(log.stats.damageDealt)}</td>

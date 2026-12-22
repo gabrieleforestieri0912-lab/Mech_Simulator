@@ -172,7 +172,7 @@ export const useHangarStore = create<HangarStore>()(
         const bay = get().bays.find((entry) => entry.id === bayId)
         if (!part || !bay) return
         if (bay.testMode) {
-          set({ toast: makeToast('warning', 'Termina il collaudo per modificare il mecha') })
+          set({ toast: makeToast('warning', 'Termina il collaudo per modificare il mech') })
           return
         }
         if (partClass(part) !== getBayLayout(bayId).mechClass) {

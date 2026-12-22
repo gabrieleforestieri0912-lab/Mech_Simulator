@@ -28,6 +28,7 @@ import {
   requiredClearance,
   testReward
 } from '@/lib/economy'
+import { formatCredits } from '@/lib/format'
 import { logMission, type MissionLog } from '@/lib/missionLog'
 import { missionBus, type MissionReport } from '@/field/fieldState'
 import { closesForAll } from '@/field/mission'
@@ -401,7 +402,7 @@ export const useCompanyStore = create<CompanyState>()(
             credits: current.credits - loan.amountDue,
             loans: current.loans.map((entry) => (entry.id === loan.id ? { ...entry, status: 'paid' } : entry))
           }))
-          notify('info', `Prestito ${lender?.name ?? ''} rimborsato alla scadenza: ${loan.amountDue.toLocaleString('it-IT')} cr`)
+          notify('info', `Prestito ${lender?.name ?? ''} rimborsato alla scadenza: ${formatCredits(loan.amountDue)}`)
         } else {
           set((current) => ({
             reputation: Math.max(0, current.reputation - DEFAULT_PENALTY),
@@ -426,7 +427,7 @@ export const useCompanyStore = create<CompanyState>()(
         }
         const labor = plan.hours * LABOR_RATE
         if (state.credits < labor) {
-          notify('warning', `Crediti insufficienti per la manodopera: servono ${labor.toLocaleString('it-IT')} cr`)
+          notify('warning', `Fondi insufficienti per la manodopera: servono ${formatCredits(labor)}`)
           return
         }
         const stock = { ...state.stock }
@@ -491,7 +492,7 @@ export const useCompanyStore = create<CompanyState>()(
           const price = lotPrice(lot)
           const state = get()
           if (state.credits < price) {
-            notify('warning', `Crediti insufficienti: servono ${price.toLocaleString('it-IT')} cr`)
+            notify('warning', `Fondi insufficienti: servono ${formatCredits(price)}`)
             return
           }
           const label = `${MATERIALS[lot.material].short} ${formatMaterial(lot.material, lot.amount)} da ${lot.supplier}`
@@ -530,7 +531,7 @@ export const useCompanyStore = create<CompanyState>()(
             nextId: state.nextId + 1,
             loans: [...state.loans, { id: state.nextId, lenderId, taken: state.clock, due, amountDue, status: 'open' }]
           })
-          notify('info', `Prestito di ${lender.name}: materiali in officina, da restituire ${amountDue.toLocaleString('it-IT')} cr entro il ${formatSimDate(due, false)}`)
+          notify('info', `Prestito di ${lender.name}: materiali in officina, da restituire ${formatCredits(amountDue)} entro il ${formatSimDate(due, false)}`)
         },
 
         repayLoan: (loanId) => {
@@ -538,7 +539,7 @@ export const useCompanyStore = create<CompanyState>()(
           const loan = state.loans.find((entry) => entry.id === loanId && entry.status === 'open')
           if (!loan) return
           if (state.credits < loan.amountDue) {
-            notify('warning', `Crediti insufficienti per rimborsare: servono ${loan.amountDue.toLocaleString('it-IT')} cr`)
+            notify('warning', `Fondi insufficienti per rimborsare: servono ${formatCredits(loan.amountDue)}`)
             return
           }
           const reputation = Math.min(100, state.reputation + 2)
@@ -558,7 +559,7 @@ export const useCompanyStore = create<CompanyState>()(
           const bay = hangar.bays[bayId - 1]
           if (!part || !bay) return
           if (bay.testMode) {
-            notify('warning', 'Termina il collaudo per modificare il mecha')
+            notify('warning', 'Termina il collaudo per modificare il mech')
             return
           }
           const blocked = bayBlock(bayId, get().wear[bayId], get().jobs, get().clock)
@@ -609,7 +610,7 @@ export const useCompanyStore = create<CompanyState>()(
           const hours = laborHours(part)
           const labor = hours * LABOR_RATE
           if (state.credits < labor) {
-            notify('warning', `Crediti insufficienti per la manodopera: servono ${labor.toLocaleString('it-IT')} cr`)
+            notify('warning', `Fondi insufficienti per la manodopera: servono ${formatCredits(labor)}`)
             return
           }
           const end = state.clock + productionMinutes(hours)
@@ -736,7 +737,7 @@ export const useCompanyStore = create<CompanyState>()(
           }
           const { hours, cost } = paintJob(bay.loadout)
           if (state.credits < cost) {
-            notify('warning', `Crediti insufficienti per la verniciatura: servono ${cost.toLocaleString('it-IT')} cr`)
+            notify('warning', `Fondi insufficienti per la verniciatura: servono ${formatCredits(cost)}`)
             return
           }
           const end = state.clock + productionMinutes(hours)
@@ -762,7 +763,7 @@ export const useCompanyStore = create<CompanyState>()(
           const quote = upgradeQuote(part, level)
           const missing = missingMaterials(state.materials, quote.materials)
           if (state.credits < quote.credits || missing.length > 0) {
-            const lacks = [state.credits < quote.credits ? `${(quote.credits - state.credits).toLocaleString('it-IT')} cr` : '', ...missing].filter(Boolean)
+            const lacks = [state.credits < quote.credits ? formatCredits(quote.credits - state.credits) : '', ...missing].filter(Boolean)
             notify('warning', `Per portare ${part.name} al livello ${level + 1} mancano: ${lacks.join(', ')}`)
             return
           }
@@ -795,7 +796,7 @@ export const useCompanyStore = create<CompanyState>()(
           }
           const price = offerPrice(offer)
           if (state.credits < price) {
-            notify('warning', `Crediti insufficienti: servono ${price.toLocaleString('it-IT')} cr`)
+            notify('warning', `Fondi insufficienti: servono ${formatCredits(price)}`)
             return
           }
           const end = state.clock + offer.leadDays * DAY
@@ -931,7 +932,7 @@ function certify(report: MissionReport, active: TestSession, callsign: string): 
   })
   const unlocked = clearance > current.clearance ? ` Accesso salito al livello ${clearance}.` : ''
   const license = titanLicense && !current.titanLicense ? ' Licenza Titan ottenuta.' : ''
-  notify('success', `Collaudo certificato: +${reward.credits.toLocaleString('it-IT')} cr, reputazione +${reward.reputation}.${unlocked}${license}`)
+  notify('success', `Collaudo certificato: +${formatCredits(reward.credits)}, reputazione +${reward.reputation}.${unlocked}${license}`)
   return { credits: reward.credits, reputation: reward.reputation }
 }
 

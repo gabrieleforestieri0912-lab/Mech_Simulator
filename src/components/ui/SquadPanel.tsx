@@ -4,7 +4,7 @@ import { NAME_LIMIT, showCode } from '@/net/protocol'
 import { useHangarStore } from '@/store/useHangarStore'
 import { RELAY_URL, useRoomStore } from '@/store/useRoomStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
-import { Dot } from './primitives'
+import { Dot, Reason } from './primitives'
 
 /**
  * Collaboratori: aprire una stanza o entrarci con un codice, vedere chi c'è,
@@ -78,7 +78,7 @@ function SquadRoom() {
               </span>
               <span className="flex shrink-0 items-center gap-2 text-fg-2">
                 <Dot status={pilot.ready ? 'ok' : pilot.busy ? 'warn' : 'neutral'} />
-                {pilot.ready ? 'pronto' : pilot.busy ? 'in officina' : 'in attesa'}
+                {pilot.ready ? 'Pronto' : pilot.busy ? 'In officina' : 'In attesa'}
               </span>
             </li>
           ))}
@@ -96,6 +96,9 @@ function SquadRoom() {
               </button>
             ) : null}
           </div>
+        )}
+        {room.started ? null : (
+          <Reason>{me?.busy ? 'Il tuo mech è in officina: non puoi dichiararti pronto' : me?.host && !canStart(room) ? (room.pilots.length < 2 ? 'Per avviare serve almeno un altro pilota' : 'Si avvia quando tutti sono pronti') : null}</Reason>
         )}
         {me?.host || room.started ? null : <p className="mt-2 text-label text-fg-3">Missione, mappa e difficoltà le sceglie chi ospita.</p>}
       </section>

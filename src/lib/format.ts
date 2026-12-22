@@ -1,11 +1,23 @@
 /* Un solo formato numerico in tutta l'interfaccia: convenzione italiana. */
 
 export function formatNumber(value: number): string {
-  return Math.round(value).toLocaleString('it-IT')
+  // Il separatore delle migliaia sempre: da solo l'italiano scrive «8416» ma «10.797».
+  return Math.round(value).toLocaleString('it-IT', { useGrouping: true })
+}
+
+/** Crediti: «722.000 cr», con lo spazio che non va a capo. */
+export function formatCredits(value: number): string {
+  return `${formatNumber(value)}\u00a0cr`
+}
+
+/** Durata reale in minuti e secondi: «00:25». */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds))
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
 export function formatDecimal(value: number, digits = 1): string {
-  return value.toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return value.toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
 }
 
 /** Masse di catalogo, che sono in chilogrammi, scritte in tonnellate: un mech di 15 m ne pesa una trentina. */

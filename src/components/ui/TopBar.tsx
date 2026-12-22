@@ -19,7 +19,7 @@ export function TopBar() {
 
   return (
     <header className="topbar">
-      <h1 className="wordmark shrink-0">
+      <h1 className="wordmark shrink-0" title="Mech Simulator">
         <MechMark />
         <span>Mech Simulator</span>
       </h1>
@@ -36,7 +36,7 @@ export function TopBar() {
             onClick={() =>
               setCameraMode(cameraMode === "overview" ? "bay" : "overview")
             }
-            title="Passa dalla vista della baia alla panoramica dell'hangar"
+            title="Passa dalla vista della baia alla panoramica dell'hangar (tasto O)"
           >
             {cameraMode === "overview" ? "Apri il mech" : "Hangar"}
             <KeyHint>O</KeyHint>
@@ -50,7 +50,7 @@ export function TopBar() {
               setCameraMode(cameraMode === "station" ? "overview" : "station")
             }
             aria-pressed={cameraMode === "station"}
-            title="Guarda l'intera stazione dall'alto: piattaforme, torre, centrale e muro di cinta, non solo l'hangar"
+            title="Guarda l'intera stazione dall'alto: piattaforme, torre, centrale e muro di cinta, non solo l'hangar (tasto S)"
           >
             Stazione
             <KeyHint>S</KeyHint>
@@ -62,7 +62,7 @@ export function TopBar() {
             className="btn btn-quiet"
             onClick={toggleDossier}
             aria-pressed={dossierOpen}
-            title="Profilo, qualità di combattimento e distinta di costruzione del mecha selezionato"
+            title="Profilo, qualità di combattimento e distinta di costruzione del mech selezionato (tasto D)"
           >
             Scheda
             <KeyHint>D</KeyHint>
@@ -72,7 +72,7 @@ export function TopBar() {
           type="button"
           className="btn btn-quiet"
           onClick={toggleHelp}
-          title="Comandi e scorciatoie"
+          title="Comandi e scorciatoie (tasto H)"
         >
           Guida
           <KeyHint>H</KeyHint>
@@ -98,8 +98,8 @@ function ViewButton() {
       }}
       title={
         view === "cockpit"
-          ? "Guarda il mech da fuori, alle sue spalle"
-          : "Torna al posto di guida"
+          ? `Guarda il mech da fuori, alle sue spalle (tasto ${key})`
+          : `Torna al posto di guida (tasto ${key})`
       }
     >
       {view === "cockpit" ? "Terza persona" : "Prima persona"}

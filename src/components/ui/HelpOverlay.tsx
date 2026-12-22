@@ -1,4 +1,5 @@
-import { Fragment } from 'react'
+import { Fragment, useRef } from 'react'
+import { useModalFocus } from '@/lib/focus'
 import { keyName, useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { CC_BY_NAME, CC_BY_URL, MODEL_CREDITS, SOUND_CREDITS, soundLicenseUrl, type SoundCredit } from '@/data/credits'
@@ -10,7 +11,7 @@ const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['1', '6'], label: 'Seleziona una baia (6 è la Titan)' },
   { keys: ['O'], label: 'Schermata del mech o vista dell\'hangar' },
   { keys: ['S'], label: "Vista dell'intera stazione dall'alto: trascina per girare, rotella per zoomare, clic su una baia per aprirla" },
-  { keys: ['D'], label: 'Scheda del mecha selezionato' },
+  { keys: ['D'], label: 'Scheda del mech selezionato' },
   { keys: ['T'], label: 'Parte in missione o rientra' },
   { keys: ['Q'], label: 'Qualità grafica: auto, alta, bassa' },
   { keys: ['A'], label: 'Audio acceso o spento' },
@@ -53,7 +54,7 @@ const STEPS: Array<{ title: string; body: string }> = [
     body: "Dall'hangar un clic su un mech, o sulla sua targhetta in basso, apre la sua schermata: lui da solo, il pilota accanto, a sinistra i valori, a destra armi, build, potenziamenti e missione. «Hangar» riporta alla vista d'insieme."
   },
   {
-    title: 'Monta il mecha',
+    title: 'Monta il mech',
     body: "Apri l'Arsenale e fai clic su un modulo per installarlo, oppure trascina un'arma su uno dei quattro hardpoint. Telaio, gambe, braccia e reattore determinano massa, potenza e stabilità."
   },
   {
@@ -87,10 +88,13 @@ export function HelpOverlay() {
   const helpOpen = useHangarStore((state) => state.helpOpen)
   const toggleHelp = useHangarStore((state) => state.toggleHelp)
   const bindings = useSettingsStore((state) => state.bindings)
+  const root = useRef<HTMLDivElement>(null)
+  useModalFocus(root, helpOpen)
   if (!helpOpen) return null
 
   return (
     <div
+      ref={root}
       className="absolute inset-0 z-[70] flex items-center justify-center bg-black/60 p-6"
       onClick={toggleHelp}
       role="presentation"
@@ -130,8 +134,8 @@ export function HelpOverlay() {
           <h3 className="label">Scorciatoie</h3>
           <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
             {SHORTCUTS.map((shortcut) => (
-              <div key={shortcut.label} className="flex h-8 items-center justify-between gap-3">
-                <dt className="truncate text-body text-fg-2">{shortcut.label}</dt>
+              <div key={shortcut.label} className="flex min-h-8 items-center justify-between gap-3 py-1">
+                <dt className="min-w-0 text-body text-fg-2">{shortcut.label}</dt>
                 <dd className="flex shrink-0 items-center gap-1 text-fg-3">
                   {shortcut.keys.map((key, index) => (
                     <Fragment key={key}>
@@ -147,8 +151,8 @@ export function HelpOverlay() {
           <h3 className="label mt-4">In missione</h3>
           <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
             {pilotKeys(bindings).map((shortcut) => (
-              <div key={shortcut.label} className="flex h-8 items-center justify-between gap-3">
-                <dt className="truncate text-body text-fg-2">{shortcut.label}</dt>
+              <div key={shortcut.label} className="flex min-h-8 items-center justify-between gap-3 py-1">
+                <dt className="min-w-0 text-body text-fg-2">{shortcut.label}</dt>
                 <dd className="flex shrink-0 items-center gap-1 text-fg-3">
                   {shortcut.keys.map((key, index) => (
                     <Fragment key={key}>
@@ -164,8 +168,8 @@ export function HelpOverlay() {
           <h3 className="label mt-4">A piedi</h3>
           <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
             {footKeys(bindings).map((shortcut) => (
-              <div key={shortcut.label} className="flex h-8 items-center justify-between gap-3">
-                <dt className="truncate text-body text-fg-2">{shortcut.label}</dt>
+              <div key={shortcut.label} className="flex min-h-8 items-center justify-between gap-3 py-1">
+                <dt className="min-w-0 text-body text-fg-2">{shortcut.label}</dt>
                 <dd className="flex shrink-0 items-center gap-1 text-fg-3">
                   {shortcut.keys.map((key, index) => (
                     <Fragment key={key}>

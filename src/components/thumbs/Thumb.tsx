@@ -15,7 +15,7 @@ interface ThumbProps {
 export function Thumb({ subject, alt, className = '' }: ThumbProps) {
   const src = useThumbnail(subject)
   return (
-    <div className={`thumb ${className}`} data-ready={Boolean(src)}>
+    <div className={`thumb ${className}`} data-ready={Boolean(src)} data-loading={Boolean(subject) && !src} aria-busy={Boolean(subject) && !src}>
       {src ? <img src={src} alt={alt} draggable={false} /> : null}
     </div>
   )

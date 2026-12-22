@@ -96,6 +96,8 @@ interface SettingsStore {
   bindings: Record<PilotAction, string>
   /** Campo visivo verticale della camera di bordo, in gradi (60-110). */
   fov: number
+  /** Contatore dei fotogrammi al secondo accanto alla qualità grafica. */
+  showFps: boolean
   /** Ombre proiettate: spente alleggeriscono la scheda video. */
   shadows: boolean
   /** Asse verticale invertito per mouse e levetta destra. */
@@ -107,6 +109,7 @@ interface SettingsStore {
   setPilotName: (pilotName: string) => void
   setFpsLimit: (fpsLimit: FpsLimit) => void
   setFov: (fov: number) => void
+  setShowFps: (showFps: boolean) => void
   setShadows: (shadows: boolean) => void
   setInvertY: (invertY: boolean) => void
   setGroupVolume: (group: SoundGroup, volume: number) => void
@@ -121,6 +124,7 @@ export const useSettingsStore = create<SettingsStore>()(
       open: false,
       sensitivity: 1,
       pilotName: '',
+      showFps: false,
       fpsLimit: 'auto',
       screen: { hz: 60, unlocked: false },
       bindings: DEFAULT_BINDINGS,
@@ -139,6 +143,7 @@ export const useSettingsStore = create<SettingsStore>()(
       },
       setFov: (fov) => set({ fov: clampFov(fov) }),
       setShadows: (shadows) => set({ shadows }),
+      setShowFps: (showFps) => set({ showFps }),
       setInvertY: (invertY) => set({ invertY }),
       setGroupVolume: (group, volume) => set({ volumes: { ...get().volumes, [group]: clampVolume(volume) } }),
       bind: (action, code) => {
@@ -153,7 +158,7 @@ export const useSettingsStore = create<SettingsStore>()(
     }),
     {
       name: 'mechsim.settings.v1',
-      partialize: ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes }) => ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes }),
+      partialize: ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes, showFps }) => ({ sensitivity, pilotName, fpsLimit, bindings, fov, shadows, invertY, volumes, showFps }),
       merge: (saved, current) => {
         const stored = (saved ?? {}) as Partial<SettingsStore>
         const bindings = { ...stored.bindings } as Partial<Record<PilotAction, string>>
@@ -163,7 +168,7 @@ export const useSettingsStore = create<SettingsStore>()(
           if (bindings.right === DEFAULT_BINDINGS.strafeRight) delete bindings.right
         }
         // Campi nuovi mancanti nel file vecchio: valori di partenza; numeri fuori scala: il limite più vicino.
-        return { ...current, ...clampSettings(stored), sensitivity: stored.sensitivity ?? 1, pilotName: stored.pilotName ?? '', fpsLimit: FPS_CHOICES.includes(stored.fpsLimit ?? 'auto') ? (stored.fpsLimit ?? 'auto') : 'auto', bindings: { ...DEFAULT_BINDINGS, ...bindings } }
+        return { ...current, ...clampSettings(stored), sensitivity: stored.sensitivity ?? 1, showFps: stored.showFps === true, pilotName: stored.pilotName ?? '', fpsLimit: FPS_CHOICES.includes(stored.fpsLimit ?? 'auto') ? (stored.fpsLimit ?? 'auto') : 'auto', bindings: { ...DEFAULT_BINDINGS, ...bindings } }
       }
     }
   )

@@ -1,3 +1,4 @@
+import { formatClock } from '@/lib/format'
 import { formatLength, worldKmh } from '@/lib/scale'
 import { matePositions } from '@/net/mates'
 import { playerIntegrity } from './damage'
@@ -288,7 +289,7 @@ export function drawStores(ctx: CanvasRenderingContext2D, width: number, height:
 export function drawClock(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   screen(ctx, width, height)
   const seconds = Math.max(0, field.time - DROP_SECONDS)
-  text(ctx, `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`, width / 2, 74, 72, INK.text, 'center', true)
+  text(ctx, formatClock(seconds), width / 2, 74, 72, INK.text, 'center', true)
   text(ctx, `${field.player.plates} lamiere, ${field.player.bolts} bulloni`, width / 2, 124, 24, INK.soft, 'center')
 }
 

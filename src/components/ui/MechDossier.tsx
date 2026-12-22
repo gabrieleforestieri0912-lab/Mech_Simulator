@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import { useModalFocus } from '@/lib/focus'
 import { MECH_CLASS_SCALE, getBayLayout } from '@/data/bays'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
 import { FACTORY_PROFILES, type MechProfile } from '@/data/mechProfiles'
 import { getMountAvailability, resolveLoadout } from '@/data/partsCatalog'
 import { combatRatings, sustainedDps } from '@/lib/combat'
-import { formatDecimal, formatNumber, formatTons } from '@/lib/format'
+import { formatCredits, formatDecimal, formatNumber, formatTons } from '@/lib/format'
 import { formatLength } from '@/lib/scale'
 import { PAINT_SCHEMES } from '@/lib/palette'
 import { MATERIALS, MATERIAL_IDS, billOf, billValue, buildPlan, formatMaterial } from '@/lib/production'
@@ -78,9 +79,11 @@ function DossierPage() {
   const available = getMountAvailability(loadout)
   const cost = plan.parts.reduce((sum, entry) => sum + entry.part.cost, 0)
   const days = Math.ceil(plan.hours / CREW_HOURS_PER_DAY)
+  const root = useRef<HTMLDivElement>(null)
+  useModalFocus(root, true, '.topbar, .resource-bar')
 
   return (
-    <div className="dossier dossier-enter pointer-events-auto absolute inset-x-0 bottom-0 top-[100px] z-30 overflow-y-auto" role="dialog" aria-label={`Scheda di ${loadout.callsign}`}>
+    <div ref={root} className="dossier dossier-enter pointer-events-auto absolute inset-x-0 bottom-0 top-[100px] z-30 overflow-y-auto" role="dialog" aria-label={`Scheda di ${loadout.callsign}`}>
       <div className="mx-auto max-w-[1440px] px-8 pb-12 pt-8">
         <header className="flex items-end justify-between gap-6 border-b border-line pb-6">
           <div className="min-w-0">
@@ -183,7 +186,7 @@ function DossierPage() {
 
           {/* ------------------------------ Costruzione ---------------------------- */}
           <section className="col-span-12 md:col-span-6 xl:col-span-4">
-            <SectionLabel right={`${formatNumber(Math.round(billValue(plan.bill)))} cr di materiali`}>Distinta materiali</SectionLabel>
+            <SectionLabel right={`${formatCredits(billValue(plan.bill))} di materiali`}>Distinta materiali</SectionLabel>
             <ul className="mt-2 divide-y divide-line">
               {MATERIAL_IDS.map((id) => (
                 <li key={id} className="flex items-center gap-3 py-2">
@@ -198,7 +201,7 @@ function DossierPage() {
             </ul>
 
             <div className="mt-6">
-              <SectionLabel right={`${formatNumber(cost)} cr di moduli`}>Moduli</SectionLabel>
+              <SectionLabel right={`${formatCredits(cost)} di moduli`}>Moduli</SectionLabel>
               <table className="dossier-table mt-2 w-full">
                 <thead>
                   <tr>

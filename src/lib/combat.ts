@@ -1,5 +1,6 @@
 import { getMountAvailability, resolveLoadout } from '@/data/partsCatalog'
 import type { BuildStats, Loadout, MountId, WeaponPart } from '@/types/mecha'
+import { formatNumber } from './format'
 
 /* ============================================================================
  * Qualità di combattimento
@@ -51,9 +52,9 @@ export function combatRatings(loadout: Loadout, stats: BuildStats): CombatRating
   const supply = stats.powerDraw > 0 ? stats.powerOutput / stats.powerDraw : 1
 
   return [
-    { id: 'firepower', label: 'Potenza di fuoco', value: clamp(log(dps, 6000)), basis: `${Math.round(dps).toLocaleString('it-IT')} danni al secondo` },
+    { id: 'firepower', label: 'Potenza di fuoco', value: clamp(log(dps, 6000)), basis: `${formatNumber(dps)} danni al secondo` },
     { id: 'reach', label: 'Gittata', value: clamp((reach / 480) * 100), basis: reach > 0 ? `${reach} m con l'arma più lunga` : 'nessuna arma a distanza' },
-    { id: 'protection', label: 'Protezione', value: clamp(stats.totalArmor / 120), basis: `${stats.totalArmor.toLocaleString('it-IT')} punti di corazza` },
+    { id: 'protection', label: 'Protezione', value: clamp(stats.totalArmor / 120), basis: `${formatNumber(stats.totalArmor)} punti di corazza` },
     { id: 'stability', label: 'Tenuta', value: clamp(stats.stability), basis: `si ribalta oltre ${Math.round(stats.tipAngle)}° di inclinazione` },
     { id: 'recoil', label: 'Controllo del rinculo', value: clamp(100 * (1 - stats.recoilTipRatio)), basis: `una salva vale il ${Math.round(stats.recoilTipRatio * 100)}% dell'impulso che lo ribalta` },
     { id: 'mobility', label: 'Mobilità', value: clamp(mobility), basis: `${LOCOMOTION[legType]}, carico al ${Math.round(stats.loadRatio * 100)}%` },

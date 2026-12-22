@@ -1,14 +1,16 @@
 import { useMemo } from 'react'
 import { resolveLoadout } from '@/data/partsCatalog'
-import { formatDecimal, formatNumber, formatTons } from '@/lib/format'
+import { missingCredits, spendSummary } from '@/lib/conferma'
+import { formatCredits, formatDecimal, formatNumber, formatTons } from '@/lib/format'
 import { WORLD_SCALE, formatLength } from '@/lib/scale'
 import { PAINT_SCHEMES } from '@/lib/palette'
 import { computeBuildStats } from '@/lib/stats'
-import { formatSimSpan, paintJob, useCompanyStore } from '@/store/useCompanyStore'
+import { confirmSpend, useConfirmStore } from '@/store/useConfirmStore'
+import { bayBlock, formatSimSpan, paintJob, useCompanyStore } from '@/store/useCompanyStore'
 import { useActiveBay, useHangarStore } from '@/store/useHangarStore'
 import type { PaintScheme, WarningSeverity } from '@/types/mecha'
 import { bayRole } from './labels'
-import { Divider, Dot, Meta, Meter, Panel, SectionLabel, Stat, type Status } from './primitives'
+import { Divider, Dot, Meta, Meter, Panel, Reason, SectionLabel, Stat, type Status } from './primitives'
 
 const SEVERITY_STATUS: Record<WarningSeverity, Status> = {
   info: 'neutral',
@@ -31,6 +33,33 @@ export function BuildPanel() {
   const saveBuild = useHangarStore((state) => state.saveBuild)
   const requestRestore = useCompanyStore((state) => state.requestRestore)
 
+  const credits = useCompanyStore((state) => state.credits)
+
+  // Si chiede conferma solo per ciò che l'azienda accetterebbe; il resto lo spiega lei con il suo avviso.
+  const free = () => {
+    const { wear, jobs, clock: now } = useCompanyStore.getState()
+    return !bay.testMode && !bayBlock(bayId, wear[bayId], jobs, now)
+  }
+  const askPaint = (scheme: PaintScheme) => {
+    const { hours, cost } = paintJob(bay.loadout)
+    if (bay.loadout.paint === scheme || !free() || credits < cost) return requestPaint(bayId, scheme)
+    confirmSpend(
+      cost,
+      spendSummary({ title: `Riverniciare in ${paintName(scheme).toLowerCase()}?`, confirmLabel: 'Vernicia', cost, credits, delivery: `${hours} ore di officina`, effects: [`${bay.loadout.callsign} resta fermo finché la verniciatura non è finita`] }),
+      () => requestPaint(bayId, scheme)
+    )
+  }
+  const askFactory = () => {
+    if (!free()) return requestRestore(bayId, 'factory')
+    useConfirmStore.getState().ask({
+      title: `Ripristinare ${bay.loadout.callsign} come di fabbrica?`,
+      confirmLabel: 'Ripristina',
+      rows: [],
+      effects: ['I moduli diversi da quelli di fabbrica tornano in magazzino; quelli di fabbrica che mancano si prendono da lì', 'Il nominativo torna quello di fabbrica; la livrea non cambia'],
+      onConfirm: () => requestRestore(bayId, 'factory')
+    })
+  }
+
   const stats = useMemo(() => computeBuildStats(bay.loadout), [bay.loadout])
   const { totalCost, moduleCount } = useMemo(() => {
     const resolved = resolveLoadout(bay.loadout)
@@ -46,7 +75,7 @@ export function BuildPanel() {
     <Panel
       title="Build"
       subtitle={bayRole(bayId)}
-      right={<Meta>{formatNumber(totalCost)} cr</Meta>}
+      right={<Meta>{formatCredits(totalCost)}</Meta>}
       className="shrink-0"
     >
       <label className="block">
@@ -57,7 +86,7 @@ export function BuildPanel() {
           spellCheck={false}
           onChange={(event) => setCallsign(bayId, event.target.value)}
           className="field mt-2 font-medium"
-          aria-label="Nominativo del mecha"
+          aria-label="Nominativo del mech"
         />
       </label>
 
@@ -74,8 +103,8 @@ export function BuildPanel() {
                 data-active={bay.loadout.paint === scheme}
                 aria-pressed={bay.loadout.paint === scheme}
                 data-pending={painting?.paint === scheme}
-                onClick={() => requestPaint(bayId, scheme)}
-                title={`${paintName(scheme)}: ${paintJob(bay.loadout).hours} ore d'officina, ${formatNumber(paintJob(bay.loadout).cost)} cr`}
+                onClick={() => askPaint(scheme)}
+                title={`${paintName(scheme)}: ${paintJob(bay.loadout).hours} ore d'officina, ${formatCredits(paintJob(bay.loadout).cost)}`}
                 aria-label={`Livrea ${paintName(scheme)}`}
               >
                 <span className="h-full flex-1" style={{ background: definition.primary }} />
@@ -87,8 +116,9 @@ export function BuildPanel() {
         <p className="mt-2 text-label text-fg-3">
           {painting
             ? `In verniciatura: ${paintName(painting.paint ?? bay.loadout.paint).toLowerCase()}, pronta fra ${formatSimSpan(painting.end - clock)}`
-            : `Una livrea nuova: ${paintJob(bay.loadout).hours} ore d'officina, ${formatNumber(paintJob(bay.loadout).cost)} cr. Le armi tengono la loro finitura`}
+            : `Una livrea nuova: ${paintJob(bay.loadout).hours} ore d'officina, ${formatCredits(paintJob(bay.loadout).cost)}. Le armi tengono la loro finitura`}
         </p>
+        {painting ? null : <Reason>{missingCredits(paintJob(bay.loadout).cost, credits)}</Reason>}
       </div>
 
       <Divider />
@@ -160,7 +190,7 @@ export function BuildPanel() {
         <button type="button" className="btn" onClick={() => requestRestore(bayId, 'saved')} title="Carica l'ultima build salvata per questa baia">
           Carica
         </button>
-        <button type="button" className="btn" onClick={() => requestRestore(bayId, 'factory')} title="Torna alla configurazione di fabbrica">
+        <button type="button" className="btn" onClick={askFactory} title="Torna alla configurazione di fabbrica">
           Ripristina
         </button>
       </div>

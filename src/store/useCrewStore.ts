@@ -1,3 +1,4 @@
+import { formatCredits } from '@/lib/format'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
@@ -56,7 +57,6 @@ interface CrewState {
 const notify = (level: 'info' | 'success' | 'warning' | 'critical', message: string) => useHangarStore.getState().notify(level, message)
 const credits = () => useCompanyStore.getState().credits
 const pay = (amount: number) => useCompanyStore.setState((state) => ({ credits: state.credits - amount }))
-const cr = (amount: number) => `${amount.toLocaleString('it-IT')} cr`
 
 export const useCrewStore = create<CrewState>()(
   persist(
@@ -73,7 +73,7 @@ export const useCrewStore = create<CrewState>()(
         const pilot = getPilot(pilotId)
         if (!pilot || get().pilots[pilotId]) return
         if (credits() < pilot.cost) {
-          notify('warning', `Crediti insufficienti per ingaggiare ${pilot.name}: servono ${cr(pilot.cost)}`)
+          notify('warning', `Fondi insufficienti per ingaggiare ${pilot.name}: servono ${formatCredits(pilot.cost)}`)
           return
         }
         pay(pilot.cost)
@@ -107,7 +107,7 @@ export const useCrewStore = create<CrewState>()(
           return
         }
         if (credits() < SIMULATOR.cost) {
-          notify('warning', `Crediti insufficienti per il simulatore: servono ${cr(SIMULATOR.cost)}`)
+          notify('warning', `Fondi insufficienti per il simulatore: servono ${formatCredits(SIMULATOR.cost)}`)
           return
         }
         pay(SIMULATOR.cost)
@@ -120,7 +120,7 @@ export const useCrewStore = create<CrewState>()(
       buyDrone: (kind) => {
         const drone = DRONES[kind]
         if (credits() < drone.cost) {
-          notify('warning', `Crediti insufficienti per il drone ${drone.name}: servono ${cr(drone.cost)}`)
+          notify('warning', `Fondi insufficienti per il drone ${drone.name}: servono ${formatCredits(drone.cost)}`)
           return
         }
         pay(drone.cost)
@@ -154,7 +154,7 @@ export const useCrewStore = create<CrewState>()(
         const next = SHIP_LEVELS[shipLevel]
         if (!next) return
         if (credits() < next.cost) {
-          notify('warning', `Crediti insufficienti per la nave appoggio: servono ${cr(next.cost)}`)
+          notify('warning', `Fondi insufficienti per la nave appoggio: servono ${formatCredits(next.cost)}`)
           return
         }
         pay(next.cost)

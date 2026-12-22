@@ -1,5 +1,6 @@
 import { resolveLoadout } from '@/data/partsCatalog'
 import type { Loadout, Part, PartTier } from '@/types/mecha'
+import { formatNumber } from './format'
 
 /* ============================================================================
  * Produzione
@@ -175,7 +176,7 @@ export function buildPlan(loadout: Loadout): BuildPlan {
 
 export function formatMaterial(id: MaterialId, amount: number): string {
   // Acciaio in tonnellate, titanio in chilogrammi: le quantità di una macchina alta una quindicina di metri.
-  if (id === 'steel') return `${Math.round(amount).toLocaleString('it-IT')} t`
-  if (id === 'titanium') return `${Math.round(amount).toLocaleString('it-IT')} kg`
-  return `${Math.round(amount).toLocaleString('it-IT')} ${MATERIALS[id].unit}`
+  if (id === 'steel') return `${formatNumber(amount)} t`
+  if (id === 'titanium') return `${formatNumber(amount)} kg`
+  return `${formatNumber(amount)} ${MATERIALS[id].unit}`
 }
