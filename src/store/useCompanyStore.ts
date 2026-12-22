@@ -43,6 +43,7 @@ import { useCrewStore } from './useCrewStore'
 import { firstFreeMount, useHangarStore } from './useHangarStore'
 import { licenzaBloccata } from './useLicenzaStore'
 import { useRoomStore } from './useRoomStore'
+import { depositoRaggruppato } from '@/lib/depositoRaggruppato'
 import { mettiDaParte } from '@/lib/guardiaSalvataggi'
 import { CHIAVI, VERSIONI, campiBuoni, eNumero, migra, voci } from '@/lib/statoSalvato'
 
@@ -283,6 +284,14 @@ export function certifiedBaysFrom(saved: Partial<Pick<CompanyState, 'certifiedBa
   for (const [id, level] of Object.entries(saved.certifiedBays ?? {})) if (count(level) > 0) bays[Number(id)] = count(level)
   for (const test of saved.tests ?? []) if (test.passed && count(test.level) > 0) bays[test.bayId] = Math.max(bays[test.bayId] ?? 0, count(test.level))
   return bays
+}
+
+/** L'orologio scrive al massimo ogni cinque secondi; il resto subito. */
+export const scritturaAzienda = depositoRaggruppato<Omit<CompanyState, 'view' | 'debrief'>>()
+
+// Chiusura, ricarica o finestra nascosta: ciò che aspetta va in memoria prima.
+if (typeof window !== 'undefined') {
+  for (const evento of ['pagehide', 'beforeunload', 'visibilitychange']) window.addEventListener?.(evento, scritturaAzienda.scrivi)
 }
 
 export const useCompanyStore = create<CompanyState>()(
@@ -812,6 +821,7 @@ export const useCompanyStore = create<CompanyState>()(
     },
     {
       name: CHIAVI.company,
+      storage: scritturaAzienda,
       version: VERSIONI.company,
       migrate: migra<CompanyState>,
       // Se l'unione inciampa in qualcosa che il controllo all'avvio non vede, la chiave va da parte lo stesso.

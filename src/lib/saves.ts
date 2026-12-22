@@ -1,6 +1,6 @@
 import { copieBloccate, partiteRotte, sbloccaCopie, chiaveValida } from '@/lib/guardiaSalvataggi'
 import { CHIAVI } from '@/lib/statoSalvato'
-import { useCompanyStore } from '@/store/useCompanyStore'
+import { scritturaAzienda, useCompanyStore } from '@/store/useCompanyStore'
 import { useCrewStore } from '@/store/useCrewStore'
 import { useHangarStore } from '@/store/useHangarStore'
 
@@ -44,6 +44,7 @@ export interface SaveEntry {
 }
 
 export function snapshot(name: string): SaveFile | null {
+  scritturaAzienda.scrivi()
   const hangar = localStorage.getItem(HANGAR_KEY)
   const company = localStorage.getItem(COMPANY_KEY)
   if (!hangar || !company) return null

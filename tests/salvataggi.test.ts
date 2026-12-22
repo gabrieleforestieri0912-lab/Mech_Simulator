@@ -269,6 +269,79 @@ async function main(): Promise<void> {
     hangar.setState({ notify })
     console.log('ok  errore di salvataggio: avviso al massimo una volta al minuto')
   }
+
+  {
+    const { depositoRaggruppato } = await import('@/lib/depositoRaggruppato')
+    let ora = 0
+    let attesa: { fn: () => void; a: number } | null = null
+    const scritti: string[] = []
+    const finto = { getItem: () => scritti.at(-1) ?? null, setItem: (_k: string, value: string) => void scritti.push(value), removeItem: () => void scritti.splice(0) }
+    const deposito = depositoRaggruppato<{ clock: number; credits: number; jobs: number[] }>({
+      deposito: () => finto,
+      ora: () => ora,
+      dopo: (fn, ms) => (attesa = { fn, a: ora + ms }),
+      annulla: () => (attesa = null)
+    })
+    const scorri = (ms: number) => {
+      ora += ms
+      if (attesa && ora >= attesa.a) {
+        const { fn } = attesa
+        attesa = null
+        fn()
+      }
+    }
+    const jobs: number[] = []
+    const stato = (clock: number, credits = 100) => ({ state: { clock, credits, jobs }, version: 1 })
+    const ultimo = () => JSON.parse(scritti.at(-1)!).state
+    deposito.setItem('k', stato(0))
+    assert.equal(scritti.length, 1, 'la prima scrittura è subito')
+    // Venti secondi di solo orologio, quattro giri al secondo.
+    for (let giro = 1; giro <= 80; giro += 1) {
+      scorri(250)
+      deposito.setItem('k', stato(giro))
+    }
+    assert.equal(scritti.length, 5, 'una scrittura ogni cinque secondi')
+    scorri(250)
+    deposito.setItem('k', stato(81))
+    deposito.setItem('k', stato(81, 40))
+    assert.deepEqual([scritti.length, ultimo().credits, ultimo().clock], [6, 40, 81], 'una spesa si scrive subito')
+    scorri(250)
+    deposito.setItem('k', stato(82, 40))
+    deposito.scrivi()
+    assert.deepEqual([scritti.length, ultimo().clock], [7, 82], 'alla chiusura si scrive ciò che aspetta')
+    deposito.scrivi()
+    assert.equal(scritti.length, 7)
+    scorri(250)
+    deposito.setItem('k', stato(83, 40))
+    scorri(10_000)
+    assert.deepEqual([scritti.length, ultimo().clock], [8, 83], 'anche senza altri giri l’ora arriva su disco')
+    scorri(250)
+    deposito.setItem('k', stato(84, 40))
+    deposito.getItem('k')
+    deposito.scrivi()
+    scorri(10_000)
+    assert.equal(scritti.length, 8, 'dopo una rilettura (partita caricata) ciò che aspettava si butta')
+    console.log('ok  orologio: scritture raggruppate, le spese subito, nulla si perde alla chiusura')
+  }
+
+  {
+    delete (window as { aegis?: unknown }).aegis
+    company.setState({ ...company.getInitialState(), credits: 5_000_000 }, true)
+    const scritto = () => JSON.parse(memoria.get(AZIENDA)!).state
+    scritture = 0
+    for (let giro = 0; giro < 40; giro += 1) company.getState().tick(0.25)
+    assert.ok(scritture <= 1, `quaranta giri d'orologio, ${scritture} scritture`)
+    company.getState().buyLot('steel-10')
+    const { credits, clock } = company.getState()
+    assert.ok(credits < 5_000_000, 'l’acquisto è andato')
+    assert.deepEqual([scritto().credits, scritto().clock], [credits, clock], 'e sta già in memoria')
+    company.getState().tick(0.25)
+    saves.snapshot('adesso')
+    assert.equal(scritto().clock, company.getState().clock, 'un salvataggio prende l’ora di adesso')
+    await company.persist.rehydrate()
+    assert.equal(company.getState().credits, credits, 'dopo una ricarica non manca nulla')
+    console.log('ok  azienda: un acquisto è subito in memoria, l’orologio aspetta')
+  }
 }
 
 void main().catch((errore) => {
