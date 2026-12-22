@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import '@/lib/guardiaSalvataggi'
 import { sound } from '@/audio/engine'
 import { useSettingsStore } from './useSettingsStore'
 
@@ -34,7 +35,8 @@ function readPreference(): AudioPreference {
 
 function save(preference: AudioPreference): void {
   try {
-    window.localStorage.setItem(PREF_KEY, JSON.stringify(preference))
+    // La versione resta scritta: un domani dice da che forma convertire.
+    window.localStorage.setItem(PREF_KEY, JSON.stringify({ version: 1, ...preference }))
   } catch {
     /* storage non disponibile */
   }

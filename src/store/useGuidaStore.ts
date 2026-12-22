@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import '@/lib/guardiaSalvataggi'
 import { PASSI_GUIDA, type SchedaMech } from '@/lib/guida'
 
 /* ============================================================================
@@ -45,7 +46,7 @@ function leggi(): ArchivioGuida {
 
 function scrivi({ fatti, saltata, completata }: ArchivioGuida): void {
   try {
-    globalThis.localStorage?.setItem(CHIAVE_GUIDA, JSON.stringify({ fatti, saltata, completata }))
+    globalThis.localStorage?.setItem(CHIAVE_GUIDA, JSON.stringify({ version: 1, fatti, saltata, completata }))
   } catch {
     /* memoria piena o non disponibile: il percorso vale per questa sessione */
   }
