@@ -35,10 +35,20 @@ export default defineConfig({
         '@': resolve('src')
       }
     },
-    plugins: [react()],
+    plugins: [
+      react(),
+      // In sviluppo Vite inietta uno script in linea e parla con il server via ws: la politica vale solo nella build.
+      {
+        name: 'csp-solo-nella-build',
+        apply: 'serve',
+        transformIndexHtml: (html: string) => html.replace(/\s*<meta\s+http-equiv="Content-Security-Policy"[^>]*>/, '')
+      }
+    ],
     // I modelli 3D sono risorse: con `?inline` entrano nel pacchetto come dati.
     assetsInclude: ['**/*.glb'],
     build: {
+      // Senza, il bundle del renderer resta leggibile e molto più pesante.
+      minify: 'esbuild',
       rollupOptions: {
         input: { index: resolve('src/index.html') }
       }

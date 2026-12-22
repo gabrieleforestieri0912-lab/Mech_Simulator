@@ -46,7 +46,7 @@ function announce(version: string, ready: boolean): void {
   notification.show()
 }
 
-export function startUpdates(): void {
+export function startUpdates(registra: (evento: string) => void): void {
   ipcMain.handle('update:get', () => update)
   ipcMain.handle('update:apply', apply)
   if (!app.isPackaged) return
@@ -58,8 +58,9 @@ export function startUpdates(): void {
   autoUpdater.autoInstallOnAppQuit = !portable
   if (portable) autoUpdater.on('update-available', ({ version }) => announce(version, false))
   autoUpdater.on('update-downloaded', ({ version }) => announce(version, true))
-  // Senza rete si gioca lo stesso: si riprova al controllo dopo.
-  autoUpdater.on('error', () => undefined)
+  // Senza rete il simulatore funziona lo stesso: l'errore va nel registro e si riprova al controllo dopo.
+  // `checkForUpdates` che fallisce passa anche da qui, quindi il suo `catch` non scrive una seconda riga.
+  autoUpdater.on('error', (errore) => registra(`[aggiornamenti] ${String(errore?.message ?? errore).slice(0, 500)}`))
 
   const check = (): void => void autoUpdater.checkForUpdates().catch(() => undefined)
   check()

@@ -41,6 +41,8 @@ La finestra si apre automaticamente. Il renderer supporta HMR; le modifiche a ma
 | `npm run compagni -- K7M-4QX 3` | fa entrare nella tua stanza da uno a tre compagni finti, che camminano e sparano; con `--ritardo 150` la rete va a scatti |
 | `npm --prefix server run typecheck` | dopo ogni modifica a `server/` o a `src/net/protocol.ts` |
 
+**Controllo automatico** (`.github/workflows/ci.yml`): a ogni push su `main` e a ogni richiesta di unione, su Windows, esegue `npm ci`, `npm run typecheck`, `npm test`, `npx electron-vite build` e il controllo dei tipi di `server/` e `licenze-server/`. Un push nuovo sullo stesso ramo ferma quello vecchio. Non pubblica nulla: i pacchetti restano di `release.yml`.
+
 Non ci sono ESLint né Prettier. La qualità è garantita da:
 - TypeScript `strict`;
 - typecheck separato per main/preload e renderer;
@@ -269,10 +271,29 @@ document.querySelector('canvas').getContext('webgl2')
 npm run dist
 ```
 
-Fa la build, rigenera `THIRD-PARTY-NOTICES.txt` e crea con electron-builder i pacchetti del sistema su cui gira; la configurazione è nel campo `build` di `package.json`, più `tools/rilascio/electron-builder.config.cjs`, che vi aggiunge la firma quando nell'ambiente ci sono i segreti giusti (vedi [Firma del codice](#firma-del-codice)). Su Windows `release/Mech-Simulator-Setup.exe` (installer) e `release/Mech-Simulator-Portable.exe` (si avvia senza installare); su macOS `release/Mech-Simulator-mac-arm64.dmg` e `-x64.dmg`, con firma locale (ad hoc) se manca il certificato Apple; su Linux `release/Mech-Simulator.AppImage`. I pacchetti di un sistema si costruiscono solo su quel sistema: per tutti e tre c'è il flusso di pubblicazione. `release/win-unpacked/` contiene l'app già pronta, per provarla senza installarla. Nel pacchetto entra solo `out/`: le librerie sono già dentro il bundle del renderer. Accanto all'app, in `resources/`, finiscono `LICENSE.txt` e `THIRD-PARTY-NOTICES.txt`.
+Fa la build, rigenera `THIRD-PARTY-NOTICES.txt` e crea con electron-builder i pacchetti del sistema su cui gira; la configurazione è nel campo `build` di `package.json`, più `tools/rilascio/electron-builder.config.cjs`, che vi aggiunge la firma quando nell'ambiente ci sono i segreti giusti (vedi [Firma del codice](#firma-del-codice)). Su Windows `release/Mech-Simulator-Setup.exe` (installer) e `release/Mech-Simulator-Portable.exe` (si avvia senza installare); su macOS `release/Mech-Simulator-mac-arm64.dmg` e `-x64.dmg`, con firma locale (ad hoc) se manca il certificato Apple; su Linux `release/Mech-Simulator.AppImage`. I pacchetti di un sistema si costruiscono solo su quel sistema: per tutti e tre c'è il flusso di pubblicazione. `release/win-unpacked/` contiene l'app già pronta, per provarla senza installarla. Nel pacchetto entrano solo `out/main`, `out/preload` e `out/renderer` (non i file delle prove): le librerie sono già dentro il bundle del renderer. Accanto all'app, in `resources/`, finiscono `LICENSE.txt` e `THIRD-PARTY-NOTICES.txt`.
 
 - **Icona**: il disegno è `build/icon.svg` (monogramma M in un esagono, blu notte, neutro e ambra: nessuna immagine copiata). `npx electron tools/icona/genera.mjs` lo rasterizza con Electron, senza librerie in più, e riscrive `build/icon.png` (1024 × 1024, da cui electron-builder ricava `.icns` per macOS e le icone Linux) e `build/icon.ico` (16, 24, 32, 48, 64, 128 e 256 px, usato da Windows per l'installatore, il portatile e la barra delle applicazioni). Per cambiare l'icona si modifica l'SVG e si rilancia il comando; per provare una bozza senza toccare `build/`: `npx electron tools/icona/genera.mjs bozza.svg cartella/`, che salva anche `icon-16.png`, `icon-32.png` e `icon-256.png` per confrontarle.
 - **Componenti di terzi**: `node tools/licenze-terze/genera.mjs` (anche `npm run licenze-terze`, e dentro `npm run dist`) riscrive `THIRD-PARTY-NOTICES.txt` leggendo da `node_modules` le licenze delle dipendenze di produzione e di `electron-updater` (che finisce in `out/main`) con tutte le loro dipendenze, più i crediti di `src/assets/models/CREDITS.md` e `src/assets/sounds/CREDITS.md`. Lavora solo sui file del disco, senza rete, e l'uscita è sempre la stessa a parità di dipendenze: il file si registra nel repository. Se una dipendenza nuova non dichiara la licenza lo strumento esce con errore: la si controlla a mano e, se serve, si aggiunge a `LICENZE_A_MANO` nello script (oggi solo `@react-three/rapier`, il cui `package.json` non la dichiara: il repository del progetto è MIT, da ricontrollare).
+
+### Cosa cambia nell'app impacchettata
+
+La finestra ha `sandbox: true`, isolamento del contesto e nessun Node nella pagina. Le regole stanno in `electron/guscio.ts` (provate da `tests/guscio.test.ts`).
+
+| Cosa | Con `npm run dev` / `npm start` | Nel pacchetto |
+| --- | --- | --- |
+| Menu dell'applicazione | quello di Electron | nessuno; su macOS solo il menu dell'app e «Modifica» (Cmd+Q, copia, incolla) |
+| Strumenti di sviluppo | sì | no (`devTools: false`) |
+| Ricarica e zoom (`F5`, `Ctrl/Cmd` + `R`, `+`, `-`, `0`) | sì | bloccati: una ricarica farebbe perdere la missione. `F11` resta |
+| Content-Security-Policy | tolta dal server di sviluppo (`npm run dev`) | quella di `src/index.html` |
+
+Valgono sempre, anche in sviluppo:
+
+- **Permessi web** negati tutti, tranne aggancio del puntatore, schermo intero e «copia» (`PERMESSI_AMMESSI`).
+- **Canali IPC**: rispondono solo al riquadro principale della finestra, alla pagina dell'app (`electron/mittente.ts`; il controllo avvolge `ipcMain.handle` in `main.ts`, quindi un canale nuovo lo eredita).
+- **Collegamenti esterni**: si aprono solo i siti di `HOST_ESTERNI`. Un collegamento a un sito nuovo va aggiunto lì, o il clic non fa nulla.
+- **Politica dei contenuti**: un server, un carattere o un worker da un indirizzo nuovo va aggiunto alla politica in `src/index.html`. In particolare il server delle stanze: cambiando `PUBLIC_RELAY` (o costruendo con `VITE_RELAY_URL`) va cambiato anche `connect-src`.
+- **Errori dell'aggiornamento**: in `errori.log`, righe `[aggiornamenti]`.
 
 ### Pubblicare le versioni e gli aggiornamenti
 

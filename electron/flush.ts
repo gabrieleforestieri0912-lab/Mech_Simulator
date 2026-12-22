@@ -1,4 +1,5 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, type IpcMainEvent } from 'electron'
+import { mittenteAmmesso } from './mittente'
 
 /** Quanto si aspetta la pagina prima di chiudere comunque: il caricamento di una missione la blocca per diversi secondi. */
 const FLUSH_TIMEOUT_MS = 10_000
@@ -16,8 +17,8 @@ export function flushSaves(): Promise<void> {
       (win) =>
         new Promise<void>((resolve) => {
           const ticket = (flushTicket += 1)
-          const done = (_event: unknown, answered: unknown): void => {
-            if (answered !== ticket) return
+          const done = (event: IpcMainEvent, answered: unknown): void => {
+            if (answered !== ticket || !mittenteAmmesso(event)) return
             ipcMain.off('saves:flushed', done)
             clearTimeout(timer)
             resolve()

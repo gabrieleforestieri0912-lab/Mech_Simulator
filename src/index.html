@@ -2,6 +2,11 @@
 <html lang="it">
   <head>
     <meta charset="UTF-8" />
+    <!-- Solo nella build: il server di sviluppo la toglie (electron.vite.config.ts). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: wss://mech-simulator-relay.mech-simulator.workers.dev; worker-src 'self' blob:"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#141415" />
     <meta

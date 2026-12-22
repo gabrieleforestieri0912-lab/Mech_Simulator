@@ -10,9 +10,9 @@
     "type": "git",
     "url": "git+https://github.com/gabrieleforestieri0912-lab/Mech_Simulator.git"
   },
-  "homepage": "https://github.com/gabrieleforestieri0912-lab/Mech_Simulator#readme",
+  "homepage": "https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases#readme",
   "bugs": {
-    "url": "https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/issues"
+    "url": "https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/issues"
   },
   "keywords": [
     "electron",
@@ -32,7 +32,7 @@
     "compagni": "esbuild server/scripts/compagni.ts --bundle --platform=node --alias:@=./src --outfile=out/compagni.cjs --log-level=warning --log-override:empty-import-meta=silent && node out/compagni.cjs",
     "relay": "npm --prefix server run dev",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "esbuild tests/azienda.test.ts tests/marcia.test.ts tests/combattimento.test.ts tests/collaboratori.test.ts tests/compagni.test.ts tests/battaglia.test.ts tests/fps.test.ts tests/licenza.test.ts tests/errori.test.ts tests/economia.test.ts tests/impostazioni.test.ts tests/guida.test.ts tests/orbita.test.ts tests/detriti.test.ts tests/collisioni.test.ts tests/pilota.test.ts tests/autopilota.test.ts tests/stazione.test.ts tests/mappa.test.ts tests/chiaviServer.test.ts tests/crediti.test.ts --bundle --platform=node --alias:@=./src --outdir=out/tests --out-extension:.js=.cjs --define:__APP_VERSION__=0 --log-level=warning --log-override:empty-import-meta=silent && node out/tests/azienda.test.cjs && node out/tests/marcia.test.cjs && node out/tests/combattimento.test.cjs && node out/tests/collaboratori.test.cjs && node out/tests/compagni.test.cjs && node out/tests/battaglia.test.cjs && node out/tests/fps.test.cjs && node out/tests/licenza.test.cjs && node out/tests/errori.test.cjs && node out/tests/economia.test.cjs && node out/tests/guida.test.cjs && node out/tests/impostazioni.test.cjs && node out/tests/orbita.test.cjs && node out/tests/detriti.test.cjs && node out/tests/collisioni.test.cjs && node out/tests/pilota.test.cjs && node out/tests/autopilota.test.cjs && node out/tests/stazione.test.cjs && node out/tests/mappa.test.cjs && node out/tests/chiaviServer.test.cjs && node out/tests/crediti.test.cjs",
+    "test": "esbuild tests/azienda.test.ts tests/marcia.test.ts tests/combattimento.test.ts tests/collaboratori.test.ts tests/compagni.test.ts tests/battaglia.test.ts tests/fps.test.ts tests/licenza.test.ts tests/errori.test.ts tests/economia.test.ts tests/impostazioni.test.ts tests/guida.test.ts tests/orbita.test.ts tests/detriti.test.ts tests/collisioni.test.ts tests/pilota.test.ts tests/autopilota.test.ts tests/stazione.test.ts tests/mappa.test.ts tests/chiaviServer.test.ts tests/crediti.test.ts tests/guscio.test.ts --bundle --platform=node --alias:@=./src --outdir=out/tests --out-extension:.js=.cjs --define:__APP_VERSION__=0 --log-level=warning --log-override:empty-import-meta=silent && node out/tests/azienda.test.cjs && node out/tests/marcia.test.cjs && node out/tests/combattimento.test.cjs && node out/tests/collaboratori.test.cjs && node out/tests/compagni.test.cjs && node out/tests/battaglia.test.cjs && node out/tests/fps.test.cjs && node out/tests/licenza.test.cjs && node out/tests/errori.test.cjs && node out/tests/economia.test.cjs && node out/tests/guida.test.cjs && node out/tests/impostazioni.test.cjs && node out/tests/orbita.test.cjs && node out/tests/detriti.test.cjs && node out/tests/collisioni.test.cjs && node out/tests/pilota.test.cjs && node out/tests/autopilota.test.cjs && node out/tests/stazione.test.cjs && node out/tests/mappa.test.cjs && node out/tests/chiaviServer.test.cjs && node out/tests/crediti.test.cjs && node out/tests/guscio.test.cjs",
     "build": "npm run typecheck && electron-vite build",
     "dist": "npm run build && node tools/licenze-terze/genera.mjs && electron-builder --config tools/rilascio/electron-builder.config.cjs --publish never",
     "preview": "electron-vite preview",
@@ -61,6 +61,7 @@
     "electron-builder": "26.18.0",
     "electron-updater": "6.8.11",
     "electron-vite": "5.0.0",
+    "esbuild": "0.25.12",
     "postcss": "8.5.35",
     "tailwindcss": "3.4.17",
     "typescript": "5.6.3",
@@ -75,9 +76,9 @@
       "buildResources": "build"
     },
     "files": [
-      "out/**",
-      "!out/tests",
-      "!out/test.cjs",
+      "out/main/**",
+      "out/preload/**",
+      "out/renderer/**",
       "!node_modules"
     ],
     "extraResources": [
@@ -125,7 +126,7 @@
         }
       ],
       "icon": "build/icon.png",
-      "category": "public.app-category.simulation-games",
+      "category": "public.app-category.education",
       "identity": "-",
       "artifactName": "Mech-Simulator-mac-${arch}.${ext}"
     },
@@ -142,7 +143,7 @@
         }
       ],
       "icon": "build/icon.png",
-      "category": "Game",
+      "category": "Education;Science",
       "synopsis": "Officina e missioni di mech bipedi",
       "artifactName": "Mech-Simulator.${ext}"
     },

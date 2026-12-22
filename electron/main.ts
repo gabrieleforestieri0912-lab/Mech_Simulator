@@ -1,8 +1,10 @@
-import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, screen, session, shell, type IpcMainInvokeEvent } from 'electron'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { flushSaves } from './flush'
+import { indirizzoEsterno, PERMESSI_AMMESSI, scorciatoiaBloccata } from './guscio'
+import { mittenteAmmesso } from './mittente'
 import { GIORNI_PROVA, testoChiaveAccettabile, type StatoLicenza } from '../src/lib/licenza'
 import { attivaChiave, statoCorrente } from './licenza'
 import { scriviEventoPagina, scriviRegistro } from './registro'
@@ -37,6 +39,17 @@ if (unlocked) {
   app.commandLine.appendSwitch('disable-frame-rate-limit')
   app.commandLine.appendSwitch('disable-gpu-vsync')
 }
+/*
+ * Ogni canale, compresi quelli registrati più sotto e in updates.ts, risponde solo alla pagina dell'app:
+ * il controllo del mittente sta qui una volta sola, così un canale nuovo non può dimenticarlo.
+ */
+const registraCanale = ipcMain.handle.bind(ipcMain)
+ipcMain.handle = (canale: string, gestore: Parameters<typeof ipcMain.handle>[1]): void =>
+  registraCanale(canale, (event: IpcMainInvokeEvent, ...args) => {
+    if (!mittenteAmmesso(event)) throw new Error(`Canale ${canale}: mittente non ammesso`)
+    return gestore(event, ...args)
+  })
+
 ipcMain.handle('display:get', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender)
   const display = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()
@@ -124,12 +137,26 @@ function paginaErrore(motivo: string): string {
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
 }
 
+/** Misura di partenza e minimo, mai più grandi dell'area di lavoro: a 1920 × 1080 con scala 150% restano circa 1280 × 672. */
+function misureFinestra(): { width: number; height: number; minWidth: number; minHeight: number } {
+  const area = screen.getPrimaryDisplay().workAreaSize
+  return {
+    width: Math.min(1680, area.width),
+    height: Math.min(960, area.height),
+    minWidth: Math.min(1024, area.width),
+    minHeight: Math.min(640, area.height)
+  }
+}
+
+// Chiusura chiesta da «Esci» (Cmd+Q su macOS): il salvataggio la rimanda, poi va completata.
+let inUscita = false
+app.on('before-quit', () => {
+  inUscita = true
+})
+
 function createWindow(): void {
   const win = new BrowserWindow({
-    width: 1680,
-    height: 960,
-    minWidth: 1280,
-    minHeight: 760,
+    ...misureFinestra(),
     show: false,
     backgroundColor: '#0f0f10',
     title: 'Mech Simulator',
@@ -143,7 +170,9 @@ function createWindow(): void {
       : { titleBarOverlay: { color: '#0f0f10', symbolColor: '#a1a1a6', height: 56 } }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
+      sandbox: true,
+      // Strumenti di sviluppo solo con `npm run dev` e `npm start`.
+      devTools: !app.isPackaged,
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false,
@@ -151,6 +180,13 @@ function createWindow(): void {
       autoplayPolicy: 'no-user-gesture-required'
     }
   })
+
+  // Nell'app impacchettata una ricarica o uno zoom per sbaglio costerebbero la missione. F11 passa dalla pagina.
+  if (app.isPackaged) {
+    win.webContents.on('before-input-event', (event, input) => {
+      if (scorciatoiaBloccata(input)) event.preventDefault()
+    })
+  }
 
   win.once('ready-to-show', () => {
     win.show()
@@ -173,12 +209,14 @@ function createWindow(): void {
     flushed = true
     // Mentre carica una scena la pagina risponde anche dopo secondi: la finestra sparisce subito, il salvataggio finisce dietro.
     win.hide()
-    void flushSaves().finally(() => win.close())
+    // `close()` non riprenderebbe l'uscita annullata: su macOS il programma resterebbe nel Dock.
+    void flushSaves().finally(() => (inUscita ? app.quit() : win.close()))
   })
 
   // Keep external links outside of the app shell.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void shell.openExternal(url)
+    const esterno = indirizzoEsterno(url)
+    if (esterno) void shell.openExternal(esterno)
     return { action: 'deny' }
   })
   // Un file lasciato cadere sulla finestra la porterebbe via dall'app: si accetta solo la ricarica.
@@ -235,7 +273,12 @@ app.on('second-instance', () => {
 
 app.whenReady().then(() => {
   if (!app.hasSingleInstanceLock()) return
-  startUpdates()
+  // Ogni permesso web è negato, tranne quelli che il programma usa.
+  session.defaultSession.setPermissionRequestHandler((_contents, permesso, rispondi) => rispondi(PERMESSI_AMMESSI.has(permesso)))
+  session.defaultSession.setPermissionCheckHandler((_contents, permesso) => PERMESSI_AMMESSI.has(permesso))
+  // Senza menu non restano le sue scorciatoie (ricarica, zoom, strumenti). Su macOS servono «Esci», «Copia» e «Incolla».
+  if (app.isPackaged) Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null)
+  startUpdates(registra)
   createWindow()
 
   app.on('activate', () => {
