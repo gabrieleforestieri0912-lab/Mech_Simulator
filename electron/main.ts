@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { elencaPartite, scriviPartita } from './fileSalvataggi'
 import { flushSaves } from './flush'
 import { GIORNI_PROVA, testoChiaveAccettabile, type StatoLicenza } from '../src/lib/licenza'
 import { attivaChiave, statoCorrente } from './licenza'
@@ -67,16 +68,16 @@ function savePath(id: unknown): string {
   return join(savesDir(), `${id}.json`)
 }
 
-ipcMain.handle('saves:list', async () => {
-  const names = await readdir(savesDir()).catch(() => [] as string[])
-  return Promise.all(names.filter((name) => name.endsWith('.json')).map(async (name) => ({ id: name.slice(0, -5), text: await readFile(join(savesDir(), name), 'utf8') })))
-})
+ipcMain.handle('saves:list', () => elencaPartite(savesDir(), (evento) => registra(evento)))
 ipcMain.handle('saves:write', async (_event, id: unknown, text: unknown) => {
-  const path = savePath(id)
-  await mkdir(savesDir(), { recursive: true })
-  // Prima accanto, poi al suo posto: un'interruzione a metà non rovina il file che c'era.
-  await writeFile(`${path}.tmp`, String(text), 'utf8')
-  await rename(`${path}.tmp`, path)
+  savePath(id)
+  try {
+    await scriviPartita(savesDir(), String(id), String(text))
+  } catch (errore) {
+    // Alla chiusura della finestra non c'è più nessuno che legga l'avviso: resta nel registro.
+    registra(`Partita non salvata (${String(id)}): ${String(errore)}`)
+    throw errore
+  }
 })
 ipcMain.handle('saves:remove', (_event, id: unknown) => rm(savePath(id), { force: true }))
 

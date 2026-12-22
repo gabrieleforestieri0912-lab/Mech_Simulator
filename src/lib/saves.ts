@@ -134,6 +134,17 @@ export async function saveLive(): Promise<void> {
   lastLive = signature
 }
 
+let ultimoAvviso = -Infinity
+
+/** Un salvataggio su disco non riuscito si dice, ma non a ogni giro: al massimo una volta al minuto. */
+export function segnalaErroreSalvataggio(errore: unknown, ora = Date.now()): void {
+  if (ora - ultimoAvviso < 60_000) return
+  ultimoAvviso = ora
+  // Electron premette il nome del canale: a chi legge serve solo il motivo.
+  const motivo = (errore instanceof Error ? errore.message : String(errore)).replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, '')
+  useHangarStore.getState().notify('critical', `Non riesco a salvare su disco: ${motivo}`)
+}
+
 /**
  * Se all'avvio la memoria interna non aveva la partita (profilo nuovo, cartella
  * spostata, aggiornamento finito male) o era rovinata, si riprende dal file più

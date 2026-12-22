@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { StatoLicenza } from '@/lib/licenza'
 import { partiteRotte } from '@/lib/guardiaSalvataggi'
-import { avvisoRipristino, backup, exportSave, listSaves, loadSave, newGame, parseSave, restoreIfMissing, saveLive, writeSave, type SaveEntry } from '@/lib/saves'
+import { avvisoRipristino, backup, exportSave, listSaves, loadSave, newGame, parseSave, restoreIfMissing, saveLive, segnalaErroreSalvataggio, writeSave, type SaveEntry } from '@/lib/saves'
 import { useAudioStore } from '@/store/useAudioStore'
 import { useGuidaStore } from '@/store/useGuidaStore'
 import { useHangarStore } from '@/store/useHangarStore'
@@ -391,9 +391,9 @@ export function useStartupBackup(): void {
       if (avviso) quandoAvviato(() => useHangarStore.getState().notify(rotte.length === 0 ? 'success' : restored ? 'warning' : 'critical', avviso))
       await backup()
       await saveLive()
-    })().catch(() => undefined)
-    const timer = setInterval(() => void saveLive().catch(() => undefined), LIVE_EVERY_MS)
-    const stopFlush = window.aegis?.saves.onFlush(() => saveLive().catch(() => undefined))
+    })().catch(segnalaErroreSalvataggio)
+    const timer = setInterval(() => void saveLive().catch(segnalaErroreSalvataggio), LIVE_EVERY_MS)
+    const stopFlush = window.aegis?.saves.onFlush(() => saveLive().catch(segnalaErroreSalvataggio))
     return () => {
       clearInterval(timer)
       stopFlush?.()

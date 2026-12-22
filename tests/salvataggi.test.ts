@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { elencaPartite, scriviPartita } from '../electron/fileSalvataggi'
 
 /* Salvataggi: partita nuova, chiavi rovinate, migrazioni, file su disco e scritture raggruppate. `npm test`. */
 
@@ -207,6 +211,64 @@ async function main(): Promise<void> {
   }
   assert.equal(daParte(AZIENDA).length, 3, 'se ne tengono al massimo tre')
   console.log('ok  senza copia: disco fermo finché chi usa il simulatore non agisce')
+
+  {
+    const cartella = await mkdtemp(join(tmpdir(), 'partite-'))
+    try {
+      const errori: string[] = []
+      const registra = (evento: string) => void errori.push(evento)
+      assert.deepEqual(await elencaPartite(join(cartella, 'nessuna'), registra), [], 'senza cartella non ci sono partite, e non è un errore')
+
+      // L'antivirus tiene il file per un attimo: la rinomina si ritenta, e ogni scrittura ha il suo file provvisorio.
+      const provvisori: string[] = []
+      let rifiuti = 2
+      const rinomina: typeof rename = async (da, a) => {
+        provvisori.push(String(da))
+        if (rifiuti > 0) {
+          rifiuti -= 1
+          throw Object.assign(new Error('occupato'), { code: 'EPERM' })
+        }
+        await rename(da, a)
+      }
+      await scriviPartita(cartella, 'una', 'primo', rinomina)
+      await scriviPartita(cartella, 'una', 'secondo', rinomina)
+      assert.equal(await readFile(join(cartella, 'una.json'), 'utf8'), 'secondo')
+      assert.equal(new Set(provvisori).size, 2, 'nomi provvisori sempre diversi')
+      await Promise.all([scriviPartita(cartella, 'una', 'terzo'), scriviPartita(cartella, 'una', 'quarto')])
+      assert.deepEqual(await readdir(cartella), ['una.json'], 'nessun file provvisorio resta')
+
+      // Un errore vero arriva a chi chiama, e non lascia rifiuti.
+      const piena: typeof rename = async () => {
+        throw Object.assign(new Error('disco pieno'), { code: 'ENOSPC' })
+      }
+      await assert.rejects(scriviPartita(cartella, 'una', 'quinto', piena), /disco pieno/)
+      assert.deepEqual(await readdir(cartella), ['una.json'])
+
+      // Un file illeggibile (qui una cartella con quel nome) si salta e si annota: gli altri si leggono.
+      await mkdir(join(cartella, 'guasta.json'))
+      await writeFile(join(cartella, 'due.json'), 'b')
+      const elenco = await elencaPartite(cartella, registra)
+      assert.deepEqual(elenco.map((voce) => voce.id).sort(), ['due', 'una'])
+      assert.equal(errori.length, 1)
+      assert.match(errori[0], /guasta\.json/)
+      console.log('ok  file delle partite: riprova, nomi provvisori unici, un file guasto non ferma l’elenco')
+    } finally {
+      await rm(cartella, { recursive: true, force: true })
+    }
+  }
+
+  {
+    const avvisi: string[] = []
+    const notify = hangar.getState().notify
+    hangar.setState({ notify: (_level, message) => void avvisi.push(message) })
+    const errore = new Error("Error invoking remote method 'saves:write': Error: ENOSPC: no space left on device")
+    saves.segnalaErroreSalvataggio(errore, 1_000_000)
+    saves.segnalaErroreSalvataggio(errore, 1_059_000)
+    saves.segnalaErroreSalvataggio(errore, 1_060_000)
+    assert.deepEqual(avvisi, Array(2).fill('Non riesco a salvare su disco: ENOSPC: no space left on device'))
+    hangar.setState({ notify })
+    console.log('ok  errore di salvataggio: avviso al massimo una volta al minuto')
+  }
 }
 
 void main().catch((errore) => {
