@@ -27,9 +27,11 @@ export const pilotKeys = (key: Record<PilotAction, string>): Array<{ keys: strin
   { keys: [key.left, key.right], label: 'Virata a mano' },
   { keys: ['Mouse'], label: 'Sguardo e mira: il busto si gira subito verso dove guardi' },
   { keys: [key.jump], label: 'Salto' },
-  { keys: [key.lock, 'Destro'], label: "Aggancia l'ostile nel mirino, o lo rilascia: le armi lo seguono da sole" },
-  { keys: ['Clic'], label: "Fuoco con l'arma selezionata" },
-  { keys: ['1', '4'], label: "Seleziona un'arma, 0 tutte" },
+  { keys: ['Destro'], label: "Tenuto apre l'ottica: ingrandisce e raccoglie il tiro. Un colpetto aggancia l'ostile" },
+  { keys: [key.lock], label: "Aggancia l'ostile nel mirino, o lo rilascia: le armi lo seguono da sole" },
+  { keys: ['Clic'], label: "Fuoco con l'arma scelta, solo quella" },
+  { keys: ['1', '4'], label: "Sceglie un'arma, 0 tutte" },
+  { keys: ['Rotella'], label: "Passa all'arma dopo o a quella prima" },
   { keys: [key.fireAll], label: 'Fuoco con tutte le armi' },
   { keys: [key.view], label: 'Prima o terza persona' },
   { keys: ['K'], label: 'Mostra o nasconde i tasti del posto in cui sei' },
@@ -94,7 +96,7 @@ const STEPS: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Mira da solo',
-    body: 'Le armi puntano dove guardi, non sul nemico: il calcolatore di tiro corregge l\'alzo e il colpo va sul mirino se la linea è libera. I missili si dirigono sul punto mirato. La visiera riquadra gli ostili dal mech, dai mezzi e a piedi. Quanto rischiare lo decidi tu: sotto il 15% la plancia avvisa, ma ti lanci solo se premi Z o se il mech cede del tutto.'
+    body: 'Le armi puntano dove guardi, non sul nemico: il calcolatore di tiro corregge l\'alzo e il colpo va sul mirino se la linea è libera. La ghiera attorno al centro ha un quarto per arma, pieno quanto il caricatore: acceso per l\'arma che spara, tratteggiato se è perduta. Una croce segna una canna non ancora in linea, il cerchietto azzurro dove mirare perché il colpo arrivi su chi si muove. I missili si dirigono sul punto mirato. La visiera riquadra gli ostili dal mech, dai mezzi e a piedi. Quanto rischiare lo decidi tu: sotto il 15% la plancia avvisa, ma ti lanci solo se premi Z o se il mech cede del tutto.'
   },
   {
     title: 'Sali sui mezzi',

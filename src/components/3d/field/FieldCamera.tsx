@@ -4,7 +4,7 @@ import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
 import { callStrike } from '@/field/support'
 import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
-import { DROP_ALTITUDE, DROP_INSIDE_FROM, ammoMassOf, dropPose, field, fieldLayout, pushMessage, useFieldStore } from '@/field/fieldState'
+import { DROP_ALTITUDE, DROP_INSIDE_FROM, dropPose, field, fieldLayout, pushMessage, useFieldStore } from '@/field/fieldState'
 import { useDestruction } from '@/field/destruction'
 import { HARD_LANDING, JUMP, newWalker, stepWalker } from '@/field/footMotion'
 import { WALKER_RADIUS, fieldSolids } from '@/field/solids'
@@ -16,22 +16,20 @@ import { EJECTION, EYE_HEIGHT } from '@/field/ejection'
 import { toggleAutopilot } from '@/field/autopilot'
 import { startBailout, tryBoard } from '@/field/bailout'
 import { playerIntegrity } from '@/field/damage'
+import { dropPlayerWeapon } from '@/field/weaponLoss'
 import { FOOT_PACE, canJump, cycleFootWeapon, footPace, footSlot, melee, pickUp, reloadFoot } from '@/field/infantry'
 import { EJECT_THRESHOLD } from '@/field/fieldState'
 import { sound } from '@/audio/engine'
-import { ejectBus, shakeBus, stepBus } from '@/lib/events'
+import { shakeBus, stepBus } from '@/lib/events'
 import type { BayId } from '@/types/mecha'
-import { weaponSlotName } from '../MechaModel'
 import { useHangarStore } from '@/store/useHangarStore'
 import { usePauseStore } from '@/store/usePauseStore'
 import { FOV_DEFAULT } from '@/lib/impostazioni'
 import { useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
 import { clearOfVehicles, fleet } from '@/field/fleet'
-import { lockedFoe, toggleLock, velocityOf, visor } from '@/field/visor'
+import { lockedFoe, mechLead, toggleLock, visor } from '@/field/visor'
 import { rideCamera } from './rideCamera'
 import { cockpitFrame } from '@/sim/rig'
-import { LOB_ANGLE, gravityScale, lobSpeed } from '@/sim/ballistics'
-import { GRAVITY } from '@/sim/suspension'
 import { CAMERA_QUERY, PROJECTILE_QUERY } from '../mecha/collision'
 
 /* ============================================================================
@@ -70,6 +68,11 @@ const EJECT_PITCH = 1.4
 const FOOT_GAP = WALKER_RADIUS
 /** A piedi, mirando con l'arma alla spalla: campo stretto, in proporzione a quello scelto (46 su 68). */
 const aimFov = (): number => (useSettingsStore.getState().fov * 46) / FOV_DEFAULT
+/** Ottica del mech: ingrandisce due volte e mezza. */
+const SCOPE = 2.5
+const scopeFov = (): number => THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(cockpitFov()) / 2) / SCOPE))
+/** Tasto destro nel mech: un colpetto aggancia, tenuto più di così apre l'ottica. Millisecondi. */
+const TAP = 180
 /** Ondeggiare della testa a piedi: passi al secondo e ampiezza, unità. */
 const FOOT_BOB = { rate: 9, size: 0.012 }
 /** Punto più vicino disegnato a piedi in prima persona, unità: mani e arma stanno a due palmi dagli occhi. */
@@ -85,7 +88,7 @@ const FOOT_CHASE = { back: 1.1, side: 0.25, up: 0.18 }
 const ARROWS: Partial<Record<PilotAction, string>> = { forward: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
 
 /* Gamepad con la disposizione standard del browser (Xbox, PlayStation). */
-const PAD = { repair: 0, eject: 1, smoke: 2, view: 3, previous: 4, next: 5, fireAll: 6, fire: 7, options: 9, jump: 10, lock: 11 } as const
+const PAD = { repair: 0, eject: 1, smoke: 2, view: 3, previous: 4, next: 5, fireAll: 6, fire: 7, options: 9, jump: 10, lock: 11, aim: 12 } as const
 const STICK_DEADZONE = 0.16
 /** Velocità dello sguardo con la levetta a fondo corsa, rad/s. */
 const STICK_LOOK = 2.2
@@ -134,23 +137,9 @@ const WALL_GAP = 0.8
 /** Prontezza con cui la camera segue un compagno, al secondo. */
 const SPECTATE_EASE = 9
 
-/**
- * Secondi di volo dei colpi delle armi scelte fino a `distance`, per l'anticipo: quelli
- * dell'arma più lenta, che è quella che sbaglia di più. I razzi a parabola volano a lungo.
- */
-function leadTime(distance: number): number {
-  const times = field.player.weapons
-    .filter((state) => !state.ejected && !state.melted && state.weapon.weaponClass !== 'melee' && state.weapon.weaponClass !== 'shield' && (field.selection === 'all' || state.mount === field.selection))
-    .map(({ weapon }) => {
-      if (weapon.arc) return distance / (lobSpeed(distance, 0, GRAVITY * gravityScale(weapon)) * Math.cos(LOB_ANGLE))
-      return weapon.projectileSpeed > 0 ? distance / weapon.projectileSpeed : 0
-    })
-  return times.length ? Math.max(...times) : 0
-}
-
 /** Arma successiva o precedente: tutte, poi una per volta. */
 function cycleWeapon(step: number): void {
-  const choices = ['all' as const, ...field.player.weapons.filter((state) => !state.ejected).map((state) => state.mount)]
+  const choices = ['all' as const, ...field.player.weapons.filter((state) => !state.ejected && state.health > 0).map((state) => state.mount)]
   field.selection = choices[(Math.max(0, choices.indexOf(field.selection)) + step + choices.length) % choices.length]
 }
 
@@ -165,13 +154,14 @@ function angleBetween(from: number, to: number): number {
 export function FieldCamera() {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const gl = useThree((state) => state.gl)
-  const scene = useThree((state) => state.scene)
   const { world, rapier } = useRapier()
   const testing = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
   const activeBay = useHangarStore((state) => state.activeBay)
   const pressed = useRef(new Set<string>())
   /** Tasti del gamepad premuti al fotogramma prima, e se stava comandando lui. */
   const pad = useRef({ held: new Set<number>(), driving: false })
+  /** Quando è stato premuto il tasto destro nel mech, millisecondi; zero se non lo è. */
+  const scopeSince = useRef(0)
   const saved = useRef<{ fov: number; far: number; near: number } | null>(null)
   const shake = useRef(0)
   /** Tasti di marcia premuti: vanno al mech o, sceso a terra, al pilota. */
@@ -277,7 +267,7 @@ export function FieldCamera() {
         if (onFoot) field.foot.crouch = !field.foot.crouch
         else if (!riding) popSmoke()
       }
-      if (event.code === bindings.eject && !event.repeat && !onFoot && !riding) ejectSelected(scene, activeBay)
+      if (event.code === bindings.eject && !event.repeat && !onFoot && !riding) ejectSelected(activeBay)
       // A piedi il salto è del pilota (altezza, gravità e fiato suoi), non del mech che ha lasciato.
       if (event.code === bindings.jump && !event.repeat) {
         if (onFoot) field.foot.jump = true
@@ -320,7 +310,8 @@ export function FieldCamera() {
     }
     const move = (event: MouseEvent) => {
       if (document.pointerLockElement !== canvas) return
-      const speed = LOOK_SENSITIVITY * useSettingsStore.getState().sensitivity
+      // Con l'ottica aperta la mano pesa di meno, quanto è ingrandita l'immagine.
+      const speed = (LOOK_SENSITIVITY * useSettingsStore.getState().sensitivity) / (field.player.aiming ? SCOPE : 1)
       turnLook(event.movementX * speed, event.movementY * speed)
     }
     const press = (event: MouseEvent) => {
@@ -338,12 +329,16 @@ export function FieldCamera() {
         if (field.foot.active) field.foot.trigger = true
         else field.input.trigger = true
       }
-      if (event.button === 2 && !field.foot.active) toggleLock(camera)
+      if (event.button === 2 && !field.foot.active) scopeSince.current = performance.now()
       // A piedi il tasto destro porta l'arma alla spalla, finché lo si tiene.
       if (event.button === 2 && field.foot.active) field.foot.aiming = true
     }
     const wheel = (event: WheelEvent) => {
-      if (document.pointerLockElement !== canvas || !field.foot.active) return
+      if (document.pointerLockElement !== canvas || field.eject.active) return
+      if (!field.foot.active) {
+        cycleWeapon(event.deltaY > 0 ? 1 : -1)
+        return
+      }
       if (fleet.ride) {
         fleet.second = !fleet.second
         return
@@ -357,13 +352,17 @@ export function FieldCamera() {
         field.input.trigger = false
         field.foot.trigger = false
       }
-      if (event.button === 2) field.foot.aiming = false
+      if (event.button !== 2) return
+      field.foot.aiming = false
+      if (scopeSince.current > 0 && performance.now() - scopeSince.current < TAP && !field.foot.active) toggleLock(camera)
+      scopeSince.current = 0
     }
     const blur = () => {
       pressed.current.clear()
       field.input.trigger = false
       field.foot.trigger = false
       field.foot.aiming = false
+      scopeSince.current = 0
       update()
     }
     window.addEventListener('keydown', down)
@@ -390,7 +389,7 @@ export function FieldCamera() {
       offMenu()
       blur()
     }
-  }, [testing, gl, scene, activeBay, camera])
+  }, [testing, gl, activeBay, camera])
 
   /** Legge il gamepad. Scrive i comandi solo mentre lo si usa: altrimenti comanda la tastiera. */
   const readPad = (delta: number): void => {
@@ -401,7 +400,7 @@ export function FieldCamera() {
     const tapped = (button: number) => held(button) && !pad.current.held.has(button)
     if (tapped(PAD.view)) useFieldStore.getState().toggleView()
     if (tapped(PAD.smoke)) popSmoke()
-    if (tapped(PAD.eject)) ejectSelected(scene, activeBay)
+    if (tapped(PAD.eject)) ejectSelected(activeBay)
     if (tapped(PAD.previous)) cycleWeapon(-1)
     if (tapped(PAD.next)) cycleWeapon(1)
     if (tapped(PAD.options)) useSettingsStore.getState().setOpen(true)
@@ -443,6 +442,8 @@ export function FieldCamera() {
     readPad(Math.min(delta, 0.1))
     const phase = useFieldStore.getState().phase
     const { hull, look, euler, eye, forward, ray, pit, pivot } = scratch
+    const scoped = (scopeSince.current > 0 && performance.now() - scopeSince.current >= TAP) || pad.current.held.has(PAD.aim)
+    field.player.aiming = scoped && phase === 'combat' && !field.foot.active && !field.eject.active && !field.autopilot
     const rig = field.playerRig
     const layout = getBayLayout(activeBay)
 
@@ -589,9 +590,10 @@ export function FieldCamera() {
       out.current = 1
       return
     }
-    // Fuori dal pilota a piedi il campo torna quello di bordo, anche se si mirava.
-    if (Math.abs(camera.fov - cockpitFov()) > 0.05) {
-      camera.fov = cockpitFov()
+    // Fuori dal pilota a piedi il campo torna quello di bordo, o quello dell'ottica finché la si tiene aperta.
+    const fov = field.player.aiming ? scopeFov() : cockpitFov()
+    if (Math.abs(camera.fov - fov) > 0.05) {
+      camera.fov += (fov - camera.fov) * Math.min(1, delta * 16)
       camera.updateProjectionMatrix()
     }
     if (field.eject.active) {
@@ -778,11 +780,8 @@ export function FieldCamera() {
   const trackLock = (eye: THREE.Vector3): boolean => {
     const foe = lockedFoe()
     if (!foe) return false
-    const centre = foe.at
-    const distance = centre.distanceTo(eye)
-    const track = velocityOf(foe)
-    const flight = Math.min(12, leadTime(distance))
-    field.player.aimPoint.set(centre.x + track.x * flight, centre.y, centre.z + track.z * flight)
+    const distance = foe.at.distanceTo(eye)
+    mechLead(foe, eye, field.player.aimPoint)
     field.player.range = distance
     field.player.rangeReading = distance
     if (foe.kind === 'mech') field.player.marked = { id: foe.id, at: field.time }
@@ -797,7 +796,7 @@ export function FieldCamera() {
  * dall'attacco e cade a terra. Serve a liberarsi di un'arma fusa o in fiamme,
  * e del suo peso. Con «tutte» selezionate non sgancia nulla.
  */
-function ejectSelected(scene: THREE.Object3D, bayId: BayId): void {
+function ejectSelected(bayId: BayId): void {
   if (useFieldStore.getState().phase !== 'combat') return
   if (field.selection === 'all') {
     pushMessage("Seleziona con 1–4 l'arma da sganciare", 'warning')
@@ -805,18 +804,6 @@ function ejectSelected(scene: THREE.Object3D, bayId: BayId): void {
   }
   const state = field.player.weapons.find((entry) => entry.mount === field.selection)
   if (!state || state.ejected) return
-  state.ejected = true
-  state.health = 0
-  state.ammo = 0
-  field.player.ammoMass = ammoMassOf(field.player.weapons)
-  field.player.massKg = Math.max(0, field.player.massKg - state.weapon.weight)
-  const slot = scene.getObjectByName(weaponSlotName(bayId, state.mount))
-  const position = new THREE.Vector3()
-  if (slot) {
-    slot.getWorldPosition(position)
-    slot.visible = false
-  }
-  ejectBus.emit({ position: position.toArray() as [number, number, number], mass: state.weapon.weight, size: state.weapon.barrelLength })
+  dropPlayerWeapon(state, bayId)
   pushMessage(`${state.weapon.name} sganciata`, 'warning')
-  field.selection = 'all'
 }

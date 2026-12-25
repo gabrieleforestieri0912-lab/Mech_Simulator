@@ -35,7 +35,7 @@ const rig = computeMechRig(DEFAULT_LOADOUTS[1])
 
 function enemyAt(id: number, x: number, z: number): EnemyState {
   field.enemyRigs.set(id, rig)
-  return { id, loadout: DEFAULT_LOADOUTS[1], position: at(x, 0, z), heading: 0, hp: 1000, maxHp: 1000, zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, alive: true, spottedAt: -100, aimPoint: at(0, 0, 0), route: [], nextShot: {}, state: 'patrol', jolt: 0, shield: 0, source: 1, by: 0 }
+  return { id, loadout: DEFAULT_LOADOUTS[1], position: at(x, 0, z), heading: 0, hp: 1000, maxHp: 1000, lost: {}, zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, alive: true, spottedAt: -100, aimPoint: at(0, 0, 0), route: [], nextShot: {}, state: 'patrol', jolt: 0, shield: 0, source: 1, by: 0 }
 }
 
 const soldier = (x: number, z: number): UnitState => ({ id: 1, kind: 'soldier', team: 'enemy', model: 0, position: at(x, 0, z), heading: 0, hp: 1, alive: true, moving: false, nextShot: 0, shotAt: -1, diedAt: -1 })

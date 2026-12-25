@@ -200,28 +200,31 @@ Consuma decine di kW, non MW: sul bilancio energetico pesa poco, sulla distinta 
 | `←` / `→` | Virata a mano (lo scafo segue già lo sguardo) |
 | Clic su un mech (in hangar) | Apre la sua baia per modificarlo |
 | `Spazio` | Salto, circa un terzo dell'altezza del mech; un poco di carburante, uno ogni 1,6 secondi |
-| `E` o clic destro | Aggancia l'ostile più vicino al centro del mirino (entro 12° e 2,3 km), o rilascia l'aggancio: le armi lo seguono con l'anticipo anche se guardi altrove, il telemetro legge la distanza vera |
+| `E` o tocco del tasto destro | Aggancia l'ostile più vicino al centro del mirino (entro 12° e 2,3 km), o rilascia l'aggancio: le armi lo seguono con l'anticipo anche se guardi altrove, il telemetro legge la distanza vera |
+| Tasto destro tenuto | Ottica: ingrandisce 2,5 volte, il mouse si fa più fine e i colpi si aprono meno |
 | Clic sinistro | Fuoco con l'arma selezionata |
-| `1`–`4`, `0` | Seleziona un'arma, `0` tutte |
+| `1`–`4`, rotella, `0` | Sceglie l'arma che spara, da sola; `0` tutte |
 | `F` (tenuto) | Fuoco con tutte le armi |
 | `V` | Prima o terza persona, come il pulsante in alto |
 | `C` | Fumogeni: tre salve, si ricaricano ai depositi |
 | `B` | Salva della nave appoggio sull'ostile agganciato, quando la barra «Nave appoggio» è piena |
-| `X` | Sgancia l'arma selezionata (prima scegline una con `1`–`4`) |
+| `X` | Sgancia l'arma selezionata (prima scegline una con `1`–`4` o la rotella) |
 | `R` (tenuto, da fermi) | Ripara la zona più colpita: una lamiera e otto bulloni, quattro secondi |
 
 Nella vista esterna la **plancia** ha in alto la bussola con rotta, depositi e ostili avvistati. A destra stanno minimappa e vento: la freccia dice dove spinge i colpi rispetto allo sguardo. Al centro c'è il reticolo, con le tacche di caduta e la distanza del punto mirato. In basso a sinistra integrità per zona, velocità, massa e munizioni, in basso a destra le armi.
 
+- **Mirino del mech**: il cerchio al centro ha quattro archi, uno per arma, che si svuotano col caricatore e si riempiono mentre ricarica. Sono accesi solo quelli dell'arma scelta. Una croce ambra segna dove punta davvero una canna non ancora in linea; accanto alla distanza compare «fuori gittata» o «troppo vicino» quando l'arma scelta non può arrivarci. In basso al centro la fila delle armi dice quale spara e quali sono perse.
+- **Armi colpite**: un'arma è un bersaglio a sé, tua o dell'ostile. Un cannone che la prende in pieno quasi sempre la strappa via o la mette fuori uso, una raffica leggera ci riesce in pochi colpi; allo scafo arriva solo metà del danno. L'arma staccata vola via e resta a terra, col suo peso. Un ostile senza più armi si ritira. Lo scudo no: è fatto per prenderle.
 - **Fumogeni** (`C`): quattro granate a ventaglio davanti al mech. La cortina regge undici secondi e nessuno ci vede attraverso, neanche tu: serve a rompere il contatto, riparare o attraversare una strada.
 - **Letture di combattimento**: quattro tacche attorno al mirino sono un colpo a segno, rosse se l'ostile è fuori combattimento. L'arco rosso indica da dove è arrivato il colpo che hai preso. Sotto la bussola compare l'ostile inquadrato o colpito, con distanza e integrità.
 - **Ostili**: cambiano verso ogni pochi secondi. Sotto il 42% d'integrità lanciano la loro cortina e si allontanano per nove secondi, una volta sola.
 - **Mischia**: le lame colpiscono ciò che hanno davanti entro pochi metri.
-- **Visiera**: in cabina, alla guida di un mezzo e a piedi riconosce gli ostili e li chiude in un riquadro: mech, carri, soldati, postazioni nei palazzi e bersagli, con nome, distanza e salute. Chi è fuori dallo sguardo ha una freccia sul bordo. `E` (nel mech e sui mezzi anche il tasto destro) aggancia quello più vicino al centro. Con un mezzo compare il punto d'anticipo e la torre lo segue da sola; i missili del caccia inseguono l'ostile agganciato.
+- **Visiera**: in cabina, alla guida di un mezzo e a piedi riconosce gli ostili e li chiude in un riquadro: mech, carri, soldati, postazioni nei palazzi e bersagli, con nome, distanza e salute. Chi è fuori dallo sguardo ha una freccia sul bordo. `E` (nel mech anche un tocco del tasto destro, sui mezzi il tasto destro) aggancia quello più vicino al centro. Con un mezzo compare il punto d'anticipo e la torre lo segue da sola; i missili del caccia inseguono l'ostile agganciato.
 - **Tasti** (`K`): un riquadro elenca i comandi del posto in cui sei. Si apre da solo per qualche secondo ogni volta che cambi posto.
 - **Arrivo degli ostili**: li portano gli elicotteri, appesi ai cavi, e li calano a un incrocio. Finché sono appesi non sparano, ma si possono colpire. Gli elicotteri poi ripartono e si perdono nella foschia. Quando arrivano in due uno è un **mech speciale**, quando sono di più gli speciali sono due, sempre diversi: Aracnide, Araldo, Medusa, Demolitore, Falcata, Scorpione o Grifone. Il nome si legge nella visiera, e da soli si possono rubare come gli altri.
 - **Nessun aggancio automatico**: si colpisce solo dove si mira. A distanza bisogna alzare il tiro per la caduta e correggere per il vento, i missili più dei proiettili; le armi a energia non risentono del vento.
 - **Munizioni**: finite, l'arma tace. Ci si ricarica fermandosi qualche secondo su un **deposito** (riquadri gialli in minimappa), due volte per deposito. Le munizioni pesano: un carico pieno rende il mech più lento e meno stabile.
-- **Danni**: un colpo allo **scafo** consuma la struttura, ai portelli posteriori il nucleo (le armi a energia sparano più piano), dietro in basso il **serbatoio** (perde integrità da solo), alle **gambe** rallenta, alle **braccia** rovina le armi a mano. Le armi danneggiate si inceppano più spesso; a zero sono distrutte.
+- **Danni**: un colpo allo **scafo** consuma la struttura, ai portelli posteriori il nucleo (le armi a energia sparano più piano), dietro in basso il **serbatoio** (perde integrità da solo), alle **gambe** rallenta, alle **braccia** rovina le braccia. Le armi danneggiate si inceppano più spesso; a zero sono fuori uso.
 - **Espulsione**: sotto il 15% d'integrità la plancia ti avvisa, ma decidi tu se restare o lanciarti con `Z`. Solo a integrità zero il pilota viene espulso da solo e la missione è persa. La vedi dai suoi occhi: il seggiolino parte a razzo sopra il mech, si apre il paracadute, scendi guardandoti attorno con il mouse, poi l'elicottero di recupero ti aggancia con il verricello e ti riporta in hangar.
 - **Telaio a terra**: un mech rovesciato si rialza da solo dopo un paio di secondi.
 
@@ -286,11 +289,11 @@ In missione va il 25% più veloce degli altri mech e vira il 30% più piano.
 
 ## 6. Camera
 
-- **Panoramica**: da un punto fisso nel corridoio. Trascinando ti giri e vedi tutti e sei i mech; la camera non si sposta e non zooma.
+- **Panoramica**: la camera gira attorno al centro dell'hangar, sempre alla stessa altezza e distanza. Trascina di lato o usa la rotella: 360 gradi. Sopra e sotto non si muove, e non zooma. La parete e le torri che finirebbero davanti spariscono.
 - **Stazione** (tasto `S` o pulsante **Stazione** in alto): la base intera vista dall'alto, in diagonale, con il tetto del capannone tolto e le pareti abbassate perché si veda dentro. Si vedono le piattaforme d'atterraggio con le navette, la torre di controllo, la centrale con le torri di raffreddamento, gli hangar gemelli, i portali di montaggio, l'arena di prova, la monorotaia e il muro di cinta. Trascina per girare, la rotella zooma, il tasto destro sposta la vista sul piazzale; la camera non scende mai sotto l'edificio più alto, quindi non entra nei muri né va sotto il pavimento. Sopra ogni baia c'è la sua sigla: un clic sulla sigla o sul mech apre la baia. `S` o **Hangar** riportano alla panoramica, che resta com'è.
 - **Vista baia**: di tre quarti e ravvicinata, dal lato libero dai pannelli. Per il Titan è più distante.
 - **Regia di collaudo**: entra da sola quando parte un test.
-- **Comandi manuali**: in una baia trascina per girare attorno al mech, a distanza fissa; il Titan si guarda solo dal davanti. Niente zoom. Con una baia aperta i mech che le starebbero davanti non si vedono.
+- **Comandi manuali**: in una baia trascina di lato, o usa la rotella, per girare attorno al mech ad altezza e distanza fisse. Niente zoom.
 
 ## 7. Qualità grafica
 
@@ -339,6 +342,19 @@ La seconda barra in alto mostra la **data simulata** (un giorno ogni due minuti,
 2. In **Officina → Mech danneggiati** c'è la perizia: per ogni pezzo la salute e l'intervento. Sopra il 15% si **ripara**, con materiali e ore proporzionali al danno. Sotto si **ricicla e si sostituisce**, con il ricambio dal magazzino se c'è, altrimenti prodotto da zero.
 3. **Ripara** consuma materiali e manodopera; i rottami riciclati entrano subito nel conto. Finito il lavoro il mech torna operativo.
 4. **Rottama e ricicla** recupera una parte dei materiali di tutto il mech, di più per i pezzi sani. La baia resta **vuota**: si può **ricostruire** lo stesso mech con tutta la sua distinta, oppure comprarne uno.
+5. **Al banco** (dalla perizia, o **Banco** nella schermata del mech) aggiusti un pezzo con le tue mani: costa solo i materiali, senza ore né manodopera.
+
+#### Il banco di riparazione
+
+Davanti hai la centralina del modulo, dietro il pezzo vero sul cavalletto. Più il pezzo è rovinato, più guasti ci sono: alcuni si vedono, altri no.
+
+1. **Cacciavite** (`1`): togli le quattro viti e il coperchio si alza.
+2. **Tester** (`2`): misura i componenti sospetti. Un guasto nascosto non si può toccare finché non l'hai misurato.
+3. **Pinze** (`3`): estrai il pezzo bruciato, inserisci il ricambio, riattacca i cavi staccati.
+4. **Saldatore** (`4`): fissa condensatori e circuiti nuovi, ricuci le piste interrotte. I fusibili entrano a incastro.
+5. **Dai corrente** (`Invio`): se resta un guasto fa un corto e te ne mostra uno; se è tutto a posto gli impulsi corrono sulle piste, il pezzo si muove ed è riparato.
+
+Trascinando ti sporgi di lato. I componenti si possono scegliere anche dall'elenco a destra, da tastiera. Su un modulo sano il banco è un'esercitazione: i guasti sono finti e non consumi nulla. I pezzi sotto il 15% li può solo sostituire l'officina.
 
 ![Perizia in officina](assets/officina.jpg)
 

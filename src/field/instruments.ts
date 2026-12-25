@@ -19,9 +19,9 @@ export const ZONES: Zone[] = ['structure', 'core', 'tank', 'legs', 'arms']
 export type Level = 'ok' | 'warn' | 'crit'
 
 export function weaponStatus(state: WeaponState): { text: string; level: Level } {
-  if (state.ejected) return { text: 'sganciata', level: 'crit' }
+  if (state.ejected) return { text: 'staccata', level: 'crit' }
   if (state.melted) return { text: 'fusa', level: 'crit' }
-  if (state.health <= 0) return { text: 'distrutta', level: 'crit' }
+  if (state.health <= 0) return { text: 'fuori uso', level: 'crit' }
   if (state.heat >= 1) return { text: 'surriscaldata', level: 'crit' }
   if (state.jammedUntil > field.time) return { text: 'inceppata', level: 'warn' }
   if (state.weapon.weaponClass === 'shield') return state.shield > 0 ? { text: `scudo ${Math.round((state.shield / Math.max(1, state.shieldMax)) * 100)}%`, level: state.shield < state.shieldMax * 0.3 ? 'warn' : 'ok' } : { text: 'scudo distrutto', level: 'crit' }

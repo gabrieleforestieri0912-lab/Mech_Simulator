@@ -9,6 +9,7 @@ import { SCHEMATIC, ZONES, bearer, drawMap, partCondition, weaponStatus } from '
 import { formatClock, formatDecimal, formatNumber } from '@/lib/format'
 import { formatLength, worldKmh } from '@/lib/scale'
 import { VEHICLES, fleet } from '@/field/fleet'
+import { chosenWeapons } from '@/field/visor'
 import { matePositions } from '@/net/mates'
 import { inSquad } from '@/net/role'
 import { watched, watching } from '@/field/spectator'
@@ -167,6 +168,7 @@ export function FieldHud() {
       </div>}
 
       {inside || ejected || onFoot ? null : <Weapons weapons={player.weapons} />}
+      {phase === 'combat' && !ejected && !onFoot && !field.autopilot ? <WeaponStrip weapons={player.weapons} /> : null}
 
       {/* Avvisi a centro schermo */}
       {phase === 'drop' ? (
@@ -353,6 +355,9 @@ function Reticle({ heading }: { heading: number }) {
   const range = field.player.rangeReading
   const { strike, incoming, position } = field.player
   const struck = field.time - strike.at < (strike.kill ? 0.7 : 0.25)
+  // Nessuna delle armi scelte ci arriva: lo si legge accanto alla distanza.
+  const guns = field.foot.active ? [] : chosenWeapons()
+  const reach = range <= 0 || guns.length === 0 ? null : guns.every(({ weapon }) => range > weapon.range) ? 'fuori gittata' : guns.every(({ weapon }) => range < (weapon.minRange ?? 0)) ? 'troppo vicino' : null
   return (
     // La croce sta a 50 px dal bordo alto dell'SVG: è lei, non il riquadro, che va al centro dello schermo.
     <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[50px]">
@@ -375,7 +380,10 @@ function Reticle({ heading }: { heading: number }) {
             <path key={`${hit.at}-${hit.x}-${index}`} d="M -46 -126 A 134 134 0 0 1 46 -126 L 38 -116 A 122 122 0 0 0 -38 -116 Z" className="hud-incoming" opacity={1 - (field.time - hit.at) / INCOMING_SECONDS} transform={`rotate(${bearing(hit.x - position.x, hit.z - position.z) - heading})`} />
           ))}
       </svg>
-      <p className="num absolute left-[96px] top-[42px] whitespace-nowrap text-label text-fg">{range > 0 ? formatLength(range) : '—'}</p>
+      <p className="num absolute left-[126px] top-[42px] whitespace-nowrap text-label text-fg">
+        {range > 0 ? formatLength(range) : '—'}
+        {reach ? <span className="block text-warn">{reach}</span> : null}
+      </p>
     </div>
   )
 }
@@ -402,6 +410,35 @@ function MarkedEnemy() {
       </span>
       {shield > 0 && enemy.alive ? <p className="num mt-1 text-meta text-fg-2">Scudo {formatNumber(shield)}: colpiscilo di fianco o da dietro</p> : null}
     </div>
+  )
+}
+
+/** Le armi in fila sotto il mirino, anche dalla cabina: quella accesa è quella che spara. */
+function WeaponStrip({ weapons }: { weapons: WeaponState[] }) {
+  if (weapons.length === 0) return null
+  const all = field.selection === 'all'
+  return (
+    <ul className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-1.5" aria-label="Arma scelta">
+      <li className="weapon-chip" data-on={all}>
+        <span className="num text-meta">0</span>
+        <span className="block text-label">Tutte</span>
+      </li>
+      {weapons.map((state, index) => {
+        const status = weaponStatus(state)
+        const lost = state.health <= 0 || state.ejected || state.melted
+        return (
+          <li key={state.mount} className="weapon-chip w-[104px]" data-on={!lost && (all || field.selection === state.mount)} data-lost={lost}>
+            <span className="flex items-baseline justify-between text-meta">
+              <span className="num">{index + 1}</span>
+              <span className={`num ${status.level === 'crit' ? 'text-crit' : status.level === 'warn' ? 'text-warn' : ''}`}>
+                {status.level !== 'ok' ? status.text : state.weapon.weaponClass === 'shield' ? Math.round(state.shield) : Number.isFinite(state.ammo) ? `${state.clip} · ${state.ammo - state.clip}` : 'lama'}
+              </span>
+            </span>
+            <span className="block truncate text-label">{state.weapon.name}</span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

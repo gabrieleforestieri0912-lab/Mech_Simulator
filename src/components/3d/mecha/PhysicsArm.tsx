@@ -35,7 +35,7 @@ interface PhysicsArmProps {
   onCollider?: (id: string, collider: RapierCollider | null) => void
 }
 
-const PLAYER_ARM = { kind: 'player', part: 'arm' } as const
+const PLAYER_ARMS = { [-1]: { kind: 'player', part: 'arm', side: -1 }, 1: { kind: 'player', part: 'arm', side: 1 } } as const
 
 /**
  * Braccio come corpo rigido proprio, incernierato alla spalla.
@@ -69,7 +69,7 @@ export function PhysicsArm({ bay, rig, arm, arms, hull, body, elements, position
   })
 
   return (
-    <RigidBody ref={body} position={position} rotation={[0, yaw, 0]} colliders={false} linearDamping={0.05} angularDamping={0.2} canSleep={false} ccd userData={mission ? PLAYER_ARM : undefined}>
+    <RigidBody ref={body} position={position} rotation={[0, yaw, 0]} colliders={false} linearDamping={0.05} angularDamping={0.2} canSleep={false} ccd userData={mission ? PLAYER_ARMS[arm.side] : undefined}>
       {elements.map((element) => (
         <MassCollider key={element.id} element={element} origin={arm.pivot} onCollider={onCollider} />
       ))}

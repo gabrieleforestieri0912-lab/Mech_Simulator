@@ -1,36 +1,24 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { CameraControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { getBayLayout } from '@/data/bays'
 import { resolveLoadout } from '@/data/partsCatalog'
 import { shakeBus } from '@/lib/events'
 import { computeMechRig } from '@/sim/rig'
+import { useBenchStore } from '@/store/useBenchStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { BayId, MechClass } from '@/types/mecha'
-import { envelopeOf, eyeAt, orbitFor, type Orbit } from './orbit'
+import { BENCH_CENTER } from './BenchScene'
+import { FOV, HANGAR_ORBIT, envelopeOf, eyeAt, orbitFor, type Orbit } from './orbit'
 
 /** Spostamento massimo della camera a scuotimento pieno, metri. */
 const SHAKE_AMPLITUDE = 0.32
 /** Lo scuotimento si esaurisce in circa mezzo secondo. */
 const SHAKE_DECAY = 2.2
-/**
- * Panoramica: la camera sta ferma in un punto davanti alla fila, all'altezza del
- * petto dei mech, e si gira soltanto. Da lì, ruotando lo sguardo, si vedono tutti
- * e sei: le due baie esterne ai lati, il Titan in fondo al centro.
- */
-const OVERVIEW_EYE = new THREE.Vector3(0, 6, 28)
-/** Direzione iniziale dello sguardo: il centro della fila, fra la baia 03 e il Titan. */
-const OVERVIEW_LOOK = new THREE.Vector3(0, 4.4, -4)
-/** Quanto ci si può girare a destra e a sinistra, e in su e in giù, rispetto allo sguardo iniziale. */
-const OVERVIEW_SWING = 0.5
-const OVERVIEW_POLAR: [number, number] = [1.12, 1.78]
-/** Distanza fra l'occhio e il punto attorno a cui gira: minima, così la camera ruota su se stessa. */
-const PIVOT = 0.01
-
-/** Velocità di rotazione attorno a un mech, e dello sguardo in panoramica (che gira al contrario: è la testa a voltarsi). */
+/** Velocità di rotazione trascinando, e giro per ogni tacca della rotella (radianti per pixel di scorrimento). */
 const ORBIT_SPEED = 0.9
-const LOOK_SPEED = 0.35
+const WHEEL_TURN = 0.0016
 /** `ACTION.NONE` di camera-controls: il tasto non fa nulla. */
 const NO_ACTION = 0
 
@@ -43,6 +31,9 @@ const NO_ACTION = 0
  */
 const HEADING: Record<MechClass, number> = { standard: 0.49, titan: -0.31 }
 
+/** Al banco si sta in piedi davanti alla scheda: distanza, inclinazione e quanto ci si può sporgere di lato. */
+const BENCH_VIEW = { distance: 9.8, polar: 1.02, rise: 0.75, swing: 0.6 }
+
 /**
  * Regia: posizione e bersaglio della camera ruotano con la baia, così ogni
  * postazione ha la stessa inquadratura. Il passaggio da una all'altra è
@@ -54,6 +45,7 @@ export function CameraRig() {
   const cameraMode = useHangarStore((state) => state.cameraMode)
   const testMode = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
   const loadout = useHangarStore((state) => state.bays[state.activeBay - 1]?.loadout)
+  const bench = useBenchStore((state) => state.bayId !== null)
   // Il giro si misura sul mech che c'è: cambiando pezzi cambiano ingombro, distanza e altezza.
   const orbit = useMemo<Orbit | null>(() => {
     if (!loadout) return null
@@ -65,23 +57,20 @@ export function CameraRig() {
   /** Il giro con cui si è inquadrato l'ultima volta: se poi cambia (un pezzo nuovo) si riadatta restando all'angolo in cui si guardava. */
   const fitted = useRef<Orbit | null>(null)
 
-  /** Mette l'occhio sul giro, a un angolo e a un'inclinazione, con i limiti dell'ingombro. */
-  const placeOnOrbit = (controls: CameraControls, bay: number, orbitNow: Orbit, azimuth: number, polar: number, animate = true): void => {
-    const [bx, , bz] = getBayLayout(bay as BayId).position
-    const [ex, ey, ez] = eyeAt(orbitNow, azimuth, THREE.MathUtils.clamp(polar, orbitNow.polar[0], orbitNow.polar[1]))
+  /** Mette l'occhio su un giro attorno a un centro: la distanza e l'inclinazione restano quelle, l'angolo è libero su 360 gradi. */
+  const circle = (controls: CameraControls, eye: readonly [number, number, number], center: readonly [number, number, number], animate: boolean): void => {
     controls.azimuthRotateSpeed = ORBIT_SPEED
-    controls.polarRotateSpeed = ORBIT_SPEED
-    controls.minAzimuthAngle = -Infinity
-    controls.maxAzimuthAngle = Infinity
+    // Sopra e sotto non si guarda: si gira solo attorno.
+    controls.polarRotateSpeed = 0
     controls.minDistance = 0
     controls.maxDistance = Infinity
-    controls.minPolarAngle = 0
-    controls.maxPolarAngle = Math.PI
-    void controls.setLookAt(bx + ex, ey, bz + ez, bx, orbitNow.centerY, bz, animate)
-    controls.minDistance = orbitNow.distance
-    controls.maxDistance = orbitNow.distance
-    controls.minPolarAngle = orbitNow.polar[0]
-    controls.maxPolarAngle = orbitNow.polar[1]
+    void controls.setLookAt(eye[0], eye[1], eye[2], center[0], center[1], center[2], animate)
+    controls.minDistance = controls.maxDistance = Math.hypot(eye[0] - center[0], eye[1] - center[1], eye[2] - center[2])
+  }
+  const placeOnOrbit = (controls: CameraControls, bay: number, orbitNow: Orbit, azimuth: number, animate = true): void => {
+    const [bx, , bz] = getBayLayout(bay as BayId).position
+    const [ex, ey, ez] = eyeAt(orbitNow, azimuth)
+    circle(controls, [bx + ex, ey, bz + ez], [bx, orbitNow.centerY, bz], animate)
     fitted.current = orbitNow
   }
 
@@ -94,53 +83,69 @@ export function CameraRig() {
     const animate = placedOnce.current
     placedOnce.current = true
     const layout = getBayLayout(activeBay)
-    // Niente zoom e niente spostamenti: in hangar ci si gira e basta.
+    // Niente zoom e niente spostamenti: in hangar ci si gira attorno e basta, trascinando o con la rotella.
     controls.mouseButtons.wheel = NO_ACTION
     controls.mouseButtons.right = NO_ACTION
     controls.mouseButtons.middle = NO_ACTION
     controls.touches.two = controls.touches.three = NO_ACTION
-    /** Apre i limiti, muove la camera, e li richiude attorno all'inquadratura nuova. */
-    const frame = (swing: number, polar: [number, number], from: THREE.Vector3, to: THREE.Vector3): void => {
-      // camera-controls riporta l'angolo fra 0 e 2π: i limiti devono stare nello stesso giro.
-      const azimuth = THREE.MathUtils.euclideanModulo(Math.atan2(from.x - to.x, from.z - to.z), Math.PI * 2)
-      const distance = from.distanceTo(to)
-      controls.minAzimuthAngle = -Infinity
-      controls.maxAzimuthAngle = Infinity
-      controls.minDistance = 0
-      controls.maxDistance = Infinity
-      void controls.setLookAt(from.x, from.y, from.z, to.x, to.y, to.z, animate)
-      controls.minDistance = distance
-      controls.maxDistance = distance
-      controls.minPolarAngle = polar[0]
-      controls.maxPolarAngle = polar[1]
-      controls.minAzimuthAngle = azimuth - swing
-      controls.maxAzimuthAngle = azimuth + swing
-    }
-
+    controls.minAzimuthAngle = -Infinity
+    controls.maxAzimuthAngle = Infinity
     if (cameraMode === 'overview') {
-      // Il punto attorno a cui si gira sta appena davanti all'occhio: trascinando si volta la testa.
-      const look = OVERVIEW_LOOK.clone().sub(OVERVIEW_EYE).normalize().multiplyScalar(PIVOT).add(OVERVIEW_EYE)
-      controls.azimuthRotateSpeed = -LOOK_SPEED
-      controls.polarRotateSpeed = -LOOK_SPEED
-      frame(OVERVIEW_SWING, OVERVIEW_POLAR, OVERVIEW_EYE, look)
+      const { center, distance, polar } = HANGAR_ORBIT
+      circle(controls, [center[0], center[1] + Math.cos(polar) * distance, center[2] + Math.sin(polar) * distance], center, animate)
     } else if (testMode) {
       // In missione la camera la guida il pilota (FieldCamera): la regia si fa da parte.
       return
+    } else if (bench) {
+      const [bx, , bz] = layout.position
+      const [cx, , cz] = BENCH_CENTER
+      // Si guarda un po' sopra la scheda: dietro ci sta anche il pezzo sul cavalletto.
+      const { distance, polar, rise, swing } = BENCH_VIEW
+      const cy = BENCH_CENTER[1] + rise
+      circle(controls, [bx + cx, cy + Math.cos(polar) * distance, bz + cz + Math.sin(polar) * distance], [bx + cx, cy, bz + cz], false)
+      controls.minAzimuthAngle = -swing
+      controls.maxAzimuthAngle = swing
+      fitted.current = null
     } else if (orbitRef.current) {
-      // Di tre quarti dal lato del corridoio centrale. Distanza, altezza e inclinazioni vengono dall'ingombro del mech;
+      // Di tre quarti dal lato del corridoio centrale. Distanza e altezza vengono dall'ingombro del mech;
       // l'angolo è libero su tutto il giro.
       const mirror = layout.position[0] > 0.5 ? -1 : 1
-      placeOnOrbit(controls, activeBay, orbitRef.current, HEADING[layout.mechClass] * mirror + layout.yaw, orbitRef.current.startPolar, animate)
+      placeOnOrbit(controls, activeBay, orbitRef.current, HEADING[layout.mechClass] * mirror + layout.yaw, animate)
     }
     // placeOnOrbit non dipende da nulla che cambi fra un'inquadratura e l'altra.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeBay, cameraMode, testMode])
+  }, [activeBay, cameraMode, testMode, bench])
 
-  // Un pezzo nuovo cambia l'ingombro: distanza e limiti si adattano, l'angolo resta quello in cui si sta guardando.
+  // La rotella gira attorno, come il trascinamento.
+  const canvas = useThree((state) => state.gl.domElement)
+  useEffect(() => {
+    if (testMode) return
+    const turn = (event: WheelEvent): void => {
+      event.preventDefault()
+      const step = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+      void controlsRef.current?.rotate(THREE.MathUtils.clamp(step, -240, 240) * WHEEL_TURN, 0, true)
+    }
+    canvas.addEventListener('wheel', turn, { passive: false })
+    return () => canvas.removeEventListener('wheel', turn)
+  }, [canvas, testMode])
+
+  // La panoramica ha un obiettivo più largo: dal davanti ci stanno tutte e sei le baie.
+  const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
+  useEffect(() => {
+    if (testMode || cameraMode !== 'overview') return
+    camera.fov = HANGAR_ORBIT.fov
+    camera.updateProjectionMatrix()
+    return () => {
+      camera.fov = FOV
+      camera.updateProjectionMatrix()
+    }
+  }, [camera, cameraMode, testMode])
+
+  // Un pezzo nuovo cambia l'ingombro: distanza e altezza si adattano, l'angolo resta quello in cui si sta guardando.
   useEffect(() => {
     const controls = controlsRef.current
     if (!controls || !orbit || !fitted.current || fitted.current === orbit || cameraMode !== 'bay' || testMode) return
-    placeOnOrbit(controls, activeBay, orbit, controls.azimuthAngle, controls.polarAngle)
+    placeOnOrbit(controls, activeBay, orbit, controls.azimuthAngle)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orbit])
 

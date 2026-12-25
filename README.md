@@ -143,7 +143,9 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Barra di missione** al posto di baie e materiali: munizioni per tipo, batteria, carburante, lamiere e bulloni.
 - **Carburante e batteria**: il reattore consuma carburante e ricarica la batteria; le armi a energia e l'elettronica vanno a batteria. A serbatoio vuoto si va a batteria, a batteria scarica il mech si ferma. Si fa il pieno ai depositi.
 - **Riparazioni in campo**: tenendo `R` da fermi, una lamiera e otto bulloni rimettono a posto la zona più colpita (il serbatoio si tappa).
+- **Armi che saltano**: un'arma colpita, tua o dell'ostile, molto probabilmente si stacca e cade a terra o smette di funzionare. Un ostile disarmato si ritira.
 - **Armi che scaldano**: ogni colpo scalda la canna; oltre il surriscaldamento ogni colpo la danneggia e alla fine **si fonde**. `X` **sgancia** l'arma selezionata, che cade a terra.
+- **Banco di riparazione 3D**: la centralina del pezzo danneggiato aperta davanti a te, con fusibili, condensatori, circuiti, cavi e piste da misurare, cambiare e saldare a mano.
 - **Distruzione**: palazzi, auto, container e la torre si danneggiano con i colpi, con le esplosioni nel loro raggio e camminandoci contro. I palazzi perdono i piani alti a pezzi e poi crollano in un cumulo di macerie, con polvere e detriti; crollati, ci si passa sopra. Le esplosioni lanciano schegge di cemento, i relitti e alcuni palazzi bruciano con fiamme e colonne di fumo spinte dal vento.
 - **Cielo fisico** con il sole dove sta la luce delle ombre, foschia che sfuma i palazzi lontani, riflessi del cielo sul metallo, ombre del sole su un riquadro di circa 110 m attorno al mech.
 - **Suoni**: in missione il generatore e il ronzio dei motori delle gambe seguono il mech e salgono con la velocità; a ogni passo il tonfo, l'olio negli ammortizzatori e il fine corsa; urti contro i muri, esplosioni, crolli, l'arma che si sgancia e il metallo che fonde. La cabina sobbalza a ogni passo.
@@ -243,10 +245,11 @@ npm start
 | `A` / `D` | Di lato, a sinistra e a destra |
 | `←` / `→` | Virata a mano |
 | `Spazio` | Salto |
-| `E` o clic destro | Aggancia l'ostile nel mirino |
+| `E` o tocco del destro | Aggancia l'ostile nel mirino |
+| Destro tenuto | Ottica del mirino, 2,5 volte |
 | Mouse | Sguardo e mira, dopo un clic sulla scena (`Esc` rilascia il puntatore); il mech si gira verso dove guardi |
 | Clic sinistro | Fuoco con l'arma selezionata |
-| `1`–`4`, `0` | Seleziona un'arma, `0` tutte |
+| `1`–`4`, rotella, `0` | Sceglie l'arma che spara da sola, `0` tutte |
 | `F` | Fuoco con tutte le armi |
 | `V` | Prima o terza persona |
 | `C` | Fumogeni, tre salve |
@@ -255,7 +258,7 @@ npm start
 | `X` | Sgancia l'arma selezionata |
 | `R` (tenuto) | Riparazione in campo, da fermi |
 
-**Camera in hangar:** in panoramica sta ferma davanti alla fila e trascinando ti giri per vedere tutti e sei i mech; in una baia giri attorno al mech scelto. Niente zoom.
+**Camera in hangar:** gira attorno all'hangar, o al mech della baia aperta, trascinando di lato o con la rotella. Altezza e distanza sono fisse, niente zoom.
 
 ---
 

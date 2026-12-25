@@ -226,11 +226,19 @@ Si iscrive ai bus `fireBus` e `impactBus`, integra il volo dei proiettili (gravi
 
 ### `CameraRig.tsx`
 Preset per classe, ruotati con lo yaw della baia:
-- **panoramica**: un punto fisso nel corridoio, `(0, 6, 28)`, che guarda verso `(0, 4.4, −4)`. Il perno di `camera-controls` sta a 1 cm dall'occhio e la rotazione è invertita: trascinando la camera gira su se stessa, di ±0,5 rad, quanto basta a mettere al centro le baie 01 e 05.
+- **panoramica**: `HANGAR_ORBIT` in `orbit.ts`, un cerchio attorno al centro dell'hangar a quota e distanza fisse, 360° sul solo azimut (`polarRotateSpeed` a zero). La parete di fondo e le torri che finirebbero davanti all'occhio si nascondono (`behindBackWall`, `Tower` in `HangarEnvironment.tsx`).
 - **baia**: si gira attorno al mech di 360°, senza limiti d'angolo (nella sala del mech non ci sono pareti: l'hangar è spento). Si parte di tre quarti, sul lato libero dai pannelli (`HEADING`). Centro, distanza e inclinazioni non sono numeri fissi: `orbit.ts` li ricava dall'ingombro del mech (`mechEnvelope` dal rig: gambe e corpo con le canne delle armi) e sceglie la distanza minima a cui l'ingombro sta nell'inquadratura a ogni angolo, e l'inclinazione massima a cui l'occhio resta sopra il pavimento. Cambiando un pezzo l'ingombro cambia: distanza e limiti si adattano, l'angolo in cui si guarda resta. La prova è `tests/orbita.test.ts`.
 - In missione `CameraRig` si fa da parte: la camera è di `FieldCamera`.
 
-Le transizioni usano `camera-controls` con `smoothTime 0.55`. In hangar si può solo ruotare: rotella, tasto destro e centrale sono disattivati e la distanza minima e massima coincidono.
+- **banco**: con `useBenchStore` aperto l'occhio sta davanti a `BenchScene` e si sporge di ±0,6 rad.
+
+Le transizioni usano `camera-controls` con `smoothTime 0.55`. In hangar si può solo girare attorno, trascinando o con la rotella: tasto destro e centrale sono disattivati e la distanza minima e massima coincidono.
+
+### Armi colpite (`field/weaponLoss.ts`)
+`weaponBox` è l'ingombro di un'arma nel sistema dello scafo: lo usano i collider degli ostili (`Enemies.tsx`, visti solo dai colpi) e `weaponAt`, che `locateHullHit` interroga per prima, seguendo anche la direzione del colpo. `weaponFate` tira la sorte dal rapporto fra danno e corazza dell'arma. Chi conduce la battaglia decide e manda `lost` agli altri (`net/packet.ts`). L'arma staccata passa da `ejectBus` e la disegna `FallenWeapons.tsx`.
+
+### Banco di riparazione
+Le regole (guasti, attrezzi, corto) sono in `lib/bench.ts`, senza dipendenze e provate da `tests/banco.test.ts`; lo stato aperto è in `store/useBenchStore.ts`, la scena in `3d/BenchScene.tsx` al posto del mech, la schermata in `ui/BenchScreen.tsx`. Finita la scheda, `repairByHand` in `useCompanyStore` toglie i materiali e rimette il pezzo a nuovo.
 
 ## 3. Stato
 

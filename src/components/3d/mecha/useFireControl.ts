@@ -34,7 +34,9 @@ const LOB_LIFE = 14
  * angolo il calcolatore di tiro corregge l'ultimo grado e il colpo va dove si mira.
  * Oltre (arma a fine corsa o ancora in brandeggio) parte lungo la canna.
  */
-const FIRE_CONTROL_CONE = 0.14
+export const FIRE_CONTROL_CONE = 0.14
+/** Con l'ottica aperta il pilota tiene il tiro più raccolto. */
+const SCOPED_SPREAD = 0.6
 /** Un missile esce dal tubo a questa quota della velocità di crociera, poi accelera. */
 export const MISSILE_LAUNCH_FRACTION = 0.3
 
@@ -45,7 +47,7 @@ export type MechBodies = Record<BodyId, RefObject<RapierRigidBody>>
  * montato e nascosto, con le sue volate dallo stesso nome: il colpo deve
  * partire da quella del modello simulato.
  */
-function findShown(root: THREE.Object3D, name: string): THREE.Object3D | null {
+export function findShown(root: THREE.Object3D, name: string): THREE.Object3D | null {
   if (!root.visible) return null
   if (root.name === name) return root
   for (const child of root.children) {
@@ -194,7 +196,7 @@ export function useFireControl({ bay, rig, resolved, bodies, mission = false }: 
     const hand = mount === 'leftHand' || mount === 'rightHand'
     // In marcia le armi ballano: la stabilizzazione dell'elettronica di bordo ne annulla una parte.
     const moving = mission ? Math.min(1, field.player.speed / 8) * (1 - field.player.sensors.stabilization) : 0
-    const sigma = dispersion(weapon) * (mission && hand ? playerEffects().spread : 1) * (1 + moving)
+    const sigma = dispersion(weapon) * (mission && hand ? playerEffects().spread : 1) * (1 + moving) * (mission && field.player.aiming ? SCOPED_SPREAD : 1)
     const momentum = shotMomentum(weapon)
     const missile = weapon.weaponClass === 'missile' && !weapon.arc
     const aimDirection = direction.clone()

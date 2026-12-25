@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import './localStorage'
-import { EYE_MIN, EXTREME_FRAME, START_FRAME, envelopeOf, eyeAt, fits, orbitFor, project, type Envelope, type Orbit } from '@/components/3d/orbit'
-import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
+import { HALF_WIDTH } from '@/components/3d/hangarShell'
+import { HANGAR_ORBIT, START_FRAME, envelopeOf, eyeAt, fits, orbitFor, project, type Envelope, type Orbit } from '@/components/3d/orbit'
+import { BAY_LAYOUTS, PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
 import { MECH_CATALOG } from '@/data/mechCatalog'
 import { ALL_PARTS, resolveLoadout } from '@/data/partsCatalog'
@@ -16,6 +17,8 @@ function test(name: string, run: () => void): void {
 }
 
 const STEP = (30 * Math.PI) / 180
+/** Quota minima dell'occhio, unità. */
+const EYE_MIN = 1.6
 const AZIMUTHS = Array.from({ length: 12 }, (_, i) => i * STEP)
 
 interface Subject {
@@ -49,27 +52,23 @@ test('ci sono tutti: il catalogo, le baie, e il Titan più grande', () => {
   assert.ok(ALL.some((s) => s.titan))
 })
 
-test('a ogni passo di 30 gradi l\'occhio sta sopra il pavimento, fuori dal mech e dentro la sala, a ogni inclinazione', () => {
+test('a ogni passo di 30 gradi l\'occhio sta sopra il pavimento, fuori dal mech e dentro la sala', () => {
   for (const { name, orbit, env, titan } of ALL) {
     const room = getBayLayout(titan ? 6 : 3).platformRadius * 9
     for (const azimuth of AZIMUTHS) {
-      for (const polar of [orbit.polar[0], orbit.startPolar, orbit.polar[1]]) {
-        const [x, y, z] = eyeAt(orbit, azimuth, polar)
-        assert.ok(y >= EYE_MIN - 1e-9, `${name}: occhio a ${y.toFixed(2)}, sotto il pavimento`)
-        const away = Math.hypot(x, z)
-        assert.ok(away > env.radius, `${name}: occhio a ${away.toFixed(1)} dall'asse, dentro il mech (raggio ${env.radius.toFixed(1)})`)
-        assert.ok(away + 1 < room, `${name}: occhio fuori dalla sala (${away.toFixed(1)} su ${room})`)
-      }
+      const [x, y, z] = eyeAt(orbit, azimuth)
+      assert.ok(y >= EYE_MIN, `${name}: occhio a ${y.toFixed(2)}, sotto il pavimento`)
+      const away = Math.hypot(x, z)
+      assert.ok(away > env.radius, `${name}: occhio a ${away.toFixed(1)} dall'asse, dentro il mech (raggio ${env.radius.toFixed(1)})`)
+      assert.ok(away + 1 < room, `${name}: occhio fuori dalla sala (${away.toFixed(1)} su ${room})`)
     }
   }
 })
 
-test('il mech sta tutto nell\'inquadratura a ogni passo di 30 gradi: in partenza nella striscia fra i pannelli, agli estremi nello schermo', () => {
+test('il mech sta tutto nell\'inquadratura a ogni passo di 30 gradi, nella striscia fra i pannelli', () => {
   for (const { name, orbit, env } of ALL) {
     for (const azimuth of AZIMUTHS) {
-      assert.ok(fits(env, orbit, azimuth, orbit.startPolar, START_FRAME), `${name}: tagliato in partenza a ${(azimuth * 180) / Math.PI}°`)
-      assert.ok(fits(env, orbit, azimuth, orbit.polar[0], EXTREME_FRAME), `${name}: tagliato dall'alto a ${(azimuth * 180) / Math.PI}°`)
-      assert.ok(fits(env, orbit, azimuth, orbit.polar[1], EXTREME_FRAME), `${name}: tagliato dal basso a ${(azimuth * 180) / Math.PI}°`)
+      assert.ok(fits(env, orbit, azimuth, START_FRAME), `${name}: tagliato a ${(azimuth * 180) / Math.PI}°`)
     }
   }
 })
@@ -86,11 +85,20 @@ test('la distanza viene dall\'ingombro: più grande il mech, più lontano l\'occ
   assert.ok(double.distance > largest.orbit.distance * 1.7 && double.distance < largest.orbit.distance * 2.3, `${double.distance} contro ${largest.orbit.distance}`)
 })
 
-test('il giro guarda il mech a metà altezza, e le inclinazioni lasciano girare sopra e sotto l\'orizzonte', () => {
-  for (const { name, orbit, env } of ALL) {
-    assert.ok(Math.abs(orbit.centerY - (PLATFORM_TOP + env.height / 2)) < 1e-9, name)
-    assert.ok(orbit.polar[0] < Math.PI / 2 && orbit.polar[1] > Math.PI / 2, `${name}: ${orbit.polar.join('..')}`)
-    assert.ok(orbit.startPolar >= orbit.polar[0] && orbit.startPolar <= orbit.polar[1], name)
+test('il giro guarda il mech a metà altezza', () => {
+  for (const { name, orbit, env } of ALL) assert.ok(Math.abs(orbit.centerY - (PLATFORM_TOP + env.height / 2)) < 1e-9, name)
+})
+
+test('la panoramica gira dentro le pareti laterali, fuori da ogni piattaforma, e dal davanti vede tutte e sei le baie', () => {
+  const { center, distance, polar, fov } = HANGAR_ORBIT
+  const flat = Math.sin(polar) * distance
+  assert.ok(flat + 1.5 < HALF_WIDTH, `${flat}`)
+  const eye = [center[0], center[1] + Math.cos(polar) * distance, center[2] + flat] as const
+  for (const bay of BAY_LAYOUTS) {
+    const [x, , z] = bay.position
+    assert.ok(Math.hypot(x - center[0], z - center[2]) + bay.platformRadius < flat, bay.name)
+    const at = project(eye, center, [x, 3, z], fov)
+    assert.ok(at && Math.abs(at[0]) < 0.95 && Math.abs(at[1]) < 0.95, `${bay.name}: ${at}`)
   }
 })
 

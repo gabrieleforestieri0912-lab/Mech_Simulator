@@ -67,6 +67,7 @@ export function enemyFrom(id: number, source: EnemySource): EnemyState {
     arrives: 0,
     landing: [0, 0],
     jolt: 0,
+    lost: {},
     shield: enemyWeapons({ loadout } as EnemyState).reduce((sum, state) => sum + state.shieldMax, 0)
   }
 }

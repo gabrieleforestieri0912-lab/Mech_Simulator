@@ -6,6 +6,7 @@ import { BAY_LAYOUTS } from '@/data/bays'
 import { installFrameProbe } from '@/dev/frameProbe'
 import { readGlRenderer, useQualityTier, useQualityStore } from '@/store/useQualityStore'
 import { useBootStore } from '@/store/useBootStore'
+import { useBenchStore } from '@/store/useBenchStore'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { usePauseStore } from '@/store/usePauseStore'
@@ -14,10 +15,12 @@ import { osservaContestoGrafico } from '@/store/useGraficaStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { BayPicker } from './BayPicker'
 import { BayPlatform } from './BayPlatform'
+import { BenchScene } from './BenchScene'
 import { CameraRig } from './CameraRig'
 import { CockpitInterior } from './field/CockpitInterior'
 import { Enemies } from './field/Enemies'
 import { FieldCamera } from './field/FieldCamera'
+import { FallenWeapons } from './field/FallenWeapons'
 import { FieldEffects } from './field/FieldEffects'
 import { Mates } from './field/Mates'
 import { MissionSky } from './field/MissionSky'
@@ -38,6 +41,7 @@ import { CircuitSparks } from './CircuitSparks'
 import { HangarLighting } from './Lighting'
 import { MechaAssembly } from './mecha/MechaAssembly'
 import { AdaptiveResolution, FrameLimiter, useFrameCap } from './FramePacing'
+import { FOV } from './orbit'
 import { ProjectileSystem } from './ProjectileSystem'
 import { Showroom } from './Showroom'
 import { StationView } from './StationCamera'
@@ -56,7 +60,7 @@ const BACKGROUND = '#1b1e21'
 const SHOWROOM = '#0e1012'
 /** Cielo coperto sopra la città: si vede solo dove il cielo a cupola non arriva. */
 const SKY = '#aeb1ad'
-const SCENE_CAMERA = { position: [0, 6, 28] as [number, number, number], fov: 32, near: 0.5, far: 260 }
+const SCENE_CAMERA = { position: [0, 6, 26] as [number, number, number], fov: FOV, near: 0.5, far: 260 }
 const GL_OPTIONS = { antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' as const }
 
 export function HangarScene() {
@@ -169,6 +173,8 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
   const testing = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
   // Scelto un mech si entra nella sua sala: l'hangar e gli altri mech si spengono, senza smontarli.
   const showroom = useHangarStore((state) => state.cameraMode === 'bay') && !testing
+  // Al banco di riparazione anche il mech si fa da parte: resta la sua centralina aperta.
+  const bench = useBenchStore((state) => state.bayId !== null) && showroom
   // La vista dell'intera stazione: camera in alto, tetto del capannone tolto, baie scelte con un clic.
   const station = useHangarStore((state) => state.cameraMode === 'station') && !testing
   // All'avvio un passo per fotogramma, in quest'ordine: è anche l'ordine in cui i pezzi si aggiornano a ogni fotogramma.
@@ -194,12 +200,12 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
       </group>
       <group visible={!testing}>
         {BAY_LAYOUTS.map((layout) => (
-          <group key={layout.id} visible={!showroom || layout.id === activeBay}>
+          <group key={layout.id} visible={!showroom || (layout.id === activeBay && !bench)}>
             <BayPlatform bayId={layout.id} active={layout.id === activeBay} bare={showroom} />
           </group>
         ))}
       </group>
-      {showroom ? <Showroom bayId={activeBay} /> : null}
+      {showroom ? bench ? <BenchScene bayId={activeBay} /> : <Showroom bayId={activeBay} /> : null}
 
       {/*
        * Passo fisico fisso a 60 Hz con loop indipendente dal render: sospensioni
@@ -218,7 +224,7 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
             * nascosti ma montati, così al ritorno non vanno rimontati né rifusi.
             */}
           {BAY_LAYOUTS.filter((_, index) => mounted > 5 + index).map(({ id }) => (
-            <MechaAssembly key={`mecha-${id}`} bayId={id} active={id === activeBay} cleared={testing && id !== activeBay} veiled={showroom && id !== activeBay} />
+            <MechaAssembly key={`mecha-${id}`} bayId={id} active={id === activeBay} cleared={testing && id !== activeBay} veiled={showroom && (bench || id !== activeBay)} />
           ))}
           {mounted > 11 && (
             <>
@@ -229,6 +235,7 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
               {/* Dopo la camera: si mette dove lei ha appena messo gli occhi del pilota. */}
               <CockpitInterior />
               <FieldEffects />
+              <FallenWeapons />
               <FieldDirector />
               <Helicopter />
               <Carriers />

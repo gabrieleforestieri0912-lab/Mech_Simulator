@@ -94,7 +94,7 @@ export function MechaAssembly({ bayId, active, cleared = false, veiled = false }
   })
   // Il mech della baia aperta è acceso: entra quando è fuso, fino ad allora resta quello fermo.
   const opened = useHangarStore((state) => state.cameraMode === 'bay')
-  const idling = active && opened && !testing && !scrapped
+  const idling = active && opened && !testing && !scrapped && !veiled
   const [idleReady, setIdleReady] = useState(false)
   const markIdleReady = useCallback(() => setIdleReady(true), [])
   useEffect(() => {

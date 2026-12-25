@@ -1,9 +1,10 @@
 import * as THREE from 'three'
+import { LOB_ANGLE, gravityScale, lobSpeed } from '@/sim/ballistics'
 import { GRAVITY } from '@/sim/suspension'
 import { WORLD_SCALE } from '@/lib/scale'
 import { useDestruction } from './destruction'
 import { emplacements, pivotOf } from './emplacements'
-import { detected, field, fieldLayout, pushMessage, useFieldStore } from './fieldState'
+import { detected, field, fieldLayout, pushMessage, useFieldStore, type WeaponState } from './fieldState'
 import { VEHICLES, fleet, type Vehicle } from './fleet'
 import { fieldSolids, segmentBlocked } from './solids'
 
@@ -148,6 +149,30 @@ export function leadPoint(foe: Foe, from: THREE.Vector3, v: Vehicle, speed: numb
     out.y += 0.5 * GRAVITY * flight * flight
   }
   return out
+}
+
+/** Le armi del mech che il grilletto fa sparare adesso: quella scelta, o tutte. Rotte, perse e scudi non contano. */
+export function chosenWeapons(): WeaponState[] {
+  return field.player.weapons.filter((state) => state.health > 0 && !state.ejected && !state.melted && state.weapon.weaponClass !== 'shield' && (field.selection === 'all' || state.mount === field.selection))
+}
+
+/**
+ * Secondi di volo dei colpi delle armi scelte fino a `distance`, per l'anticipo: quelli
+ * dell'arma più lenta, che è quella che sbaglia di più. I razzi a parabola volano a lungo.
+ */
+export function flightTime(distance: number): number {
+  const times = chosenWeapons()
+    .filter((state) => state.weapon.weaponClass !== 'melee')
+    .map(({ weapon }) => {
+      if (weapon.arc) return distance / (lobSpeed(distance, 0, GRAVITY * gravityScale(weapon)) * Math.cos(LOB_ANGLE))
+      return weapon.projectileSpeed > 0 ? distance / weapon.projectileSpeed : 0
+    })
+  return Math.min(12, Math.max(0, ...times))
+}
+
+/** Dove sarà l'ostile quando arrivano i colpi del mech: alla caduta pensa già il calcolatore di tiro. */
+export function mechLead(foe: Foe, from: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+  return out.copy(foe.at).addScaledVector(velocityOf(foe), flightTime(foe.at.distanceTo(from)))
 }
 
 /** Velocità del colpo scelto sul mezzo, o zero per i missili, che inseguono da soli. */

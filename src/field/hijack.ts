@@ -556,6 +556,16 @@ function capturedState(enemy: EnemyState, rig: MechRig): Snapshot {
   const stats = computeBuildStats(enemy.loadout)
   const share = enemy.maxHp > 0 ? enemy.hp / enemy.maxHp : 1
   const weapons = loadoutWeapons(enemy.loadout, 0.6)
+  // Le armi che gli avevano già staccato o rotto restano tali anche per chi se lo prende.
+  let gone = 0
+  for (const state of weapons) {
+    const fate = enemy.lost[state.mount]
+    if (!fate) continue
+    state.health = 0
+    state.ammo = 0
+    state.ejected = fate === 'off'
+    if (state.ejected) gone += state.weapon.weight
+  }
   const electronics = resolveLoadout(enemy.loadout).electronics
   const fuelCapacity = FUEL_CAPACITY[rig.scale > 1 ? 'titan' : 'standard']
   const snapshot: Snapshot = {
@@ -565,7 +575,7 @@ function capturedState(enemy: EnemyState, rig: MechRig): Snapshot {
     leak: 0,
     weapons,
     ammoMass: ammoMassOf(weapons),
-    massKg: stats.totalWeight,
+    massKg: stats.totalWeight - gone,
     sensors: electronics ? { range: electronics.sensorRange, rangingError: electronics.rangingError, stabilization: electronics.stabilization, ecm: electronics.ecm } : { ...BARE_SENSORS },
     fuel: 0.55,
     fuelCapacity,

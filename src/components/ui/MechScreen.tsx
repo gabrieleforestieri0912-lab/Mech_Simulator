@@ -10,6 +10,7 @@ import { formatDecimal, formatNumber, formatPower, formatTons } from '@/lib/form
 import { WORLD_SCALE } from '@/lib/scale'
 import { computeBuildLevel, computeBuildStats } from '@/lib/stats'
 import { SQUAD_HOLD, bayBlock, useCompanyStore } from '@/store/useCompanyStore'
+import { benchBlock, useBenchStore } from '@/store/useBenchStore'
 import { useCrewStore } from '@/store/useCrewStore'
 import { useGuidaStore } from '@/store/useGuidaStore'
 import { useActiveBay, useHangarStore } from '@/store/useHangarStore'
@@ -151,6 +152,7 @@ export function MechScreen() {
   const map = useFieldStore((state) => state.map)
   const squad = useRoomStore((state) => state.status !== 'off')
   const blocked = bayBlock(bay.id, wear[bay.id], jobs, clock) ?? (squad ? SQUAD_HOLD : null)
+  const benchHold = benchBlock(wear[bay.id]?.status)
   // Il percorso guidato guarda quale scheda è aperta.
   useEffect(() => {
     useGuidaStore.getState().setScheda(tab)
@@ -223,6 +225,9 @@ export function MechScreen() {
         <div className="flex items-center gap-2">
           <button type="button" className="btn btn-lg" aria-pressed={arsenal} data-active={arsenal} onClick={() => useArsenal.setState({ open: !arsenal })}>
             {arsenal ? 'Chiudi l’arsenale' : 'Arsenale'}
+          </button>
+          <button type="button" className="btn btn-lg" disabled={benchHold !== null} title={benchHold ?? 'Apri una centralina e aggiusta i circuiti a mano'} onClick={() => useBenchStore.getState().open(bay.id)}>
+            Banco
           </button>
           <button type="button" className="btn btn-lg" onClick={toggleDossier}>
             Scheda tecnica

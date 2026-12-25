@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import type * as THREE from 'three'
 import { getArms, getChassis, getElectronics, getLegs, getWeapon } from '@/data/partsCatalog'
 import { getPalette, weaponFinish } from '@/lib/palette'
-import { muzzleName } from '@/lib/names'
+import { muzzleName, weaponSlotName } from '@/lib/names'
 import type { LegPose } from '@/sim/legKinematics'
 import type { ArmRig, MechRig } from '@/sim/rig'
 import { gravityScale } from '@/sim/ballistics'
@@ -19,11 +19,6 @@ import { SkinMuzzle, SkinPiece } from './parts/SkinParts'
 import { SKINS, skinSide } from '@/data/skins'
 
 const DORSAL_MOUNTS: MountId[] = ['leftShoulder', 'rightShoulder']
-
-/** Il gruppo di un'arma montata, per nasconderla quando il pilota la sgancia. */
-export function weaponSlotName(bayId: BayId, mount: MountId): string {
-  return `weapon-slot-${bayId}-${mount}`
-}
 
 interface MechaModelProps {
   loadout: Loadout

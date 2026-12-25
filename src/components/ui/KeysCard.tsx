@@ -33,7 +33,7 @@ export function seatKeys(seat: Seat, key: Record<PilotAction, string>): Row[] {
     case 'chute':
       return [[side, 'Vira'], [[key.forward], 'Scende in fretta'], [[key.back, key.jump], 'Frena: poco prima di toccare'], [[key.view], 'Prima o terza persona']]
     default:
-      return [[drive, 'Avanti e indietro'], [side, 'Di lato'], [['Mouse'], 'Sguardo, mira e virata'], [[key.jump], 'Salto'], [['Clic'], 'Fuoco con l’arma scelta'], [[key.fireAll], 'Fuoco con tutte'], [['1', '4'], 'Sceglie l’arma, 0 tutte'], [[key.lock, 'Destro'], 'Aggancia l’ostile'], [[key.strike], 'Salva della nave'], [[key.smoke], 'Fumogeni'], [[key.repair], 'Ripara, da fermi'], [[key.autopilot], 'Pilota automatico'], [[key.view], 'Prima o terza persona'], [[key.bailout], 'Lanciati e scendi']]
+      return [[[...drive, ...side], 'Cammina'], [['Mouse'], 'Sguardo, mira e virata'], [[key.jump], 'Salto'], [['Clic'], 'Fuoco con l’arma scelta'], [[key.fireAll], 'Fuoco con tutte'], [['1', '4', 'Rotella'], 'Sceglie l’arma, 0 tutte'], [['Destro'], 'Tenuto: ottica del mirino'], [[key.lock], 'Aggancia l’ostile'], [[key.strike], 'Salva della nave'], [[key.smoke], 'Fumogeni'], [[key.repair], 'Ripara, da fermi'], [[key.autopilot], 'Pilota automatico'], [[key.view], 'Prima o terza persona'], [[key.bailout], 'Lanciati e scendi']]
   }
 }
 

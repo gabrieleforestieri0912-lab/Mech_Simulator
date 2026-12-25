@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { getFloorSurface, getWeatheringTexture } from '@/lib/surfaces'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { Vec3 } from '@/types/mecha'
-import { BACK, DOOR_HALF, DOOR_HEIGHT, FRONT, HALF_WIDTH as HW, HEIGHT } from './hangarShell'
+import { BACK, DOOR_HALF, DOOR_HEIGHT, FRONT, HALF_WIDTH as HW, HEIGHT, behindBackWall } from './hangarShell'
 import { box, cone, cylinder, floorPatch, floorRing, mergeSolids, rod, type Solid } from './staticGeometry'
 
 /* ============================================================================
@@ -459,6 +459,7 @@ export function StationExterior() {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const sky = useRef<THREE.Mesh>(null)
   const radar = useRef<THREE.Group>(null)
+  const walls = useRef<THREE.Mesh>(null)
   const beacon = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ff3b2f', fog: false, toneMapped: false }), [])
   const weathering = getWeatheringTexture()
   const station = useHangarStore((state) => state.cameraMode === 'station')
@@ -514,6 +515,7 @@ export function StationExterior() {
       sky.current.scale.setScalar(state.camera.far * SKY_RADIUS)
     }
     if (radar.current) radar.current.rotation.y += delta * 0.9
+    if (walls.current) walls.current.visible = !behindBackWall(state.camera)
     const t = state.clock.elapsedTime % 1.6
     beacon.color.set(t < 0.18 ? '#ff3b2f' : '#3a1210')
   })
@@ -533,7 +535,7 @@ export function StationExterior() {
       <mesh geometry={geometry} renderOrder={OUTSIDE}>
         <meshBasicMaterial fog={false} vertexColors map={weathering} />
       </mesh>
-      <mesh geometry={shell} renderOrder={OUTSIDE} scale={[1, station ? CUTAWAY : 1, 1]}>
+      <mesh ref={walls} geometry={shell} renderOrder={OUTSIDE} scale={[1, station ? CUTAWAY : 1, 1]}>
         <meshBasicMaterial fog={false} vertexColors map={weathering} />
       </mesh>
       <mesh geometry={roof} renderOrder={OUTSIDE} visible={!station}>

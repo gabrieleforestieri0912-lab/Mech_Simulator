@@ -64,35 +64,27 @@ export interface Orbit {
   centerY: number
   /** Distanza fissa dell'occhio dal centro: sempre la stessa, non si fa zoom. */
   distance: number
-  /** Inclinazione minima e massima (0 = dall'alto, π/2 = orizzontale), e quella di partenza. */
-  polar: [number, number]
-  startPolar: number
 }
 
 /** Angolo di visione verticale della scena, gradi (vedi `SCENE_CAMERA`), e proporzioni dello schermo di riferimento. */
 export const FOV = 32
 export const REFERENCE_ASPECT = 16 / 9
 
-/** Dall'alto, 35 gradi sull'orizzontale: più in alto il mech si schiaccia. */
-const MIN_POLAR = 0.95
-/** Si può scendere sotto l'orizzonte, ma l'occhio resta sopra il pavimento. */
-const MAX_POLAR = 1.75
-/** Inclinazione con cui si entra in baia: l'occhio appena sopra il petto del mech. */
-const START_POLAR = 1.4
-/** Quota minima dell'occhio. */
-export const EYE_MIN = 1.6
+/** Inclinazione dell'occhio (0 = dall'alto, π/2 = orizzontale), appena sopra il petto del mech: fissa, si gira solo attorno. */
+export const POLAR = 1.4
 
 /**
- * Parte dello schermo che l'ingombro deve occupare: in partenza la striscia
- * centrale, libera fra il pannello a sinistra e la scheda a destra; agli estremi
- * dell'inclinazione, dove la prospettiva lo allunga, basta che stia nello schermo.
+ * Il giro della panoramica: attorno al centro dell'hangar, con dentro tutte e sei le baie.
+ * Ai lati l'occhio passa fra i mech e le pareti; dietro esce dal fondo, che allora non si disegna.
  */
+export const HANGAR_ORBIT = { center: [0, 4.4, -4] as const, distance: 30, polar: 1.49, fov: 40 }
+
+/** Parte dello schermo che l'ingombro deve occupare: la striscia centrale, libera fra il pannello a sinistra e la scheda a destra. */
 export interface Frame {
   x: number
   y: number
 }
 export const START_FRAME: Frame = { x: 0.55, y: 0.85 }
-export const EXTREME_FRAME: Frame = { x: 0.95, y: 0.96 }
 
 /** Punti dei due cilindri: gli anelli ai quattro livelli (piede, vita sotto e sopra, cima) e l'asse. */
 function envelopePoints(env: Envelope, samples = 24): [number, number, number][] {
@@ -137,15 +129,15 @@ export function project(
   return [(d[0] * r[0] + d[2] * r[2]) / depth / (tan * aspect), (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / depth / tan]
 }
 
-/** Posizione dell'occhio su una sfera attorno al centro: `azimuth` 0 = davanti al mech (verso +z della baia). */
-export function eyeAt(orbit: Orbit, azimuth: number, polar: number): [number, number, number] {
-  const s = Math.sin(polar) * orbit.distance
-  return [Math.sin(azimuth) * s, orbit.centerY + Math.cos(polar) * orbit.distance, Math.cos(azimuth) * s]
+/** Posizione dell'occhio sul giro attorno al centro: `azimuth` 0 = davanti al mech (verso +z della baia). */
+export function eyeAt(orbit: Orbit, azimuth: number): [number, number, number] {
+  const s = Math.sin(POLAR) * orbit.distance
+  return [Math.sin(azimuth) * s, orbit.centerY + Math.cos(POLAR) * orbit.distance, Math.cos(azimuth) * s]
 }
 
 /** L'ingombro sta tutto nella porzione `frame` dello schermo? */
-export function fits(env: Envelope, orbit: Orbit, azimuth: number, polar: number, frame: Frame, aspect = REFERENCE_ASPECT): boolean {
-  const eye = eyeAt(orbit, azimuth, polar)
+export function fits(env: Envelope, orbit: Orbit, azimuth: number, frame: Frame, aspect = REFERENCE_ASPECT): boolean {
+  const eye = eyeAt(orbit, azimuth)
   const target: [number, number, number] = [0, orbit.centerY, 0]
   return envelopePoints(env).every((point) => {
     const p = project(eye, target, [point[0], point[1] + PLATFORM_TOP, point[2]], FOV, aspect)
@@ -153,38 +145,15 @@ export function fits(env: Envelope, orbit: Orbit, azimuth: number, polar: number
   })
 }
 
-/** Distanza minima a cui l'ingombro sta nell'inquadratura da un'inclinazione. */
-function distanceFor(env: Envelope, centerY: number, polar: number, frame: Frame): number {
-  const probe = (distance: number) => fits(env, { centerY, distance, polar: [polar, polar], startPolar: polar }, 0, polar, frame)
+/** Il giro completo per un ingombro: centro e distanza, la minima a cui sta tutto nell'inquadratura. */
+export function orbitFor(env: Envelope): Orbit {
+  const centerY = PLATFORM_TOP + env.height / 2
   let low = env.radius
   let high = 400
   for (let i = 0; i < 40; i += 1) {
     const mid = (low + high) / 2
-    if (probe(mid)) high = mid
+    if (fits(env, { centerY, distance: mid }, 0, START_FRAME)) high = mid
     else low = mid
   }
-  return high
-}
-
-/** Il giro completo per un ingombro: centro, distanza e inclinazioni, tutti ricavati dalle misure. */
-export function orbitFor(env: Envelope): Orbit {
-  const centerY = PLATFORM_TOP + env.height / 2
-  // La distanza serve a stare nell'inquadratura anche all'inclinazione massima, ma più si scende, più l'occhio si abbassa:
-  // l'inclinazione massima è la più bassa a cui, con la distanza che serve lì, l'occhio sta ancora sopra `EYE_MIN`.
-  const distanceAt = (polar: number): number =>
-    Math.max(distanceFor(env, centerY, START_POLAR, START_FRAME), distanceFor(env, centerY, MIN_POLAR, EXTREME_FRAME), distanceFor(env, centerY, polar, EXTREME_FRAME))
-  const eyeHeight = (polar: number): number => centerY + Math.cos(polar) * distanceAt(polar)
-  let maxPolar = MAX_POLAR
-  if (eyeHeight(maxPolar) < EYE_MIN) {
-    let low = START_POLAR
-    let high = MAX_POLAR
-    for (let i = 0; i < 40; i += 1) {
-      const mid = (low + high) / 2
-      if (eyeHeight(mid) >= EYE_MIN) low = mid
-      else high = mid
-    }
-    maxPolar = low
-  }
-  const distance = distanceAt(maxPolar)
-  return { centerY, distance, polar: [MIN_POLAR, maxPolar], startPolar: START_POLAR }
+  return { centerY, distance: high }
 }

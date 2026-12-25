@@ -1,10 +1,11 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { isHeld, useRideStore } from '@/field/hijack'
 import { fireBus, shotBus } from '@/lib/events'
-import { muzzleName } from '@/lib/names'
+import { muzzleName, weaponSlotName } from '@/lib/names'
+import { disarmed, enemyArms, weaponBox } from '@/field/weaponLoss'
 import { chambered, currentRate, field, fieldLayout, spendRounds, useFieldStore, type EnemyState, type WeaponState } from '@/field/fieldState'
 import { sound } from '@/audio/engine'
 import { launchSmoke, smokeBlocks } from '@/field/smoke'
@@ -17,7 +18,8 @@ import { LOB_ANGLE, dispersion, gravityScale, lobSpeed, shotMomentum, solveLaunc
 import { createGait, stepGait } from '@/sim/gait'
 import { createLegPose } from '@/sim/legKinematics'
 import { GRAVITY } from '@/sim/suspension'
-import type { BayId } from '@/types/mecha'
+import { ALL_MOUNTS } from '@/data/partsCatalog'
+import type { BayId, MountId, WeaponPart } from '@/types/mecha'
 import { MechaModel } from '../MechaModel'
 import { SegmentBatching } from '../StaticBatch'
 import { ENEMY_BAY } from '@/net/mates'
@@ -25,7 +27,7 @@ import { leading } from '@/net/role'
 import { battleOn } from '@/field/mission'
 import { choosePilot, marksFrom, nearestPilot } from '@/field/squad'
 import { moveBody } from '../mecha/moveBody'
-import { ENEMY_PROJECTILE_QUERY, TARGET_GROUPS } from '../mecha/collision'
+import { ENEMY_PROJECTILE_QUERY, RANGE_TARGET_GROUPS, TARGET_GROUPS } from '../mecha/collision'
 import { MISSILE_LAUNCH_FRACTION } from '../mecha/useFireControl'
 
 /** Distanza oltre cui un nemico non spara, metri. */
@@ -122,6 +124,9 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
   const pose = useMemo(() => createLegPose(rig?.legs.length ?? 2, sag / (rig?.scale ?? 1)), [rig, sag])
   const weapons = useMemo<WeaponState[]>(() => enemyWeapons(enemy), [enemy])
   const signature = useMemo(() => JSON.stringify(enemy.loadout), [enemy.loadout])
+  // Un'arma staccata non si vede e non si colpisce più: si rifà l'elenco solo quando ne cade una.
+  const [fallen, setFallen] = useState(0)
+  const armed = useMemo(() => Object.entries(enemyArms(enemy)) as Array<[MountId, WeaponPart]>, [enemy, fallen])
   const memory = useRef({ sightAt: 0, visible: false, pilot: null as number | null, last: { x: enemy.position.x, z: enemy.position.z, heading: enemy.heading }, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1, turnAt: 0, retreatUntil: -1, tilt: 0, tiltRate: 0, fall: 0, side: 1, speed: 0, course: new THREE.Vector3() })
   const gait = useMemo(() => createGait(rig?.legs.length ?? 2), [rig])
   const eyeOf = useRef(new THREE.Vector3())
@@ -226,6 +231,14 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     if (!rig) return
     const group = visual.current
     eyeOf.current.copy(camera.position)
+    const off = ALL_MOUNTS.filter((mount) => enemy.lost[mount] === 'off')
+    if (off.length !== fallen && group) {
+      for (const mount of ALL_MOUNTS) {
+        const slot = group.getObjectByName(weaponSlotName(enemyBay(enemy.id), mount))
+        if (slot) slot.visible = enemy.lost[mount] !== 'off'
+      }
+      setFallen(off.length)
+    }
     if (!enemy.alive) {
       // Abbattuto mentre era appeso: precipita, e con lui il suo corpo solido.
       if (enemy.position.y > 0) {
@@ -284,7 +297,8 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
       launchSmoke(field.smoke, enemy.position, Math.atan2(target.x - eye.x, target.z - eye.z), field.time)
       sound.smoke([enemy.position.x, 4, enemy.position.z])
     }
-    const retreating = field.time < memo.retreatUntil
+    // Senza più armi non gli resta che allontanarsi.
+    const retreating = field.time < memo.retreatUntil || disarmed(enemy)
     enemy.state = !fighting ? 'patrol' : retreating ? 'retreat' : hunted ? 'engage' : 'patrol'
     // Cambia verso ogni pochi secondi: girare sempre dalla stessa parte lo rende un bersaglio.
     if (field.time > memo.turnAt) {
@@ -390,7 +404,7 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     let lineChecked = false
     for (const state of weapons) {
       const weapon = state.weapon
-      if (weapon.weaponClass === 'melee' || weapon.weaponClass === 'shield' || state.ammo <= 0 || field.time < state.nextShot) continue
+      if (enemy.lost[state.mount] || weapon.weaponClass === 'melee' || weapon.weaponClass === 'shield' || state.ammo <= 0 || field.time < state.nextShot) continue
       // I nemici aprono il fuoco solo a distanza di combattimento, anche con armi a lunga gittata.
       if (Math.min(weapon.range, ENEMY_REACH) < distance * 0.8) continue
       if (weapon.minRange && distance < weapon.minRange) continue
@@ -459,6 +473,12 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
       <RigidBody ref={body} type="kinematicPosition" colliders={false} position={enemy.position.toArray()} userData={{ kind: 'enemy', id: enemy.id }}>
         <CuboidCollider args={[hull.width / 2, hull.height / 2, (hull.depth + hull.prowLength) / 2]} position={[0, hull.centerY, hull.prowLength / 2]} collisionGroups={TARGET_GROUPS} />
         <CuboidCollider args={[hull.width * 0.45, hull.bottomY / 2, hull.depth * 0.4]} position={[0, hull.bottomY / 2, 0]} collisionGroups={TARGET_GROUPS} />
+        {/* Le armi sporgono dallo scafo: si possono prendere di mira. Le vedono solo i colpi. */}
+        {armed.map(([mount, weapon]) => {
+          if (!rig.mounts[mount].available) return null
+          const { center, half } = weaponBox(mount, weapon, rig)
+          return <CuboidCollider key={mount} args={half} position={center} collisionGroups={RANGE_TARGET_GROUPS} />
+        })}
       </RigidBody>
       <group ref={visual} position={[enemy.position.x, enemy.position.y - sag, enemy.position.z]} rotation={[0, enemy.heading, 0]}>
         <SegmentBatching signature={signature} fused={rig.height * 1.3}>

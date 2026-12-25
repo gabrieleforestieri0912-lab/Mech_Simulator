@@ -1,19 +1,22 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { field, useFieldStore } from '@/field/fieldState'
+import { magazineOf, field, reloadOf, useFieldStore, type WeaponState } from '@/field/fieldState'
 import { fleet, muzzleOf } from '@/field/fleet'
-import { foes, heldLock, leadPoint, shotSpeed, visor, wearer, type Foe } from '@/field/visor'
+import { weaponStatus } from '@/field/instruments'
+import { chosenWeapons, foes, heldLock, leadPoint, mechLead, shotSpeed, visor, wearer, type Foe } from '@/field/visor'
 import { formatLength } from '@/lib/scale'
+import type { MountId } from '@/types/mecha'
+import { FIRE_CONTROL_CONE } from '../3d/mecha/useFireControl'
 
 /* ============================================================================
  * Visiera di puntamento, da vedere
  * Un riquadro su ogni ostile riconosciuto, il rombo su quello agganciato, le
- * frecce sul bordo per i mech fuori campo e, alla guida, il cerchietto dove
- * mirare perché il colpo arrivi. Un solo foglio trasparente, ridisegnato a ogni
+ * frecce sul bordo per i mech fuori campo e il cerchietto dove mirare perché il
+ * colpo arrivi. Nel mech anche il mirino delle armi. Un solo foglio trasparente, ridisegnato a ogni
  * fotogramma: le regole stanno in `field/visor.ts`.
  * ========================================================================== */
 
-const INK = { foe: '#ff6a6e', lock: '#ffffff', target: '#ffc04d', lead: '#7fe0ff' }
+const INK = { foe: '#ff6a6e', lock: '#ffffff', target: '#ffc04d', lead: '#7fe0ff', warn: '#ffb45e' }
 /** Mezzo lato minimo del riquadro, pixel. */
 const LEAST = { mech: 13, tank: 11, soldier: 6, gun: 8, target: 8 }
 const FONT = "500 11px 'IBM Plex Mono', monospace"
@@ -40,6 +43,95 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.strokeStyle = 'rgba(0,0,0,0.65)'
   ctx.strokeText(text, x, y)
   ctx.fillText(text, x, y)
+}
+
+/** Il quarto di ghiera di ogni arma, disposto come le armi sul mech: centro dell'arco, radianti. */
+const QUARTER: Record<MountId, number> = { leftShoulder: -Math.PI * 0.75, rightShoulder: -Math.PI * 0.25, rightHand: Math.PI * 0.25, leftHand: Math.PI * 0.75 }
+/** Colpi pronti nel caricatore, o quanto manca alla fine della ricarica, 0-1. */
+function charge(state: WeaponState): number {
+  if (state.weapon.weaponClass === 'melee') return 1
+  if (state.reloadUntil > field.time) return 1 - (state.reloadUntil - field.time) / reloadOf(state.weapon)
+  return Math.min(1, state.clip / magazineOf(state.weapon))
+}
+
+/**
+ * Mirino del mech. Attorno al centro una ghiera in quattro quarti, uno per arma: pieno quanto il caricatore,
+ * spento se quell'arma non è scelta, rosso se è perduta. Una croce per ogni canna che non è ancora in linea,
+ * e il cerchio sul punto dove cadranno i colpi quando lo sono tutte.
+ */
+function mechSight(ctx: CanvasRenderingContext2D, width: number, height: number, camera: THREE.PerspectiveCamera): void {
+  const { weapons, barrels, aimPoint, aiming } = field.player
+  const cx = width / 2
+  const cy = height / 2
+  const radius = aiming ? 74 : 46
+  const chosen = chosenWeapons()
+  ctx.lineCap = 'round'
+  for (const state of weapons) {
+    const middle = QUARTER[state.mount]
+    const status = weaponStatus(state)
+    const lost = state.health <= 0 || state.ejected || state.melted
+    const on = chosen.includes(state)
+    const from = middle - 0.62
+    ctx.strokeStyle = lost ? INK.foe : status.level === 'ok' ? INK.lead : INK.warn
+    ctx.lineWidth = on ? 4 : 2
+    ctx.globalAlpha = lost ? 0.5 : on ? 0.28 : 0.16
+    ctx.setLineDash(lost ? [2, 7] : [])
+    ctx.beginPath()
+    ctx.arc(cx, cy, radius, from, from + 1.24)
+    ctx.stroke()
+    if (lost) continue
+    ctx.globalAlpha = on ? 1 : 0.35
+    ctx.beginPath()
+    ctx.arc(cx, cy, radius, from, from + 1.24 * charge(state))
+    ctx.stroke()
+  }
+  ctx.setLineDash([])
+  ctx.lineCap = 'butt'
+  ctx.globalAlpha = 1
+  let inLine = 0
+  for (const state of chosen) {
+    const barrel = barrels[state.mount]
+    if (!barrel || state.weapon.weaponClass === 'melee') continue
+    seen.copy(aimPoint).sub(barrel.from)
+    const reach = Math.max(6, seen.length())
+    // Un lanciatore a parabola guarda il cielo: per lui conta solo la direzione in pianta.
+    const off = state.weapon.arc ? Math.abs(Math.atan2(Math.sin(Math.atan2(seen.x, seen.z) - Math.atan2(barrel.dir.x, barrel.dir.z)), Math.cos(Math.atan2(seen.x, seen.z) - Math.atan2(barrel.dir.x, barrel.dir.z)))) : seen.angleTo(barrel.dir)
+    if (off < FIRE_CONTROL_CONE) {
+      inLine += 1
+      continue
+    }
+    seen.copy(barrel.from).addScaledVector(barrel.dir, reach).project(camera)
+    if (seen.z >= 1) continue
+    const x = ((seen.x + 1) / 2) * width
+    const y = ((1 - seen.y) / 2) * height
+    ctx.strokeStyle = INK.warn
+    ctx.fillStyle = INK.warn
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(x - 6, y - 6)
+    ctx.lineTo(x + 6, y + 6)
+    ctx.moveTo(x + 6, y - 6)
+    ctx.lineTo(x - 6, y + 6)
+    ctx.stroke()
+    label(ctx, String(weapons.indexOf(state) + 1), x + 14, y + 4)
+  }
+  if (inLine > 0) {
+    seen.copy(aimPoint).project(camera)
+    if (seen.z < 1) {
+      ctx.strokeStyle = INK.lock
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      ctx.arc(((seen.x + 1) / 2) * width, ((1 - seen.y) / 2) * height, 13, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+  }
+  if (!aiming) return
+  // Ottica aperta: quattro squadre attorno alla ghiera.
+  ctx.strokeStyle = INK.lead
+  ctx.lineWidth = 1.5
+  ctx.globalAlpha = 0.8
+  corners(ctx, cx, cy, Math.min(width, height) * 0.3)
+  ctx.globalAlpha = 1
 }
 
 function draw(ctx: CanvasRenderingContext2D, width: number, height: number): void {
@@ -125,10 +217,18 @@ function draw(ctx: CanvasRenderingContext2D, width: number, height: number): voi
     }
   }
   ctx.globalAlpha = 1
-  const speed = ride?.alive ? shotSpeed(ride) : 0
-  if (!ride || !marked || speed <= 0) return
-  // Anticipo: chi spara lì colpisce, se il bersaglio non cambia strada.
-  leadPoint(marked.foe, muzzleOf(ride, muzzle), ride, speed, lead).project(camera)
+  const mech = !field.foot.active && !field.autopilot
+  if (mech) mechSight(ctx, width, height, camera)
+  if (!marked) return
+  // Anticipo: chi spara lì colpisce, se il bersaglio non cambia strada. Agganciato, il mech lo tiene da solo.
+  if (mech) {
+    if (lock || chosenWeapons().length === 0) return
+    mechLead(marked.foe, eye, lead).project(camera)
+  } else {
+    const speed = ride?.alive ? shotSpeed(ride) : 0
+    if (!ride || speed <= 0) return
+    leadPoint(marked.foe, muzzleOf(ride, muzzle), ride, speed, lead).project(camera)
+  }
   if (lead.z >= 1) return
   const x = ((lead.x + 1) / 2) * width
   const y = ((1 - lead.y) / 2) * height

@@ -9,6 +9,7 @@ import { formatCredits, formatNumber } from '@/lib/format'
 import { MATERIALS, MATERIAL_IDS, billValue, emptyBill, formatMaterial, type Bill } from '@/lib/production'
 import { INTACT, WEAR_LABEL, partAt, planRepair, scrapYield, type WearKey } from '@/lib/repair'
 import { computeBuildLevel } from '@/lib/stats'
+import { useBenchStore } from '@/store/useBenchStore'
 import { formatSimDate, formatSimSpan, useCompanyStore, type BayWear, type CompanyView, type Job } from '@/store/useCompanyStore'
 import { confirmSpend, useConfirmStore } from '@/store/useConfirmStore'
 import { useHangarStore } from '@/store/useHangarStore'
@@ -333,7 +334,16 @@ function RepairCard({ bayId, wear }: { bayId: BayId; wear: BayWear }) {
                   </div>
                 </td>
                 <td className="text-fg-2">
-                  {value >= INTACT || !line ? 'Nessuno' : line.action === 'repair' ? 'Riparazione' : line.fromStock ? 'Riciclo, ricambio dal magazzino' : 'Riciclo, ricambio da produrre'}
+                  {value >= INTACT || !line ? 'Nessuno' : line.action === 'repair' ? (
+                    <span className="flex items-center justify-between gap-2">
+                      Riparazione
+                      {wear.status === 'assess' ? (
+                        <button type="button" className="btn" onClick={() => useBenchStore.getState().open(bayId, key as WearKey)}>
+                          Al banco
+                        </button>
+                      ) : null}
+                    </span>
+                  ) : line.fromStock ? 'Riciclo, ricambio dal magazzino' : 'Riciclo, ricambio da produrre'}
                 </td>
                 <td className="num text-right text-fg-2">{line ? line.hours : 0}</td>
               </tr>
@@ -355,6 +365,7 @@ function RepairCard({ bayId, wear }: { bayId: BayId; wear: BayWear }) {
               Ripara
             </button>
             <Reason>{repairBlock}</Reason>
+            <p className="mt-1 text-label text-fg-3">Oppure aggiusta un pezzo alla volta al banco, senza manodopera</p>
           </div>
           <div>
             <p className="label">Rottamazione</p>

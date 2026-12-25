@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { HangarScene } from './components/3d/HangarScene'
+import { BenchScreen } from './components/ui/BenchScreen'
 import { BootScreen } from './components/ui/BootScreen'
 import { HangarHub } from './components/ui/HangarHub'
 import { GraficaBanner } from './components/ui/GraficaBanner'
@@ -29,6 +30,7 @@ import { useSquad } from './net/squad'
 import { loading } from './store/useBootStore'
 import { useHangarStore } from './store/useHangarStore'
 import { useAudioStore } from './store/useAudioStore'
+import { useBenchStore } from './store/useBenchStore'
 import { useCompanyStore } from './store/useCompanyStore'
 import { licenzaBloccata, useLicenzaStore } from './store/useLicenzaStore'
 import { usePauseStore } from './store/usePauseStore'
@@ -85,6 +87,7 @@ function useKeyboardShortcuts() {
         else if (store.dossierOpen) store.toggleDossier()
         else if (useCompanyStore.getState().debrief !== null) useCompanyStore.getState().closeDebrief()
         else if (useCompanyStore.getState().view) useCompanyStore.getState().setView(null)
+        else if (useBenchStore.getState().bayId) useBenchStore.getState().close()
         else if (store.toast) store.dismissToast()
         // Per ultimo: dalla vista della stazione Esc torna alla panoramica, come S, ma non dietro la schermata della licenza.
         else if (store.cameraMode === 'station' && store.booted && !licenzaBloccata()) store.setCameraMode('overview')
@@ -102,6 +105,9 @@ function useKeyboardShortcuts() {
 
       // In missione tastiera e mouse sono del pilota (FieldCamera): qui restano solo uscita, guida e qualità.
       if (store.bays[store.activeBay - 1]?.testMode && !['KeyT', 'KeyH', 'KeyQ'].includes(event.code)) return
+
+      // Al banco i numeri scelgono l'attrezzo (BenchScreen) e gli altri tasti non portano altrove.
+      if (useBenchStore.getState().bayId && !['KeyH', 'KeyA', 'KeyQ'].includes(event.code)) return
 
       const digit = Number(event.key)
       if (isBayId(digit)) {
@@ -187,6 +193,7 @@ export function App() {
   // Baia rottamata: niente arsenale né collaudo, solo la scelta fra ricostruire e comprare.
   const activeBay = useHangarStore((state) => state.activeBay)
   const empty = useCompanyStore((state) => state.wear[activeBay]?.status === 'empty')
+  const bench = useBenchStore((state) => state.bayId !== null)
   // Con la schermata della licenza sopra, tutto il resto è fuori portata: tastiera (Tab), puntatore e lettori di schermo.
   // React 18 non ha la proprietà `inert`: l'attributo si imposta a mano, nello stesso passaggio in cui la schermata compare.
   const schermataLicenza = useSchermataLicenza()
@@ -204,7 +211,7 @@ export function App() {
         <div className="absolute inset-0">
           <HangarScene />
         </div>
-        <PlaceFade place={testing ? 'campo' : station ? 'stazione' : overview ? 'hangar' : 'mech'} />
+        <PlaceFade place={testing ? 'campo' : station ? 'stazione' : overview ? 'hangar' : bench ? 'banco' : 'mech'} />
 
         <TopBar />
         <ResourceBar />
@@ -216,7 +223,7 @@ export function App() {
 
         {overview && !station && !testing ? <HangarHub /> : null}
         {station && !testing ? <StationHint /> : null}
-        {!overview && !testing && !empty ? <MechScreen /> : null}
+        {!overview && !testing && !empty ? bench ? <BenchScreen /> : <MechScreen /> : null}
 
         <MechDossier />
         <MissionDebrief />

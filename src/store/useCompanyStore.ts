@@ -161,6 +161,8 @@ interface CompanyState {
    */
   requestMission: (bayId: BayId, squad?: boolean, practice?: boolean) => void
   startRepair: (bayId: BayId) => void
+  /** Un pezzo riparato di persona al banco: costa solo i materiali. Falso se non si può. */
+  repairByHand: (bayId: BayId, key: WearKey) => boolean
   scrapMech: (bayId: BayId) => void
   rebuildMech: (bayId: BayId) => void
   orderMech: (offerId: string, bayId: BayId) => void
@@ -720,6 +722,26 @@ export const useCompanyStore = create<CompanyState>()(
           if (!wear || wear.status !== 'assess') return
           const plan = planRepair(wear.loadout, wear.parts, state.stock)
           beginWorkshopJob(bayId, plan, 'Riparazione')
+        },
+
+        repairByHand: (bayId, key) => {
+          const state = get()
+          const wear = state.wear[bayId]
+          if (!wear || wear.status !== 'assess') return false
+          const [line] = planRepair(wear.loadout, { [key]: wear.parts[key] }, {}).lines
+          if (!line || line.action !== 'repair') return false
+          const missing = missingMaterials(state.materials, line.materials)
+          if (missing.length > 0) {
+            notify('warning', `${line.name}: mancano ${missing.join(', ')}. Ordinali al mercato`)
+            return false
+          }
+          const parts = { ...wear.parts, [key]: 1 }
+          const next = { ...state.wear }
+          if (isWorn(parts)) next[bayId] = { ...wear, parts }
+          else delete next[bayId]
+          set({ materials: addMaterials(state.materials, line.materials, -1), wear: next })
+          notify('success', next[bayId] ? `${line.name} riparato a mano, senza manodopera` : `${wear.loadout.callsign} è di nuovo operativo in ${getBayLayout(bayId).name}`)
+          return true
         },
 
         rebuildMech: (bayId) => {

@@ -80,7 +80,7 @@ test('un fotogramma lungo non fa esplodere la molla', () => {
 })
 
 test('colpo a segno, abbattimento e direzione del fuoco in arrivo', () => {
-  const enemy = { id: 4, loadout: DEFAULT_LOADOUTS[1], position: at(0, 0, 30), hp: 1000, maxHp: 1000, zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0 } as EnemyState
+  const enemy = { id: 4, loadout: DEFAULT_LOADOUTS[1], position: at(0, 0, 30), hp: 1000, maxHp: 1000, lost: {}, zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0 } as EnemyState
   field.enemies = [enemy]
   field.time = 5
   strikeEnemy(enemy, { zone: 'structure', mount: null }, 100)
@@ -209,8 +209,8 @@ test('i caccia passano in fila, lasciano la scia e sganciano due razzi a testa',
     field.player.position.set(0, 0, 0)
     field.player.hp = field.player.maxHp = 8000
     field.enemies = [
-      { id: 1, loadout: DEFAULT_LOADOUTS[1], position: at(40, 0, 20), hp: 1000, maxHp: 1000, zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0 } as EnemyState,
-      { id: 2, loadout: DEFAULT_LOADOUTS[2], position: at(60, 0, -10), hp: 1000, maxHp: 1000, zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0 } as EnemyState
+      { id: 1, loadout: DEFAULT_LOADOUTS[1], position: at(40, 0, 20), hp: 1000, maxHp: 1000, lost: {}, zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0 } as EnemyState,
+      { id: 2, loadout: DEFAULT_LOADOUTS[2], position: at(60, 0, -10), hp: 1000, maxHp: 1000, lost: {}, zones: { core: 1, tank: 1, legs: 1, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0 } as EnemyState
     ]
     useFieldStore.setState({ phase: 'combat', mode: 'skirmish', difficulty: 'normal' })
     armAir()
@@ -390,7 +390,7 @@ test('abbordaggio: il pilota nemico scende, cade, e il mech diventa del pilota',
   setHomeLoadout(DEFAULT_LOADOUTS[1])
   resetHijack()
   const loadout = { ...DEFAULT_LOADOUTS[2], callsign: 'OSTILE ALFA' }
-  const enemy = { id: 7, loadout, position: at(500, 0, 500), heading: 0, hp: 600, maxHp: 1000, zones: { core: 1, tank: 1, legs: 0.5, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0, route: [], aimPoint: at(0, 0, 0), nextShot: {}, state: 'patrol', shield: 0 } as unknown as EnemyState
+  const enemy = { id: 7, loadout, position: at(500, 0, 500), heading: 0, hp: 600, maxHp: 1000, lost: {}, zones: { core: 1, tank: 1, legs: 0.5, arms: 1, structure: 1 }, alive: true, spottedAt: -100, jolt: 0, route: [], aimPoint: at(0, 0, 0), nextShot: {}, state: 'patrol', shield: 0 } as unknown as EnemyState
   field.enemies = [enemy]
   field.enemyRigs.set(7, computeMechRig(loadout))
   field.playerRig = computeMechRig(DEFAULT_LOADOUTS[1])

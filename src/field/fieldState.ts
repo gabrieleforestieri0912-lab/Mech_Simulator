@@ -105,6 +105,8 @@ export interface EnemyState {
   jolt: number
   /** Punti dello scudo che regge, zero se non ne ha. */
   shield: number
+  /** Armi perse o rotte: vedi `weaponLoss.ts`. */
+  lost: Partial<Record<MountId, 'off' | 'broken'>>
   /** Mech da cui viene: quello di serie di una baia, o il ragno. */
   source: EnemySource
   /** Posto del pilota che l'ha abbattuto; zero se è vivo. */
@@ -200,6 +202,10 @@ export interface FieldRuntime {
     lock: { id: number; since: number } | null
     /** Salve di fumogeni rimaste. */
     smokeCharges: number
+    /** Il pilota tiene l'ottica: campo stretto e tiro più raccolto. */
+    aiming: boolean
+    /** Da dove e verso dove guarda la canna di ogni arma, nel mondo: la scrivono i servocomandi, la legge il mirino. */
+    barrels: Partial<Record<MountId, { from: THREE.Vector3; dir: THREE.Vector3 }>>
   }
   wind: { direction: number; speed: number; drift: number }
   /** Rig del mecha del pilota, alla scala reale: serve a localizzare i colpi. */
@@ -406,7 +412,9 @@ export const field: FieldRuntime = {
     strike: { at: -100, kill: false },
     marked: { id: -1, at: -100 },
     lock: null,
-    smokeCharges: SMOKE_CHARGES
+    smokeCharges: SMOKE_CHARGES,
+    aiming: false,
+    barrels: {}
   },
   wind: { direction: 0, speed: 4, drift: 0 },
   playerRig: null,
@@ -713,6 +721,8 @@ export function resetRuntime(): void {
   field.player.leak = 0
   field.player.fallen = false
   field.player.weapons = []
+  field.player.aiming = false
+  field.player.barrels = {}
   field.enemies = []
   field.downed = 0
   field.nextWaveAt = -1

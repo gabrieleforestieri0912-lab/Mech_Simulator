@@ -5,15 +5,16 @@ import { addFire } from './effects'
 import { blastReaches } from './sight'
 import * as THREE from 'three'
 import type { MechRig } from '@/sim/rig'
-import type { MountId } from '@/types/mecha'
-import { EJECT_THRESHOLD, ZONE_LABEL, field, pushMessage, useFieldStore, type EnemyState, type WeaponState, type Zone } from './fieldState'
+import type { MountId, WeaponPart } from '@/types/mecha'
+import { useHangarStore } from '@/store/useHangarStore'
+import { EJECT_THRESHOLD, ZONE_LABEL, field, pushMessage, useFieldStore, type EnemyState, type Zone } from './fieldState'
+import { strikeEnemyWeapon, strikePlayerWeapon, weaponAt } from './weaponLoss'
 
 /* ============================================================================
  * Danni per zona
  * Un colpo che arriva su un mecha viene localizzato nel sistema del suo
- * scafo: sotto il ventre sono le gambe, sui portelli del vano motore il nucleo, la
- * parte bassa posteriore è il serbatoio, vicino a un pilone è l'arma che ci
- * sta sopra, il resto è struttura. Ogni zona ha la sua quota d'integrità e il
+ * scafo: su un'arma è l'arma, sotto il ventre sono le gambe, sui portelli del vano
+ * motore il nucleo, la parte bassa posteriore è il serbatoio, il resto è struttura. Ogni zona ha la sua quota d'integrità e il
  * suo effetto sul combattimento.
  * ========================================================================== */
 
@@ -38,18 +39,16 @@ export interface HitLocation {
   mount: MountId | null
 }
 
-const DORSAL: MountId[] = ['leftShoulder', 'rightShoulder']
+/** Quota del danno che un'arma colpita passa allo scafo: il resto se lo prende lei. */
+const WEAPON_PASS = 0.5
+const hullDamage = (location: HitLocation, damage: number): number => damage * ZONE_DAMAGE[location.zone] * (location.mount ? WEAPON_PASS : 1)
 
-/** Zona di un punto espresso nel sistema dello scafo, in metri. */
-export function locateHullHit(local: THREE.Vector3, rig: MechRig): HitLocation {
+/** Zona di un punto espresso nel sistema dello scafo, in metri. `weapons`: le armi ancora attaccate; `towards`: verso dove andava il colpo. */
+export function locateHullHit(local: THREE.Vector3, rig: MechRig, weapons: Partial<Record<MountId, WeaponPart | null>> = {}, towards?: THREE.Vector3): HitLocation {
   const { hull } = rig
+  const mount = weaponAt(local, rig, weapons, towards)
+  if (mount) return { zone: mount === 'leftHand' || mount === 'rightHand' ? 'arms' : 'structure', mount }
   if (local.y < hull.bottomY - 0.15) return { zone: 'legs', mount: null }
-  for (const mount of DORSAL) {
-    const at = rig.mounts[mount]
-    if (!at.available) continue
-    const [x, y, z] = at.position
-    if (Math.hypot(local.x - x, local.y - y, local.z - z) < 1.1 * rig.scale) return { zone: 'structure', mount }
-  }
   // Il reattore sta dentro: lo si raggiunge solo dai portelli posteriori.
   const [rx, ry] = rig.reactor
   if (local.z < -hull.depth * 0.35 && Math.hypot(local.x - rx, local.y - ry) < 0.62 * rig.scale) return { zone: 'core', mount: null }
@@ -71,15 +70,6 @@ function zoneDrop(zones: Record<Zone, number>, zone: Zone, damage: number, maxHp
   const before = zones[zone]
   zones[zone] = Math.max(0, before - damage / (maxHp * ZONE_SHARE[zone]))
   return before
-}
-
-/** Un colpo preso dall'arma stessa: perde salute e, a zero, si avvisa il pilota. */
-function damageWeapon(state: WeaponState, damage: number): void {
-  if (state.health <= 0) return
-  field.player.hitAt[state.mount] = field.time
-  field.player.lastHit = { at: field.time, label: state.weapon.name }
-  state.health = Math.max(0, state.health - damage / Math.max(200, state.weapon.armor * 2))
-  if (state.health <= 0) pushMessage(`${state.weapon.name} distrutta`, 'critical')
 }
 
 /** Metà dell'arco coperto da uno scudo davanti allo scafo, radianti. */
@@ -115,7 +105,7 @@ export function damagePlayer(location: HitLocation, damage: number, from?: reado
     if (guard.shield <= 0) pushMessage(`${guard.weapon.name} distrutto`, 'critical')
     if (damage <= 0) return
   }
-  const effective = damage * ZONE_DAMAGE[location.zone]
+  const effective = hullDamage(location, damage)
   field.stats.damageTaken += Math.min(player.hp, effective)
   player.hp = Math.max(0, player.hp - effective)
   const before = zoneDrop(player.zones, location.zone, effective, player.maxHp)
@@ -129,15 +119,7 @@ export function damagePlayer(location: HitLocation, damage: number, from?: reado
 
   if (location.mount) {
     const state = player.weapons.find((entry) => entry.mount === location.mount)
-    if (state) damageWeapon(state, damage)
-  }
-  if (location.zone === 'arms') {
-    // Un colpo al braccio può prendere l'arma che regge.
-    for (const state of player.weapons) {
-      if ((state.mount === 'leftHand' || state.mount === 'rightHand') && Math.random() < 0.5) {
-        damageWeapon(state, damage)
-      }
-    }
+    if (state) strikePlayerWeapon(state, damage, useHangarStore.getState().activeBay)
   }
 }
 
@@ -171,7 +153,8 @@ export function playerIntegrity(): number {
 /** Danneggia un nemico. Restituisce true se è appena uscito di combattimento. */
 function damageEnemy(enemy: EnemyState, location: HitLocation, damage: number, mine: boolean): boolean {
   if (!enemy.alive) return false
-  const effective = damage * ZONE_DAMAGE[location.zone]
+  if (location.mount) strikeEnemyWeapon(enemy, location.mount, damage)
+  const effective = hullDamage(location, damage)
   if (mine) field.stats.damageDealt += Math.min(enemy.hp, effective)
   enemy.hp = Math.max(0, enemy.hp - effective)
   zoneDrop(enemy.zones, location.zone, effective, enemy.maxHp)
@@ -215,7 +198,7 @@ export function strikeEnemy(enemy: EnemyState, location: HitLocation, damage: nu
     // Il danno lo applica chi conduce la battaglia; qui si conta e si vede subito il colpo.
     const { centre } = field
     claim({ k: 'enemy', id: enemy.id, wave: useFieldStore.getState().wave, zone: location.zone, mount: location.mount, damage, from: from ? [from[0] - centre.x, from[1], from[2] - centre.z] : null, shieldBonus })
-    field.stats.damageDealt += Math.min(enemy.hp, through * ZONE_DAMAGE[location.zone])
+    field.stats.damageDealt += Math.min(enemy.hp, hullDamage(location, through))
     enemy.spottedAt = field.time
     return
   }

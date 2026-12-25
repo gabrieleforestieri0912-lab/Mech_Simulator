@@ -13,6 +13,7 @@ import { useHangarStore } from '@/store/useHangarStore'
 import type { ImpactEvent, ProjectileEvent, Vec3 } from '@/types/mecha'
 import { FxShaderKeeper, SparkBurst } from './FX'
 import { creditOf, damagePlayer, locateHullHit, splashEnemies, splashPlayer, strikeEnemy } from '@/field/damage'
+import { enemyArms } from '@/field/weaponLoss'
 import { fellTarget, field } from '@/field/fieldState'
 import { mates } from '@/net/mates'
 import { ownSeat } from '@/net/role'
@@ -124,6 +125,8 @@ let sequence = 0
 
 const local = new THREE.Vector3()
 const turn = new THREE.Quaternion()
+const shoulder = new THREE.Vector3()
+const along = new THREE.Vector3()
 
 interface HitBody {
   userData?: unknown
@@ -139,9 +142,12 @@ function toBody(body: HitBody, point: THREE.Vector3): THREE.Vector3 {
   return local.set(point.x - t.x, point.y - t.y, point.z - t.z).applyQuaternion(turn)
 }
 
+/** Verso dove andava il colpo, nel sistema del corpo appena passato a `toBody`. */
+const course = (projectile: Projectile): THREE.Vector3 => along.copy(projectile.motion).normalize().applyQuaternion(turn)
+
 /** Effetto di un colpo in missione: bersaglio, nemico, pilota o mondo. */
 function fieldHit(body: HitBody | null | undefined, projectile: Projectile): 'target' | 'mech' | 'floor' {
-  const data = (body?.userData ?? {}) as { kind?: string; id?: number; part?: string }
+  const data = (body?.userData ?? {}) as { kind?: string; id?: number; part?: string; side?: number }
   if (!body || !data.kind) return 'floor'
   // Il danno di un compagno lo conta il suo computer: quello che fa, e quello che prende.
   if (data.kind === 'mate') return 'mech'
@@ -153,11 +159,17 @@ function fieldHit(body: HitBody | null | undefined, projectile: Projectile): 'ta
   if (data.kind === 'enemy') {
     const enemy = field.enemies.find((entry) => entry.id === data.id)
     const rig = field.enemyRigs.get(data.id ?? -1)
-    if (enemy && rig) strikeEnemy(enemy, locateHullHit(toBody(body, projectile.position), rig), arrivingDamage(projectile), projectile.origin, projectile.shieldBonus, creditOf(projectile))
+    if (enemy && rig) strikeEnemy(enemy, locateHullHit(toBody(body, projectile.position), rig, enemyArms(enemy), course(projectile)), arrivingDamage(projectile), projectile.origin, projectile.shieldBonus, creditOf(projectile))
     return 'mech'
   }
   if (data.kind === 'player' && field.playerRig) {
-    const location = data.part === 'arm' ? { zone: 'arms' as const, mount: null } : locateHullHit(toBody(body, projectile.position), field.playerRig)
+    const rig = field.playerRig
+    const at = toBody(body, projectile.position)
+    // Il braccio è un corpo a sé, con l'origine nel perno della spalla.
+    const pivot = data.part === 'arm' ? rig.arms.find((arm) => arm.side === data.side)?.pivot : undefined
+    if (pivot) at.add(shoulder.fromArray(pivot))
+    const found = locateHullHit(at, rig, Object.fromEntries(field.player.weapons.filter((state) => !state.ejected).map((state) => [state.mount, state.weapon])), course(projectile))
+    const location = data.part === 'arm' && !found.mount ? { zone: 'arms' as const, mount: null } : found
     damagePlayer(location, arrivingDamage(projectile), projectile.origin, projectile.shieldBonus)
     return 'mech'
   }

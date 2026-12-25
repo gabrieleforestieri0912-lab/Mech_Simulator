@@ -36,6 +36,8 @@ export interface WorldEnemy {
   /** Quota della corazza, 0-1. */
   hp: number
   shield: number
+  /** Armi perse o rotte. */
+  lost: Array<[mount: MountId, off: boolean]>
   alive: boolean
   /** Ha appena visto un pilota: compare su bussola e minimappa. */
   seen: boolean
@@ -243,7 +245,12 @@ function enemyFrom(value: unknown): WorldEnemy | null {
   const hp = within(raw.hp, 0, 1)
   const shield = within(raw.shield, 0, 1e6)
   if (id === null || source === null || !at || !aim || hp === null || shield === null) return null
-  return { id, source: source as EnemySource, up: within(raw.up, 0, 200) ?? 0, at: at as WorldEnemy['at'], aim: aim as Vec3, hp, shield, alive: raw.alive === true, seen: raw.seen === true, by: whole(raw.by, 0, 4) ?? 0 }
+  const lost = listOf(raw.lost, 4).flatMap((entry) => {
+    const [name, off] = Array.isArray(entry) ? entry : []
+    const mount = ALL_MOUNTS.find((other) => other === name)
+    return mount ? [[mount, off === true] as [MountId, boolean]] : []
+  })
+  return { id, source: source as EnemySource, up: within(raw.up, 0, 200) ?? 0, at: at as WorldEnemy['at'], aim: aim as Vec3, hp, shield, lost, alive: raw.alive === true, seen: raw.seen === true, by: whole(raw.by, 0, 4) ?? 0 }
 }
 
 function unitFrom(value: unknown): WorldUnit | null {

@@ -7,7 +7,9 @@ import { field, fieldLayout, pushMessage, useFieldStore } from '@/field/fieldSta
 import { WAVES, WAVE_BREAK, missionOf } from '@/field/missions'
 import { launchSmoke, showCloud } from '@/field/smoke'
 import { hurtUnit } from '@/field/units'
-import type { Vec3 } from '@/types/mecha'
+import { loseEnemyWeapon } from '@/field/weaponLoss'
+import { ALL_MOUNTS } from '@/data/partsCatalog'
+import type { MountId, Vec3 } from '@/types/mecha'
 import { acknowledged, confirmClaims, pendingClaims } from './claims'
 import type { Claim, WorldState } from './packet'
 import { ownSeat } from './role'
@@ -46,6 +48,7 @@ export function writeWorld(flashes: WorldState['flashes'] = []): WorldState {
       aim: [alongX(enemy.aimPoint.x), round(enemy.aimPoint.y), alongZ(enemy.aimPoint.z)],
       hp: Math.round((enemy.hp / enemy.maxHp) * 1e4) / 1e4,
       shield: Math.round(enemy.shield),
+      lost: ALL_MOUNTS.flatMap((mount) => (enemy.lost[mount] ? [[mount, enemy.lost[mount] === 'off'] as [MountId, boolean]] : [])),
       alive: enemy.alive,
       seen: field.time - enemy.spottedAt < 1,
       by: enemy.by
@@ -114,6 +117,7 @@ export function applyWorld(world: WorldState, sent: number): void {
     if (hp < enemy.hp) enemy.jolt = Math.min(0.16, enemy.jolt + ((enemy.hp - hp) / enemy.maxHp) * 0.9)
     enemy.hp = hp
     enemy.shield = entry.shield
+    for (const [mount, off] of entry.lost) loseEnemyWeapon(enemy, mount, off ? 'off' : 'broken')
     if (entry.seen) enemy.spottedAt = field.time
     if (enemy.alive && !entry.alive) downEnemy(enemy, entry.by)
   }

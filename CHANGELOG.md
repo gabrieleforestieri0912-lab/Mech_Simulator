@@ -21,8 +21,12 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - **Tasti a schermo** (`ui/KeysCard.tsx`, tasto `K`): i comandi del posto in cui sei, aperti da soli a ogni cambio di posto.
 - **Mech ostili portati in elicottero** (`field/delivery.ts`, `Helicopter.tsx`, `haze.ts`): arrivano appesi ai cavi in ogni battaglia e nel collaudo; le macchine ripartono e sbiadiscono nella foschia.
 - **Mappa arredata** (`furnish` in `field/fieldMap.ts`): rimesse, container, alberi, pali con i cavi, lampioni, sacchi e barriere in strade e cortili; raddoppiati soldati e carri.
+- **Mirino e ottica del mech** (`ui/Visor.tsx`, `FieldCamera.tsx`): un arco per arma con caricatore e ricarica, segno di dove punta una canna non in linea, gittata; tasto destro tenuto per ingrandire. L'arma che spara da sola si sceglie con `1`–`4` o la rotella, e si vede in basso.
+- **Armi che saltano o si guastano** (`field/weaponLoss.ts`, `3d/field/FallenWeapons.tsx`): colpita in pieno un'arma si stacca e cade o smette di sparare, del pilota come degli ostili; chi resta disarmato si ritira.
+- **Banco di riparazione 3D** (`lib/bench.ts`, `3d/BenchScene.tsx`, `ui/BenchScreen.tsx`): si apre la centralina di un pezzo danneggiato e la si aggiusta a mano con cacciavite, tester, pinze e saldatore.
 
 ### Modificato
+- **Camera dell'hangar** (`CameraRig.tsx`, `orbit.ts`): gira attorno all'hangar o al mech sul solo piano orizzontale, ad altezza e distanza fisse; anche la rotella gira.
 - **Il ragno a quattro zampe combatte** (`3d/field/enemyRoster.ts`): al posto del colosso immobile in piazza, un Aracnide Q-4 arriva fra gli ostili in collaudo e in battaglia, si combatte e si può rubare. Tolto il relitto dalle due mappe.
 - **Collaudo e battaglia separati** (`field/missions.ts`, `HangarHub.tsx`, `MechScreen.tsx`): «Collaudo», dalla schermata di ogni mech, è la pratica con bersagli e due mech da addestramento; «Al combattimento», dall'hangar, è la battaglia contro mech ostili. Il poligono non è più una missione a sé.
 - **L'espulsione la decide il pilota** (`FieldDirector.tsx`): sotto il 15% d'integrità c'è solo l'avviso, da sola scatta a zero.

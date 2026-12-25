@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RigidBody, useAfterPhysicsStep, useBeforePhysicsStep, type RapierCollider, type RapierRigidBody } from '@react-three/rapier'
 import { playerEffects } from '@/field/damage'
@@ -6,6 +7,7 @@ import { field, useFieldStore } from '@/field/fieldState'
 import { PLATFORM_TOP, bayLocalToWorld, getBayLayout } from '@/data/bays'
 import { getArms } from '@/data/partsCatalog'
 import { fallBus, shakeBus } from '@/lib/events'
+import { weaponSlotName } from '@/lib/names'
 import type { LegPose } from '@/sim/legKinematics'
 import { CARGO_ID, buildMassModel, summarizeMass, withCargo, type BodyId } from '@/sim/massModel'
 import type { MechRig } from '@/sim/rig'
@@ -15,7 +17,7 @@ import { SegmentBatching } from '../StaticBatch'
 import { MechaModel } from '../MechaModel'
 import { MassCollider } from './MassCollider'
 import { PhysicsArm } from './PhysicsArm'
-import { useFireControl, type MechBodies } from './useFireControl'
+import { findShown, useFireControl, type MechBodies } from './useFireControl'
 import { useLegSuspension } from './useLegSuspension'
 import { useStressTest } from './useStressTest'
 
@@ -88,6 +90,7 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
   const massSummary = useMemo(() => summarizeMass(elements), [elements])
   const comHeight = massSummary.com[1]
 
+  const scene = useThree((state) => state.scene)
   // Il telaio nasce già assestato sulle sospensioni: niente caduta iniziale.
   // Sul campo, fuori dalla piattaforma, il mech poggia sul terreno.
   const rideHeight = (spawn ? 0 : PLATFORM_TOP) - (rig.suspension?.staticSag ?? 0)
@@ -144,7 +147,13 @@ export function PhysicsMecha({ bay, rig, resolved, pose, onReady, mission = fals
     const dropped = field.player.weapons.filter((state) => state.ejected)
     if (dropped.length !== weighed.current.dropped) {
       weighed.current.dropped = dropped.length
-      for (const { mount } of dropped) colliders.current.get(`weapon-${mount}`)?.setMass(0)
+      for (const { mount } of dropped) {
+        // Con la massa se ne va anche l'ingombro: i colpi passano dove l'arma non c'è più.
+        colliders.current.get(`weapon-${mount}`)?.setMass(0)
+        colliders.current.get(`weapon-${mount}`)?.setEnabled(false)
+        const slot = findShown(scene, weaponSlotName(bay.id, mount))
+        if (slot) slot.visible = false
+      }
     }
     const live = useFieldStore.getState().phase === 'combat'
     const effects = playerEffects()

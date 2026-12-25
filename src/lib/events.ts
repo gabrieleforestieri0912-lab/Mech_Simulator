@@ -1,4 +1,4 @@
-import type { ImpactEvent, ProjectileEvent, Vec3 } from '@/types/mecha'
+import type { ImpactEvent, ProjectileEvent, Vec3, WeaponPart } from '@/types/mecha'
 
 /* ============================================================================
  * Bus di eventi della simulazione
@@ -33,8 +33,8 @@ export const shotBus = createEmitter<string>()
 export const stepBus = createEmitter<{ position: Vec3; tons: number }>()
 /** Il telaio è crollato a terra. */
 export const fallBus = createEmitter<{ position: Vec3; tons: number }>()
-/** Il pilota ha sganciato un'arma: dove si è staccata, quanto pesa e quanto è lunga. */
-export const ejectBus = createEmitter<{ position: Vec3; mass: number; size: number }>()
+/** Un'arma si è staccata da un mech: dove, quale, a che scala, dove guardava lui e il nome del suo gruppo nel modello. */
+export const ejectBus = createEmitter<{ position: Vec3; weapon: WeaponPart; scale: number; heading: number; slot: string }>()
 /** Un'esplosione o un crollo: punto, energia (0-1+) e se lancia macerie di cemento. */
 export const blastBus = createEmitter<{ position: Vec3; power: number; rubble: boolean; sound: 'explosion' | 'crush' | 'collapse' }>()
 

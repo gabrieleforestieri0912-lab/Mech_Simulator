@@ -955,6 +955,53 @@ polyline.elev-shape {
   fill: var(--crit);
 }
 
+.weapon-chip {
+  padding: 4px 8px;
+  border: 1px solid var(--holo-line);
+  border-bottom-width: 3px;
+  border-radius: 4px;
+  background: var(--holo-fill);
+  color: var(--holo-3);
+}
+
+.weapon-chip[data-on='true'] {
+  border-color: var(--holo);
+  color: var(--holo);
+}
+
+.weapon-chip[data-lost='true'] {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+/* Banco di riparazione: elenco dei componenti e voce dello strumento. */
+.bench-piece {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+}
+
+.bench-piece:hover:not(:disabled),
+.bench-piece:focus-visible {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.bench-say {
+  align-self: center;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(20, 20, 21, 0.9);
+  font-size: 15px;
+  line-height: 20px;
+}
+
 /* Cursori delle opzioni. */
 .slider {
   accent-color: var(--accent);

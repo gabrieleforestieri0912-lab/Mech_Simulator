@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { BAY_LAYOUTS } from '@/data/bays'
 import { field } from '@/field/fieldState'
 import { SUN_DIRECTION } from './field/MissionSky'
+import { useBenchStore } from '@/store/useBenchStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 
@@ -206,6 +207,15 @@ export function HangarLighting({ live, outdoor = false }: HangarLightingProps) {
           return bay.loadout !== before?.loadout || bay.testMode !== before?.testMode
         })
         if (changed) pending.current = SHADOW_SETTLE_FRAMES
+      }),
+    []
+  )
+
+  // Al banco di riparazione il mech lascia il posto al pezzo: le ombre sono altre.
+  useEffect(
+    () =>
+      useBenchStore.subscribe((state, previous) => {
+        if (state.bayId !== previous.bayId || state.key !== previous.key) pending.current = SHADOW_SETTLE_FRAMES
       }),
     []
   )

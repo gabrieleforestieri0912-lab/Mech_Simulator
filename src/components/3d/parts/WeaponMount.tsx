@@ -1,7 +1,8 @@
 import { useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { PaintDefinition, Vec3 } from '@/types/mecha'
+import { field } from '@/field/fieldState'
+import type { MountId, PaintDefinition, Vec3 } from '@/types/mecha'
 import { solveLaunchElevation, type AimAngles } from '@/sim/ballistics'
 import { GRAVITY } from '@/sim/suspension'
 import { useMechaMaterials } from '../materials'
@@ -88,6 +89,13 @@ export function WeaponMount({ position, aim, aimAt, limits = DORSAL_LIMITS, crad
     const pitch = -pitchGroup.current.rotation.x
     yawGroup.current.rotation.y = yaw + THREE.MathUtils.clamp(wantYaw - yaw, -step, step)
     pitchGroup.current.rotation.x = -(pitch + THREE.MathUtils.clamp(wantPitch - pitch, -step, step))
+    // L'arma del pilota dice al mirino dove guarda la canna.
+    if (aimAt === field.player.aimPoint && slotName) {
+      const mount = slotName.slice(slotName.lastIndexOf('-') + 1) as MountId
+      const barrel = (field.player.barrels[mount] ??= { from: new THREE.Vector3(), dir: new THREE.Vector3() })
+      pitchGroup.current.getWorldPosition(barrel.from)
+      barrel.dir.set(0, 0, 1).transformDirection(pitchGroup.current.matrixWorld)
+    }
   })
 
   return (

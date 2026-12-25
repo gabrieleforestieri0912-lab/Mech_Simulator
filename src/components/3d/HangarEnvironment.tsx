@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BAY_LAYOUTS, bayLabel, getBayLayout } from '@/data/bays'
 import { getCladdingTexture, getFloorSurface, getWeatheringTexture } from '@/lib/surfaces'
@@ -6,7 +7,7 @@ import { getStencilTexture } from '@/lib/textures'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import type { BayLayout, Vec3 } from '@/types/mecha'
-import { BACK, DOOR_HALF, DOOR_HEIGHT, FRONT, HALF_WIDTH, HEIGHT } from './hangarShell'
+import { BACK, DOOR_HALF, DOOR_HEIGHT, FRONT, HALF_WIDTH, HEIGHT, behindBackWall } from './hangarShell'
 import { StationExterior } from './StationExterior'
 import { bakeLighting, bakedIrradiance, box, cone, cylinder, floorPatch, mergeSolids, rod, type Solid } from './staticGeometry'
 
@@ -288,22 +289,14 @@ function umbilicalTower(inner: number): Solid[] {
   return solids
 }
 
-/**
- * Torri ombelicali delle baie standard, escluso la 03 che ha il Titan alle
- * spalle. `nearTitan` sceglie la coppia accanto al Titan (02 e 04), che sta
- * sulla linea della regia del collaudo del Titan e della baia 03.
- */
-function buildTowers(nearTitan: boolean): Solid[] {
-  const solids: Solid[] = []
-  for (const layout of BAY_LAYOUTS) {
-    if (layout.mechClass !== 'standard' || layout.position[0] === 0) continue
-    if (Math.abs(layout.position[0]) < 12 !== nearTitan) continue
+/** Le torri: quelle ombelicali delle baie standard, escluso la 03 che ha il Titan alle spalle, e le due di servizio accanto a lui. */
+const buildTowers = (): Solid[][] => [
+  ...BAY_LAYOUTS.filter((layout) => layout.mechClass === 'standard' && layout.position[0] !== 0)
     // Il lato del corridoio centrale, in coordinate della baia: verso il Titan.
-    const inner = layout.position[0] < 0 ? 1 : -1
-    solids.push(...inBay(layout, umbilicalTower(inner)))
-  }
-  return solids
-}
+    .map((layout) => inBay(layout, umbilicalTower(layout.position[0] < 0 ? 1 : -1))),
+  serviceTower(-16.5, -19),
+  serviceTower(16.5, -19)
+]
 
 const CONTAINER_TINTS = ['#7a3b2a', '#2f4a63', '#4d5b3f', '#8a6a2c', '#5c6367', '#6b2f2a', '#39566a']
 
@@ -323,10 +316,11 @@ function containerYard(side: number, zFrom: number, zTo: number, seed: number): 
   return solids
 }
 
+/** Più vicine di così all'occhio, unità, le torri coprirebbero la scena: girando attorno all'hangar si tolgono. */
+const TOWER_CLEAR = 15
+
 function buildFurniture(): Solid[] {
   return [
-    ...serviceTower(-16.5, -19),
-    ...serviceTower(16.5, -19),
     ...containerYard(-1, -9, 3.5, 3),
     ...containerYard(-1, 13, 21.5, 8),
     ...containerYard(1, -12, -3.5, 9),
@@ -464,26 +458,27 @@ const FURNITURE = 1
 const SHELL = 2
 const BACKDROP = 3
 
-/** Le torri accanto al Titan si tolgono durante i collaudi che riprendono da dietro di loro, come i mecha sulla corsia. */
-function UmbilicalTowers({ weathering }: { weathering: THREE.Texture }) {
-  const outer = useMemo(() => mergeSolids(buildTowers(false)), [])
-  const inner = useMemo(() => mergeSolids(buildTowers(true)), [])
-  // Le regie del Titan e della baia centrale stanno dietro la fila, all'altezza di queste torri.
-  const blocking = useHangarStore((state) => state.bays.some((bay) => bay.testMode && getBayLayout(bay.id).position[0] === 0))
+/** Una torre: sparisce quando la camera, girando attorno all'hangar, le passa accanto. */
+function Tower({ solids, weathering }: { solids: Solid[]; weathering: THREE.Texture }) {
+  const { geometry, at } = useMemo(() => {
+    const merged = mergeSolids(solids)
+    merged.computeBoundingBox()
+    return { geometry: merged, at: merged.boundingBox!.getCenter(new THREE.Vector3()) }
+  }, [solids])
+  const mesh = useRef<THREE.Mesh>(null)
+  useFrame(({ camera }) => {
+    if (mesh.current) mesh.current.visible = Math.hypot(camera.position.x - at.x, camera.position.z - at.z) > TOWER_CLEAR
+  })
   return (
-    <>
-      <mesh geometry={outer} castShadow receiveShadow renderOrder={FURNITURE}>
-        <meshLambertMaterial vertexColors map={weathering} />
-      </mesh>
-      <mesh geometry={inner} castShadow receiveShadow renderOrder={FURNITURE} visible={!blocking}>
-        <meshLambertMaterial vertexColors map={weathering} />
-      </mesh>
-    </>
+    <mesh ref={mesh} geometry={geometry} castShadow receiveShadow renderOrder={FURNITURE}>
+      <meshLambertMaterial vertexColors map={weathering} />
+    </mesh>
   )
 }
 
 export function HangarEnvironment() {
   const backWall = useMemo(() => mergeSolids(buildBackWall()), [])
+  const towers = useMemo(buildTowers, [])
   const roof = useMemo(() => bakeLighting(mergeSolids(buildRoof())), [])
   const furniture = useMemo(() => mergeSolids(buildFurniture()), [])
   const lamps = useMemo(() => mergeSolids(buildLamps()), [])
@@ -496,6 +491,11 @@ export function HangarEnvironment() {
     return surface
   }, [])
   const wallHeight = HEIGHT - 1.2
+  // Il giro della panoramica esce dal fondo: da lì la parete si toglie, e si guarda dentro come in uno spaccato.
+  const back = useRef<THREE.Group>(null)
+  useFrame(({ camera }) => {
+    if (back.current) back.current.visible = !behindBackWall(camera)
+  })
 
   return (
     <group name="hangar">
@@ -522,9 +522,12 @@ export function HangarEnvironment() {
         </mesh>
       ))}
 
-      <mesh geometry={backWall} receiveShadow renderOrder={SHELL}>
-        <meshLambertMaterial vertexColors map={weathering} />
-      </mesh>
+      <group ref={back}>
+        <mesh geometry={backWall} receiveShadow renderOrder={SHELL}>
+          <meshLambertMaterial vertexColors map={weathering} />
+        </mesh>
+        <HangarSign />
+      </group>
       {/* Nella vista della stazione il tetto si toglie: si guardano le baie dall'alto. */}
       <mesh geometry={roof} renderOrder={SHELL} visible={!station}>
         <meshBasicMaterial vertexColors map={weathering} />
@@ -532,14 +535,15 @@ export function HangarEnvironment() {
       <mesh geometry={furniture} castShadow receiveShadow renderOrder={FURNITURE}>
         <meshLambertMaterial vertexColors map={weathering} />
       </mesh>
-      <UmbilicalTowers weathering={weathering} />
+      {towers.map((solids, index) => (
+        <Tower key={index} solids={solids} weathering={weathering} />
+      ))}
       <mesh geometry={lamps} renderOrder={SHELL}>
         <meshBasicMaterial vertexColors side={THREE.DoubleSide} toneMapped={false} />
       </mesh>
       {BAY_LAYOUTS.filter((layout) => layout.mechClass === 'standard' && layout.position[0] !== 0).map((layout) => (
         <WallNumber key={layout.id} layout={layout} />
       ))}
-      <HangarSign />
     </group>
   )
 }

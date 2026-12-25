@@ -174,7 +174,8 @@ function referenceLoadout(part: Part): Loadout {
   return loadout
 }
 
-function PartSubject({ part }: { part: Part }) {
+/** Il pezzo da solo: per le anteprime e sul banco di riparazione. */
+export function PartSubject({ part }: { part: Part }) {
   const loadout = useMemo(() => referenceLoadout(part), [part])
   const rig = useMemo(() => computeMechRig(loadout), [loadout])
   const pose = useMemo(() => createLegPose(rig.legs.length, 0), [rig])

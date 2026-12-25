@@ -443,7 +443,7 @@ npm run build
 2. aggiungi il layout in `BAY_LAYOUTS` (`src/data/bays.ts`) con classe, raggio della piattaforma e distanza del bersaglio;
 3. aggiungi il loadout in `DEFAULT_LOADOUTS` (`src/data/defaultBays.ts`).
 
-Il resto segue da solo: selettore, scorciatoie numeriche, camera, campo di prova, bersaglio e recinto fisico leggono `BAY_LAYOUTS`. Controlla solo che la nuova baia stia nell'inquadratura della panoramica (`CameraRig.tsx`) e dentro il capannone (`HangarEnvironment.tsx`).
+Il resto segue da solo: selettore, scorciatoie numeriche, camera, campo di prova, bersaglio e recinto fisico leggono `BAY_LAYOUTS`. Controlla solo che la nuova baia stia nell'inquadratura della panoramica (`HANGAR_ORBIT` in `orbit.ts`) e dentro il capannone (`HangarEnvironment.tsx`).
 
 ## 8. Estendere il modello di dominio
 
