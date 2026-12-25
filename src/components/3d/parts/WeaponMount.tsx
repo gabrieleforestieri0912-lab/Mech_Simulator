@@ -48,7 +48,7 @@ interface WeaponMountProps {
   slotName?: string
   /** Velocità alla volata di un colpo che cade: l'alzo compensa la caduta. Zero per fasci e missili. */
   muzzleSpeed?: number
-  /** Senza interfaccia d'attacco: l'arma è un pezzo del modello importato. */
+  /** Senza interfaccia d'attacco: l'arma è un pezzo del modello. */
   bare?: boolean
 }
 

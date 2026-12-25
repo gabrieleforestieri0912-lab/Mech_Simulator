@@ -1243,6 +1243,16 @@ class SoundEngine {
     this.engineLevel = level
   }
 
+  /** Giri del motore di un mezzo, 0-1: il tono segue subito, senza l'avviamento della turbina. */
+  revEngine(share: number): void {
+    if (!this.ctx || !this.engine) return
+    const now = this.ctx.currentTime
+    const base = 38 + clamp(share, 0, 1) * 74
+    this.engine.low.frequency.setTargetAtTime(base, now, 0.12)
+    this.engine.mid.frequency.setTargetAtTime(base * 2.01, now, 0.12)
+    this.engine.whine.frequency.setTargetAtTime(700 + share * 900, now, 0.2)
+  }
+
   private createEngine(tons: number): EngineVoice {
     const ctx = this.ctx!
     const gain = ctx.createGain()

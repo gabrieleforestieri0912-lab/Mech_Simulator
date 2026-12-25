@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { DRONES, DRONE_KINDS, type DroneKind } from '@/data/crew'
 import { useGLTF } from '@react-three/drei'
 import dronesUrl from '@/assets/models/drones.glb?inline'
+import { wornMaterial } from '../surfaces'
+import { WORLD_SCALE } from '@/lib/scale'
 import { field, useFieldStore } from '@/field/fieldState'
 
 /* ============================================================================
@@ -49,12 +51,10 @@ export function EscortDrone() {
 }
 
 useGLTF.preload(dronesUrl)
-const DRONE_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true })
+const DRONE_MATERIAL = wornMaterial(WORLD_SCALE, 0.1)
 
 /**
- * Un modello per mestiere: Picchio è il «Subdiv-ready Drone» di Ida Faber, Vespa il
- * «Drone Scout HyperX» di Lukas Bobor, Scudiero il «Support Drone concept» di
- * Leksandr (tutti CC BY 4.0, vedi `assets/models/CREDITS.md`).
+ * Un modello per mestiere: Picchio ripara, Vespa spara, Scudiero porta gli scudi.
  */
 function DroneModels({ models }: { models: MutableRefObject<Partial<Record<DroneKind, THREE.Object3D | null>>> }) {
   const { nodes } = useGLTF(dronesUrl)

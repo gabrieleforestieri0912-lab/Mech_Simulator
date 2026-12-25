@@ -606,11 +606,11 @@ function Licenses() {
           </li>
         </ol>
         <div className="mt-6">
-          <SectionLabel>Come si certifica un collaudo</SectionLabel>
+          <SectionLabel>Come si certifica un mech</SectionLabel>
           <ul className="mt-2 space-y-1 text-label text-fg-2">
-            <li>La missione si chiude con successo, senza espulsione</li>
+            <li>Una battaglia, o il collaudo dalla schermata del mech, si chiude con successo e senza espulsione</li>
             <li>La build non ha avvisi critici, per esempio un deficit di potenza</li>
-            <li>Ogni collaudo avviato costa {formatCredits(TEST_FEE)} di campo, munizioni e sicurezza</li>
+            <li>Ogni partenza costa {formatCredits(TEST_FEE)} di campo, munizioni e sicurezza</li>
             <li>
               Un mech di livello 3 certificato paga {formatCredits(testReward(3, false).credits)} e porta {testReward(3, false).reputation} punti di reputazione; un Titan due volte e mezzo. Missione e difficoltà cambiano la paga
             </li>
@@ -618,9 +618,9 @@ function Licenses() {
         </div>
       </section>
       <section className="col-span-12 lg:col-span-6">
-        <SectionLabel right={tests.length > 0 ? String(tests.length) : undefined}>Registro dei collaudi</SectionLabel>
+        <SectionLabel right={tests.length > 0 ? String(tests.length) : undefined}>Registro delle missioni</SectionLabel>
         {tests.length === 0 ? (
-          <p className="mt-2 text-label text-fg-3">Nessun collaudo concluso. Parti in missione con T: conta se la completi senza espulsione.</p>
+          <p className="mt-2 text-label text-fg-3">Nessuna missione conclusa. Parti con T: conta se la completi senza espulsione.</p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {tests.map((test) => (

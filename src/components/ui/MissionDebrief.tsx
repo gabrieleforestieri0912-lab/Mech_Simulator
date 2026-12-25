@@ -18,9 +18,9 @@ import { KeyHint, SectionLabel } from './primitives'
 const RESULT: Record<MissionLog['result'], string> = { won: 'Missione compiuta', ejected: 'Pilota espulso', aborted: 'Missione interrotta', fallen: 'Pilota caduto', withdrawn: 'Ritirata' }
 /** Cosa costa una missione persa, detto nel rapporto. */
 const LOSS: Partial<Record<MissionLog['result'], string>> = {
-  ejected: 'Collaudo non superato: la squadra di recupero riporta il mech in officina in 8 ore.',
-  fallen: 'Pilota caduto a piedi: collaudo non superato. La squadra di recupero riporta il pilota ferito e il mech in officina in 8 ore.',
-  withdrawn: 'Ritirata con il mech fuori uso: collaudo non superato. La squadra di recupero lo riporta in officina in 8 ore.'
+  ejected: 'Missione persa: la squadra di recupero riporta il mech in officina in 8 ore.',
+  fallen: 'Pilota caduto a piedi: missione persa. La squadra di recupero riporta il pilota ferito e il mech in officina in 8 ore.',
+  withdrawn: 'Ritirata con il mech fuori uso: missione persa. La squadra di recupero lo riporta in officina in 8 ore.'
 }
 
 function percent(value: number | null): string {

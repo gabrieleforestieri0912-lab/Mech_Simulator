@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { BAY_IDS, bayLabel, getBayLayout } from '@/data/bays'
 import { DEFAULT_PILOT_ID, DRONES, PILOTS, SPECIALTIES, getPilot, levelOf, pilotSkills } from '@/data/crew'
 import { useFieldStore } from '@/field/fieldState'
-import { MAPS, missionOf } from '@/field/missions'
+import { MAPS } from '@/field/missions'
 import { sustainedDps } from '@/lib/combat'
 import { onTablistKey } from '@/lib/focus'
 import { formatDecimal, formatNumber, formatPower, formatTons } from '@/lib/format'
@@ -148,7 +148,6 @@ export function MechScreen() {
   const wear = useCompanyStore((state) => state.wear)
   const jobs = useCompanyStore((state) => state.jobs)
   const clock = useCompanyStore((state) => state.clock)
-  const mode = useFieldStore((state) => state.mode)
   const map = useFieldStore((state) => state.map)
   const squad = useRoomStore((state) => state.status !== 'off')
   const blocked = bayBlock(bay.id, wear[bay.id], jobs, clock) ?? (squad ? SQUAD_HOLD : null)
@@ -233,10 +232,10 @@ export function MechScreen() {
         </div>
         <div className="relative flex">
           {blocked ? <p className="fight-reason">{blocked}</p> : null}
-          <button type="button" className="fight fight-inline" data-guida="partenza" disabled={Boolean(blocked)} onClick={() => requestMission(bay.id)}>
-          <span className="fight-title">Al combattimento</span>
+          <button type="button" className="fight fight-inline" data-guida="partenza" disabled={Boolean(blocked)} onClick={() => requestMission(bay.id, false, true)}>
+          <span className="fight-title">Collaudo</span>
           <span className="fight-sub">
-            {missionOf(mode).label}, {MAPS[map].place}
+            Pratica con {bay.loadout.callsign}, {MAPS[map].place}
           </span>
           <KeyHint>T</KeyHint>
           </button>

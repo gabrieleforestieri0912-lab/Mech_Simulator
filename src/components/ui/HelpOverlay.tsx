@@ -12,7 +12,7 @@ const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['O'], label: 'Schermata del mech o vista dell\'hangar' },
   { keys: ['S'], label: "Vista dell'intera stazione dall'alto: trascina per girare, rotella per zoomare, clic su una baia per aprirla" },
   { keys: ['D'], label: 'Scheda del mech selezionato' },
-  { keys: ['T'], label: 'Parte in missione; sul campo chiede conferma per abbandonare' },
+  { keys: ['T'], label: 'Dalla schermata di un mech parte il suo collaudo, dall\'hangar la battaglia; sul campo chiede conferma per abbandonare' },
   { keys: ['Q'], label: 'Qualità grafica: auto, alta, bassa' },
   { keys: ['A'], label: 'Audio acceso o spento' },
   { keys: ['P'], label: 'Opzioni: partite, volume, tasti, gamepad' },
@@ -32,6 +32,7 @@ export const pilotKeys = (key: Record<PilotAction, string>): Array<{ keys: strin
   { keys: ['1', '4'], label: "Seleziona un'arma, 0 tutte" },
   { keys: [key.fireAll], label: 'Fuoco con tutte le armi' },
   { keys: [key.view], label: 'Prima o terza persona' },
+  { keys: ['K'], label: 'Mostra o nasconde i tasti del posto in cui sei' },
   { keys: [key.smoke], label: 'Fumogeni: nessuno vede attraverso la cortina' },
   { keys: [key.strike], label: "Salva della nave appoggio sull'ostile agganciato, a barra piena" },
   { keys: [key.eject], label: "Sgancia l'arma selezionata" },
@@ -45,7 +46,21 @@ export const footKeys = (key: Record<PilotAction, string>): Array<{ keys: string
   { keys: ['ShiftLeft'], label: 'Scatto: più veloce, consuma fiato' },
   { keys: [key.repair], label: "Ricarica: l'arma si inclina, si cambia il caricatore" },
   { keys: [key.smoke], label: 'Ti accucci' },
-  { keys: [key.fireAll], label: 'Colpo corpo a corpo' }
+  { keys: [key.fireAll], label: 'Colpo corpo a corpo' },
+  { keys: [key.lock], label: "Raccoglie ciò che hai ai piedi, altrimenti aggancia l'ostile nella visiera" }
+]
+
+/** Alla guida di un fuoristrada, un carro o un caccia, e appesi al paracadute. */
+export const rideKeys = (key: Record<PilotAction, string>): Array<{ keys: string[]; label: string }> => [
+  { keys: [key.bailout], label: 'Sali sul mezzo vicino, scendi; in volo ti lanci' },
+  { keys: [key.forward, key.back], label: 'Avanti e indietro; sul caccia la manetta' },
+  { keys: [key.strafeLeft, key.strafeRight], label: 'Sterzo; sul caccia il rollio. Torre e muso seguono lo sguardo' },
+  { keys: [key.jump], label: 'Freno a mano; sul caccia aerofreni' },
+  { keys: [key.lock], label: "Aggancia l'ostile: torre e mitragliatrice lo seguono con l'anticipo, i missili lo inseguono" },
+  { keys: ['Clic', '1', '2'], label: 'Fuoco, e scelta fra le due armi (anche con la rotella)' },
+  { keys: [key.view], label: 'Prima o terza persona' },
+  { keys: [key.strafeLeft, key.strafeRight], label: 'Paracadute: vira a sinistra e a destra' },
+  { keys: [key.forward, key.back], label: 'Paracadute: scende in fretta, frena (tira i freni poco prima di toccare)' }
 ]
 
 const STEPS: Array<{ title: string; body: string }> = [
@@ -67,7 +82,7 @@ const STEPS: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Parti in missione',
-    body: "Scegli poligono o scontro e quante munizioni caricare, poi premi T: gli elicotteri sganciano il mech nel quartiere. Le munizioni pesano e si ricaricano solo ai depositi."
+    body: "Nella schermata di un mech «Collaudo» è la pratica: bersagli e due mech da addestramento che colpiscono appena. Dall'hangar «Al combattimento» porta nel campo di guerra, contro mech ostili veri, calati anche loro dagli elicotteri. Le munizioni pesano e si ricaricano solo ai depositi."
   },
   {
     title: 'Pausa, abbandono e ritirata',
@@ -79,7 +94,11 @@ const STEPS: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Mira da solo',
-    body: 'Le armi puntano dove guardi, non sul nemico: il calcolatore di tiro corregge l\'alzo e il colpo va sul mirino se la linea è libera. I missili si dirigono sul punto mirato. Sotto il 15% di integrità il pilota viene espulso.'
+    body: 'Le armi puntano dove guardi, non sul nemico: il calcolatore di tiro corregge l\'alzo e il colpo va sul mirino se la linea è libera. I missili si dirigono sul punto mirato. La visiera riquadra gli ostili dal mech, dai mezzi e a piedi. Quanto rischiare lo decidi tu: sotto il 15% la plancia avvisa, ma ti lanci solo se premi Z o se il mech cede del tutto.'
+  },
+  {
+    title: 'Sali sui mezzi',
+    body: 'A piedi puoi guidare fuoristrada, carri e il caccia fermo sulla pista: avvicinati e premi Z. Ognuno ha la sua fisica, la sua corazza e le sue armi. Dal caccia in volo Z ti lancia col paracadute, che si guida. Nei palazzi ci sono mitragliatrici e cannoni appostati: si vedono dalle finestre e si possono distruggere.'
   },
   {
     title: 'Guarda il cielo',
@@ -169,22 +188,29 @@ export function HelpOverlay() {
             ))}
           </dl>
 
-          <h3 className="label mt-4">A piedi</h3>
-          <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
-            {footKeys(bindings).map((shortcut) => (
-              <div key={shortcut.label} className="flex min-h-8 items-center justify-between gap-3 py-1">
-                <dt className="min-w-0 text-body text-fg-2">{shortcut.label}</dt>
-                <dd className="flex shrink-0 items-center gap-1 text-fg-3">
-                  {shortcut.keys.map((key, index) => (
-                    <Fragment key={key}>
-                      {index > 0 ? <span aria-hidden>·</span> : null}
-                      <KeyHint>{keyName(key)}</KeyHint>
-                    </Fragment>
-                  ))}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {[
+            { title: 'A piedi', keys: footKeys(bindings) },
+            { title: 'Alla guida e col paracadute', keys: rideKeys(bindings) }
+          ].map(({ title, keys }) => (
+            <Fragment key={title}>
+              <h3 className="label mt-4">{title}</h3>
+              <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
+                {keys.map((shortcut) => (
+                  <div key={shortcut.label} className="flex min-h-8 items-center justify-between gap-3 py-1">
+                    <dt className="min-w-0 text-body text-fg-2">{shortcut.label}</dt>
+                    <dd className="flex shrink-0 items-center gap-1 text-fg-3">
+                      {shortcut.keys.map((key, index) => (
+                        <Fragment key={key}>
+                          {index > 0 ? <span aria-hidden>·</span> : null}
+                          <KeyHint>{keyName(key)}</KeyHint>
+                        </Fragment>
+                      ))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Fragment>
+          ))}
 
           <div className="divider my-4" />
 
@@ -198,12 +224,9 @@ export function HelpOverlay() {
 
           <h3 className="label">Crediti</h3>
           <p className="mt-2 text-body text-fg-2">
-            Tutti i modelli 3D vengono da Sketchfab con licenza{' '}
-            <a className="underline" href={CC_BY_URL} target="_blank" rel="noreferrer">
-              {CC_BY_NAME}
-            </a>{' '}
-            e sono ridotti o tagliati per il simulatore (le modifiche sono in <span className="num">assets/models/CREDITS.md</span>). Titolo,
-            autore e pagina d&apos;origine di ciascuno:
+            Mech, armi, veicoli, persone, edifici e impianti sono modelli originali, disegnati per questo simulatore. I mech della serie storica,
+            in vendita solo nel catalogo, vengono da Sketchfab: sono tagliati e adattati (le modifiche sono in{' '}
+            <span className="num">assets/models/CREDITS.md</span>). Titolo, autore e pagina d&apos;origine di ciascuno:
           </p>
           <ul className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
             {MODEL_CREDITS.flatMap((entry) => entry.credits).map((credit) => (

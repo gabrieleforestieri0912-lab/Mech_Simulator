@@ -117,7 +117,9 @@ export function skinWeights(geometry: THREE.BufferGeometry, joints: PilotJoints,
     let armWeight = arm && i < arm.length ? arm[i] : 0
     if (!arm || i >= arm.length) {
       const outside = Math.abs(v.x) - 0.19
-      armWeight = v.y > 0.75 && v.y < 1.5 ? smooth(-0.01, 0.04, outside) : 0
+      const near = Math.min(distanceToSegment(v, joints.shoulder[side], joints.elbow[side]), distanceToSegment(v, joints.elbow[side], joints.wrist[side]))
+      // Le tasche della cintura stanno accanto alla mano ma sono del bacino.
+      armWeight = v.y > 0.75 && v.y < 1.5 && (v.y > 0.97 || near < 0.05) ? smooth(-0.01, 0.04, outside) : 0
     }
     if (armWeight > 0.05) {
       const upper = distanceToSegment(v, joints.shoulder[side], joints.elbow[side])
@@ -237,7 +239,7 @@ export type HeldWeapon = 'carbine' | 'shotgun' | 'pistol' | 'knife' | 'none'
 
 /** Cosa fa il pilota in questo fotogramma. */
 export interface PilotMotion {
-  /** Fase del passo, radianti: avanza con la strada fatta. */
+  /** Fase del passo, radianti: avanza con la strada fatta (`stepPhase`). A π/2 il piede sinistro tocca davanti, a 3π/2 il destro. */
   phase: number
   /** Andatura: 0 fermo, 1 corsa, 1,5 scatto. */
   gait: number
@@ -248,10 +250,18 @@ export interface PilotMotion {
   pitch: number
   weapon: HeldWeapon
   aiming: boolean
+  /** Quanto l'arma è già salita alla spalla, 0-1; senza, segue `aiming` di colpo. */
+  aimed?: number
   crouch: boolean
   /** Rinculo 0-1. */
   kick: number
   action: 'none' | 'melee' | 'throw' | 'heal' | 'plate' | 'climb' | 'swap' | 'reload'
+  /** Quanto è in aria, 0-1: ammorbidisce stacco e atterraggio; senza, segue `airborne` di colpo. */
+  air?: number
+  /** Girarsi da fermi: i piedi si spostano a passettini, 0-1. */
+  shuffle: number
+  /** Il corpo che si butta dove accelera e resta indietro quando frena, radianti: avanti e verso la sua sinistra. */
+  lean: { along: number; across: number }
   /** Avanzamento dell'azione, 0-1. */
   progress: number
   /** Orologio, secondi: respiro e oscillazioni. */
@@ -261,6 +271,14 @@ export interface PilotMotion {
   rise: number
   /** Ginocchia piegate dopo l'atterraggio, 0-1: parte forte e si smorza. */
   landing: number
+  /** Quanto è seduto, 0-1. */
+  sit: number
+  /** Che cosa toccano le mani (volante, cloche, portiera, pioli), nel sistema della figura, e quanto le tiene; null: braccia libere. */
+  reach: Array<{ at: THREE.Vector3; weight: number }> | null
+  /** Visto dai suoi occhi: il corpo è solidale allo sguardo, l'arma sta davanti al viso e la testa non si disegna. */
+  eyes: boolean
+  /** In prima persona: di quanto l'arma resta indietro quando lo sguardo gira, metri. */
+  lag: { x: number; y: number }
   /** Chi chiede meno movimento: lo scatto si china meno, l'atterraggio non fa piegare le ginocchia. */
   calm: boolean
 }
@@ -282,6 +300,16 @@ const HOLD: Record<Exclude<HeldWeapon, 'none'>, { ready: [number, number, number
   knife: { ready: [-0.16, -0.04, 0.26], aim: [-0.16, -0.04, 0.26], right: [0, 0, 0], left: [0, 0, 0] }
 }
 
+/** Gli occhi della figura in piedi, metri. */
+export const FIGURE_EYE = new THREE.Vector3(0, 1.65, 0.08)
+/** In prima persona: l'impugnatura rispetto agli occhi, al fianco e in mira (mire sulla linea dello sguardo). */
+const EYES_HOLD: Record<Exclude<HeldWeapon, 'none'>, { ready: [number, number, number]; aim: [number, number, number] }> = {
+  carbine: { ready: [-0.12, -0.2, 0.33], aim: [0, -0.13, 0.27] },
+  shotgun: { ready: [-0.12, -0.2, 0.33], aim: [0, -0.1, 0.29] },
+  pistol: { ready: [-0.09, -0.17, 0.42], aim: [0, -0.083, 0.5] },
+  knife: { ready: [-0.17, -0.2, 0.4], aim: [-0.17, -0.2, 0.4] }
+}
+
 const q = new THREE.Quaternion()
 const q2 = new THREE.Quaternion()
 const axisX = new THREE.Vector3(1, 0, 0)
@@ -295,7 +323,7 @@ const elbowAt = new THREE.Vector3()
 const pole = new THREE.Vector3()
 const anchor = new THREE.Vector3()
 
-const rotX = (angle: number, out = new THREE.Quaternion()) => out.setFromAxisAngle(axisX, angle)
+const rotX = (angle: number, out: THREE.Quaternion) => out.setFromAxisAngle(axisX, angle)
 
 /** Due ossa che arrivano a `target` da `root`, con il gomito (o il ginocchio) verso `hint`. */
 function solveTwoBone(root: THREE.Vector3, target: THREE.Vector3, a: number, b: number, hint: THREE.Vector3, out: THREE.Vector3): void {
@@ -372,138 +400,223 @@ function reloadHand(motion: PilotMotion, weapon: Exclude<HeldWeapon, 'none'>, le
   }
 }
 
+/** Velocità della corsa, m/s: `gait` 1. */
+const RUN = 4.5
+/** Quanto si allontana al massimo la caviglia mentre il piede è a terra, metri: è la gamba a deciderlo. */
+const CONTACT = 0.92
+
+/** Lunghezza di un ciclo (due passi) a una velocità, metri: si allunga con l'andatura, come in una persona. */
+const strideAt = (speed: number): number => Math.min(3.9, 0.66 + 0.56 * speed)
+
+/** Di quanto avanza la fase del passo in un secondo a questa velocità, m/s: così i piedi non scivolano. */
+export const stepPhase = (speed: number): number => (speed <= 0 ? 0 : (2 * Math.PI * speed) / strideAt(speed))
+
+/** Dove sta un piede nel suo ciclo: `z` lungo la marcia dal bacino, `y` sopra il terreno, `pitch` + punta in giù. */
+const foot = { z: 0, y: 0, pitch: 0 }
+
 /**
- * Mette il pilota in posa: busto e testa che seguono lo sguardo, gambe che camminano
- * nella direzione del passo, braccia sull'arma. Restituisce dove sta l'arma.
+ * Il ciclo di un piede. In appoggio tocca di tallone, si posa e resta fermo a terra mentre il corpo gli passa
+ * sopra; poi il tallone si alza, la punta spinge e la gamba torna avanti, più alta e raccolta quanto più si corre.
+ */
+function footCycle(phase: number, speed: number, run: number): void {
+  const stride = strideAt(speed)
+  const duty = Math.min(CONTACT / stride, 0.62 - 0.05 * speed)
+  const contact = duty * stride
+  const front = contact * (0.5 - 0.14 * run)
+  const back = contact - front
+  const heel = 0.1 + 0.13 * run
+  const u = (((phase / (2 * Math.PI) - 0.25) % 1) + 1) % 1
+  if (u < duty) {
+    const r = u / duty
+    const push = smooth(0.5, 1, r)
+    foot.z = front - contact * r
+    foot.y = heel * push
+    foot.pitch = 0.85 * push - 0.32 * (1 - 0.7 * run) * (1 - smooth(0, 0.2, r))
+    return
+  }
+  const w = (u - duty) / (1 - duty)
+  foot.z = -back + contact * smooth(0, 1, w)
+  foot.y = heel * (1 - w) * (1 - w) + (0.06 + 0.26 * run) * Math.sin(Math.PI * w ** (1 - 0.3 * run))
+  foot.pitch = THREE.MathUtils.lerp(0.85 + 0.35 * run * Math.sin(Math.PI * w), -0.32 * (1 - 0.7 * run), smooth(0, 0.85, w))
+}
+
+const twist = new THREE.Quaternion()
+const hint = new THREE.Vector3()
+const hips = [new THREE.Vector3(), new THREE.Vector3()]
+const ankles = [new THREE.Vector3(), new THREE.Vector3()]
+const loose = [new THREE.Vector3(), new THREE.Vector3()]
+const kneeAt = new THREE.Vector3()
+const pitches = [0, 0]
+
+/**
+ * Mette il pilota in posa: busto e testa che seguono lo sguardo, piedi che si posano e
+ * spingono nella direzione del passo, braccia sull'arma. Restituisce dove sta l'arma.
  */
 export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOut: WeaponPose): void {
   const { bones, joints, rest } = skeleton
   const gait = Math.min(1.6, motion.gait)
+  const speed = gait * RUN
   const crouch = motion.crouch ? 1 : 0
   const climbing = motion.action === 'climb'
   const airborne = motion.airborne && !climbing
+  const air = climbing ? 0 : (motion.air ?? (airborne ? 1 : 0))
   const rise = THREE.MathUtils.clamp(motion.rise, -1, 1)
   // Le ginocchia piegate all'atterraggio sono un'animazione: chi chiede meno movimento non le vede.
   const dip = motion.calm || airborne ? 0 : THREE.MathUtils.clamp(motion.landing, 0, 1)
   /** Scatto: andatura oltre la corsa. Meno marcato per chi chiede meno movimento. */
   const sprint = gait > 1.05 && !airborne
   const bold = motion.calm ? 0.4 : 1
+  /** Quanto cammina davvero (0 fermo) e quanto corre: fra l'uno e l'altro il passo cambia forma, non solo ritmo. */
+  const walk = climbing ? 0 : smooth(0.02, 0.25, gait) * (Math.hypot(motion.along, motion.across) > 0.05 ? 1 : 0)
+  const run = smooth(1.4, 4.4, speed)
+  const moving = walk > 0
+  const beat = Math.sin(motion.phase) * walk
+  const stance = -Math.cos(motion.phase) * walk
+  /** Dai suoi occhi il busto sta fermo: sono le gambe, sotto, a camminare. */
+  const body = motion.eyes ? 0 : 1
 
-  /* ------------------------------- Gambe ------------------------------- */
-  // Direzione del passo nel piano del busto; da fermi, avanti.
-  let mx = motion.across
-  let mz = motion.along
-  const moving = Math.hypot(mx, mz) > 0.05 && gait > 0.01
-  if (!moving) {
-    mx = 0
-    mz = 1
+  /* ------------------------------- Bacino ------------------------------- */
+  // Il bacino gira a metà verso la marcia; andando indietro il piede fa la strada al contrario.
+  let course = Math.atan2(motion.across, motion.along)
+  let way = 1
+  if (Math.abs(course) > 1.75) {
+    course -= Math.sign(course) * Math.PI
+    way = -1
   }
-  const m = Math.hypot(mx, mz)
-  mx /= m
-  mz /= m
-  const stride = climbing ? 0.7 : moving ? (0.32 + 0.18 * Math.min(1, gait)) * (sprint ? 1.2 + 0.4 * bold : 1) : 0
-  const hipPos = [new THREE.Vector3(), new THREE.Vector3()]
-  const pelvisAt = v3.copy(joints.pelvis)
-  // Accucciati, il bacino scende e va indietro; scattando il busto va avanti.
-  const lean = (sprint ? 0.2 + 0.26 * bold : moving ? 0.1 * gait : 0) - crouch * 0.05 + dip * 0.22 + (airborne ? 0.08 : 0)
-  const pelvisTurn = rotX(lean * 0.5, new THREE.Quaternion()).multiply(q2.setFromAxisAngle(axisY, moving ? Math.sin(motion.phase) * 0.12 * stride : 0))
-  const pelvisPoint = pelvisAt.clone()
-  if (crouch) pelvisPoint.z -= 0.08
-  const ankles = [new THREE.Vector3(), new THREE.Vector3()]
-  const knees = [new THREE.Vector3(), new THREE.Vector3()]
-  const thighDir = [new THREE.Vector3(), new THREE.Vector3()]
-  const shinDir = [new THREE.Vector3(), new THREE.Vector3()]
+  const hipYaw = course * 0.45 * walk
+  const lean = body * ((sprint ? 0.2 + 0.26 * bold : 0.1 * gait * walk * way) - crouch * 0.05 + dip * 0.22 + air * 0.08 - motion.sit * 0.1 + motion.lean.along)
+  const roll = body * (0.05 * stance * (1 - 0.4 * run) - motion.lean.across * 0.5)
+  const pelvisTurn = new THREE.Quaternion().setFromAxisAngle(axisY, hipYaw - body * beat * 0.11).multiply(rotX(lean * 0.5, q)).multiply(q2.setFromAxisAngle(axisZ, roll))
+  // Da fermi il peso passa piano da una gamba all'altra.
+  const idle = (1 - walk) * (1 - motion.sit) * (1 - air) * (climbing ? 0 : 1) * bold
+  const shift = Math.sin(motion.time * 0.55) * 0.022 * idle * body
+  const pelvisPoint = joints.pelvis.clone()
+  pelvisPoint.x += shift + stance * 0.022 * (1 - 0.6 * run)
+  pelvisPoint.z -= crouch * 0.08 * (1 - motion.sit) + dip * 0.05
+  // La corsa rimbalza: basso a metà appoggio, alto quando nessun piede tocca.
+  const bounce = moving ? -Math.cos(2 * motion.phase - 0.9) * 0.032 * run * walk * bold : 0
+  let height = joints.pelvis.y - (0.012 + crouch * 0.36 + dip * 0.2 + walk * (0.02 + 0.035 * run)) + bounce
+
+  /* ------------------------------- Piedi ------------------------------- */
+  const armed = motion.weapon !== 'none' ? 1 : 0
+  const cx = Math.sin(course) * way
+  const cz = Math.cos(course) * way
   for (const k of [0, 1] as const) {
-    hipPos[k].copy(joints.hip[k]).sub(joints.pelvis).applyQuaternion(pelvisTurn).add(pelvisPoint)
+    const s = k === 0 ? 1 : -1
     const legPhase = motion.phase + (k === 0 ? 0 : Math.PI)
-    let swing = climbing ? Math.max(0, Math.sin(legPhase)) * 1.1 : Math.sin(legPhase) * stride + crouch * 0.75
-    // Il ginocchio si piega quando la gamba torna avanti, e accucciati; nello scatto sale più in alto.
-    const forwardSwing = Math.cos(legPhase)
-    let bend = (moving || climbing ? 0.15 + Math.max(0, forwardSwing) * (0.6 + 0.4 * Math.min(1, gait)) * (sprint ? 1 + 0.35 * bold : 1) : 0.05) + crouch * 1.45
-    if (airborne) {
+    hips[k].copy(joints.hip[k]).sub(joints.pelvis).applyQuaternion(pelvisTurn)
+    // In guardia: sinistro avanti, destro indietro; accucciati i piedi si aprono di più.
+    const step = motion.shuffle * Math.max(0, Math.sin(legPhase))
+    const guard = s * (0.09 * armed + 0.16 * crouch)
+    ankles[k].set(joints.ankle[k].x * (1.12 + 0.35 * crouch), rest.ground + step * 0.06, joints.ankle[k].z + guard + (k === 1 ? -0.02 * armed : 0))
+    pitches[k] = step * 0.25 + (k === 1 ? crouch * 0.55 : 0)
+    if (k === 1) ankles[k].y += crouch * 0.09
+    if (walk > 0) {
+      footCycle(way > 0 ? legPhase : Math.PI - legPhase, speed, run)
+      // Più si corre più i piedi cadono vicini alla linea di marcia.
+      v2.set(joints.ankle[k].x * (1 - 0.4 * run) + cx * foot.z * way, rest.ground + foot.y, joints.ankle[k].z + cz * foot.z * way)
+      ankles[k].lerp(v2, walk)
+      pitches[k] = THREE.MathUtils.lerp(pitches[k], foot.pitch, walk)
+    }
+    // La gamba non si allunga: è il piede a terra a dire quanto può stare alto il bacino, e il corpo ci passa sopra ad arco.
+    const flatReach = Math.hypot(ankles[k].x - pelvisPoint.x - hips[k].x, ankles[k].z - pelvisPoint.z - hips[k].z)
+    const leg = (rest.thighLength[k] + rest.shinLength[k]) * 0.992
+    height = Math.min(height, ankles[k].y + Math.sqrt(Math.max(0.05, leg * leg - flatReach * flatReach)) - hips[k].y)
+  }
+
+  /* ------------------ Gambe sciolte: in aria, seduti, in salita ------------------ */
+  const free = climbing ? 1 : Math.max(air, smooth(0, 0.35, motion.sit))
+  if (free > 0) {
+    for (const k of [0, 1] as const) {
+      const lead = k === 0
       // Salto: allo stacco una gamba va avanti e le ginocchia si raccolgono, in discesa le gambe si distendono verso terra.
       const up = (rise + 1) / 2
-      const lead = k === 0
-      swing = THREE.MathUtils.lerp(lead ? 0.3 : 0.08, lead ? 0.75 : -0.15, up)
-      bend = THREE.MathUtils.lerp(lead ? 0.5 : 0.3, lead ? 1.35 : 1.05, up)
-    } else if (dip > 0) {
-      // Atterraggio: le ginocchia assorbono il colpo.
-      swing = THREE.MathUtils.lerp(swing, 0.38, dip)
-      bend = THREE.MathUtils.lerp(bend, 1.05, dip)
+      const pull = Math.max(0, Math.sin(motion.phase + (lead ? 0 : Math.PI)))
+      let swing = climbing ? pull * 1.1 : air * THREE.MathUtils.lerp(lead ? 0.3 : 0.08, lead ? 0.75 : -0.15, up)
+      let bend = climbing ? 0.15 + pull * 1.2 : 0.05 + air * THREE.MathUtils.lerp(lead ? 0.45 : 0.25, lead ? 1.3 : 1, up)
+      swing = THREE.MathUtils.lerp(swing, 1.32, motion.sit)
+      bend = THREE.MathUtils.lerp(bend, 1, motion.sit)
+      loose[k].set(0, -Math.cos(swing) * rest.thighLength[k] - Math.cos(swing - bend) * rest.shinLength[k], Math.sin(swing) * rest.thighLength[k] + Math.sin(swing - bend) * rest.shinLength[k]).add(hips[k])
+      pitches[k] = THREE.MathUtils.lerp(pitches[k], air * 0.45, free)
     }
-    // Accucciati il passo si allarga di lato, non solo avanti.
-    thighDir[k].set(mx * Math.sin(swing), -Math.cos(swing), mz * Math.sin(swing))
-    if (airborne || (dip > 0.05 && !moving)) thighDir[k].set(0, -Math.cos(swing), Math.sin(swing))
-    else if (crouch && !moving) thighDir[k].set(0, -Math.cos(swing), Math.sin(swing))
-    const shinAngle = swing - bend
-    shinDir[k].set(mx * Math.sin(shinAngle), -Math.cos(shinAngle), mz * Math.sin(shinAngle))
-    if (airborne || (dip > 0.05 && !moving)) shinDir[k].set(0, -Math.cos(shinAngle), Math.sin(shinAngle))
-    else if (crouch && !moving) shinDir[k].set(0, -Math.cos(shinAngle), Math.sin(shinAngle))
-    knees[k].copy(hipPos[k]).addScaledVector(thighDir[k], rest.thighLength[k])
-    ankles[k].copy(knees[k]).addScaledVector(shinDir[k], rest.shinLength[k])
+    // Il piede più basso resta un palmo sopra il punto d'appoggio, di più allo stacco; seduti e sui pioli il bacino sta dov'è.
+    const perch = joints.pelvis.y * motion.sit + (1 - motion.sit) * (climbing ? joints.pelvis.y : rest.ground - Math.min(loose[0].y, loose[1].y) + 0.04 + 0.1 * Math.max(0, rise))
+    height = THREE.MathUtils.lerp(height, perch, free)
   }
-  // Il piede più basso tocca terra: tutto il corpo scende o sale di conseguenza.
-  const drop = rest.ground - Math.min(ankles[0].y, ankles[1].y)
-  // In aria i piedi stanno un palmo sopra il punto d'appoggio, di più allo stacco.
-  const lift = climbing ? 0 : drop + (airborne ? 0.04 + 0.1 * Math.max(0, rise) : 0)
-  const offset = v2.set(0, lift, 0)
-
-  bones.pelvis.position.copy(pelvisPoint).add(offset)
+  pelvisPoint.y = height
+  bones.pelvis.position.copy(pelvisPoint)
   bones.pelvis.quaternion.copy(pelvisTurn)
+  twist.setFromAxisAngle(axisY, hipYaw)
   for (const k of [0, 1] as const) {
     const L = k === 0 ? 'L' : 'R'
-    hipPos[k].add(offset)
-    knees[k].add(offset)
-    ankles[k].add(offset)
-    bones[`thigh${L}`].position.copy(hipPos[k])
-    bones[`thigh${L}`].quaternion.setFromUnitVectors(rest.thigh[k], thighDir[k])
-    bones[`shin${L}`].position.copy(knees[k])
-    bones[`shin${L}`].quaternion.setFromUnitVectors(rest.shin[k], shinDir[k])
-    // Il piede resta quasi piano: si alza di punta solo quando la gamba è indietro.
-    const legPhase = motion.phase + (k === 0 ? 0 : Math.PI)
+    const s = k === 0 ? 1 : -1
+    hips[k].add(pelvisPoint)
+    if (free > 0) ankles[k].lerp(loose[k].add(pelvisPoint), free)
+    // Le ginocchia guardano avanti, appena in fuori.
+    hint.set(s * (0.08 + 0.2 * crouch), 0.25, 1).applyQuaternion(twist)
+    solveTwoBone(hips[k], ankles[k], rest.thighLength[k], rest.shinLength[k], hint, kneeAt)
+    aimBone(bones[`thigh${L}`], hips[k], kneeAt, rest.thigh[k], twist)
+    aimBone(bones[`shin${L}`], kneeAt, ankles[k], rest.shin[k], twist)
+    // Se la gamba non ci arriva il piede resta attaccato allo stinco.
+    const reach = ankles[k].distanceTo(kneeAt)
+    if (Math.abs(reach - rest.shinLength[k]) > 1e-4) ankles[k].sub(kneeAt).multiplyScalar(rest.shinLength[k] / reach).add(kneeAt)
     bones[`foot${L}`].position.copy(ankles[k])
-    bones[`foot${L}`].quaternion.copy(rotX(moving ? Math.max(0, -Math.cos(legPhase)) * 0.35 * stride * 2 : crouch * 0.2, flat))
+    // Da fermi le punte sono un po' aperte.
+    bones[`foot${L}`].quaternion.setFromAxisAngle(axisY, hipYaw + s * 0.14 * (1 - walk)).multiply(rotX(pitches[k], flat))
   }
 
   /* ------------------------------ Busto e testa ------------------------------ */
   const pitch = THREE.MathUtils.clamp(motion.pitch, -1.1, 1.1)
-  const breathe = Math.sin(motion.time * 1.7) * 0.015
-  const bob = moving && !airborne ? Math.abs(Math.sin(motion.phase)) * (sprint ? 0.025 + 0.02 * bold : 0.025) * gait : 0
-  bones.pelvis.position.y += bob
-  const spineTurn = new THREE.Quaternion().copy(pelvisTurn).multiply(rotX(lean * 0.6 + crouch * 0.25 - pitch * 0.3, q))
+  const breathe = Math.sin(motion.time * (1.7 + gait)) * (0.013 + 0.008 * gait)
+  const aimed = motion.aimed ?? (motion.aiming ? 1 : 0)
+  // Le spalle girano al contrario del bacino, e meno quando si mira: il bersaglio resta lì.
+  const shoulders = body * beat * (0.1 + 0.05 * run) * (1 - 0.8 * aimed)
+  const across = body * motion.lean.across
+  const spineTurn = new THREE.Quaternion().setFromAxisAngle(axisY, hipYaw * 0.4).multiply(rotX(lean * 1.1 + crouch * 0.25 - pitch * 0.3, q)).multiply(q2.setFromAxisAngle(axisZ, -roll * 0.4 - across))
   const spineAt = new THREE.Vector3().subVectors(joints.spine, joints.pelvis).applyQuaternion(pelvisTurn).add(bones.pelvis.position)
   bones.spine.position.copy(spineAt)
   bones.spine.quaternion.copy(spineTurn)
-  // Il petto annulla il giro del bacino: le spalle restano verso il bersaglio.
-  const chestTurn = new THREE.Quaternion().copy(spineTurn).multiply(q2.setFromAxisAngle(axisY, moving ? -Math.sin(motion.phase) * 0.12 * stride : 0)).multiply(rotX(-pitch * 0.35 + breathe, q))
+  const chestTurn = new THREE.Quaternion().setFromAxisAngle(axisY, shoulders).multiply(rotX(lean * 1.1 + crouch * 0.25 - pitch * 0.65 + breathe, q)).multiply(q2.setFromAxisAngle(axisZ, -roll * 0.6 - across - shift))
   const chestAt = new THREE.Vector3().subVectors(joints.chest, joints.spine).applyQuaternion(spineTurn).add(spineAt)
   bones.chest.position.copy(chestAt)
   bones.chest.quaternion.copy(chestTurn)
-  const headTurn = new THREE.Quaternion().copy(chestTurn).multiply(rotX(-pitch * 0.35 - (lean + crouch * 0.25) * 0.5, q))
+  // La testa resta sullo sguardo; da fermi, senza mirare, dà un'occhiata in giro.
+  const glance = body * idle * (1 - aimed) * (motion.action === 'none' && !motion.reach ? 1 : 0) * Math.sin(motion.time * 0.43) * Math.sin(motion.time * 0.19 + 1) * 0.4
+  const headTurn = new THREE.Quaternion().setFromAxisAngle(axisY, shoulders * 0.2 + glance).multiply(rotX(-pitch + (lean + crouch * 0.25) * 0.4 + breathe * 0.3, q))
   bones.head.position.subVectors(joints.neck, joints.chest).applyQuaternion(chestTurn).add(chestAt)
   bones.head.quaternion.copy(headTurn)
+  // Chi guarda da dentro non vede il proprio casco.
+  bones.head.scale.setScalar(motion.eyes ? 1e-3 : 1)
 
   /* -------------------------------- Braccia -------------------------------- */
   const t = motion.progress
   const weapon = motion.weapon
   // L'arma: dove la tiene il petto, girata verso lo sguardo che il busto non ha già preso.
   const weaponTurn = new THREE.Quaternion().copy(chestTurn).multiply(rotX(-pitch * 0.3 - motion.kick * 0.12, q))
-  weaponOut.visible = weapon !== 'none' && motion.action !== 'heal' && motion.action !== 'plate' && !climbing
+  weaponOut.visible = weapon !== 'none' && !motion.reach && motion.action !== 'heal' && motion.action !== 'plate' && !climbing
   weaponOut.magazine.hidden = false
   if (weapon !== 'none') weaponOut.magazine.position.set(...MAGAZINE_SLOT[weapon])
   if (weapon !== 'none') {
     const hold = HOLD[weapon]
     const sprinting = sprint && motion.action === 'none'
-    const base = motion.aiming && !sprinting ? hold.aim : hold.ready
-    anchor.set(base[0], base[1], base[2])
+    const place = motion.eyes ? EYES_HOLD[weapon] : hold
+    anchor.set(...place.ready)
+    if (!sprinting) anchor.lerp(v1.set(...place.aim), aimed)
     anchor.z -= motion.kick * 0.05
     if (sprinting && weapon !== 'pistol') {
       // Di corsa l'arma va di traverso sul petto, canna in basso.
-      anchor.set(-0.06, -0.08, 0.16)
+      if (motion.eyes) anchor.set(-0.04, -0.27, 0.32)
+      else anchor.set(-0.06, -0.08, 0.16)
       weaponTurn.multiply(q2.setFromAxisAngle(axisY, 0.7)).multiply(rotX(0.5, q))
       // L'arma segue il ritmo della corsa: sale e scende a ogni passo, dondola con le spalle.
       anchor.y += Math.abs(Math.sin(motion.phase)) * 0.035 * bold
       anchor.x += Math.sin(motion.phase) * 0.03 * bold
+    }
+    if (!motion.eyes) {
+      // L'arma va su e giù col corpo, un attimo dopo: due volte per ciclo e un dondolio con le spalle.
+      const slack = 1 - 0.85 * aimed
+      anchor.y -= Math.cos(2 * motion.phase - 1.3) * 0.01 * walk * (0.5 + gait) * slack
+      anchor.x += beat * 0.014 * slack
     }
     if (motion.action === 'reload') {
       // Per cambiare il caricatore l'arma si inclina verso la mano sinistra e si abbassa un poco.
@@ -527,7 +640,14 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
       anchor.set(0.02, -0.16, 0.16)
       weaponTurn.multiply(rotX(0.6, q))
     }
-    weaponOut.position.copy(anchor).applyQuaternion(chestTurn).add(chestAt)
+    if (motion.eyes) {
+      // Il passo dondola l'arma, lo sguardo la lascia un attimo indietro; in mira quasi si ferma.
+      const loose = 1 - 0.8 * (motion.aimed ?? 0)
+      anchor.x += (Math.sin(motion.phase) * 0.008 * gait * (motion.calm ? 0.3 : 1) + motion.lag.x) * loose
+      anchor.y += (-Math.abs(Math.cos(motion.phase)) * 0.009 * gait * (motion.calm ? 0.3 : 1) + breathe * 0.25 + motion.lag.y) * loose
+      weaponTurn.multiply(q2.setFromAxisAngle(axisY, motion.lag.x * 2 * loose)).multiply(rotX(-motion.lag.y * 2 * loose, q))
+      weaponOut.position.copy(anchor).add(FIGURE_EYE)
+    } else weaponOut.position.copy(anchor).applyQuaternion(chestTurn).add(chestAt)
     weaponOut.quaternion.copy(weaponTurn)
     hand[1].set(...hold.right).applyQuaternion(weaponTurn).add(weaponOut.position)
     hand[0].set(...hold.left).applyQuaternion(weaponTurn).add(weaponOut.position)
@@ -545,11 +665,11 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
     if (motion.action === 'reload') reloadHand(motion, weapon, hold.left, weaponOut, weaponTurn, chestTurn, chestAt)
   }
   if (weapon === 'none' || !weaponOut.visible) {
-    // Senza arma in mano: braccia che oscillano col passo.
+    // Senza arma in mano: braccia che oscillano al contrario delle gambe, distese camminando e piegate correndo.
     for (const k of [0, 1] as const) {
       const s = k === 0 ? 1 : -1
-      const swing = moving ? Math.sin(motion.phase + (k === 0 ? Math.PI : 0)) * 0.3 * stride * 2 : 0
-      hand[k].set(s * 0.24, -0.45, 0.05 + swing).applyQuaternion(chestTurn).add(chestAt)
+      const swing = -s * beat
+      hand[k].set(s * (0.25 - 0.06 * run), -0.52 + 0.24 * run + Math.max(0, swing) * (0.07 + 0.12 * run), 0.04 + 0.12 * run + swing * (0.2 + 0.1 * run)).applyQuaternion(chestTurn).add(chestAt)
     }
   }
   if (motion.action === 'throw') {
@@ -563,18 +683,25 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
     const dab = Math.sin(motion.time * 9) * 0.03
     hand[0].set(0.05, -0.18 + dab, 0.18).applyQuaternion(chestTurn).add(chestAt)
     hand[1].set(-0.05, -0.16 - dab, 0.2).applyQuaternion(chestTurn).add(chestAt)
+    if (motion.eyes) for (const k of [0, 1] as const) hand[k].addScaledVector(axisY, 0.3).addScaledVector(axisZ, 0.2)
   }
   if (climbing) {
     // Mano dopo mano sui pioli del mech.
     const reach = Math.sin(motion.phase)
     hand[0].set(0.17, 0.5 + reach * 0.12, 0.2).applyQuaternion(chestTurn).add(chestAt)
     hand[1].set(-0.17, 0.5 - reach * 0.12, 0.2).applyQuaternion(chestTurn).add(chestAt)
+    if (motion.eyes) for (const k of [0, 1] as const) hand[k].addScaledVector(axisY, -0.12).addScaledVector(axisZ, 0.24)
   }
+
+  if (motion.reach) for (const k of [0, 1] as const) hand[k].lerp(motion.reach[k].at, motion.reach[k].weight)
 
   for (const k of [0, 1] as const) {
     const L = k === 0 ? 'L' : 'R'
     const s = k === 0 ? 1 : -1
     const shoulder = new THREE.Vector3().subVectors(joints.shoulder[k], joints.chest).applyQuaternion(chestTurn).add(chestAt)
+    // In prima persona la spalla, fuori campo, segue la mano se il braccio non ci arriva.
+    const reach = (rest.upperLength[k] + rest.foreLength[k]) * 0.93
+    if (motion.eyes && shoulder.distanceTo(hand[k]) > reach) shoulder.lerp(hand[k], 1 - reach / shoulder.distanceTo(hand[k]))
     // Il gomito va in basso, in fuori e un po' indietro.
     pole.set(s * 0.6, -1, -0.35).applyQuaternion(chestTurn)
     solveTwoBone(shoulder, hand[k], rest.upperLength[k], rest.foreLength[k], pole, elbowAt)
@@ -585,7 +712,7 @@ export function posePilot(skeleton: PilotSkeleton, motion: PilotMotion, weaponOu
 
 /** Una posa vuota, per chi deve riempirla. */
 export function blankMotion(): PilotMotion {
-  return { phase: 0, gait: 0, along: 0, across: 0, pitch: 0, weapon: 'carbine', aiming: false, crouch: false, kick: 0, action: 'none', progress: 0, time: 0, airborne: false, rise: 0, landing: 0, calm: false }
+  return { phase: 0, gait: 0, along: 0, across: 0, pitch: 0, weapon: 'carbine', aiming: false, crouch: false, kick: 0, action: 'none', progress: 0, time: 0, airborne: false, rise: 0, landing: 0, calm: false, sit: 0, reach: null, eyes: false, lag: { x: 0, y: 0 }, shuffle: 0, lean: { along: 0, across: 0 } }
 }
 
 /** Una posa d'arma vuota. */

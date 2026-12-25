@@ -4,14 +4,14 @@ import { WORLD_SCALE } from '@/lib/scale'
 /* ============================================================================
  * Auto, furgoni e pick-up abbandonati nelle strade della mappa
  * Disegnati in codice, in metri veri e poi portati nella scala della scena:
- * scocca a pezzi (fiancata, cofano, cabina con i vetri e i montanti), paraurti,
- * fari davanti e dietro, targa, maniglie, specchietti e quattro ruote con il
- * battistrada a tasselli e il cerchio. Pick-up e furgoni portano un carico
+ * una carrozzeria curva a sezioni con i passaruota tondi, l'abitacolo con vetri e
+ * montanti a filo, paraurti, fari, targa, fughe, maniglie, specchietti e quattro
+ * ruote con il battistrada a tasselli e il cerchio. Pick-up e furgoni portano un carico
  * (casse, fusti, gomme, telone). Ogni modello è una lista piatta di triangoli
  * con normale e colore per vertice e, dove c'è vernice, un numero che dice di
  * quanto schiarirla o scurirla: la tinta la sceglie ogni auto al momento di
  * metterla nella mappa, quindi dieci modelli bastano per una strada varia.
- * Un'auto costa meno di 340 triangoli, quanto il modello che sostituisce.
+ * Un'auto costa in media meno di 800 triangoli: in mappa ce ne sono più di mille.
  * ========================================================================== */
 
 type V3 = [number, number, number]
@@ -25,6 +25,7 @@ const LAMP = '#d7d3bf'
 const TAIL = '#8a1f1a'
 const PLATE = '#b8b6a8'
 const ARCH = '#121212'
+const SHADE = '#0b0a09'
 const HANDLE = '#6c6c6a'
 const TREAD = ['#161617', '#272729']
 const SIDEWALL = '#222224'
@@ -70,6 +71,51 @@ class Soup {
       this.normal.push(nx, ny, nz)
       this.color.push(this.tint.r, this.tint.g, this.tint.b)
       this.paint.push(typeof face === 'number' ? face : 0)
+    }
+  }
+
+  /**
+   * Una pelle curva: griglia di punti [riga][colonna] con le normali medie delle facce
+   * vicine, così i pannelli sfumano uno nell'altro. `face` sceglie il colore di ogni
+   * maglia (`null`: la maglia manca). `mirror` la ripete sull'altro fianco.
+   */
+  skin(grid: V3[][], face: (row: number, column: number) => Face | null, mirror = true): void {
+    const normals = grid.map((row) => row.map(() => new THREE.Vector3()))
+    const cells: Array<[number, number]> = []
+    const [a, b, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+    for (let r = 0; r + 1 < grid.length; r += 1) {
+      for (let c = 0; c + 1 < grid[r].length; c += 1) {
+        a.fromArray(grid[r + 1][c + 1]).sub(b.fromArray(grid[r][c]))
+        b.fromArray(grid[r + 1][c]).sub(n.fromArray(grid[r][c + 1]))
+        n.crossVectors(a, b)
+        for (const [i, j] of [[r, c], [r + 1, c], [r, c + 1], [r + 1, c + 1]]) normals[i][j].add(n)
+        cells.push([r, c])
+      }
+    }
+    // Sulla mezzeria le due metà si toccano: lì la normale non ha una parte di lato.
+    normals.forEach((row, r) => row.forEach((normal, c) => {
+      if (mirror && Math.abs(grid[r][c][0]) < 1e-6) normal.x = 0
+      if (normal.lengthSq() < 1e-12) normal.set(0, 1, 0)
+      normal.normalize()
+    }))
+    for (const side of mirror ? [1, -1] : [1]) {
+      for (const [r, c] of cells) {
+        const tone = face(r, c)
+        if (tone === null) continue
+        this.tint.set(typeof tone === 'string' ? tone : '#ffffff')
+        const corners = [[r, c], [r + 1, c + 1], [r + 1, c], [r, c], [r, c + 1], [r + 1, c + 1]]
+        for (let k = 0; k < 6; k += 3) {
+          const three = [corners[k], corners[k + 1], corners[k + 2]]
+          const [p, q, w] = three.map(([i, j]) => grid[i][j])
+          if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1e-5 || Math.hypot(q[0] - w[0], q[1] - w[1], q[2] - w[2]) < 1e-5 || Math.hypot(p[0] - w[0], p[1] - w[1], p[2] - w[2]) < 1e-5) continue
+          for (const [i, j] of side > 0 ? three : three.reverse()) {
+            this.position.push(grid[i][j][0] * side, grid[i][j][1], grid[i][j][2])
+            this.normal.push(normals[i][j].x * side, normals[i][j].y, normals[i][j].z)
+            this.color.push(this.tint.r, this.tint.g, this.tint.b)
+            this.paint.push(typeof tone === 'number' ? tone : 0)
+          }
+        }
+      }
     }
   }
 
@@ -135,17 +181,6 @@ function box(soup: Soup, centre: V3, size: V3, faces: LoftSpec['faces'], bottom 
 function onSide(soup: Soup, solid: Loft, sx: number, z: [number, number], y: [number, number], face: Face, lift = 0.004): void {
   const at = (zz: number, yy: number): V3 => [sx * (solid.half(yy) + lift), yy, zz]
   soup.quad(at(z[0], y[0]), at(z[1], y[0]), at(z[1], y[1]), at(z[0], y[1]), [sx, 0, 0], face)
-}
-
-/** Come `onSide`, ma `t` va da 0 (dietro) a 1 (davanti) lungo il bordo del solido a quella quota: segue i montanti inclinati. */
-function onSideAlong(soup: Soup, solid: Loft, sx: number, t: [number, number], y: [number, number], face: Face, lift = 0.004): void {
-  const at = (u: number, yy: number): V3 => [sx * (solid.half(yy) + lift), yy, solid.back(yy) + (solid.front(yy) - solid.back(yy)) * u]
-  soup.quad(at(t[0], y[0]), at(t[1], y[0]), at(t[1], y[1]), at(t[0], y[1]), [sx, 0, 0], face)
-}
-
-function onFront(soup: Soup, solid: Loft, x: [number, number], y: [number, number], face: Face, lift = 0.004): void {
-  const at = (xx: number, yy: number): V3 => [xx, yy, solid.front(yy) + lift]
-  soup.quad(at(x[0], y[0]), at(x[1], y[0]), at(x[1], y[1]), at(x[0], y[1]), [0, 0, 1], face)
 }
 
 function onBack(soup: Soup, solid: Loft, x: [number, number], y: [number, number], face: Face, lift = 0.004): void {
@@ -243,8 +278,100 @@ export function carModels(): string[] {
   return Object.keys(KINDS)
 }
 
-/** Le facce che servono a un solido chiuso in alto: tutto vernice, il tetto un poco più chiaro. */
-const bodyFaces = (top = 1.05): LoftSpec['faces'] => ({ top, front: 1, back: 1, side: 1 })
+/** Curva morbida da 0 a 1. */
+const ease = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k) }
+
+/**
+ * La carrozzeria: sezioni da coda a muso, ognuna dal sottoporta alla mezzeria del cofano.
+ * Il bordo basso sale seguendo il cerchio dei passaruota, le punte si stringono in pianta
+ * e il cofano scende verso il muso.
+ */
+function bodyShell(soup: Soup, kind: Kind, top: (z: number) => number, open: [number, number] | null): (z: number, k: number) => V3 {
+  const { l, w, belt, r, axles } = kind
+  const arch = r * 1.2
+  const end = l / 2
+  const zs = [-end, -end + 0.07, -end + 0.24, ...axles.flatMap((z) => [-1, -0.72, 0, 0.72, 1].map((k) => z + k * arch)), (axles[0] + axles[1]) / 2, end - 0.24, end - 0.07, end]
+    .filter((z) => z >= -end && z <= end)
+    .sort((p, q) => p - q)
+    .filter((z, i, all) => i === 0 || z - all[i - 1] > 0.03)
+  const section = (z: number): V3[] => {
+    // 0 a metà auto, 1 alla punta: quanto si stringe e si abbassa.
+    const tip = ease((Math.abs(z) - end + 0.62) / 0.62)
+    const nose = Math.max(0, (Math.abs(z) - end + 0.24) / 0.24)
+    const half = (w / 2) * (1 - 0.13 * tip * tip - 0.05 * nose * nose)
+    const high = top(z) - 0.13 * nose * nose
+    let low = 0.2 + 0.1 * tip
+    for (const axle of axles) if (Math.abs(z - axle) < arch - 1e-4) low = Math.max(low, r + Math.sqrt(arch * arch - (z - axle) ** 2))
+    const line = (y: number): number => Math.min(high - 0.06, Math.max(low, y))
+    // Il parafango sporge un dito attorno alla ruota.
+    const flare = axles.reduce((most, axle) => Math.max(most, 1 - Math.abs(z - axle) / (arch * 1.5)), 0) * 0.03
+    return [
+      [half * 0.95 + flare, low, z],
+      [half + flare, line(low + (belt - low) * 0.45), z],
+      [half * 0.985, line(belt - 0.13), z],
+      [half * 0.9, high, z],
+      [half * 0.45, high + 0.035, z],
+      [0, high + 0.045, z]
+    ]
+  }
+  const grid = zs.map(section)
+  soup.skin(grid, (row, column) => {
+    const middle = (zs[row] + zs[row + 1]) / 2
+    if (open && column >= 3 && middle > open[0] && middle < open[1]) return null
+    // Paraurti e fascia bassa in plastica alle due punte.
+    if (column === 0 && Math.abs(middle) > end - 0.24) return BUMPER
+    return column >= 3 ? 1.05 : 1
+  })
+  // Le due punte, chiuse da una faccia leggermente bombata: paraurti, targa, mascherina.
+  for (const sign of [1, -1]) {
+    const rim = section(sign * end)
+    const bulge = (p: V3, depth: number): V3 => [p[0], p[1], p[2] + sign * depth]
+    const half = rim[1][0]
+    const high = rim[3][1]
+    const rows = [0, 0.38, 0.42, 1].map((t) => {
+      const y = rim[0][1] + (high - rim[0][1]) * t
+      const depth = t < 0.4 ? 0.05 : 0.018
+      // L'ultima riga combacia con il bordo del cofano, bombatura compresa.
+      if (t === 1) return [rim[3], bulge([half * 0.8, high + 0.008, sign * end], 0), rim[4], rim[5]]
+      return [bulge([half, y, sign * end], 0), bulge([half * 0.86, y, sign * end], depth), bulge([half * 0.42, y, sign * end], depth + 0.014), bulge([0, y, sign * end], depth + 0.018)]
+    })
+    soup.skin(sign > 0 ? [...rows].reverse() : rows, (row, column) => {
+      const from = sign > 0 ? 2 - row : row
+      if (from === 0) return BUMPER
+      if (from === 1) return ARCH
+      return sign > 0 ? (column === 2 ? '#17181a' : 1) : 1
+    })
+  }
+  // Punto della fiancata alla quota `y`, un soffio fuori: per fughe, maniglie e fanali.
+  return (z, y) => {
+    const points = section(z)
+    let k = 0
+    while (k < 2 && y > points[k + 1][1]) k += 1
+    const [p, q] = [points[k], points[k + 1]]
+    const t = Math.max(0, Math.min(1, (y - p[1]) / (q[1] - p[1] || 1)))
+    return [p[0] + (q[0] - p[0]) * t + 0.006, y, z]
+  }
+}
+
+/** L'abitacolo: vetri e montanti a filo, spigoli tondi in pianta, tetto bombato. */
+function greenhouse(soup: Soup, kind: Kind, base: number, wide: number, narrow: number, closed = 0): void {
+  const { h, cabin } = kind
+  // Mezza pianta, dal parabrezza al lunotto: [x, z] da -1 a 1.
+  const plan: Array<[number, number]> = [[0, 1], [0.86, 0.985], [0.985, 0.9], [1, 0.02 + closed], [1, -0.06 + closed], [0.99, -0.86], [0.88, -0.985], [0, -1]]
+  const ring = (t: number, shrink = 1, lift = 0): V3[] => {
+    const back = cabin[0] + (cabin[2] - cabin[0]) * t
+    const front = cabin[1] + (cabin[3] - cabin[1]) * t
+    const half = (wide + (narrow - wide) * t + 0.035 * Math.sin(Math.PI * t)) * shrink
+    return plan.map(([x, z]) => [x * half, base + (h - 0.05 - base) * t + lift, (back + front) / 2 + (z * (front - back) * shrink) / 2])
+  }
+  const rows = [ring(0), ring(0.5), ring(0.93), ring(1), ring(1, 0.9, 0.04), ring(1, 0.02, 0.05)]
+  // Dal basso all'alto con il muso per primo la griglia guarda in dentro: si gira l'ordine delle colonne.
+  soup.skin(rows.map((row) => [...row].reverse()), (row, column) => {
+    if (row >= 2) return 1.08
+    const at = plan.length - 2 - column
+    return at === 1 || at === 3 || at === 5 ? 0.92 : GLASS
+  })
+}
 
 function build(kind: Kind, variant: number): Soup {
   const soup = new Soup()
@@ -253,71 +380,71 @@ function build(kind: Kind, variant: number): Soup {
   const shape = kind.shape
   const pickup = shape === 'pickup'
   const van = shape === 'van'
-  // Dove finisce la scocca alta davanti: il furgone e il pick-up hanno il cofano corto, le altre più lungo.
-  const hoodSlope = van ? 0.45 : 0.24
-  const bodyBack = pickup ? cabin[0] - 0.05 : van ? cabin[0] - 0.05 : -l / 2 + 0.04
-
-  // Soglie in plastica, da una ruota all'altra.
-  const sill = loft(soup, { y: [0.17, 0.42], base: [-l / 2 + 0.25, l / 2 - 0.25], top: [-l / 2 + 0.25, l / 2 - 0.25], hw: [hw * 0.93, hw * 0.93], faces: { side: PLASTIC } })
-  // Scocca: fiancate, cofano e baule.
-  const body = loft(soup, { y: [0.42, belt], base: [bodyBack, l / 2 - 0.04], top: [bodyBack + 0.06, l / 2 - 0.04 - hoodSlope], hw: [hw, hw * 0.94], faces: bodyFaces() })
-
-  // Paraurti davanti e dietro.
-  loft(soup, { y: [0.26, 0.58], base: [l / 2 - 0.22, l / 2 + 0.04], top: [l / 2 - 0.22, l / 2 + 0.02], hw: [hw * 0.97, hw * 0.95], faces: { front: BUMPER, side: BUMPER, top: BUMPER } })
-  loft(soup, { y: [0.26, 0.58], base: [-l / 2 - 0.04, -l / 2 + 0.22], top: [-l / 2 - 0.02, -l / 2 + 0.22], hw: [hw * 0.97, hw * 0.95], faces: { back: BUMPER, side: BUMPER, top: BUMPER } })
-
-  // Fari davanti, griglia e targhe.
-  const lampY: [number, number] = [belt - 0.26, belt - 0.08]
-  for (const sx of [-1, 1]) {
-    onFront(soup, body, sx > 0 ? [hw * 0.5, hw * 0.92] : [-hw * 0.92, -hw * 0.5], lampY, LAMP)
-    onBack(soup, body, sx > 0 ? [hw * 0.55, hw * 0.94] : [-hw * 0.94, -hw * 0.55], lampY, TAIL)
-  }
-  onFront(soup, body, [-hw * 0.34, hw * 0.34], [0.5, belt - 0.12], ARCH)
-  onBack(soup, body, [-0.26, 0.26], [0.5, 0.62], PLATE, 0.012)
-
-  // Dietro la scocca bassa c'è il cassone del pick-up o del furgone: i passaruota del ponte posteriore stanno su quello.
   const floorTop = 0.78
-  let rear: Loft | null = null
-  if (pickup) rear = loft(soup, { y: [0.42, floorTop], base: [-l / 2 + 0.04, cabin[0] - 0.05], top: [-l / 2 + 0.04, cabin[0] - 0.05], hw: [hw, hw * 0.97], faces: { top: '#2b2b2c', side: 1, back: 1 } })
-  if (van) rear = loft(soup, { y: [0.46, h], base: [-l / 2 + 0.04, cabin[0]], top: [-l / 2 + 0.06, cabin[0]], hw: [hw, hw * 0.97], faces: { top: 1.15, front: 1, back: 1, side: 1 } })
+  const boxy = shape === 'jeep' || shape === 'suv' || van || pickup
 
-  // Passaruota scuri, maniglie e linee delle portiere.
-  for (const sx of [-1, 1]) {
-    for (const z of axles) {
-      const solid = rear && z < bodyBack ? rear : body
-      onSide(soup, sill, sx, [z - r * 1.05, z + r * 1.05], [0.18, 0.42], ARCH, 0.006)
-      onSide(soup, solid, sx, [z - r * 0.85, z + r * 0.85], [solid.spec.y[0], Math.min(r * 2 + 0.08, solid.spec.y[1])], ARCH, 0.006)
+  // L'ombra sotto l'auto: queste auto non ne proiettano, e senza sembrano sospese.
+  soup.quad([-hw * 0.88, 0.03, -l / 2 + 0.3], [hw * 0.88, 0.03, -l / 2 + 0.3], [hw * 0.88, 0.03, l / 2 - 0.3], [-hw * 0.88, 0.03, l / 2 - 0.3], [0, 1, 0], SHADE)
+
+  // Cofano che scende verso il muso, baule appena più basso della cintura; il cassone del pick-up alle sue sponde.
+  const drop = boxy ? 0.07 : 0.17
+  const top = (z: number): number => {
+    if (z > cabin[1]) return belt - drop * ease((z - cabin[1]) / (l / 2 - cabin[1]))
+    if (pickup && z < cabin[0]) return floorTop + 0.3
+    return z < cabin[0] ? belt - 0.04 * ease((cabin[0] - z) / 0.5) : belt
+  }
+  const side = bodyShell(soup, kind, top, pickup ? [-l / 2 + 0.1, cabin[0] - 0.05] : null)
+  // Il buio fra le ruote: dietro i passaruota non si deve vedere attraverso.
+  loft(soup, { y: [0.24, belt - 0.16], base: [-l / 2 + 0.2, l / 2 - 0.2], top: [-l / 2 + 0.2, l / 2 - 0.2], hw: [hw - 0.27, hw - 0.27], faces: { side: ARCH, top: pickup ? '#2b2b2c' : undefined } })
+
+  // Pezzi posati sulla fiancata curva, due strisce in verticale perché ne seguano la pancia.
+  const onBody = (z: [number, number], y: [number, number], face: Face): void => {
+    const middle = (y[0] + y[1]) / 2
+    for (const sx of [-1, 1]) {
+      const at = (zz: number, yy: number): V3 => { const p = side(zz, yy); return [p[0] * sx, p[1], p[2]] }
+      const steps: Array<[number, number]> = y[1] - y[0] > 0.3 ? [[y[0], middle], [middle, y[1]]] : [y]
+      for (const [low, high] of steps) soup.quad(at(z[0], low), at(z[1], low), at(z[1], high), at(z[0], high), [sx, 0, 0], face)
     }
   }
-  const doorEnd = pickup || van ? cabin[1] - 0.3 : cabin[1] - 0.05
-  const doorStart = pickup || van ? cabin[0] + 0.2 : cabin[0] + 0.25
-  const seam = (doorEnd - doorStart) / 2
-  for (const sx of [-1, 1]) {
-    for (const z of [doorStart, doorStart + seam, doorEnd]) onSide(soup, body, sx, [z - 0.008, z + 0.008], [0.46, belt - 0.02], PLASTIC, 0.003)
-    for (const z of [doorStart + seam * 0.35, doorStart + seam * 1.35]) onSide(soup, body, sx, [z, z + 0.14], [belt - 0.14, belt - 0.1], HANDLE, 0.005)
+  // Fari e fanali che girano attorno all'angolo, e la targa.
+  const lamps = (sign: 1 | -1, face: Face): void => {
+    const end = sign * (l / 2)
+    const y: [number, number] = [top(end) - 0.27, top(end) - 0.15]
+    for (const sx of [-1, 1]) {
+      const x = (k: number): number => sx * hw * k
+      soup.quad([x(0.42), y[0], end + sign * 0.034], [x(0.8), y[0], end + sign * 0.026], [x(0.79), y[1], end + sign * 0.026], [x(0.4), y[1], end + sign * 0.034], [0, 0, sign], face)
+    }
+    onBody(sign > 0 ? [end - 0.2, end - 0.02] : [end + 0.02, end + 0.2], y, face)
   }
+  lamps(1, LAMP)
+  lamps(-1, TAIL)
+  soup.quad([-0.26, 0.4, -l / 2 - 0.075], [0.26, 0.4, -l / 2 - 0.075], [0.26, 0.51, -l / 2 - 0.075], [-0.26, 0.51, -l / 2 - 0.075], [0, 0, -1], PLATE)
 
-  // Cabina: vetri su tutti i lati, tetto in vernice, montanti.
-  const roofTop = h
-  const roofHw: [number, number] = shape === 'jeep' ? [hw * 0.92, hw * 0.9] : shape === 'suv' ? [hw * 0.92, hw * 0.82] : [hw * 0.9, hw * 0.8]
-  const top = loft(soup, { y: [belt, roofTop], base: [cabin[0], cabin[1]], top: [cabin[2], cabin[3]], hw: roofHw, faces: { top: 1.12, front: GLASS, back: GLASS, side: GLASS } })
-  for (const sx of [-1, 1]) {
-    onSideAlong(soup, top, sx, [0.46, 0.53], [belt, roofTop], 0.95)
-    onSideAlong(soup, top, sx, [0, 0.07], [belt, roofTop], 0.95)
-    // Specchietto.
-    box(soup, [sx * (hw * 0.93 + 0.08), belt + 0.1, cabin[1] - 0.05], [0.1, 0.14, 0.2], { top: 0.9, front: 0.9, back: 0.9, side: 0.9 })
-  }
+  // Fughe delle portiere e maniglie.
+  const doorEnd = Math.min(pickup || van ? cabin[1] - 0.3 : cabin[1] - 0.05, axles[1] - r * 1.25)
+  const doorStart = Math.max(pickup || van ? cabin[0] + 0.1 : cabin[0] + 0.25, axles[0] + r * 1.25)
+  const seam = (doorEnd - doorStart) / 2
+  for (const z of pickup || van ? [doorStart, doorEnd] : [doorStart, doorStart + seam, doorEnd]) onBody([z - 0.012, z + 0.012], [0.28, belt - 0.04], PLASTIC)
+  for (const z of pickup || van ? [doorStart + 0.08] : [doorStart + 0.06, doorStart + seam + 0.06]) onBody([z, z + 0.15], [belt - 0.2, belt - 0.165], HANDLE)
+
+  const wide = hw * (boxy ? 0.93 : 0.89)
+  greenhouse(soup, kind, belt - 0.02, wide, hw * (shape === 'jeep' ? 0.9 : boxy ? 0.83 : 0.72), van || pickup ? -0.6 : 0)
+  // Specchietti.
+  for (const sx of [-1, 1]) box(soup, [sx * (hw * 0.88 + 0.06), belt + 0.07, cabin[1] - 0.22], [0.12, 0.13, 0.1], { top: PLASTIC, front: PLASTIC, back: PLASTIC, side: PLASTIC })
+
+  // Il cassone chiuso del furgone, dietro la cabina.
+  let rear: Loft | null = null
+  if (van) rear = loft(soup, { y: [belt - 0.03, h], base: [-l / 2 + 0.05, cabin[0] + 0.05], top: [-l / 2 + 0.12, cabin[0] + 0.05], hw: [hw * 0.93, hw * 0.86], faces: { top: 1.1, front: 1, back: 1, side: 1 } })
 
   // Ruote.
   for (const sx of [-1, 1] as const) {
-    for (const z of axles) wheel(soup, [sx * (hw - 0.1 + 0.03), r, z], 'x', sx, r, 0.22)
+    for (const z of axles) wheel(soup, [sx * (hw - 0.13), r, z], 'x', sx, r, 0.22)
   }
 
   if (shape === 'sport') {
-    // Alettone e prese d'aria sul cofano.
-    box(soup, [0, belt + 0.26, -l / 2 + 0.22], [w * 0.8, 0.04, 0.3], { top: 0.8, front: 0.8, back: 0.8, side: 0.8 })
-    for (const sx of [-1, 1]) box(soup, [sx * w * 0.3, belt + 0.13, -l / 2 + 0.22], [0.05, 0.22, 0.18], { top: 0.8, side: 0.8, front: 0.8, back: 0.8 })
-    onFront(soup, body, [-hw * 0.7, hw * 0.7], [0.3, 0.42], ARCH, 0.02)
+    // Alettone e i suoi due sostegni.
+    box(soup, [0, belt + 0.2, -l / 2 + 0.22], [w * 0.8, 0.035, 0.28], { top: 0.8, front: 0.8, back: 0.8, side: 0.8 })
+    for (const sx of [-1, 1]) box(soup, [sx * w * 0.3, belt + 0.08, -l / 2 + 0.22], [0.04, 0.22, 0.16], { side: 0.8, front: 0.8, back: 0.8 })
   }
 
   if (pickup) {
@@ -348,12 +475,12 @@ function build(kind: Kind, variant: number): Soup {
   if (van) {
     // Cassone: tetto chiaro, portelloni dietro, fascia di colore sulla fiancata.
     const cargo = rear as Loft
-    onBack(soup, cargo, [-0.012, 0.012], [0.55, h - 0.1], PLASTIC, 0.004)
+    onBack(soup, cargo, [-0.012, 0.012], [belt, h - 0.1], PLASTIC, 0.004)
     onBack(soup, cargo, [-0.3, -0.1], [1.15, 1.3], HANDLE, 0.006)
     for (const sx of [-1, 1]) {
       onSide(soup, cargo, sx, [-l / 2 + 0.6, cabin[0] - 0.3], [1.45, 1.8], variant === 1 ? '#a8322a' : '#c9c5b8', 0.004)
       // Porta scorrevole.
-      onSide(soup, cargo, sx, [-0.6 - 0.008, -0.6 + 0.008], [0.55, h - 0.1], PLASTIC, 0.006)
+      onSide(soup, cargo, sx, [-0.6 - 0.008, -0.6 + 0.008], [belt, h - 0.1], PLASTIC, 0.006)
     }
   }
 
@@ -370,6 +497,25 @@ function build(kind: Kind, variant: number): Soup {
     wheel(soup, [0, belt + 0.02, -l / 2 - 0.2], 'z', -1, r * 0.95, 0.24)
     if (variant === 1) box(soup, [0, belt + 0.55, l / 2 - 0.1], [w * 0.8, 0.1, 0.1], { top: PLASTIC, side: PLASTIC, front: PLASTIC, back: PLASTIC })
   }
+  return soup
+}
+
+/** La variante di `carTemplate` per chi la guarda da lontano. */
+export const FAR = -1
+
+/** L'auto oltre un centinaio di metri: scocca, abitacolo, cassone, ruote e fari in una quarantina di triangoli. */
+function buildFar({ shape, l, w, h, belt, r, axles, cabin }: Kind): Soup {
+  const soup = new Soup()
+  const hw = w / 2
+  const end = l / 2
+  soup.quad([-hw, 0.03, -end + 0.1], [hw, 0.03, -end + 0.1], [hw, 0.03, end - 0.1], [-hw, 0.03, end - 0.1], [0, 1, 0], SHADE)
+  loft(soup, { y: [0.28, belt], base: [-end, end], top: [-end + 0.06, end - 0.12], hw: [hw, hw * 0.92], faces: { top: 1.05, front: 1, back: 1, side: 1 } })
+  loft(soup, { y: [belt, h], base: [cabin[0], cabin[1]], top: [cabin[2], cabin[3]], hw: [hw * 0.89, hw * 0.76], faces: { top: 1.08, front: GLASS, back: GLASS, side: GLASS } })
+  if (shape === 'van') loft(soup, { y: [belt, h], base: [-end + 0.05, cabin[0]], top: [-end + 0.12, cabin[0]], hw: [hw * 0.93, hw * 0.86], faces: { top: 1.1, front: 1, back: 1, side: 1 } })
+  for (const sx of [-1, 1]) {
+    for (const z of axles) soup.quad([sx * (hw + 0.01), 0.02, z - r], [sx * (hw + 0.01), 0.02, z + r], [sx * (hw + 0.01), r * 2, z + r * 0.7], [sx * (hw + 0.01), r * 2, z - r * 0.7], [sx, 0, 0], ARCH)
+  }
+  for (const [z, face] of [[1, LAMP], [-1, TAIL]] as const) soup.quad([-hw * 0.8, belt - 0.32, z * (end + 0.01)], [hw * 0.8, belt - 0.32, z * (end + 0.01)], [hw * 0.8, belt - 0.2, z * (end + 0.01)], [-hw * 0.8, belt - 0.2, z * (end + 0.01)], [0, 0, z], face)
   return soup
 }
 
@@ -394,7 +540,7 @@ export function carTemplate(model: string, variant = 0): CarTemplate {
   const known = cache.get(key)
   if (known) return known
   const kind = KINDS[model] ?? KINDS['car-sedan']
-  const soup = build(kind, variant)
+  const soup = variant === FAR ? buildFar(kind) : build(kind, variant)
   const scale = 1 / WORLD_SCALE
   const template: CarTemplate = {
     position: Float32Array.from(soup.position, (value) => value * scale),
@@ -445,13 +591,14 @@ export interface CarPlacement {
   tone: number
 }
 
-/** Fonde le auto di un gruppo di isolati in una geometria sola: colore per vertice, normali, niente indici. */
+/** Fonde le auto di un gruppo di isolati in una geometria sola: colore per vertice, normali, niente indici; `solidStarts` dice dove comincia ognuna. */
 export function mergeCars(cars: CarPlacement[]): THREE.BufferGeometry {
   const templates = cars.map((car) => carTemplate(car.model, car.variant))
   const vertices = templates.reduce((sum, template) => sum + template.position.length / 3, 0)
   const position = new Float32Array(vertices * 3)
   const normal = new Float32Array(vertices * 3)
   const color = new Float32Array(vertices * 3)
+  const starts = new Int32Array(cars.length + 1)
   let at = 0
   cars.forEach((car, index) => {
     const template = templates[index]
@@ -474,11 +621,13 @@ export function mergeCars(cars: CarPlacement[]): THREE.BufferGeometry {
       color[at * 3 + 1] = (tint > 0 ? car.paint.g * tint : template.color[i * 3 + 1]) * factor
       color[at * 3 + 2] = (tint > 0 ? car.paint.b * tint : template.color[i * 3 + 2]) * factor
     }
+    starts[index + 1] = at
   })
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
   geometry.setAttribute('color', new THREE.BufferAttribute(color, 3))
+  geometry.userData.solidStarts = starts
   return geometry
 }
 
@@ -493,7 +642,7 @@ export function placeHash(x: number, z: number, salt = 0): number {
 export function paintFor(x: number, z: number): THREE.Color {
   const base = new THREE.Color(PAINTS[Math.floor(placeHash(x, z, 1) * PAINTS.length)])
   // Un po' più chiara o più scura, e sbiadita verso il grigio.
-  const fade = 0.8 + placeHash(x, z, 2) * 0.3
+  const fade = 0.5 + placeHash(x, z, 2) * 0.25
   const gray = (base.r + base.g + base.b) / 3
-  return base.lerp(new THREE.Color(gray, gray, gray), 0.25).multiplyScalar(fade)
+  return base.lerp(new THREE.Color(gray, gray, gray), 0.42).multiplyScalar(fade)
 }

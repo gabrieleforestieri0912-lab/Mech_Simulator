@@ -12,7 +12,10 @@ import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { BayId, Vec3 } from '@/types/mecha'
 import { GANTRY_DECKS, gantryLayout } from './BayPlatform'
-import { coarsen, FIGURE_SCALE, WORKER_PALETTES, mergeFigures, paintFigure, useFigures, type FigurePose, type Placed } from './figures'
+import { WORLD_SCALE } from '@/lib/scale'
+import { blendPoses, coarsen, FIGURE_SCALE, WORKER_PALETTES, mergeFigures, paintFigure, useFigures, type FigurePose, type Placed } from './figures'
+import { clothMaterial, wornMaterial } from './surfaces'
+import { JOB_BEAT, JOBS, jobPoint, jobWorking } from './hangarJobs'
 import { bayYaw, blocksView } from './turntable'
 
 /* ============================================================================
@@ -24,7 +27,8 @@ import { bayYaw, blocksView } from './turntable'
  * cammina è una mesh istanziata per posa del passo.
  * ========================================================================== */
 
-const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** Con «riduci animazioni» l'hangar si muove lo stesso, perché è la scena e non un effetto: si spengono solo i lampi. */
+const NO_FLASHES = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const TRUCKS = 6
 /** Passo d'uomo, in unità al secondo. */
@@ -105,6 +109,8 @@ interface Walker {
 }
 
 const WALKER_PALETTES = 3
+/** Pose fra un piede avanti e l'altro: si percorrono avanti e indietro, un passo per verso. */
+const GAIT = 6
 /** Cella con cui si semplificano le persone dell'hangar, metri: si vedono da venti metri in su. */
 const COARSE = 0.032
 
@@ -134,23 +140,6 @@ function along([x0, z0, x1, z1]: [number, number, number, number], s: number): [
   return [x0, z1 - (t - w), Math.PI]
 }
 
-/** Da dove arrivano i lavori che si sentono e si vedono: saldature in quota e martellate. */
-interface Job {
-  bay: BayId
-  kind: 'weld' | 'hammer' | 'ratchet'
-  at: Vec3
-}
-const JOBS: Job[] = BAY_LAYOUTS.flatMap(({ id, mechClass }, index) => {
-  const k = mechClass === 'titan' ? 1.6 : 1
-  const side = index % 2 ? 1 : -1
-  return [
-    { bay: id, kind: 'weld' as const, at: [side * 1.75 * k, 1.6 * k, -0.3 * k] as Vec3 },
-    { bay: id, kind: index % 2 ? ('hammer' as const) : ('ratchet' as const), at: [-side * 1.7 * k, 0.6, 0.4 * k] as Vec3 }
-  ]
-})
-const JOB_SHIFT = { work: 4.5, rest: 8 }
-const JOB_BEAT = { weld: 0.4, hammer: 1.3, ratchet: 0.7 }
-
 export function HangarCrew() {
   const testing = useHangarStore((state) => state.bays.some((bay) => bay.testMode))
   const poses = useFigures()
@@ -165,15 +154,15 @@ export function HangarCrew() {
     return {
       bays: BAY_LAYOUTS.map(({ id }) => mergeFigures(poses, bayCrew(id, random), COARSE)),
       floor: mergeFigures(poses, floorCrew(random), COARSE),
-      // Chi cammina: tre pose (due del passo e la sosta) per ciascuna delle tre tute.
-      strides: (['passoA', 'passoB', 'fermo'] as FigurePose[]).flatMap((pose) => Array.from({ length: WALKER_PALETTES }, (_, k) => coarsen(paintFigure(poses[pose], WORKER_PALETTES[k]), COARSE)))
+      // Chi cammina: le pose del passo e la sosta, per ciascuna delle tre tute.
+      strides: [...Array.from({ length: GAIT }, (_, k) => blendPoses(poses.passoA, poses.passoB, k / (GAIT - 1))), poses.fermo].flatMap((pose) => Array.from({ length: WALKER_PALETTES }, (_, k) => coarsen(paintFigure(pose, WORKER_PALETTES[k]), COARSE)))
     }
   }, [poses])
   const assets = useMemo(() => ({
-    material: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    material: clothMaterial('#ffffff', { camo: false, metres: 1 / FIGURE_SCALE }),
     // Una copia per le istanze: con un materiale solo three.js ricontrolla lo shader a ogni passaggio dall'una all'altra.
-    walking: new THREE.MeshLambertMaterial({ vertexColors: true }),
-    trucks: new THREE.MeshLambertMaterial({ vertexColors: true })
+    walking: clothMaterial('#ffffff', { camo: false, metres: 1 / FIGURE_SCALE }),
+    trucks: wornMaterial(WORLD_SCALE, 0.1, 0.25)
   }), [])
   const scratch = useMemo(() => ({ matrix: new THREE.Matrix4(), position: new THREE.Vector3(), euler: new THREE.Euler(), quaternion: new THREE.Quaternion(), size: new THREE.Vector3(), hue: new THREE.Color() }), [])
   const painted = useRef(false)
@@ -182,7 +171,7 @@ export function HangarCrew() {
     // Con la sala di un mech aperta l'hangar è spento: niente saldature né rumori di lavoro.
     if (testing || !trucks.current || useHangarStore.getState().cameraMode === 'bay') return
     const { matrix, position, euler, quaternion, size, hue } = scratch
-    const now = REDUCED_MOTION ? 0 : clock.elapsedTime
+    const now = clock.elapsedTime
     const { wear } = useCompanyStore.getState()
     const place = new Map(BAY_LAYOUTS.map(({ id, position: [x, , z] }) => [id, { x, z, yaw: bayYaw(id), hidden: blocksView(id, camera) }]))
 
@@ -204,11 +193,12 @@ export function HangarCrew() {
       const forward = Math.cos(t * Math.PI * 2) > 0 ? 0 : Math.PI
       const x = walker.at[0] + Math.sin(walker.heading) * swing * walker.reach
       const z = walker.at[2] + Math.cos(walker.heading) * swing * walker.reach
-      const pose = still ? 2 : Math.floor((now + walker.phase) / STRIDE) % 2
+      const gait = 0.5 - 0.5 * Math.cos(((now + walker.phase) / STRIDE) * Math.PI)
+      const pose = still ? GAIT : Math.round(gait * (GAIT - 1))
       const slot = pose * WALKER_PALETTES + walker.palette
       const mesh = strides.current[slot]
       if (!mesh) continue
-      mesh.setMatrixAt(used[slot], matrix.compose(position.set(x, 0, z), quaternion.setFromEuler(euler.set(0, walker.heading + forward, 0)), size.setScalar(FIGURE_SCALE)))
+      mesh.setMatrixAt(used[slot], matrix.compose(position.set(x, still ? 0 : -0.012 * Math.abs(gait - 0.5), z), quaternion.setFromEuler(euler.set(0, walker.heading + forward, 0)), size.setScalar(FIGURE_SCALE)))
       used[slot] += 1
     }
     strides.current.forEach((mesh, slot) => {
@@ -231,15 +221,15 @@ export function HangarCrew() {
       const base = place.get(job.bay)
       const status = wear[job.bay]?.status
       const t = now + index * 5.3
-      const working = !REDUCED_MOTION && base && !base.hidden && status !== 'empty' && status !== 'recovering' && t % (JOB_SHIFT.work + JOB_SHIFT.rest) < JOB_SHIFT.work
+      const working = base && !base.hidden && status !== 'empty' && status !== 'recovering' && jobWorking(index, now)
       const arc = arcs.current[index]
       if (arc) arc.visible = Boolean(working)
       if (!working || !base) return
-      const [lx, ly, lz] = job.at
+      const [lx, ly, lz] = jobPoint(job, now)
       const at: Vec3 = [base.x + lx * Math.cos(base.yaw) + lz * Math.sin(base.yaw), PLATFORM_TOP + ly, base.z - lx * Math.sin(base.yaw) + lz * Math.cos(base.yaw)]
       if (arc) {
         arc.position.set(...at)
-        arc.scale.setScalar(0.06 + Math.random() * 0.16)
+        arc.scale.setScalar(NO_FLASHES ? 0.2 : 0.06 + Math.random() * 0.16)
       }
       const beat = Math.floor(t / JOB_BEAT[job.kind])
       if (beat === beats.current[index]) return
@@ -275,7 +265,7 @@ export function HangarCrew() {
 useGLTF.preload(truckUrl)
 
 /**
- * Gli autotreni che girano attorno all'hangar: «Truck» di ROY (CC BY 4.0), con il
+ * Gli autotreni che girano attorno all'hangar, con il
  * colore nei vertici. Li muove `HangarCrew`, un'istanza ciascuno.
  */
 function TruckFleet({ meshRef, material }: { meshRef: RefObject<THREE.InstancedMesh>; material: THREE.Material }) {

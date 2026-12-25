@@ -117,7 +117,7 @@ Prova senza interfaccia (marcia avanti, curve a destra e sinistra, rilascio in c
 
 La stessa prova nell'app, con i tasti veri (`W`, `A`, `S`, `D`, `F` tramite gli eventi di input di DevTools), dà lo stesso esito su tutte e sei le baie.
 
-`tests/marcia.test.ts` ripete la marcia a pieno carico per tutte e sei le baie a ogni `npm test`. In più mette in piedi da ferme per 8 s tutte le **186 coppie di telaio e gambe** che l'arsenale lascia montare (14 × 13 standard più 2 × 2 Titan, anche fra modelli diversi e con i quadrupedi): la garanzia vale con le braccia, il reattore e le armi di fabbrica della classe di ciascuna. Tutte e 186 reggono (inclinazione massima 0,11 rad, contro la soglia di 0,35): `UNSTABLE_PAIRS` (`src/data/partsCatalog.ts`) è vuoto. Con i sei modelli 3D tolti per la licenza (1.12.0) sono scomparsi anche i cinque divieti che esistevano prima, PALADIN D-1 su SCOUT, HERON, TREADER e MK-4 e TAURUS-6 su MK-4: dipendevano dalla sagoma e dai piedi dei vecchi modelli, e con quelli nuovi le stesse coppie stanno in piedi. Il meccanismo resta: ogni coppia che cade deve stare in `UNSTABLE_PAIRS` con il suo motivo, e la prova controlla che le vietate cadano davvero e che tutte le altre restino in piedi. Il vecchio REVENANT, con 5,6 MW di deficit, restava fermo: da fermo i pad posteriori erano già al picco. È ciò che succede a ogni build con un deficit del genere.
+`tests/marcia.test.ts` ripete la marcia a pieno carico per tutte e sei le baie a ogni `npm test`. In più mette in piedi da ferme per 8 s tutte le **424 coppie di telaio e gambe** che l'arsenale lascia montare (21 × 20 standard più 2 × 2 Titan, anche fra modelli diversi e con i quadrupedi): la garanzia vale con le braccia, il reattore e le armi di fabbrica della classe di ciascuna. Tutte e 424 reggono (la soglia d'inclinazione è 0,35 rad): `UNSTABLE_PAIRS` (`src/data/partsCatalog.ts`) è vuoto. Con i sei modelli 3D tolti per la licenza (1.12.0) sono scomparsi anche i cinque divieti che esistevano prima, PALADIN D-1 su SCOUT, HERON, TREADER e MK-4 e TAURUS-6 su MK-4: dipendevano dalla sagoma e dai piedi dei vecchi modelli, e con quelli nuovi le stesse coppie stanno in piedi. Il meccanismo resta: ogni coppia che cade deve stare in `UNSTABLE_PAIRS` con il suo motivo, e la prova controlla che le vietate cadano davvero e che tutte le altre restino in piedi. Il vecchio REVENANT, con 5,6 MW di deficit, restava fermo: da fermo i pad posteriori erano già al picco. È ciò che succede a ogni build con un deficit del genere.
 
 In missione la massa segue ciò che il mech ha a bordo: `PhysicsMecha` aggiorna a passi di 20 kg la massa del collider del carico (munizioni, carburante, ricambi) e azzera quella delle armi sganciate.
 
@@ -164,6 +164,21 @@ Ogni colpo è un punto materiale (`ProjectileSystem`):
 - su un mech il punto d'impatto, riportato nel riferimento dello scafo, decide la **zona** (`locateHullHit`): gambe sotto il fondo dello scafo, struttura e arma vicino ai piloni dorsali, nucleo dai portelli posteriori, serbatoio in basso dietro, struttura altrove. Il danno si moltiplica per zona (nucleo ×1,35, serbatoio ×1,1, gambe ×0,8, braccia ×0,7).
 
 La velocità di volo sullo schermo è `projectileSpeed` (ridotta per restare visibile); il rinculo usa invece la velocità di volata reale `muzzleVelocity`.
+
+### Mezzi e paracadute
+
+`src/sim/vehicles.ts` e `src/sim/parachute.ts` lavorano in unità SI e non sanno nulla della mappa; `field/fleet.ts` e `field/bailout.ts` ci aggiungono urti, terreno e vento.
+
+| Che cosa | Modello |
+| --- | --- |
+| Fuoristrada | due assi, cerchio d'attrito delle gomme, motore a potenza costante, trasferimento di carico |
+| Carro | due cingoli, aderenza, resistenza a girare, torre brandeggiata, rinculo del cannone sullo scafo |
+| Caccia | corpo rigido con portanza, stallo, resistenza indotta, spinta e carrello a molle |
+| Paracadute | vela con portanza e resistenza sull'aria che la investe, pendolo del pilota, freni, stallo; il vento la porta |
+
+Un urto toglie velocità e corazza al mezzo, mai il pilota dal posto di guida: carri, auto e palazzi sono solidi pieni anche per i mezzi.
+
+Prove: `tests/mezzi.test.ts` e `tests/paracadute.test.ts`.
 
 ## 8. Stress test
 

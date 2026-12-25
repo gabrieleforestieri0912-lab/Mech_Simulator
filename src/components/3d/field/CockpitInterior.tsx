@@ -164,7 +164,7 @@ function Cabin() {
     danger.on = isCritical(before, integrity)
     if (danger.on && !before) {
       danger.since = field.time
-      if (active) pushMessage(`Integrità sotto il ${ALARM_ON * 100}%: ripara o ritirati, al ${EJECT_THRESHOLD * 100}% scatta l'espulsione`, 'critical')
+      if (active) pushMessage(`Integrità sotto il ${ALARM_ON * 100}%: ripara, o lanciati quando vuoi. Sotto il ${EJECT_THRESHOLD * 100}% il mech non si può più recuperare, a zero cede`, 'critical')
     }
     field.cabin.alarm = active && danger.on
 

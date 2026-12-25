@@ -1,26 +1,23 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { CC_BY_NAME, CC_BY_URL, MODEL_CREDITS, SOUND_CREDITS } from '@/data/credits'
+import { partsFor } from '@/data/partsCatalog'
+import type { WeaponPart } from '@/types/mecha'
 
-/* Crediti dei modelli 3D: ogni .glb della cartella ha la sua sezione in CREDITS.md e la sua voce nei crediti dell'app. `npm test`. */
+/* Provenienza dei modelli 3D e crediti dei suoni. `npm test`. */
 
 const DIR = 'src/assets/models'
 const files = readdirSync(DIR).filter((name) => name.endsWith('.glb')).sort()
 const credits = readFileSync(`${DIR}/CREDITS.md`, 'utf8')
 const sections = credits.split(/^## /m).slice(1)
 
-function everyModelIsCredited(): void {
-  assert.ok(files.length >= 18, 'la cartella dei modelli è vuota o cambiata')
-  for (const file of files) {
-    const entry = MODEL_CREDITS.find((item) => item.file === file)
-    assert.ok(entry, `${file}: manca in src/data/credits.ts, quindi nei crediti dell'app: un modello non si distribuisce senza credito`)
-    assert.ok(entry.credits.length > 0, `${file}: nessun credito`)
-    const section = sections.find((text) => text.split('\n', 1)[0].split(',').map((name) => name.trim()).includes(file))
-    assert.ok(section, `${file}: manca la sua sezione «## ${file}» in CREDITS.md`)
-  }
-  for (const entry of MODEL_CREDITS) assert.ok(files.includes(entry.file), `${entry.file}: nei crediti ma non nella cartella (tolto il modello, togli il credito)`)
-  assert.equal(new Set(MODEL_CREDITS.map((item) => item.file)).size, MODEL_CREDITS.length, 'file duplicati nei crediti')
-  console.log(`ok  ${files.length} modelli, tutti con la sezione in CREDITS.md e la voce nei crediti dell'app`)
+/** Ogni file è fra gli originali o è uno storico di terzi con il suo credito: altrimenti non si distribuisce. */
+function everyModelIsAccounted(): void {
+  const originals = [...credits.matchAll(/^- `(.+\.glb)`$/gm)].map((match) => match[1])
+  const credited = MODEL_CREDITS.map((entry) => entry.file)
+  assert.deepEqual([...originals, ...credited].sort(), files, 'la cartella dei modelli non coincide con gli originali e i crediti')
+  assert.ok(credited.every((file) => file.endsWith('-storico.glb')), 'un modello di terzi è fuori dalla serie storica')
+  console.log(`ok  ${originals.length} modelli originali e ${credited.length} storici con il loro credito`)
 }
 
 function creditsAreComplete(): void {
@@ -65,6 +62,22 @@ function everySoundIsCredited(): void {
   console.log(`ok  ${sounds.length} suoni, tutti nei crediti dell'app, solo CC0 e CC BY 3.0`)
 }
 
-everyModelIsCredited()
+/** Ogni arma del catalogo si monta con pezzi che esistono in `weapons.glb`. */
+function weaponKitsAreComplete(): void {
+  const weapons = [...partsFor('weapon', 'standard'), ...partsFor('weapon', 'titan')] as WeaponPart[]
+  const bytes = readFileSync(`${DIR}/weapons.glb`)
+  const names = new Set((JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString()) as { nodes: Array<{ name: string }> }).nodes.map((node) => node.name))
+  for (const { name, kit } of weapons) {
+    if (kit === 'shield') assert.ok(names.has('shield'), `${name}: manca lo scudo`)
+    else
+      for (const [slot, piece] of Object.entries(kit)) {
+        assert.ok(names.has(`${slot}-${piece}`) || (slot === 'barrel' && names.has(`launcher-${piece}`)), `${name}: il pezzo «${slot}-${piece}» non è in weapons.glb`)
+      }
+  }
+  console.log(`ok  ${weapons.length} armi montate con i pezzi del kit (${names.size} nodi)`)
+}
+
+everyModelIsAccounted()
 creditsAreComplete()
+weaponKitsAreComplete()
 everySoundIsCredited()

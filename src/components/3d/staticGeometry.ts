@@ -131,3 +131,26 @@ export function mergeSolids(solids: Solid[]): THREE.BufferGeometry {
   for (const part of parts) part.dispose()
   return merged
 }
+
+/** Nasconde (o rimette) i triangoli dei solidi `[from, to)`: gli indici diventano triangoli senza area. */
+export function hideSolids(geometry: THREE.BufferGeometry, from: number, to: number, hidden: boolean): void {
+  if (to <= from) return
+  const index = geometry.index!
+  const starts = geometry.userData.solidStarts as Int32Array
+  const whole = (geometry.userData.wholeIndex ??= index.array.slice()) as Uint32Array
+  // I solidi stanno in fila anche negli indici: il primo triangolo di ognuno si trova per bisezione.
+  const seek = (vertex: number) => {
+    let [low, high] = [0, whole.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (whole[middle] < vertex) low = middle + 1
+      else high = middle
+    }
+    return low
+  }
+  const [a, b] = [seek(starts[from]), seek(starts[to])]
+  if (hidden) index.array.fill(0, a, b)
+  else (index.array as Uint32Array).set(whole.subarray(a, b), a)
+  index.addUpdateRange(a, b - a)
+  index.needsUpdate = true
+}

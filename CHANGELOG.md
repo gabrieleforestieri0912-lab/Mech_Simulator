@@ -2,6 +2,45 @@
 
 Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioning [SemVer](https://semver.org/lang/it/).
 
+## [Non pubblicato]
+
+### Aggiunto
+- **Mezzi da guidare** (`sim/vehicles.ts`, `field/fleet.ts`, `field/boarding.ts`, `3d/field/Fleet.tsx`, `ui/RideHud.tsx`): fuoristrada, carro e caccia con forze vere, danni, munizioni e plancia. Si sale e si scende con `Z`, animati in prima e in terza persona.
+- **Paracadute pilotabile** (`sim/parachute.ts`, `field/bailout.ts`): vela con portanza, resistenza, vento, freni e stallo.
+- **Salute, zaino ed equipaggiamento del pilota** (`equipaggiamento.glb`, `assets/dotazione/`, `ui/PilotHud.tsx`): armi e oggetti con il loro modello, animazioni più ricche.
+- **Palazzi veri da vicino e armi appostate** (`palazzi.glb`, `field/buildingPlan.ts`, `field/emplacements.ts`, `3d/field/Buildings.tsx`, `buildingWalls.ts`): vani, infissi, balconi e impianti in 3D; mitragliatrici alle finestre e cannoni sui tetti, con il nemico alle armi negli scontri.
+- **Hangar in movimento** (`macchine.glb`, `3d/HangarMachines.tsx`, `hangarMotion.ts`, `hangarJobs.ts`): carroponte con carico, un robot di saldatura per baia, ventilatori, lampeggianti, passo degli operai in sei pose.
+- **Serie storica nel catalogo** (`*-storico.glb`, `skinRigsStorici.json`): i mech di terzi fino alla 1.12.0 restano in vendita solo lì, con i loro crediti.
+- **Armi componibili** (`weapons.glb`, `parts/weaponKit.ts`, `parts/WeaponModel.tsx`, `WeaponKit`): castelli, canne, bocche, alimentazioni, ottiche e lanciatori con attacchi uguali per tutti. Le 20 armi del catalogo sono montate con questi pezzi; un'arma nuova è una voce con il suo `kit`.
+- **Mech Tempra T-1** (`tempra.glb`, telaio, gambe e braccia in `partsCatalog.ts`, offerta in `mechCatalog.ts`): modello originale, con attacchi liberi su braccia e spalle. Le coppie di telaio e gambe provate salgono a 214 e reggono tutte.
+- **Sei mech d'assalto** (`araldo`, `medusa`, `demolitore`, `falcata`, `scorpione`, `grifone.glb`, `tools/modelli/blender/assalto.py`): Araldo A-6, Medusa M-8, Demolitore D-9, Falcata F-7, Scorpione S-4 e Grifone G-8, in catalogo, nell'arsenale a pezzi e fra gli ostili speciali (`SPECIAL_FOES`). Le coppie di telaio e gambe provate salgono a 424.
+- **Cinque armi a più canne** (`armi.py`, `weaponKit`): Tridente T-3, Quadriga Q-4, Diade B-2, Bombarda S-9 e Gemella G-10, montabili su ogni mech che ha l'attacco della loro taglia.
+- **Palazzi, capannoni, silos e chioschi più ricchi** (`field/fieldMap.ts`): cornicioni, balconi in asse con le finestre, portoni, pluviali, torrini, tetti sporgenti, saracinesche, scale. La pianta della mappa non cambia.
+
+- **Visiera di puntamento** (`field/visor.ts`, `ui/Visor.tsx`): nel mech, su ogni mezzo e a piedi riconosce mech, carri, soldati, postazioni e bersagli, con nome, distanza e salute; aggancio con `E`, punto d'anticipo, frecce per chi è fuori dallo sguardo. La torre dei mezzi e i missili del caccia seguono l'agganciato.
+- **Tasti a schermo** (`ui/KeysCard.tsx`, tasto `K`): i comandi del posto in cui sei, aperti da soli a ogni cambio di posto.
+- **Mech ostili portati in elicottero** (`field/delivery.ts`, `Helicopter.tsx`, `haze.ts`): arrivano appesi ai cavi in ogni battaglia e nel collaudo; le macchine ripartono e sbiadiscono nella foschia.
+- **Mappa arredata** (`furnish` in `field/fieldMap.ts`): rimesse, container, alberi, pali con i cavi, lampioni, sacchi e barriere in strade e cortili; raddoppiati soldati e carri.
+
+### Modificato
+- **Il ragno a quattro zampe combatte** (`3d/field/enemyRoster.ts`): al posto del colosso immobile in piazza, un Aracnide Q-4 arriva fra gli ostili in collaudo e in battaglia, si combatte e si può rubare. Tolto il relitto dalle due mappe.
+- **Collaudo e battaglia separati** (`field/missions.ts`, `HangarHub.tsx`, `MechScreen.tsx`): «Collaudo», dalla schermata di ogni mech, è la pratica con bersagli e due mech da addestramento; «Al combattimento», dall'hangar, è la battaglia contro mech ostili. Il poligono non è più una missione a sé.
+- **L'espulsione la decide il pilota** (`FieldDirector.tsx`): sotto il 15% d'integrità c'è solo l'avviso, da sola scatta a zero.
+- **Animazioni del pilota rifatte** (`3d/field/pilotRig.ts`, `OnFoot.tsx`, `Mates.tsx`): il piede a terra non scivola, tallone e punta, bacino, peso che si sposta da fermi, busto inclinato in curva e in accelerazione, passi quando ci si gira, caduta sulle ginocchia.
+- **Si carica solo ciò che si vede** (`Buildings.tsx`, `FieldMap.tsx`, `vehicles.ts`): palazzi e auto dettagliati si costruiscono attorno alla camera, uno per fotogramma, e si buttano allontanandosi; da lontano un'auto sono poche decine di triangoli. Stessa inquadratura: da 886.000 a 474.000 triangoli.
+- **L'hangar si muove anche con le animazioni di Windows disattivate**: prima operai, camion e mech restavano fermi. Restano spenti i lampi, e ridotti i movimenti di camera e dell'arma in prima persona.
+- **Tutti i modelli di terzi sostituiti con originali** (`tools/modelli/blender/`): camion, carri, droni, caccia, elicottero, impianti, colosso, operai, pilota e soldato, e i sette mech `ironclad`, `battle`, `tl22`, `military`, `camo`, `pvo` e `ragno3`, ridisegnati da zero con le stesse articolazioni. I crediti nella guida dell'app riguardano la serie storica e i suoni.
+- **Armi sempre visibili**: i mech non hanno più armi fisse nel modello; su braccia e spalle si vede l'arma montata. I perni di alcune armi si sono spostati di poco.
+
+### Corretto
+- **Armi del mech precedente ancora appese** dopo aver cambiato mech o arma in baia (`StaticBatch.tsx`): la figura fusa ora si rifà a ogni montaggio.
+- **Cosce e stinchi che non comparivano** se il modello finiva di caricarsi dopo la fusione (`SkinParts.tsx`, `StaticBatch.tsx`).
+- **Miniature con le sole armi** per i modelli caricati a richiesta (`ThumbnailStudio.tsx`): la foto aspetta il modello.
+- **Fuoristrada che non sterzava** a gas aperto (`sim/vehicles.ts`).
+- **Primo urto che buttava fuori il pilota** (`field/fleet.ts`): il mezzo si ferma e si ammacca, chi guida resta al volante.
+- **Mezzi che si attraversavano**: carri, auto e mezzi parcheggiati sono solidi (`field/fleet.ts`).
+- **Avvio lungo mezzo minuto a 30 fotogrammi al secondo** (`SceneWarmup.tsx`): con il risparmio energetico su uno schermo a 165 Hz ogni fotogramma dura 36,4 ms, appena oltre la soglia, e la copertina aspettava fino al limite di 30 secondi.
+
 ## [1.12.0] — 2026-12-21
 
 ### Aggiunto

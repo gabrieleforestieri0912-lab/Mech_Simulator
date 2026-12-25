@@ -126,7 +126,8 @@ function useKeyboardShortcuts() {
           // Sul campo un tasto solo non abbandona: si apre la conferma. A missione finita si rientra subito.
           if (inMission() && canPause()) openPause('abandon')
           // Partenza e rientro passano dall'azienda: un mech in officina o rottamato non parte.
-          else useCompanyStore.getState().requestMission(store.activeBay)
+          // Dalla schermata di un mech parte il suo collaudo, dall'hangar la battaglia: come i due pulsanti.
+          else useCompanyStore.getState().requestMission(store.activeBay, false, store.cameraMode === 'bay')
           break
         case 'KeyD':
           store.toggleDossier()

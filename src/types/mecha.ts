@@ -12,9 +12,21 @@ export type PartTier = 'I' | 'II' | 'III' | 'IV'
 /** `reverse`: bipede a zampa inversa, col ginocchio che piega all'indietro. */
 export type LegType = 'biped' | 'reverse' | 'quad' | 'tracks'
 export type WeaponClass = 'ballistic' | 'missile' | 'melee' | 'energy' | 'shield'
-export type WeaponVisual =
-  | 'rail' | 'gatling' | 'missile' | 'plasma' | 'blade' | 'cannon' | 'laser' | 'mortar' | 'shield'
-  | 'flamer' | 'hive' | 'ram'
+/**
+ * Un'arma è una combinazione di pezzi del kit (`assets/models/weapons.glb`): gli attacchi
+ * sono uguali per tutti, quindi ogni combinazione si monta. Un'arma nuova è una riga qui.
+ */
+export interface WeaponKit {
+  receiver: 'light' | 'heavy' | 'energy' | 'cradle' | 'breech' | 'turret' | 'twin'
+  /** Canna, che si allunga a `barrelLength`, o lanciatore intero (da montare su `cradle`). */
+  barrel:
+    | 'rotary' | 'auto' | 'heavy' | 'rail' | 'plasma' | 'laser' | 'lance' | 'blade'
+    | 'triple' | 'quad' | 'duo' | 'siege' | 'gemini'
+    | 'six' | 'eight' | 'mortar' | 'honeycomb' | 'ram'
+  tip?: 'brake' | 'flash' | 'rail' | 'emitter' | 'nozzle'
+  feed?: 'drum' | 'box' | 'belt' | 'tanks' | 'cells'
+  optic?: 'scope' | 'ball' | 'range'
+}
 /** Taglia di un'arma e di un attacco: un attacco regge armi della sua taglia o più piccole. */
 export type WeaponSize = 'light' | 'medium' | 'heavy'
 export type DamageType = 'kinetic' | 'explosive' | 'energy'
@@ -22,8 +34,9 @@ export type ArmStyle = 'heavy' | 'medium' | 'light' | 'brawler'
 /** Ogni scafo è un modello 3D intero (vedi `skin`). */
 export type ChassisStyle = 'model'
 
-/** Mech importato da un modello 3D, tagliato nei pezzi rigidi del rig (`data/skins.ts`). */
-export type SkinId = 'ironclad' | 'battle' | 'tl22' | 'military' | 'camo' | 'pvo' | 'ragno3'
+/** Modello 3D di un mech, diviso nei pezzi rigidi del rig (`data/skins.ts`). */
+type ReplacedSkin = 'ironclad' | 'battle' | 'tl22' | 'military' | 'camo' | 'pvo' | 'ragno3'
+export type SkinId = ReplacedSkin | 'tempra' | 'araldo' | 'medusa' | 'demolitore' | 'falcata' | 'scorpione' | 'grifone' | `${ReplacedSkin}-storico`
 
 export type PaintScheme = 'gunmetal' | 'arctic' | 'crimson' | 'olive' | 'void' | 'desert'
 
@@ -73,6 +86,8 @@ export interface BasePart {
   cost: number
   /** Assente = standard. */
   mechClass?: MechClass
+  /** Arriva solo montato su un mech del catalogo: l'arsenale non lo propone. */
+  catalogOnly?: true
 }
 
 /** Dorsal weapon pylon. Its position is derived by the rig, not stored here. */
@@ -96,7 +111,7 @@ export interface ChassisPart extends BasePart {
   hardpoints: HardpointDef[]
   silhouette: ChassisSilhouette
   style: ChassisStyle
-  /** Lo scafo, le spalle e le armi dorsali vengono da questo modello importato. */
+  /** Lo scafo e i perni di spalle e armi dorsali vengono da questo modello. */
   skin?: SkinId
 }
 
@@ -112,7 +127,7 @@ export interface LegsPart extends BasePart {
   /** Footprint of the contact pads (outer edge to outer edge), metres. */
   supportWidth: number
   supportDepth: number
-  /** Cosce, stinchi e piedi vengono da questo modello importato, con le sue articolazioni. */
+  /** Cosce, stinchi e piedi vengono da questo modello, con le sue articolazioni. */
   skin?: SkinId
 }
 
@@ -123,14 +138,15 @@ export interface ArmsPart extends BasePart {
   length: number
   /** 0-1, damping ratio of the shoulder servo: how quickly a recoil kick dies out. */
   recoilAbsorb: number
-  /** Braccia e armi da braccio vengono da questo modello importato. */
+  /** Le braccia e il perno dell'arma vengono da questo modello. */
   skin?: SkinId
 }
 
 export interface WeaponPart extends BasePart {
   category: 'weapon'
   weaponClass: WeaponClass
-  visual: WeaponVisual
+  /** I pezzi di cui è fatta; `shield` è lo scudo, un pezzo solo che non spara. */
+  kit: WeaponKit | 'shield'
   damage: number
   /** Shots per second. */
   rateOfFire: number

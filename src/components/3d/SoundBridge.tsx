@@ -6,6 +6,7 @@ import { PLATFORM_TOP, TARGET_CENTER_Y, bayLocalToWorld, getBayLayout, targetLoc
 import { blastBus, ejectBus, fallBus, fireBus, impactBus, stepBus } from '@/lib/events'
 import { ALARM_PERIOD } from '@/field/alarm'
 import { field, useFieldStore } from '@/field/fieldState'
+import { fleet } from '@/field/fleet'
 import { computeBuildStats } from '@/lib/stats'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { BayId, Vec3 } from '@/types/mecha'
@@ -115,6 +116,16 @@ export function SoundBridge() {
     // In missione generatore e motori delle gambe stanno sul mech, non sulla piattaforma.
     const mission = testMode && useFieldStore.getState().phase !== 'idle'
     const at: Vec3 = mission ? [field.player.position.x, field.player.position.y + 3, field.player.position.z] : mechCentre(activeBay)
+    // Alla guida di un'auto o di un carro il motore è il suo, con i giri che salgono con velocità e gas.
+    const ride = mission && fleet.ride?.kind !== 'jet' ? fleet.ride : null
+    if (ride) {
+      sound.setEnginePosition([field.foot.position.x, 1, field.foot.position.z])
+      sound.setEngine('running', ride.kind === 'tank' ? 90 : 25)
+      sound.revEngine(Math.min(1, (ride.body.velocity.length() / (ride.kind === 'tank' ? 19 : 36)) * 0.75 + Math.abs(fleet.helm.drive) * 0.25))
+      sound.setGait(0, at, tons)
+      sound.setOutdoor(testMode)
+      return
+    }
     sound.setEnginePosition(at)
     // Il generatore va a regime quando si marcia o si spara e torna al minimo dopo due secondi di quiete:
     // senza l'isteresi a ogni colpo ripartirebbe l'avviamento.

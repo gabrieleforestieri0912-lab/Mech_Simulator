@@ -1,10 +1,11 @@
 import { formatClock } from '@/lib/format'
-import { formatLength, worldKmh } from '@/lib/scale'
+import { WORLD_SCALE, formatLength, worldKmh } from '@/lib/scale'
 import { matePositions } from '@/net/mates'
 import { playerIntegrity } from './damage'
 import { destruction } from './destruction'
 import { MAP_HALF } from './fieldMap'
 import { DROP_SECONDS, ZONE_LABEL, detected, field, fieldLayout, type WeaponState, type Zone } from './fieldState'
+import { fleet } from './fleet'
 import { SMOKE_CHARGES } from './smoke'
 
 /* ============================================================================
@@ -80,6 +81,13 @@ const CONDITION_INK: Record<PartCondition, [fill: string, stroke: string]> = {
   gone: ['rgba(0,0,0,0)', 'rgba(255,127,130,0.35)']
 }
 
+/** Chi legge gli strumenti: il mech, oppure il pilota quando è fuori, a piedi o alla guida. */
+export function bearer(): { x: number; z: number; heading: number } {
+  const { foot, player } = field
+  const { position, heading } = foot.active ? foot : player
+  return { x: position.x, z: position.z, heading }
+}
+
 /** Minimappa quadrata di lato `size`: +Z in alto, quindi +X cade a sinistra. */
 export function drawMap(ctx: CanvasRenderingContext2D, size: number): void {
   const scale = size / (MAP_HALF * 2)
@@ -113,9 +121,33 @@ export function drawMap(ctx: CanvasRenderingContext2D, size: number): void {
     ctx.arc(toX(mate.x), toY(mate.z), 3.5 * unit, 0, Math.PI * 2)
     ctx.fill()
   }
-  // Il mech, il raggio del radar e il cono dello sguardo.
-  const px = toX(field.player.position.x)
-  const py = toY(field.player.position.z)
+  // La pista e i mezzi che si possono guidare.
+  if (fleet.runway) {
+    const { x, z, length, width } = fleet.runway
+    ctx.strokeStyle = 'rgba(200,225,232,0.55)'
+    ctx.lineWidth = unit
+    ctx.strokeRect(toX(field.centre.x + x + length / 2), toY(field.centre.z + z + width / 2), length * scale, width * scale)
+  }
+  ctx.fillStyle = '#8fe3a0'
+  for (const v of fleet.list) {
+    if (!v.alive || v === fleet.ride) continue
+    ctx.fillRect(toX(v.body.at.x / WORLD_SCALE) - 2 * unit, toY(v.body.at.z / WORLD_SCALE) - 3 * unit, 4 * unit, 6 * unit)
+  }
+  const me = bearer()
+  // Il proprio mech, quando il pilota è fuori: un triangolo vuoto.
+  if (field.foot.active) {
+    ctx.save()
+    ctx.translate(toX(field.player.position.x), toY(field.player.position.z))
+    ctx.rotate(-field.player.heading)
+    ctx.scale(unit, unit)
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 1.2
+    ctx.stroke(pathOf('M 0 -6 L 4.5 5 L -4.5 5 Z'))
+    ctx.restore()
+  }
+  // Chi guarda, il raggio del radar e il cono dello sguardo.
+  const px = toX(me.x)
+  const py = toY(me.z)
   ctx.strokeStyle = 'rgba(227,168,28,0.4)'
   ctx.lineWidth = unit
   ctx.setLineDash([3 * unit, 4 * unit])
@@ -123,7 +155,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, size: number): void {
   ctx.arc(px, py, field.player.sensors.range * scale, 0, Math.PI * 2)
   ctx.stroke()
   ctx.setLineDash([])
-  const look = field.player.heading + field.look.yaw
+  const look = me.heading + field.look.yaw
   // Lo sguardo (sin, cos) nel mondo diventa (−sin, −cos) sulla tela.
   const angle = Math.atan2(-Math.cos(look), -Math.sin(look))
   ctx.fillStyle = 'rgba(237,237,237,0.14)'
@@ -134,7 +166,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, size: number): void {
   ctx.fill()
   ctx.save()
   ctx.translate(px, py)
-  ctx.rotate(-field.player.heading)
+  ctx.rotate(-(fleet.ride ? fleet.ride.body.heading : me.heading))
   ctx.scale(unit, unit)
   ctx.fillStyle = '#ffffff'
   ctx.beginPath()

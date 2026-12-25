@@ -86,6 +86,10 @@ Le misure che hanno deciso questa forma, a 1920×1080 sulla Intel UHD:
 - nebbia;
 - bagliori e materiali emissivi decorativi.
 
+**Misure del 24 dicembre 2026, dopo i modelli originali** (RTX 3050, Edge senza finestra, `__hangar.measure()` a 1920×1080, prima → dopo): panoramica 242 → 244 draw call, 694.000 → 898.000 triangoli, GPU 1,9 → 2,2-2,8 ms; poligono 80 → 79 draw call, 337.000 → 414.000 triangoli, GPU 2,1 → 1,7-2,5 ms (due e tre letture). Sulla Intel UHD il confronto dopo questi modelli non è stato rifatto.
+
+**Misure del 25 dicembre 2026, mappa arredata** (RTX 3050, Edge senza finestra, uno Scontro, mediana del tempo di fotogramma senza → con `furnish`): strada lunga 19,1 → 21,9 ms, piazza 12,9 → 14,2, dall'alto 12,7 → 15,5. Una lettura per punto, prima dell'ultimo alleggerimento degli alberi.
+
 ## 3. Draw call: batch statico
 
 Un mecha è fatto di 250–470 piccole mesh. Disegnarle una per una costa una draw call ciascuna, due con le ombre. `src/components/3d/StaticBatch.tsx` le fonde:
@@ -124,6 +128,12 @@ L'hangar segue la stessa idea: pareti, colonne, capriate, arredi e segnaletica a
 ### Facciate della missione
 
 Una sola texture da 1024 × 1024 (`getFacadeTextures` in `field/fieldMap.ts`), disegnata su canvas all'avvio, copre 16 × 12,8 m di facciata: quattro moduli per quattro piani, ognuno con la sua finestra. Accanto c'è una mappa di rilievo da 512 px per vani, giunti e davanzali. Il colore dell'intonaco è nel vertice, uno per palazzo; tetti e solai prendono un punto di solo cemento. Misurato in missione con un'altra applicazione 3D che occupava la stessa GPU: togliere entrambe le texture vale circa 1 fps, togliere il rilievo circa 3.
+
+### Palazzi e auto da vicino
+
+Da lontano un palazzo è il guscio con la texture della facciata e un'auto sono circa 40 triangoli. Entro 34 unità dalla camera `Buildings.tsx` costruisce il palazzo con i vani veri, uno per fotogramma, nasconde quello semplice (`hideSolids`) e lo ributta oltre 42; gli infissi 3D compaiono entro 17. Le auto fanno lo stesso per isolato (32 e 42). La distanza doppia evita di costruire e buttare a ogni passo sul confine.
+
+Misure con la RTX 3050 a 1920 × 1080: stessa inquadratura da 886.000 a 474.000 triangoli, 1,5 ms di scheda video; panorama peggiore 705.000 triangoli e 2 ms. Attraversando la città a 90 unità al secondo il fotogramma più lungo dura 23 ms. Hangar con le macchine in moto: circa 300 draw call, 1,1 milioni di triangoli, 2,7 ms. Sulla Intel UHD non sono ancora state rifatte.
 
 ### Anteprime
 

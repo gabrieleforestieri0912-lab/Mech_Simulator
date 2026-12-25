@@ -56,14 +56,14 @@ export const PASSI_GUIDA: readonly PassoGuida[] = [
   {
     id: 'missione',
     titolo: 'Prepara la missione',
-    testo: 'Nella scheda «Missione» scegli tipo, mappa e difficoltà. Il poligono è il più tranquillo per cominciare.',
+    testo: 'Nella scheda «Missione» scegli mappa, difficoltà e carico: valgono per la battaglia e per il collaudo.',
     bersaglio: '[data-guida="scheda-missione"]',
     completatoQuando: (stato) => stato.scheda === 'mission'
   },
   {
     id: 'poligono',
-    titolo: 'Parti al poligono',
-    testo: 'Con «Poligono» scelto premi «Al combattimento», o T: gli elicotteri sganciano il mech sul campo.',
+    titolo: 'Parti per il collaudo',
+    testo: 'Premi «Collaudo», o T: gli elicotteri sganciano il mech sul campo di pratica. La battaglia vera parte dall’hangar, con «Al combattimento».',
     bersaglio: '[data-guida="partenza"]',
     completatoQuando: (stato) => stato.inCampo
   },

@@ -141,7 +141,7 @@ const ARM_FORE_ANGLE = 1.36
 /** L'arma del braccio è appesa sotto l'avambraccio. */
 const ARM_WEAPON_DROP = 0.34
 
-/** Lo scafo importato ha il suo muso: la prua serve solo a mettere la cabina sul davanti. */
+/** Lo scafo del modello ha il suo muso: la prua serve solo a mettere la cabina sul davanti. */
 const PROW_LENGTH = 0.5
 
 const BIPED_HIP_SPREAD = 0.36
@@ -176,7 +176,7 @@ function bipedUndercarriage(part: LegsPart): Undercarriage {
   const hipX = skin?.hipX ?? sw * BIPED_HIP_SPREAD
   const ankleZ = skin?.ankleZ ?? BIPED_FOOT_CENTER_Z - sd * BIPED_ANKLE_SETBACK
   // Zampa inversa: coscia che scende all'indietro, stinco lungo in avanti, garretto quasi dritto.
-  // Gambe importate: le articolazioni del modello.
+  // Gambe con le articolazioni del modello.
   const kinematics: LegKinematics = skin
     ? skin.kinematics
     : part.legType === 'reverse'
@@ -211,7 +211,7 @@ function bipedUndercarriage(part: LegsPart): Undercarriage {
 
 function quadUndercarriage(part: LegsPart): Undercarriage {
   const { hipHeight: h, supportWidth: sw, supportDepth: sd } = part
-  // Quattro zampe importate: anche, piedi e catene sono quelli del modello, gamba per gamba.
+  // Quattro zampe: anche, piedi e catene sono quelli del modello, gamba per gamba.
   const skin = part.skin ? SKINS[part.skin] : undefined
   const defaults: LegKinematics = { thigh: h * 0.51, shin: h * 0.78, meta: h * 0.15, metaPitch: 1.4, ankleHeight: 0.2 }
   const legs: LegRig[] = []
@@ -295,13 +295,13 @@ function buildArm(side: Side, arms: ArmsPart, hull: HullRig, chassis: ChassisPar
   const foreLength = arms.length * 0.46
   const elbow = direction(ARM_UPPER_ANGLE, upperLength)
   const alongForearm = direction(ARM_FORE_ANGLE, foreLength * 0.3)
-  // Scafo importato: la spalla sta dove la mette il modello, alzata o abbassata con lo scafo.
+  // La spalla sta dove la mette il modello, alzata o abbassata con lo scafo.
   const skinHull = chassis?.skin ? SKINS[chassis.skin] : undefined
   const pivot: Vec3 = skinHull
     ? add(onSide(skinHull.shoulder, side), [0, hull.bottomY - skinHull.bottomY, 0])
     : [side * (hull.width / 2 + SHOULDER_OUTSET), hull.bottomY + hull.height * SHOULDER_LEVEL, 0]
-  // Braccia importate: l'arma è appesa al perno del modello, non sotto un avambraccio.
-  const gun = arms.skin ? onSide(SKINS[arms.skin].gun, side) : undefined // il perno c'è sempre; il pezzo `gun` solo se il modello ha l'arma
+  // L'arma è appesa al perno del modello, non sotto un avambraccio.
+  const gun = arms.skin ? onSide(SKINS[arms.skin].gun, side) : undefined
   return {
     side,
     pivot,
@@ -363,7 +363,7 @@ function designGeometry(resolved: ResolvedLoadout): Geometry {
   const armRigs = arms ? ([-1, 1] as Side[]).map((side) => buildArm(side, arms, hull, chassis)) : []
   // La bordata porta le armi dorsali sulle ali dello scafo, larghe sui fianchi.
   const inset = PYLON_INSET
-  // Lo scafo importato ha le sue armi dorsali: il perno è quello del modello.
+  // Il perno delle armi dorsali è quello del modello.
   const skinHull = chassis?.skin ? SKINS[chassis.skin] : undefined
   const pylon = (side: Side): Vec3 =>
     skinHull ? add(onSide(skinHull.pod, side), [0, bottomY - skinHull.bottomY, 0]) : [side * width * inset, hull.deckY + PYLON_HEIGHT, -depth * 0.1]

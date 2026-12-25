@@ -5,14 +5,18 @@ import { playerIntegrity } from '@/field/damage'
 import { destruction } from '@/field/destruction'
 import { WAVES, missionOf } from '@/field/missions'
 import { DEPOT_USES, DROP_SECONDS, ZONE_LABEL, detected, field, fieldLayout, isLoss, useFieldStore, type WeaponState } from '@/field/fieldState'
-import { SCHEMATIC, ZONES, drawMap, partCondition, weaponStatus } from '@/field/instruments'
+import { SCHEMATIC, ZONES, bearer, drawMap, partCondition, weaponStatus } from '@/field/instruments'
 import { formatClock, formatDecimal, formatNumber } from '@/lib/format'
 import { formatLength, worldKmh } from '@/lib/scale'
+import { VEHICLES, fleet } from '@/field/fleet'
 import { matePositions } from '@/net/mates'
 import { inSquad } from '@/net/role'
 import { watched, watching } from '@/field/spectator'
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
 import { PilotBag, PilotPanel, PilotPrompts, PilotWeapon, RivalBar } from './PilotHud'
+import { ChutePanel, GunMark, RidePanel } from './RideHud'
+import { KeysCard } from './KeysCard'
+import { Visor } from './Visor'
 
 /* ============================================================================
  * Plancia di comando
@@ -40,7 +44,7 @@ function bearing(dx: number, dz: number): number {
 }
 
 function headingDegrees(): number {
-  return (((-(field.player.heading + field.look.yaw) * 180) / Math.PI) % 360 + 360) % 360
+  return (((-(bearer().heading + field.look.yaw) * 180) / Math.PI) % 360 + 360) % 360
 }
 
 export function FieldHud() {
@@ -73,6 +77,7 @@ export function FieldHud() {
   const ejected = field.eject.active
   // A piedi: niente strumenti del mech, ma quelli del pilota.
   const onFoot = phase === 'combat' && field.foot.active
+  const ride = onFoot ? fleet.ride : null
   // In squadra chi è fuori combattimento aspetta l'esito degli altri.
   const waiting = inSquad() && field.outcome === null && !field.abandoned
   const followed = watching() && waiting ? watched() : null
@@ -87,7 +92,8 @@ export function FieldHud() {
 
       {phase === 'combat' ? <Reticle heading={heading} /> : null}
       {phase === 'combat' ? <MarkedEnemy /> : null}
-      {phase === 'combat' ? <LockBracket /> : null}
+      {phase === 'combat' ? <Visor /> : null}
+      {(phase === 'combat' && !field.foot.bagOpen && !fleet.boarding) || phase === 'drop' ? <KeysCard /> : null}
 
       {/* Obiettivi e messaggi */}
       <div className="hud-objective absolute left-4 top-[116px] w-[300px] space-y-2">
@@ -105,7 +111,8 @@ export function FieldHud() {
         {inside && field.time - player.lastHit.at < 3 ? <p className="hud-message hud-alert text-crit">Colpito: {player.lastHit.label}</p> : null}
         {inside && player.stalled ? <p className="hud-message text-warn">Attuatori delle gambe al limite: il mech non può marciare senza cadere</p> : null}
         {inside && player.leak > 0 ? <p className="hud-message text-crit">Perdita dal serbatoio · {repairKey} per tappare</p> : null}
-        <ul className="space-y-1">
+        {/* In una finestra bassa sotto i messaggi c'è il riquadro dei tasti: restano i due più recenti. */}
+        <ul className="space-y-1 [@media(max-height:900px)]:[&>*:nth-child(n+3)]:hidden">
           {field.messages.slice(0, inside ? 3 : 5).map((message) => (
             <li key={message.id} className={`hud-message ${message.level === 'critical' ? 'text-crit' : message.level === 'warning' ? 'text-warn' : 'text-fg'}`}>
               {message.text}
@@ -123,7 +130,10 @@ export function FieldHud() {
 
       {/* Integrità: schema del mech con le zone colpite, e i valori. */}
       {onFoot ? <PilotPanel /> : null}
-      {onFoot ? <PilotWeapon /> : null}
+      {onFoot && !ride ? <PilotWeapon /> : null}
+      {ride ? <RidePanel v={ride} /> : null}
+      {ride ? <GunMark /> : null}
+      {field.eject.active && field.eject.flight ? <ChutePanel flight={field.eject.flight} /> : null}
       {onFoot ? <PilotPrompts /> : null}
       {onFoot ? <PilotBag /> : null}
       {phase === 'combat' ? <RivalBar /> : null}
@@ -191,9 +201,10 @@ export function FieldHud() {
       {/* Pilota automatico, lancio e pilota a piedi: chi comanda il mech, e come si torna su. */}
       {phase === 'combat' && field.eject.active && field.eject.bailout ? (
         <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">{field.eject.stage === 'rocket' ? 'Lancio' : 'Paracadute aperto · il mech va da solo'}</div>
-      ) : phase === 'combat' && field.foot.active && field.foot.bagOpen ? null : phase === 'combat' && field.foot.active ? (
+      ) : phase === 'combat' && field.foot.active && (field.foot.bagOpen || fleet.boarding) ? null : phase === 'combat' && field.foot.active ? (
         <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">
-          A piedi · {keyName(bindings.bailout)} ai piedi di un mech per salire, anche su uno nemico{field.autopilot ? ' · il tuo mech combatte da solo' : ' · il tuo mech è fermo'}
+          {ride ? `${VEHICLES[ride.kind].label} · ${keyName(bindings.bailout)} ${ride.kind === 'jet' && !ride.body.grounded ? 'per lanciarti' : 'per scendere'}` : `A piedi · ${keyName(bindings.bailout)} accanto a un mech, un'auto, un carro o un caccia per salire`}
+          {field.autopilot ? ' · il tuo mech combatte da solo' : ' · il tuo mech è fermo'}
         </div>
       ) : phase === 'combat' && field.autopilot ? (
         <div className="hud-banner absolute left-1/2 top-[22%] -translate-x-1/2">Pilota automatico · {keyName(bindings.autopilot)} per riprendere i comandi</div>
@@ -244,7 +255,7 @@ function Compass({ heading }: { heading: number }) {
     delta = ((delta + 540) % 360) - 180
     if (Math.abs(delta) < COMPASS_SPAN / 2) marks.push({ x: COMPASS_WIDTH / 2 + (delta / COMPASS_SPAN) * COMPASS_WIDTH, kind })
   }
-  const p = field.player.position
+  const p = bearer()
   fieldLayout().depots.forEach((depot) => add(field.centre.x + depot.x - p.x, field.centre.z + depot.z - p.z, 'depot'))
   field.enemies.forEach((enemy) => detected(enemy) && add(enemy.position.x - p.x, enemy.position.z - p.z, 'enemy'))
   for (const mate of matePositions()) add(mate.x - p.x, mate.z - p.z, 'mate')
@@ -369,45 +380,6 @@ function Reticle({ heading }: { heading: number }) {
   )
 }
 
-/**
- * Riquadro d'aggancio attorno all'ostile agganciato. Si muove a ogni fotogramma,
- * non al ritmo della visiera: lo sposta il componente stesso leggendo il campo.
- */
-function LockBracket() {
-  const node = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    let frame = 0
-    const update = () => {
-      const element = node.current
-      const lock = field.player.lock
-      if (element) {
-        const shown = Boolean(lock?.screen.visible)
-        element.style.display = shown ? 'block' : 'none'
-        if (lock && shown) {
-          element.style.left = `${((lock.screen.x + 1) / 2) * 100}%`
-          element.style.top = `${((1 - lock.screen.y) / 2) * 100}%`
-          // Appena agganciato il riquadro si stringe sul bersaglio.
-          const closing = Math.max(0, 1 - (field.time - lock.since) / 0.35)
-          element.style.setProperty('--lock-scale', String(1 + closing * 1.4))
-        }
-      }
-      frame = requestAnimationFrame(update)
-    }
-    frame = requestAnimationFrame(update)
-    return () => cancelAnimationFrame(frame)
-  }, [])
-  const enemy = field.enemies.find((entry) => entry.id === field.player.lock?.id)
-  return (
-    <div ref={node} className="hud-lock absolute" style={{ display: 'none' }} aria-hidden>
-      <svg width={96} height={96} viewBox="-48 -48 96 96">
-        <path d="M -40 -22 L -40 -40 L -22 -40 M 22 -40 L 40 -40 L 40 -22 M 40 22 L 40 40 L 22 40 M -22 40 L -40 40 L -40 22" />
-        <path d="M 0 -10 L 8 0 L 0 10 L -8 0 Z" />
-      </svg>
-      {enemy ? <p className="num hud-lock-label">AGGANCIATO · {enemy.loadout.callsign}</p> : null}
-    </div>
-  )
-}
-
 /** Secondi per cui resta a schermo la direzione di un colpo preso. */
 const INCOMING_SECONDS = 2.2
 
@@ -415,7 +387,8 @@ const INCOMING_SECONDS = 2.2
 function MarkedEnemy() {
   const { marked, position } = field.player
   const enemy = field.enemies.find((entry) => entry.id === marked.id)
-  if (!enemy || field.time - marked.at > 3) return null
+  // Fuori dal mech, o con l'ostile agganciato, nome e integrità stanno già sul riquadro della visiera.
+  if (!enemy || field.foot.active || field.player.lock?.id === marked.id || field.time - marked.at > 3) return null
   const integrity = enemy.hp / enemy.maxHp
   const shield = enemy.shield
   return (
@@ -433,7 +406,7 @@ function MarkedEnemy() {
 }
 
 function Weapons({ weapons }: { weapons: WeaponState[] }) {
-  const { fireAll, eject, repair, smoke, lock, jump } = useSettingsStore((state) => state.bindings)
+  const { eject, smoke } = useSettingsStore((state) => state.bindings)
   return (
     <div className="hud-panel absolute bottom-4 right-4 w-[340px]">
       <div className="flex items-baseline justify-between">
@@ -468,7 +441,7 @@ function Weapons({ weapons }: { weapons: WeaponState[] }) {
           )
         })}
       </ul>
-      <p className="mt-2 text-meta text-fg-3">Salute · calore · caricatore · riserva. Clic fuoco · tasto destro o {keyName(lock)} aggancia · {keyName(jump)} salta · {keyName(fireAll)} tutte · {keyName(eject)} sgancia l'arma selezionata · {keyName(repair)} ripara · {keyName(smoke)} fumogeni ({field.player.smokeCharges})</p>
+      <p className="mt-2 text-meta text-fg-3">Salute · calore · caricatore · riserva. {keyName(smoke)} fumogeni ({field.player.smokeCharges}) · {keyName(eject)} sgancia l'arma selezionata</p>
     </div>
   )
 }

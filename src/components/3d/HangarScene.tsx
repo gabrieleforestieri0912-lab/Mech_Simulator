@@ -27,11 +27,13 @@ import { FieldMap } from './field/FieldMap'
 import { PilotChute } from './field/Ejection'
 import { EscortDrone } from './field/Escort'
 import { OnFoot } from './field/OnFoot'
+import { Fleet } from './field/Fleet'
 import { Units } from './field/Units'
-import { Helicopter, RescueHelicopter } from './field/Helicopter'
+import { Carriers, Helicopter, RescueHelicopter } from './field/Helicopter'
 import { Jets } from './field/Jets'
 import { HangarCrew } from './HangarCrew'
 import { HangarEnvironment } from './HangarEnvironment'
+import { HangarMachines } from './HangarMachines'
 import { CircuitSparks } from './CircuitSparks'
 import { HangarLighting } from './Lighting'
 import { MechaAssembly } from './mecha/MechaAssembly'
@@ -184,6 +186,11 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
       <group visible={!testing && !showroom}>
         {mounted > 0 && <HangarEnvironment />}
         {mounted > 1 && <HangarCrew />}
+        {mounted > 1 && (
+          <Suspense fallback={null}>
+            <HangarMachines />
+          </Suspense>
+        )}
       </group>
       <group visible={!testing}>
         {BAY_LAYOUTS.map((layout) => (
@@ -224,8 +231,10 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
               <FieldEffects />
               <FieldDirector />
               <Helicopter />
+              <Carriers />
               <EscortDrone />
               <OnFoot />
+              <Fleet />
               <Units />
               <Jets />
             </>

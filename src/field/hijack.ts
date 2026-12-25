@@ -24,6 +24,7 @@ import {
   type FieldRuntime
 } from './fieldState'
 import { addMeleeSource, creditFoot, footCentre, hurtFoot, standDown } from './infantry'
+import { VEHICLES, boardVehicle, fleet, leaveVehicle, nearestVehicle } from './fleet'
 import { DIFFICULTIES } from './missions'
 import { makeLoot, type InventorySlot } from './pilotKit'
 import { blastReaches } from './sight'
@@ -133,6 +134,7 @@ export interface HijackState {
 }
 
 export const hijack: HijackState = { rival: null, contested: null, freed: null, climb: null, parked: [], home: true, captured: 0 }
+fleet.parked = () => hijack.parked
 
 let rideSequence = 0
 
@@ -176,9 +178,12 @@ function hatchOf(rig: MechRig | undefined | null, x: number, z: number, heading:
 }
 
 /** Cosa c'è da abbordare vicino al pilota a piedi, per la plancia. */
-export function boardingHint(): { kind: 'own' | 'parked' | 'freed' | 'enemy'; label: string } | null {
+export function boardingHint(): { kind: 'own' | 'parked' | 'freed' | 'enemy' | 'vehicle'; label: string } | null {
   const foot = field.foot
-  if (!foot.active || foot.hp <= 0 || hijack.climb) return null
+  if (!foot.active || foot.hp <= 0 || hijack.climb || fleet.ride || fleet.boarding) return null
+  // Un mezzo si raggiunge da molto più vicino di un mech: se c'è, si intende lui.
+  const vehicle = nearestVehicle()
+  if (vehicle) return { kind: 'vehicle', label: `sali: ${VEHICLES[vehicle.kind].label.toLowerCase()}` }
   const player = field.player
   if (distanceTo(player.position.x, player.position.z) < reachOf(field.playerRig)) return { kind: 'own', label: 'risali sul tuo mech' }
   for (const parked of hijack.parked) if (distanceTo(parked.position.x, parked.position.z) < reachOf(parked.rig)) return { kind: 'parked', label: `sali su ${parked.loadout.callsign || 'il mech parcheggiato'}` }
@@ -193,7 +198,7 @@ function nearestEnemy(): EnemyState | null {
   let distance = Infinity
   // In squadra i mech ostili non si rubano: li conduce il computer di chi ospita.
   for (const enemy of inSquad() ? [] : field.enemies) {
-    if (!enemy.alive || enemy.captured) continue
+    if (!enemy.alive || enemy.captured || enemy.position.y > 0) continue
     const d = distanceTo(enemy.position.x, enemy.position.z)
     if (d < reachOf(field.enemyRigs.get(enemy.id)) && d < distance) {
       distance = d
@@ -210,12 +215,14 @@ function nearestEnemy(): EnemyState | null {
  */
 export function boardOrHijack(ownCanFight: boolean): void {
   const foot = field.foot
-  if (!foot.active || foot.hp <= 0 || hijack.climb) return
+  if (!foot.active || foot.hp <= 0 || hijack.climb || fleet.boarding) return
+  if (fleet.ride) return leaveVehicle()
   const hint = boardingHint()
   if (!hint) {
     pushMessage(hijack.rival ? 'Prima il pilota nemico: ti sta sparando' : 'Nessun mech a portata: avvicinati ai suoi piedi', 'warning')
     return
   }
+  if (hint.kind === 'vehicle') return boardVehicle(nearestVehicle()!)
   if (hint.kind === 'own') {
     if (!ownCanFight) return pushMessage('Il mech è fuori combattimento: non si può risalire', 'warning')
     return startClimb('own', field.player.position, field.player.heading, field.playerRig)
@@ -650,7 +657,7 @@ function finishClimb(): void {
   hijack.freed = null
   hijack.rival = null
   hijack.captured += 1
-  const loadout: Loadout = { ...enemy.loadout, callsign: `${enemy.loadout.callsign.replace('OSTILE', 'PRESO')}`, pilotId: undefined }
+  const loadout: Loadout = { ...enemy.loadout, callsign: `${enemy.loadout.callsign.replace(/OSTILE|RAGNO/, 'PRESO')}`, pilotId: undefined }
   takeSeat(loadout, enemy.position, enemy.heading, snapshot, false)
   pushMessage(`${enemy.loadout.callsign} è tuo: ${Math.round(playerIntegrity() * 100)}% di integrità, metà serbatoio`, 'info')
 }

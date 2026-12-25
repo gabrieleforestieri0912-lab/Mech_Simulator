@@ -325,7 +325,7 @@ export function stepAutopilot(): void {
   player.aimPoint.set(goal.x, goal.y + target.height, goal.z)
   player.range = distance
   if (target.enemy !== null && player.lock?.id !== target.enemy) {
-    player.lock = { id: target.enemy, since: field.time, screen: { x: 0, y: 0, visible: false } }
+    player.lock = { id: target.enemy, since: field.time }
   }
   input.trigger = Math.abs(error) < FIRE_CONE
 }

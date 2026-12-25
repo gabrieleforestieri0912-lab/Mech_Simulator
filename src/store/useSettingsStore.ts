@@ -54,9 +54,9 @@ export const DEFAULT_BINDINGS: Record<PilotAction, string> = {
   bailout: 'KeyZ'
 }
 
-/** Tasti con un altro compito in missione: rientro, guida, qualità, opzioni, armi, frecce. */
+/** Tasti con un altro compito in missione: rientro, guida, qualità, opzioni, zaino, riquadro dei tasti, armi, frecce. */
 export function isReserved(code: string): boolean {
-  return ['KeyT', 'KeyH', 'KeyQ', 'KeyP', 'Tab'].includes(code) || /^(Digit|Arrow|F\d|Meta|Control|Alt)/.test(code)
+  return ['KeyT', 'KeyH', 'KeyQ', 'KeyP', 'KeyI', 'KeyK', 'Tab'].includes(code) || /^(Digit|Arrow|F\d|Meta|Control|Alt)/.test(code)
 }
 
 const KEY_NAME: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'Spazio', ShiftLeft: 'Maiusc sx', ShiftRight: 'Maiusc dx', Enter: 'Invio' }

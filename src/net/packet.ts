@@ -1,5 +1,6 @@
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
-import type { Zone } from '@/field/fieldState'
+import { SPECIAL_FOES } from '@/data/mechCatalog'
+import { SPIDER, type EnemySource, type Zone } from '@/field/fieldState'
 import { TANK_MODELS, type UnitKind, type UnitTeam } from '@/field/units'
 import { ALL_MOUNTS, fitsMount, getArms, getChassis, getElectronics, getLegs, getReactor, getWeapon, normalizeLoadout } from '@/data/partsCatalog'
 import { FOOT_WEAPONS, type FootWeaponId } from '@/field/pilotKit'
@@ -27,7 +28,9 @@ export type Claim = ClaimBody & { n: number }
 export interface WorldEnemy {
   id: number
   /** Mech di serie da cui viene: il resto si ricava da qui e dal numero. */
-  source: BayId
+  source: EnemySource
+  /** Quota, unità: sopra zero è ancora appeso al suo elicottero. */
+  up: number
   at: [x: number, z: number, heading: number]
   aim: Vec3
   /** Quota della corazza, 0-1. */
@@ -234,13 +237,13 @@ function claimFrom(value: unknown): Claim | null {
 function enemyFrom(value: unknown): WorldEnemy | null {
   const raw = fieldsOf(value)
   const id = whole(raw.id, 0, 20)
-  const source = whole(raw.source, 1, 6)
+  const source = whole(raw.source, 1, SPIDER + SPECIAL_FOES.length - 1)
   const at = numbers(raw.at, 3, REACH)
   const aim = numbers(raw.aim, 3, 2000)
   const hp = within(raw.hp, 0, 1)
   const shield = within(raw.shield, 0, 1e6)
   if (id === null || source === null || !at || !aim || hp === null || shield === null) return null
-  return { id, source: source as BayId, at: at as WorldEnemy['at'], aim: aim as Vec3, hp, shield, alive: raw.alive === true, seen: raw.seen === true, by: whole(raw.by, 0, 4) ?? 0 }
+  return { id, source: source as EnemySource, up: within(raw.up, 0, 200) ?? 0, at: at as WorldEnemy['at'], aim: aim as Vec3, hp, shield, alive: raw.alive === true, seen: raw.seen === true, by: whole(raw.by, 0, 4) ?? 0 }
 }
 
 function unitFrom(value: unknown): WorldUnit | null {

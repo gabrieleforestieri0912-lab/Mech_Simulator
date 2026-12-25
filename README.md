@@ -54,9 +54,10 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **6 baie**: cinque standard a ferro di cavallo (`01`–`05`) attorno alla **baia Titan** (`T`), al centro e più indietro. Ogni baia ha la sua piattaforma; le informazioni sul mecha stanno nella sua **scheda**, non nell'hangar.
 - Il **Titan** è una classe a sé: 1,6 volte la scala degli altri, quasi 29 metri, moduli dedicati.
 - **Bipedi e un quadrupede**: i mech camminano su due gambe, con articolazioni e piedi dei loro modelli; ARACHNE Q-4 trotta su quattro zampe a X, con le diagonali che si muovono insieme.
+- **Armi componibili**: ogni arma è montata con i pezzi di un kit (castello, canna, bocca, alimentazione, ottica) che si agganciano tutti fra loro; un'arma nuova è una riga di catalogo.
 - **Una faccia per ogni scafo**: la cabina sta sul muso, sotto le armi dorsali, ed è nel modello. È lì che sta la camera in prima persona.
 - **Macchine da lavoro, non giocattoli**: la vernice si scrosta a scaglie sugli spigoli fino all'acciaio, gli snodi sono unti, le gambe infangate. Scritte di servizio, numero di reparto, taniche e telo arrotolato, diversi sui due lati. I materiali e le animazioni sono spiegati nella [guida ai mech](docs/guida-mech.md).
-- **Mech da modelli 3D veri**: tutti i telai, le gambe e le braccia vengono da modelli 3D (Ironclad, battle_mech, mech_tl-22, military_mech, mech_model, mech_pvo e il quadrupede ZBrush), tutti con licenza CC BY 4.0 e credito in `CREDITS.md` e nella guida dell'app, tagliati nei pezzi del rig con `tools/modelli`: le gambe camminano con la cinematica inversa, le armi del modello si puntano e sparano dalle loro canne.
+- **Mech modellati per il simulatore**: quattordici modelli originali (fortezza, elicottero su zampe, cavaliere, ricognitore, contraerea, corazzata a vapore, granchio a quattro zampe, Tempra T-1, Araldo A-6, Medusa M-8, Demolitore D-9, Falcata F-7, Scorpione S-4 e Grifone G-8), divisi nei pezzi del rig: le gambe camminano con la cinematica inversa e su ogni attacco si vede l'arma montata.
 - **Peso vero**: aperta una baia il mech si accende, cede sulle gambe e si rialza; respira, calibra le armi, sfiata vapore. Quando gira, il busto parte dopo il bacino e si assesta con un rimbalzo.
 - **Mech alti come palazzi**: i leggeri 11–12 metri, medi e pesanti 15–18, il Titan quasi 29. Attorno ai piedi lavorano operai a grandezza vera, con tute e caschi di sei colori, fra ponteggi, autotreni e piazzali di container: un uomo arriva alla caviglia di un mech.
 - **Idraulica che lavora**: i martinetti delle gambe si allungano e si accorciano a ogni passo. Ogni piede resta piantato nel suo punto finché non fa un passo vero: avanti, indietro, di lato o girando sul posto. Gira prima il busto, poi le gambe lo raggiungono e le armi puntano.
@@ -65,7 +66,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Mech e armi separati**: il mecha è la macchina, le armi un catalogo a parte che si monta su interfacce d'attacco standard (flangia bullonata, innesto rapido, connettore, tubi idraulici), sempre visibili anche vuote. Un mecha senza nessuna arma mostra davanti allo scafo un segnale olografico rosso di divieto.
 - **Dettaglio meccanico**: portelli d'ispezione, file di rivetti, fasci idraulici, tubi lungo le gambe; sulle armi freni di bocca, alette di raffreddamento, tamburi e nastri di munizioni, telemetri, culatte e adattatori d'attacco.
 - **Stazione Mech Simulator** attorno al capannone: il portone del Titan è aperto sul piazzale, con le piattaforme d'atterraggio e le navette da sbarco, la torre di controllo con il radar, due hangar gemelli con i pannelli solari, i portali di montaggio, l'arena di prova, la centrale a fusione con le torri di raffreddamento, la monorotaia sopraelevata, il muro di cinta e le montagne.
-- **Capannone di 210 × 265 m, alto 56 m**: capriate, condotte, carroponte sopra il Titan, torri ombelicali accanto alle baie e container impilati lungo le pareti.
+- **Capannone di 210 × 265 m, alto 56 m**: capriate, condotte, un carroponte che sposta turbine sopra il Titan, bracci robot che saldano, ventilatori e lampeggianti, torri ombelicali accanto alle baie e container impilati lungo le pareti.
 - **Sei sagome diverse**: scafi a scatola smussata, a goccia, a cupola, a tamburo e a cittadella, gambe carenate in modo diverso per modulo, lamiere curve dove serve.
 - **Materiali consumati**: sui mecha vernice con sporco che cola, graffi, giunti fra le lamiere e rivetti; acciaio nudo per perni e steli dei pistoni. Pavimento in cemento con macchie d'olio, segni di pneumatici e crepe; oggetti dell'officina sporchi sui bordi e alla base.
 - Luce delle lampade a campana, una pozza per baia, ombre morbide e riflessi sul metallo. Tone mapping AgX, colori spenti come in fotografia. Niente bagliori, niente post-processing.
@@ -76,7 +77,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 ![La baia Titan](docs/assets/titan.jpg)
 
 ### Assemblaggio
-- **58 moduli**: 42 di classe standard (8 telai, 7 gambe bipedi, 5 braccia, 14 armi, 4 reattori, 4 elettroniche) e 16 di classe Titan (2 telai, 2 gambe, 2 braccia, 6 armi, 2 reattori, 2 elettroniche). L'arsenale mostra solo i moduli della classe della baia.
+- **102 moduli**: 86 di classe standard (21 telai, 20 gambe a due o quattro zampe, 18 braccia, 19 armi, 4 reattori, 4 elettroniche) e 16 di classe Titan (2 telai, 2 gambe, 2 braccia, 6 armi, 2 reattori, 2 elettroniche). L'arsenale mostra solo i moduli della classe della baia.
 - **Anteprime 3D**: ogni scheda dell'arsenale, del montaggio, della scheda del mech, del catalogo e dell'officina mostra il pezzo o il mech veri, fotografati dal modello 3D. Anche i cinque materiali hanno la loro immagine (lamiere e trave, lingotti, scheda elettronica, cilindro idraulico, celle).
 - **Elettronica di bordo**: sesto modulo, con radar, telemetro laser, stabilizzazione delle armi, guerra elettronica e collegamento dati. In missione decide fin dove vedi gli ostili, quanto è esatta la distanza letta, quanto disperdono i colpi in marcia e quanto sbagliano la mira gli ostili.
 - **6 livree** opache: grigio canna di fucile, bianco artico, rosso ossido, verde oliva, nero opaco, sabbia.
@@ -98,7 +99,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 
 ### Primo avvio e errori
 - **Un hangar a tuo nome**: alla prima partenza scegli come si chiama; il nome sta in alto e sull'insegna del portone.
-- **Percorso guidato di sei passi** al primo avvio, saltabile e richiamabile dalle Opzioni (`P`): dalla scelta di una baia al rientro dal poligono, con un anello attorno al controllo da usare.
+- **Percorso guidato di sei passi** al primo avvio, saltabile e richiamabile dalle Opzioni (`P`): dalla scelta di una baia al rientro dal collaudo, con un anello attorno al controllo da usare.
 - **Opzioni** (`P`): schermo intero (`F11`), campo visivo, ombre, volumi di effetti, ambiente e allarmi, asse verticale invertito, tasti di missione.
 - **Errori**: una schermata spiega cosa è successo, con «Riprova» e «Copia il rapporto» (senza dati personali); gli errori finiscono nel registro `errori.log` e la finestra riparte dopo un crash. Vedi [docs/troubleshooting.md](docs/troubleshooting.md#errori-e-registro).
 
@@ -118,22 +119,26 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 
 - Al rientro un **rapporto** mostra com'è andata; resta nello **storico** delle missioni, salvato con la partita.
 
-- Premendo `T` **quattro elicotteri da trasporto a due rotori** portano il mech appeso, un cavo ciascuno, sopra un quartiere semidistrutto di **1,6 × 1,6 km** e lo sgancia sulla piazzola.
+- **Due partenze**: «Al combattimento», dall'hangar, è la battaglia contro mech ostili; «Collaudo», dalla schermata di ogni mech, è la pratica con quel mech.
+- Alla partenza **quattro elicotteri da trasporto a due rotori** portano il mech appeso, un cavo ciascuno, sopra un quartiere semidistrutto di **1,6 × 1,6 km** e lo sgancia sulla piazzola.
 - Si guida il mech **in prima o in terza persona** (`V`, o il pulsante in alto): `W`/`S` avanti e indietro, `A`/`D` passo laterale, le frecce `←`/`→` virano, e il mouse muove lo sguardo: **scafo e gambe si girano verso dove guardi**. Un bipede arriva a una **settantina di km/h**, meno se carico o danneggiato. La velocità massima dipende dal carico e dai danni; accelerazione, frenata e virata non cambiano con la massa, e il mech non cade mentre lo guidi (i limiti di ribaltamento, calcolati dall'appoggio dei piedi e dall'altezza del baricentro, valgono in hangar).
 - **Pilota automatico e lancio**: `G` lascia il mech al computer, che cerca l'ostile più vicino e spara da solo; `Z` lancia il pilota col paracadute, che resta a terra a piedi mentre il mech combatte. Vicino al mech `Z` riporta a bordo.
 - **A piedi** il pilota ha una carabina (clic per sparare, `R` per ricaricare) e una salute sua: i colpi dei mech lo uccidono in fretta, anche di striscio, e gli ostili mirano a lui quando è più vicino del mech. `V` lo mostra in terza persona.
+- **Visiera che riconosce i nemici** nel mech, alla guida e a piedi: riquadri su mech, carri, soldati e postazioni con nome, distanza e salute, aggancio con `E` e punto d'anticipo. `K` mostra i **tasti** del posto in cui sei.
+- **Mezzi da guidare**: fuoristrada, carri armati e un caccia, con forze vere (gomme, cingoli, portanza e stallo), corazza e armi proprie; si sale con `Z`, con l'animazione in prima e in terza persona. Il **paracadute** è una vela che si pilota e sente il vento.
+- **Palazzi veri da vicino**: finestre con il loro vano, infissi, balconi, impianti sui tetti, mitragliatrici e cannoni appostati che il nemico usa e che si possono distruggere.
 - **Soldati e carri** combattono accanto ai mech: alleati vicino al pilota, nemici che avanzano dagli ingressi degli ostili. Mirano all'ostile più vicino, aggirano i palazzi e sparano carabine e granate.
 - **Combattimento**: il mirino conferma i colpi a segno, un arco rosso dice da dove ti sparano, una scheda mostra distanza e integrità dell'ostile inquadrato. Gli ostili vacillano quando li colpisci, fumano quando sono malridotti e, sotto il 42%, si coprono e si ritirano. Con `C` lanci i **fumogeni**: attraverso la cortina non vede nessuno.
 - **Orizzonte**: oltre il quartiere la città continua con torri, gru e colonne di fumo fino alle colline, sotto un cielo di nuvole. La torre televisiva e la centrale servono a orientarsi.
 - **Mira manuale con calcolatore di tiro**: le armi puntano dove guarda il pilota, non sul nemico. I servocomandi compensano la caduta dei colpi e, quando la canna è entro 8° dalla linea di tiro, il calcolatore corregge l'ultimo grado: il colpo va sul mirino se la linea è libera. Il **vento** cambia direzione e forza durante la missione e devia i colpi, i missili più dei proiettili.
 - **Missili veri**: escono lenti dal tubo, accendono il motore, accelerano fino a 140 m/s, si dirigono sul punto mirato e lasciano una **scia di fumo** chiaro con la fiammata del motore. Volano fino a 9 secondi. Le gittate delle armi vanno da 220 a 450 m (480 per l'obice Titan).
 - **Plancia**: bussola con rotta e marcatori, vento, minimappa con edifici, depositi e ostili avvistati, integrità per zona, armi con munizioni e stato.
-- **Città piena di mezzi veri**: auto e furgoni abbandonati in strada, autotreni attorno all'hangar, carri armati a cuscino d'aria fermi nei depositi e droni di scorta con il loro modello, da modelli CC BY citati in `src/assets/models/CREDITS.md`.
-- **Il relitto di un colosso a quattro zampe** sta in una piazza vicino alla zona di sgancio: un riparo alto quanto un palazzo (modello di Moon dong hwa, CC BY 4.0).
-- Quattro modalità: **Poligono**, con 17 bersagli piccoli fissi e su rotaia; **Scontro**, con tre mech ostili guidati dal computer; **Resistenza**, tre ondate di ostili sempre più numerose; **Incursione**, tre edifici da demolire mentre gli ostili li difendono. Gli ostili pattugliano le strade, ti cercano, tengono la distanza e sparano solo se ti vedono. Non correggono il vento.
+- **Città piena di mezzi veri**: auto e furgoni abbandonati in strada, autotreni attorno all'hangar, carri armati a cuscino d'aria fermi nei depositi e droni di scorta con il loro modello, modelli originali del progetto.
+- **Mech speciali** fra gli ostili, in collaudo e in battaglia: il ragno a quattro zampe e i sei d'assalto (Araldo, Medusa, Demolitore, Falcata, Scorpione, Grifone), estratti a sorte. Si combattono, e con `Z` si possono rubare e guidare.
+- **Collaudo** con 17 bersagli piccoli, fissi e su rotaia, e due mech da addestramento. Tre battaglie: **Scontro**, con tre mech ostili guidati dal computer; **Resistenza**, tre ondate di ostili sempre più numerose; **Incursione**, tre edifici da demolire mentre gli ostili li difendono. Gli ostili pattugliano le strade, ti cercano, tengono la distanza e sparano solo se ti vedono. Non correggono il vento. Arrivano **appesi agli elicotteri**, che poi si allontanano sbiadendo nella foschia.
 - **Danni per zona**: struttura, nucleo, serbatoio, gambe e braccia. Un serbatoio perforato perde integrità da solo, un nucleo colpito toglie potenza alle armi a energia, gambe danneggiate rallentano. Le armi si **danneggiano, si inceppano o si distruggono**.
 - **Munizioni limitate**: si sceglie il carico prima di partire (25–100%). Ogni colpo pesa e la massa entra nella fisica. Si ricarica solo fermandosi su uno dei **tre depositi**, due volte ciascuno.
-- Sotto il **15% di integrità** il pilota viene **espulso** e la missione finisce: in prima persona, con il seggiolino a razzo, il paracadute e l'elicottero di recupero. Un telaio a terra si rialza da solo.
+- Il rischio lo decide il pilota: sotto il **15% di integrità** la plancia avvisa, ma l'**espulsione** scatta da sola solo a integrità zero. In prima persona, con il seggiolino a razzo, il paracadute e l'elicottero di recupero. Un telaio a terra si rialza da solo.
 - **Cabina vera**: in prima persona si sta seduti in un abitacolo 3D, con le mani sulle cloche. Davanti c'è solo il vetro, dalla testa ai piedi; schermi e quadranti stanno sui braccioli. Le spie si accendono con i guasti, il vetro si crepa e sotto il 30% di integrità suona l'**allarme** con le luci rosse. Nella vista esterna (`V`) gli stessi strumenti tornano a schermo.
 - **Barra di missione** al posto di baie e materiali: munizioni per tipo, batteria, carburante, lamiere e bulloni.
 - **Carburante e batteria**: il reattore consuma carburante e ricarica la batteria; le armi a energia e l'elettronica vanno a batteria. A serbatoio vuoto si va a batteria, a batteria scarica il mech si ferma. Si fa il pieno ai depositi.
@@ -160,7 +165,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Accesso ai moduli**: all'inizio solo tier I e II. Il livello 3 si ottiene certificando in collaudo due mecha di livello 2 in baie diverse e superando 30 missioni, il livello 4 con tre mecha di livello 3 e 90 missioni; la licenza Titan chiede il livello 4, reputazione 60 e 180 missioni superate. Il vincolo regola la produzione di pezzi nuovi e la licenza Titan, non l'acquisto di mech completi dal catalogo.
 - Un collaudo è **certificato** se la missione si chiude con successo, senza espulsione e senza avvisi critici nella build: paga crediti, materiali e reputazione.
 - Dopo un'espulsione la **squadra di recupero** riporta in officina i pezzi salvabili in 8 ore simulate; un mech solo danneggiato rientra in elicottero in 2. L'officina fa la **perizia pezzo per pezzo**: ripara quello che si può riparare con materiali e ore proporzionali al danno, ricicla e sostituisce quello che è distrutto. In alternativa il mech si **rottama e ricicla** e la baia resta vuota finché non lo si ricostruisce.
-- **Catalogo mech**: nove modelli completi venduti da altre aziende, con la foto di ognuno, pagati all'ordine e consegnati nella baia scelta dopo 4–14 giorni.
+- **Catalogo mech**: modelli completi venduti da altre aziende, con la foto di ognuno, pagati all'ordine e consegnati nella baia scelta dopo 4–14 giorni.
 - **Mercato** con fornitori e tempi di consegna, **prestiti** di materiali da tre aziende con sovrapprezzo e scadenza: un insoluto costa reputazione e chiude il credito per un mese.
 
 ### Suoni
@@ -222,7 +227,7 @@ npm start
 | `O` | Schermata del mech / vista dell'hangar |
 | `S` | Vista dell'intera stazione dall'alto (di nuovo `S` per tornare all'hangar) |
 | `D` | Scheda del mecha selezionato |
-| `T` | Parte in missione o rientra in hangar |
+| `T` | Al combattimento dall'hangar, collaudo dalla schermata del mech; in missione, rientro |
 | `Q` | Qualità grafica: auto → alta → bassa |
 | `P` | Opzioni: partite, schermo intero, campo visivo, ombre, volumi, tasti |
 | `F11` | Schermo intero (anche dalle Opzioni) |
@@ -246,6 +251,7 @@ npm start
 | `V` | Prima o terza persona |
 | `C` | Fumogeni, tre salve |
 | `B` | Salva della nave appoggio sull'ostile agganciato, a barra piena |
+| `K` | Tasti del posto in cui sei: mech, auto, carro, caccia, a piedi, paracadute |
 | `X` | Sgancia l'arma selezionata |
 | `R` (tenuto) | Riparazione in campo, da fermi |
 
@@ -287,7 +293,7 @@ Mech_Simulator/
 │  │                          # MechDossier, CompanyPanel, Registro, Toast, Boot, Guida, primitives
 │  ├─ audio/engine.ts         # suoni sintetizzati, riverbero, motore del mecha, ambiente
 │  ├─ data/
-│  │  ├─ partsCatalog.ts      # 58 moduli + mount + resolver
+│  │  ├─ partsCatalog.ts      # 102 moduli + mount + resolver
 │  │  ├─ defaultBays.ts       # loadout di fabbrica delle 6 baie
 │  │  ├─ mechProfiles.ts      # profili dei sei mecha di fabbrica
 │  │  └─ bays.ts              # layout, classi, bersagli
@@ -323,8 +329,8 @@ Mech_Simulator/
 1. **Scegli una baia** con `1`–`6` o dal selettore in alto: dalla panoramica si passa alla baia e compaiono i pannelli.
 2. **Equipaggia** i moduli dall'Arsenale a sinistra: clic per installare, drag & drop per scegliere l'hardpoint.
 3. **Leggi la diagnostica** nella scheda *Build*: carico, potenza, baricentro, stabilità e avvisi.
-4. **Scegli la missione** nella scheda *Collaudo*: poligono o scontro, e quante munizioni caricare.
-5. **Parti** con `T`: l'elicottero sgancia il mech, poi guidi e miri tu. Il tasto `H` riassume i comandi.
+4. **Prova il mech** con *Collaudo*, nella sua schermata. Nella scheda *Missione* scegli battaglia, mappa e munizioni.
+5. **Parti** dall'hangar con *Al combattimento* (`T`): gli elicotteri sganciano il mech, poi guidi e miri tu. Il tasto `H` riassume i comandi.
 6. **Rientra** con `T`, oppure a missione finita. Se il mech torna danneggiato, la perizia è in *Officina*.
 
 Il flusso completo è descritto in [docs/manuale-operativo.md](docs/manuale-operativo.md).
@@ -365,6 +371,7 @@ Il progetto è **completo e utilizzabile** come simulatore/portfolio, ma non è 
 
 - Un solo mech dell'utente alla volta è in missione; i mech ostili sono corpi cinematici che seguono le strade, non simulati con le sospensioni come quello del pilota.
 - Auto, chioschi, tralicci, casse e cisterne fermano il mech e il pilota a piedi, ma non gli ostili, le unità a terra e il pilota rivale di un abbordaggio: la loro ricerca di strada (`blocked()`) legge solo i palazzi e gli impianti, quindi li attraversano ancora.
+- I mezzi da guidare e le armi appostate nei palazzi non ci sono in squadra: la rete non ne trasmette la posa.
 - I proiettili sono punti materiali con gravità, vento e raycast, non corpi rigidi: colpiscono ma non spostano il bersaglio.
 - Le esplosioni degli ostili feriscono il pilota solo se lo centrano: il loro fuoco è tarato così.
 - In missione la guida è diretta: la velocità comandata si impone allo scafo e i giroscopi lo tengono in piedi, quindi massa e inerzia non contano nell'accelerazione, nella frenata e nella virata (la velocità massima sì, dipende dal carico) e un Titan si guida come un mech leggero. I limiti di ribaltamento valgono in hangar, dove un bipede alto con i piedi corti non frena più in fretta di circa 1 m/s² senza cadere. In marcia il controllo d'equilibrio tiene a terra, per la fisica, anche il piede in volo; il passo si vede solo nella posa del modello.
@@ -402,6 +409,6 @@ Il repository non contiene `node_modules`, `out/` né artefatti di build: si rig
 
 Mech Simulator è un software proprietario: tutti i diritti sono riservati e il programma è concesso in licenza d'uso, non venduto (vedi [LICENSE](LICENSE) e il contratto di licenza d'uso incluso nell'installatore). Le versioni **fino alla 1.11.0 inclusa** sono state pubblicate sotto licenza MIT e restano sotto licenza MIT per sempre: il testo è in [LICENSE-MIT-fino-alla-1.11.0.txt](LICENSE-MIT-fino-alla-1.11.0.txt). Le licenze delle librerie, dei caratteri, dei modelli e dei suoni di terzi sono in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
-I modelli 3D vengono da Sketchfab con licenza [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) e sono ridotti per il simulatore: l'elicottero «Boeing CH-47 Chinook Military Transport Aircraft» e il caccia «Grumman F-14 Tomcat Fighter Jet» di Muhamad Mirza Arrafi, operai e piloti da «Workmen» di Dakta.Grower.Nzl. Fonti e modifiche in [src/assets/models/CREDITS.md](src/assets/models/CREDITS.md).
+Tutti i modelli 3D sono originali del progetto, disegnati con gli script di [tools/modelli/blender](tools/modelli/README.md#modelli-originali); l'elenco è in [src/assets/models/CREDITS.md](src/assets/models/CREDITS.md).
 
 Mech Simulator è un progetto dimostrativo: nomi, marchi e callsign sono di fantasia.

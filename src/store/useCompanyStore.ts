@@ -30,7 +30,7 @@ import {
 } from '@/lib/economy'
 import { formatCredits } from '@/lib/format'
 import { logMission, type MissionLog } from '@/lib/missionLog'
-import { missionBus, type MissionReport, isLoss } from '@/field/fieldState'
+import { missionBus, useFieldStore, type MissionReport, isLoss } from '@/field/fieldState'
 import { closesForAll } from '@/field/mission'
 import { missionOf, missionReward } from '@/field/missions'
 import { MATERIALS, MATERIAL_IDS, billOf, billValue, formatMaterial, laborHours, type Bill } from '@/lib/production'
@@ -155,8 +155,11 @@ interface CompanyState {
   /** Smonta un modulo, se il mech è in baia e nessuno ci sta lavorando. */
   requestUnequip: (bayId: BayId, slot: EquipSlot) => void
   requestRestore: (bayId: BayId, source: 'factory' | 'saved') => void
-  /** Avvia o termina una missione, se il mech della baia può partire. `squad`: a dare il via è la stanza dei collaboratori (`net/squad.ts`). */
-  requestMission: (bayId: BayId, squad?: boolean) => void
+  /**
+   * Avvia o termina una missione, se il mech della baia può partire. `squad`: a dare il via è la stanza dei
+   * collaboratori (`net/squad.ts`). `practice`: il collaudo di quel mech, invece della battaglia scelta.
+   */
+  requestMission: (bayId: BayId, squad?: boolean, practice?: boolean) => void
   startRepair: (bayId: BayId) => void
   scrapMech: (bayId: BayId) => void
   rebuildMech: (bayId: BayId) => void
@@ -680,7 +683,7 @@ export const useCompanyStore = create<CompanyState>()(
           else hangar.loadBuild(bayId)
         },
 
-        requestMission: (bayId, squad = false) => {
+        requestMission: (bayId, squad = false, practice = false) => {
           const hangar = useHangarStore.getState()
           const bay = hangar.bays[bayId - 1]
           if (!bay) return
@@ -702,6 +705,7 @@ export const useCompanyStore = create<CompanyState>()(
             }
             // Un pannello rimasto aperto coprirebbe la missione.
             set({ view: null })
+            if (!squad) useFieldStore.setState(({ war }) => ({ mode: practice ? 'range' : war }))
           } else if (closesForAll() && Date.now() - leaveAskedAt > LEAVE_CONFIRM_MS) {
             leaveAskedAt = Date.now()
             notify('warning', 'Se rientri la missione finisce per tutti: premi ancora T')

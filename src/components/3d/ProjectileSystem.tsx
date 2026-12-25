@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
+import { foeOf } from '@/field/visor'
 import { sound } from '@/audio/engine'
 import { blastBus, impactBus, fireBus, sparkBus } from '@/lib/events'
 import { spawnFlames, spawnPuffs } from '@/field/effects'
@@ -18,6 +19,7 @@ import { ownSeat } from '@/net/role'
 import { ENEMY_PROJECTILE_QUERY, PROJECTILE_QUERY, isTargetBody } from './mecha/collision'
 import { blastFoot, creditFoot, hurtFoot, splinterFoot, strikesFoot } from '@/field/infantry'
 import { blastRival, hijack, hurtRival, rivalStruck } from '@/field/hijack'
+import { hitEmplacements } from '@/field/emplacements'
 import { blastUnits, hurtUnit, unitStruck } from '@/field/units'
 
 /**
@@ -102,10 +104,8 @@ function homingPoint(projectile: Projectile): THREE.Vector3 | null {
     return homing.copy(field.player.position).setY(field.player.position.y + (rig ? rig.hull.centerY : 3))
   }
   if (projectile.homingId === undefined) return null
-  const enemy = field.enemies.find((entry) => entry.id === projectile.homingId)
-  if (!enemy?.alive) return null
-  const rig = field.enemyRigs.get(enemy.id)
-  return homing.copy(enemy.position).setY(enemy.position.y + (rig ? rig.hull.centerY : 3))
+  const foe = foeOf(projectile.homingId)
+  return foe ? homing.copy(foe.at) : null
 }
 
 /** Distanza entro cui un colpo mancato si sente passare, metri. */
@@ -489,6 +489,7 @@ export function ProjectileSystem() {
       // Muri, auto e container si danneggiano; un'esplosione colpisce tutto nel suo raggio.
       const blast = projectile.blast ?? 0
       if (surface === 'floor' || blast > 0) damageFromShot(projectile, projectile.position)
+      if (projectile.owner === 'player' && !projectile.remote) hitEmplacements(projectile.position, direction, arrivingDamage(projectile), blast)
       if (blast > 0 && projectile.owner === 'player' && !projectile.remote) splashEnemies(projectile.position, projectile.damage, blast, (body?.userData as { id?: number } | undefined)?.id, creditOf(projectile))
       if (blast > 0 && projectile.splashPlayer && surface !== 'mech') splashPlayer(projectile.position, projectile.damage, blast, projectile.origin)
       if (blast > 0) blastBus.emit({ position: projectile.position.toArray() as Vec3, power: Math.min(1.6, 0.4 + blast / 3), rubble: surface === 'floor', sound: 'explosion' })

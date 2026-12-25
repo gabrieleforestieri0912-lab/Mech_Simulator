@@ -251,7 +251,7 @@ function knockdown(bayId: BayId, loadout: Loadout = DEFAULT_LOADOUTS[bayId]): { 
 }
 
 /** I mech da provare: quelli di fabbrica delle sei baie e quelli nuovi del catalogo, ciascuno con la baia della sua classe. */
-const NEW_OFFERS = ['orbital-hawk', 'korvax-pike', 'meridian-paladin', 'meridian-treader', 'korvax-colosso', 'korvax-aracnide', 'meridian-sr3', 'ferrum-bordata', 'korvax-cuneo', 'ferrum-ironclad']
+const NEW_OFFERS = ['orbital-hawk', 'korvax-pike', 'meridian-paladin', 'meridian-treader', 'korvax-colosso', 'korvax-aracnide', 'meridian-sr3', 'ferrum-bordata', 'korvax-cuneo', 'ferrum-ironclad', 'aegis-tempra', 'aegis-araldo', 'meridian-medusa', 'ferrum-demolitore', 'orbital-falcata', 'korvax-scorpione', 'meridian-grifone']
 const FLEET: { bay: BayId; loadout: Loadout }[] = [
   ...([1, 2, 3, 4, 5, 6] as BayId[]).map((bay) => ({ bay, loadout: DEFAULT_LOADOUTS[bay] })),
   ...MECH_CATALOG.filter((offer) => NEW_OFFERS.includes(offer.id)).map((offer) => ({ bay: 1 as BayId, loadout: offer.loadout }))
@@ -272,6 +272,7 @@ async function main(): Promise<void> {
     const base = DEFAULT_LOADOUTS[bay]
     const chassisList = partsFor('chassis', mechClass) as ChassisPart[]
     const legsList = partsFor('legs', mechClass) as LegsPart[]
+    const quadSkins = new Set(legsList.filter((legs) => legs.legType === 'quad').map((legs) => legs.skin))
     for (const [i, chassis] of chassisList.entries()) {
       for (const [j, legs] of legsList.entries()) {
         // Il PALADIN ha le armi e il baricentro molto avanti: sta in piedi sulle sue gambe, non su ogni altra.
@@ -279,7 +280,7 @@ async function main(): Promise<void> {
         // Con tanti modelli non si provano tutte le coppie: quelle dello stesso modello e una su quattro delle altre.
         if (chassis.skin !== legs.skin && (i + j) % 4 !== 0) continue
         // Il quadrupede vuole il suo carapace, e il carapace le sue quattro zampe.
-        if ((legs.legType === 'quad') !== chassis.id.startsWith('chassis-arachne') || (legs.legType === 'quad' && legs.skin !== chassis.skin)) continue
+        if ((legs.legType === 'quad') !== quadSkins.has(chassis.skin) || (legs.legType === 'quad' && legs.skin !== chassis.skin)) continue
         const loadout = { ...base, chassisId: chassis.id, legsId: legs.id, weapons: { ...base.weapons } }
         const run = march(bay, undefined, loadout)
         const report = `${chassis.name} su ${legs.name}: ${run.speed.toFixed(1)} m/s${run.fallen ? ', caduto' : ''}`
@@ -318,7 +319,7 @@ async function main(): Promise<void> {
     }
   }
   const seconds = (Date.now() - started) / 1000
-  assert.equal(pairs, 14 * 13 + 2 * 2, 'il catalogo di telai o gambe è cambiato: la prova delle coppie va riletta')
+  assert.equal(pairs, 21 * 20 + 2 * 2, 'il catalogo di telai o gambe è cambiato: la prova delle coppie va riletta')
   assert.equal(banned.length, Object.keys(UNSTABLE_PAIRS).length, 'un divieto riguarda una coppia che non esiste')
   // Nessun mech di fabbrica o del catalogo nasce con una coppia vietata.
   for (const loadout of [...Object.values(DEFAULT_LOADOUTS), ...MECH_CATALOG.map((offer) => offer.loadout)]) {

@@ -28,8 +28,10 @@ function test(name: string, run: () => void): void {
   console.log(`ok - ${name}`)
 }
 
-const MAPS: MapId[] = ['district', 'industrial']
-const layouts = Object.fromEntries(MAPS.map((map) => [map, buildFieldLayout(map)])) as Record<MapId, FieldLayout>
+/** Con `MAPPA=district` o `MAPPA=industrial` se ne prova una sola: così le due metà girano insieme. */
+const EVERY: MapId[] = ['district', 'industrial']
+const MAPS = EVERY.filter((map) => !process.env.MAPPA || process.env.MAPPA === map)
+const layouts = Object.fromEntries(EVERY.map((map) => [map, buildFieldLayout(map)])) as Record<MapId, FieldLayout>
 
 /* -------------------------------------------------------------------------- */
 /* Modelli del pacco: le misure vere, dagli accessor dei file .glb              */
@@ -88,7 +90,6 @@ function carBox(model: string, variant: number): ModelBox {
 }
 const industryBox = glbBounds('industry')
 const tankBox = glbBounds('hovertank').hovertank
-const colossusBox = glbBounds('colossus').colossus
 
 test('le misure usate dalle collisioni sono quelle dei modelli', () => {
   const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.02, `${what}: ${a} contro ${b}`)
@@ -116,8 +117,7 @@ test('le misure usate dalle collisioni sono quelle dei modelli', () => {
   for (const [name, bounds] of [
     ['cement-works', industryBox['cement-works']],
     ['oil-tank', industryBox['oil-tank']],
-    ['hovertank', tankBox],
-    ['colossus', colossusBox]
+    ['hovertank', tankBox]
   ] as const) {
     const known = MODEL_BOUNDS[name]
     near(known.hw, (bounds.maxX - bounds.minX) / 2, `${name} mezza larghezza`)
@@ -186,12 +186,18 @@ function bounds(solid: { geometry: THREE.BufferGeometry; position: [number, numb
  */
 function visibleObjects(layout: FieldLayout): Visible[] {
   const objects: Visible[] = []
+  let small = 0
   for (const block of layout.blocks) {
     for (const solid of [...block.facades, ...block.props]) {
       const b = bounds(solid)
       const w = b.maxX - b.minX
       const d = b.maxZ - b.minZ
       if (b.maxY < RUBBLE_MIN_TOP || b.minY > WALKER_HEIGHT || Math.min(w, d) < 0.15) continue
+      // Sacchi di sabbia e nervature dei container sono migliaia e tutti uguali: uno su cinque.
+      if (Math.max(w, d) < 0.45 || Math.max(w, d) > 5 * Math.min(w, d)) {
+        small += 1
+        if (small % 5 > 0) continue
+      }
       objects.push(visibleBox(solid.geometry.type, (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, w, d, 0, b.maxY))
     }
     for (const car of block.cars) {
@@ -211,10 +217,6 @@ function visibleObjects(layout: FieldLayout): Visible[] {
   for (const site of layout.industry) {
     const box = industryBox[site.model]
     objects.push(visibleBox(site.model, site.x, site.z, box.maxX - box.minX, box.maxZ - box.minZ, site.yaw, box.top))
-  }
-  if (layout.monument) {
-    const { x, z, yaw, scale } = layout.monument
-    objects.push(visibleBox('relitto', x, z, (colossusBox.maxX - colossusBox.minX) * scale, (colossusBox.maxZ - colossusBox.minZ) * scale, yaw, colossusBox.top * scale))
   }
   return objects
 }
@@ -253,9 +255,10 @@ function walkAt(solids: FieldSolids, visible: Visible, side: [number, number]): 
 }
 
 /** Gli oggetti in cui il pilota entra più del 5% del loro ingombro. */
-function crossed(solids: FieldSolids, objects: Visible[]): Array<{ label: string; at: string; depth: number }> {
+function crossed(solids: FieldSolids, objects: Visible[], enough = Infinity): Array<{ label: string; at: string; depth: number }> {
   const bad: Array<{ label: string; at: string; depth: number }> = []
   for (const visible of objects) {
+    if (bad.length > enough) break
     const room = Math.max(visible.box.w, visible.box.d) * 0.05
     for (const side of SIDES) {
       const depth = walkAt(solids, visible, side)
@@ -279,7 +282,7 @@ for (const map of MAPS) {
   })
   test(`${map}: la prova si accorge degli oggetti senza collisione (solo impronte dei palazzi)`, () => {
     const footprintsOnly = indexSolids(fieldSolids(layout).list.filter((solid) => solid.source === 'footprint'))
-    assert.ok(crossed(footprintsOnly, objects).length > 100)
+    assert.ok(crossed(footprintsOnly, objects, 100).length > 100)
   })
 }
 
@@ -415,12 +418,14 @@ async function mechTests(): Promise<void> {
   await RAPIER.init()
   for (const map of MAPS) {
     const solids = fieldSolids(layouts[map]).list.filter((solid) => solid.mech)
-    // Le impronte una su due, e per ogni altro genere (auto, chioschi, casse...) un campione sparso: tutto sarebbe una prova di minuti.
+    // I palazzi uno su due, e per ogni altro genere (rimesse e container, auto, chioschi, casse...) un campione sparso: tutto sarebbe una prova di minuti.
+    const sourceOf = (solid: SolidBox) => (solid.source === 'footprint' && solid.w * solid.d > 40 ? 'palazzo' : solid.source)
     const perKind = new Map<string, number>()
     const sample = solids.filter((solid) => {
-      const seen = perKind.get(solid.source) ?? 0
-      perKind.set(solid.source, seen + 1)
-      return solid.source === 'footprint' ? seen % 2 === 0 : seen % Math.ceil(solids.filter((other) => other.source === solid.source).length / 40) === 0
+      const source = sourceOf(solid)
+      const seen = perKind.get(source) ?? 0
+      perKind.set(source, seen + 1)
+      return source === 'palazzo' ? seen % 2 === 0 : seen % Math.ceil(solids.filter((other) => sourceOf(other) === source).length / 50) === 0
     })
     test(`${map}: un mech di prova non entra in ${sample.length} dei ${solids.length} solidi che lo fermano (tutti i generi), da quattro lati`, () => {
       let checked = 0

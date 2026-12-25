@@ -188,7 +188,7 @@ export function downEnemy(enemy: EnemyState, seat: number): void {
   field.tally[seat] = (field.tally[seat] ?? 0) + 1
   // Il relitto esplode e brucia a lungo.
   const wreck = enemy.position.clone()
-  wreck.y = 1.5
+  wreck.y += 1.5
   blastBus.emit({ position: wreck.toArray() as [number, number, number], power: 1.1, rubble: false, sound: 'explosion' })
   addFire(wreck, 60, 1.1)
   const mine = seat === ownSeat()

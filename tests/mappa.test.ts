@@ -64,7 +64,7 @@ test('le auto sono ben fatte: numeri validi, normali unitarie, ruote a terra, mi
   }
 })
 
-test('più dettaglio delle vecchie auto, ma entro lo stesso costo: meno di 340 triangoli in media, mai oltre 450', () => {
+test('carrozzerie curve entro un costo fisso: meno di 800 triangoli in media, mai oltre 900', () => {
   // Le auto della mappa: ottanta su cento sono auto (sette modelli), venti furgoni, pick-up e fuoristrada (tre modelli), e ogni variante pesa uguale.
   let weighted = 0
   for (const model of CAR_MODELS) {
@@ -73,12 +73,12 @@ test('più dettaglio delle vecchie auto, ma entro lo stesso costo: meno di 340 t
     const variants = carVariants(model)
     for (let variant = 0; variant < variants; variant += 1) {
       const triangles = carTemplate(model, variant).triangles
-      assert.ok(triangles <= 450, `${model}#${variant}: ${triangles} triangoli`)
+      assert.ok(triangles <= 900, `${model}#${variant}: ${triangles} triangoli`)
       sum += triangles
     }
     weighted += (share * sum) / variants
   }
-  assert.ok(weighted < 340, `${weighted.toFixed(0)} triangoli in media`)
+  assert.ok(weighted < 800, `${weighted.toFixed(0)} triangoli in media`)
 })
 
 test('le parti riconoscibili ci sono: ruote con il battistrada, fari davanti e dietro, vetri', () => {

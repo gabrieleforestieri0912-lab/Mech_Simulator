@@ -1,12 +1,15 @@
 import * as THREE from 'three'
+import { WORLD_SCALE } from '@/lib/scale'
+import { launchChute, type ChuteInput, type ChuteState } from '@/sim/parachute'
 
 /* ============================================================================
  * Espulsione del pilota
  * Il seggiolino parte a razzo sopra il mech, si apre il paracadute, il pilota
  * scende piano dondolando mentre arriva l'elicottero di recupero; l'elicottero
- * si ferma sopra di lui, lo tira su con il verricello e lo porta via. Qui c'è
- * solo la traiettoria, funzione del tempo: la camera in prima persona, il
- * paracadute e l'elicottero la leggono da `field.eject`.
+ * si ferma sopra di lui, lo tira su con il verricello e lo porta via. Questa
+ * traiettoria è funzione del tempo. Nel lancio voluto invece il pilota vola e
+ * governa la vela: `flight` è lo stato della fisica (`sim/parachute.ts`), che
+ * avanza in `bailout.ts`. Camera, paracadute e corpo leggono `field.eject`.
  * ========================================================================== */
 
 /** Tempi dell'espulsione, secondi dall'inizio. */
@@ -55,10 +58,15 @@ export interface EjectionState {
   chute: number
   /** Lancio voluto: niente elicottero, il pilota scende fino a terra e resta in campo. */
   bailout: boolean
+  /** Il volo sotto la vela, e i comandi del pilota. */
+  flight: ChuteState | null
+  input: ChuteInput
+  /** La vela rimasta a terra dopo l'ultimo atterraggio. */
+  landed: { at: number; position: THREE.Vector3; heading: number } | null
 }
 
 export function createEjection(): EjectionState {
-  return { active: false, at: 0, origin: new THREE.Vector3(), heading: 0, pilot: new THREE.Vector3(), heli: new THREE.Vector3(), heliYaw: 0, stage: 'rocket', chute: 0, bailout: false }
+  return { active: false, at: 0, origin: new THREE.Vector3(), heading: 0, pilot: new THREE.Vector3(), heli: new THREE.Vector3(), heliYaw: 0, stage: 'rocket', chute: 0, bailout: false, flight: null, input: { steer: 0, flare: 0, dive: 0 }, landed: null }
 }
 
 const smooth = (t: number) => {
@@ -68,17 +76,11 @@ const smooth = (t: number) => {
 
 const hover = new THREE.Vector3()
 
-/**
- * Lancio voluto: razzo più corto e paracadute da assalto, che scende in fretta. Dal
- * posto di guida a terra in una decina di secondi, invece della mezza discesa lenta
- * che aspetta l'elicottero.
- */
-const BAILOUT = { rocket: 14, sink: 3.2 }
 /** Gli occhi del pilota in piedi, sopra il suolo: un metro e sessantacinque. */
 export const EYE_HEIGHT = 1.65 / 3.3
 
 /** Il pilota sotto il paracadute a `t` secondi: sale con il razzo, poi scende dondolando. */
-function underChute(t: number, origin: THREE.Vector3, heading: number, out: THREE.Vector3, rocket = ROCKET_HEIGHT, sink = SINK_RATE): THREE.Vector3 {
+function underChute(t: number, origin: THREE.Vector3, heading: number, out: THREE.Vector3): THREE.Vector3 {
   const sin = Math.sin(heading)
   const cos = Math.cos(heading)
   // Il razzo spinge forte all'inizio e si spegne: la salita rallenta fino al culmine.
@@ -87,7 +89,7 @@ function underChute(t: number, origin: THREE.Vector3, heading: number, out: THRE
   // Il seggiolino parte un poco all'indietro, via dal muso; poi il vento porta il paracadute.
   const back = 4 * climb + 0.35 * hanging
   const sway = Math.sin(hanging * 0.9) * 0.55 * Math.min(1, hanging)
-  return out.set(origin.x - sin * back + cos * sway, origin.y + rocket * climb - sink * hanging, origin.z - cos * back - sin * sway)
+  return out.set(origin.x - sin * back + cos * sway, origin.y + ROCKET_HEIGHT * climb - SINK_RATE * hanging, origin.z - cos * back - sin * sway)
 }
 
 /**
@@ -97,15 +99,6 @@ function underChute(t: number, origin: THREE.Vector3, heading: number, out: THRE
  */
 export function ejectionPose(t: number, state: EjectionState): void {
   const { origin, heading, pilot, heli } = state
-  if (state.bailout) {
-    // Nessun elicottero: si scende fino a terra, dove il pilota resta.
-    underChute(t, origin, heading, pilot, BAILOUT.rocket, BAILOUT.sink)
-    pilot.y = Math.max(EYE_HEIGHT, pilot.y)
-    heli.set(origin.x, -500, origin.z)
-    state.stage = t < EJECTION.rocket ? 'rocket' : 'chute'
-    state.chute = smooth((t - EJECTION.chuteOpens) / (EJECTION.chuteOpen - EJECTION.chuteOpens))
-    return
-  }
   const sin = Math.sin(heading)
   const cos = Math.cos(heading)
 
@@ -139,4 +132,20 @@ export function ejectionPose(t: number, state: EjectionState): void {
 
   // Il paracadute si apre poco prima che il razzo finisca e si sgancia quando il verricello tira.
   state.chute = Math.min(smooth((t - EJECTION.chuteOpens) / (EJECTION.chuteOpen - EJECTION.chuteOpens)), 1 - smooth((t - EJECTION.winchStarts) / 0.5))
+}
+
+/** Il pilota si lancia da `origin` (unità della scena) con la velocità di ciò che lascia, in m/s. */
+export function launchPilot(state: EjectionState, origin: THREE.Vector3, velocity: THREE.Vector3, heading: number, now: number): void {
+  state.active = true
+  state.bailout = true
+  state.at = now
+  state.heading = heading
+  state.origin.copy(origin)
+  state.pilot.copy(origin)
+  state.heli.set(origin.x, -500, origin.z)
+  state.stage = 'rocket'
+  state.chute = 0
+  state.landed = null
+  state.input = { steer: 0, flare: 0, dive: 0 }
+  state.flight = launchChute(origin.clone().multiplyScalar(WORLD_SCALE), velocity, heading)
 }

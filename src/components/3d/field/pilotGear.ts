@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { FigurePalette } from '../figures'
 import type { PilotJoints } from './pilotRig'
 
@@ -25,7 +26,9 @@ interface Piece {
 }
 
 const box = (size: [number, number, number], at: [number, number, number], color: THREE.ColorRepresentation, turn: [number, number, number] = [0, 0, 0]): Piece => {
-  const geometry = new THREE.BoxGeometry(...size)
+  const thin = Math.min(...size)
+  // Imbottiture e gusci hanno gli spigoli tondi; fibbie e cinghie sottili restano scatole.
+  const geometry = thin < 0.02 ? new THREE.BoxGeometry(...size).deleteAttribute('uv') : mergeVertices(new RoundedBoxGeometry(...size, 2, Math.min(0.035, thin * 0.46)).deleteAttribute('uv'))
   geometry.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), new THREE.Vector3(1, 1, 1)))
   return { geometry, color }
 }
@@ -104,7 +107,6 @@ export function buildPilotGear(palette: FigurePalette, source: THREE.BufferGeome
   const olive = mix(suit, '#4a5340', 0.65)
   const strap = '#1d1f20'
   const metal = '#2b2e30'
-  const stripe = mix(band, '#ffffff', 0.18)
   const pieces: Piece[] = []
   const add = (...made: Piece[]) => pieces.push(...made)
 
@@ -127,7 +129,7 @@ export function buildPilotGear(palette: FigurePalette, source: THREE.BufferGeome
     box([visorW + 0.05, 0.02, 0.055], [visorC.x, visor.max.y + 0.025, front - 0.02], shade(palette[5], 0.7), [-0.12, 0, 0])
   )
   // Cresta lungo la calotta e antenna della radio dalla parte destra.
-  add(box([0.02, 0.022, helmet.max.z - helmet.min.z - 0.05], [head.x, helmet.max.y + 0.006, head.z], band))
+  add(box([0.02, 0.022, helmet.max.z - helmet.min.z - 0.05], [head.x, helmet.max.y + 0.006, head.z], strap))
   add(tube(0.006, 0.12, [helmet.min.x - 0.012, helmet.max.y - 0.02, head.z - 0.04], metal, [0.08, 0, 0.1]), box([0.03, 0.04, 0.035], [helmet.min.x - 0.012, head.y - 0.02, head.z], metal))
   // Respiratore sotto la visiera: camera, e due filtri cilindrici ai lati, collegati da un tubo.
   const mouth = visor.min.y - 0.05
@@ -180,11 +182,11 @@ export function buildPilotGear(palette: FigurePalette, source: THREE.BufferGeome
     add(box([0.13, 0.05, 0.16], [shoulder.x + side * 0.03, shoulder.y + 0.045, shoulder.z], pad, [0, 0, -side * 0.18]), box([0.12, 0.012, 0.045], [shoulder.x + side * 0.03, shoulder.y + 0.075, shoulder.z], band, [0, 0, -side * 0.18]))
     // Polsini: una fascia al polso, sopra il guanto, e i nodi sul dorso della mano.
     const wrist = joints.wrist[k]
-    add(box([0.085, 0.032, 0.085], [wrist.x, wrist.y + 0.045, wrist.z], band))
+    add(box([0.085, 0.032, 0.085], [wrist.x, wrist.y + 0.045, wrist.z], strap))
     // Fascia sopra lo stivale e puntale d'acciaio.
     const ankle = joints.ankle[k]
     const boot = partBox(source, 0, side)
-    add(box([0.115, 0.03, 0.17], [ankle.x, ankle.y + 0.06, ankle.z + 0.03], band), box([0.11, 0.05, 0.075], [(boot.min.x + boot.max.x) / 2, 0.035, boot.max.z - 0.03], metal))
+    add(box([0.115, 0.03, 0.17], [ankle.x, ankle.y + 0.06, ankle.z + 0.03], strap), box([0.11, 0.05, 0.075], [(boot.min.x + boot.max.x) / 2, 0.035, boot.max.z - 0.03], metal))
   }
 
   /* ----------------------------- Cintura e zaino ----------------------------- */
@@ -192,7 +194,7 @@ export function buildPilotGear(palette: FigurePalette, source: THREE.BufferGeome
   const wx = waist.maxX - waist.minX
   const wz = waist.maxZ - waist.minZ
   add(box([wx + 0.025, 0.055, wz + 0.025], [waist.centreX, 0.975, waist.centreZ], strap))
-  add(box([0.05, 0.05, 0.02], [waist.centreX, 0.975, waist.maxZ + 0.02], shade(band, 1.2)))
+  add(box([0.05, 0.05, 0.02], [waist.centreX, 0.975, waist.maxZ + 0.02], metal))
   for (const side of [-1, 1]) {
     // Tasche ai fianchi e alle spalle: caricatori e kit.
     add(box([0.07, 0.1, 0.06], [waist.centreX + side * (wx / 2 + 0.01), 0.9, waist.centreZ + 0.045], olive))
@@ -210,22 +212,9 @@ export function buildPilotGear(palette: FigurePalette, source: THREE.BufferGeome
   )
   for (const side of [-1, 1]) add(box([0.045, 0.3, 0.012], [chest.centreX + side * 0.08, 1.22, chest.minZ - 0.004], strap))
 
-  /* ------------------------ Strisce di riconoscimento ------------------------ */
-  // Bande catarifrangenti attorno alle cosce, ai polpacci e alle braccia, e una al petto.
-  for (const k of [0, 1] as const) {
-    const side = k === 0 ? 1 : -1
-    for (const y of [0.74, 0.34]) {
-      const leg = legAt(source, side, y, 0.03)
-      add(box([leg.maxX - leg.minX + 0.016, 0.035, leg.maxZ - leg.minZ + 0.016], [(leg.minX + leg.maxX) / 2, y, (leg.minZ + leg.maxZ) / 2], stripe))
-    }
-    const shoulder = joints.shoulder[k]
-    const elbow = joints.elbow[k]
-    const upper = new THREE.Vector3().lerpVectors(shoulder, elbow, 0.45)
-    add(box([0.1, 0.035, 0.1], [upper.x, upper.y, upper.z], stripe))
-  }
+  // Targhetta sul petto: il resto della tuta non porta segni, in campo si noterebbero.
   const breast = torsoAt(source, 1.32, 0.03)
-  add(box([breast.maxX - breast.minX + 0.012, 0.025, 0.012], [breast.centreX, 1.32, breast.maxZ + 0.006], stripe))
-  add(box([0.07, 0.04, 0.012], [breast.minX + 0.07, 1.25, breast.maxZ + 0.007], shade(band, 1.2)))
+  add(box([0.07, 0.04, 0.012], [breast.minX + 0.07, 1.25, breast.maxZ + 0.007], band))
 
   const parts = pieces.map((piece) => {
     const geometry = piece.geometry

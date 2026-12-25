@@ -23,8 +23,8 @@ import { MOUNT_STEPS, drawingHeld, useBootStore, type BootReason } from '@/store
 
 /** Fotogrammi regolari di fila che servono per dire che la scena gira liscia. */
 const SMOOTH_FRAMES: Record<BootReason, number> = { boot: 40, enter: 15, exit: 15 }
-/** Un fotogramma è regolare sotto questa durata, secondi: trenta al secondo con margine. */
-const SMOOTH_FRAME = 1 / 28
+/** Un fotogramma è regolare sotto questa durata, secondi: trenta al secondo con margine. Su uno schermo a 165 Hz trenta al secondo sono 36,4 ms. */
+const SMOOTH_FRAME = 1 / 24
 /** Oltre questo tempo si entra comunque: meglio un po' di scatti che una copertina infinita. */
 const GIVE_UP: Record<BootReason, number> = { boot: 30, enter: 12, exit: 12 }
 /** In squadra la battaglia va avanti sotto la copertina: si toglie prima che finisca lo sgancio. */

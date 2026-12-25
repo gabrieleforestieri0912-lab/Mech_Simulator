@@ -68,7 +68,7 @@ export function HangarHub() {
   const bayDrones = useCrewStore((state) => state.bayDrones)
   const droneStock = useCrewStore((state) => state.droneStock)
   const shipLevel = useCrewStore((state) => state.shipLevel)
-  const mode = useFieldStore((state) => state.mode)
+  const mode = useFieldStore((state) => state.war)
   const map = useFieldStore((state) => state.map)
 
   const work = jobs.filter((job) => job.kind !== 'delivery' && job.kind !== 'upgrade')

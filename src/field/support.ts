@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { heldLock } from './visor'
 import { DRONES, DRONE_RULES, SHIP_LEVELS, SHIP_NAME, SHIP_STRIKE } from '@/data/crew'
 import { fireBus, sparkBus } from '@/lib/events'
 import { useCrewStore } from '@/store/useCrewStore'
@@ -29,8 +30,8 @@ export function shipCharge(): number {
 
 /** L'ostile su cui chiamare la salva: quello agganciato, o l'ultimo colpito da poco. */
 function strikeTarget() {
-  const { lock, marked } = field.player
-  const id = lock?.id ?? (field.time - marked.at < 6 ? marked.id : -1)
+  const { marked } = field.player
+  const id = heldLock()?.id ?? (field.time - marked.at < 6 ? marked.id : -1)
   return field.enemies.find((enemy) => enemy.id === id && enemy.alive)
 }
 
@@ -44,7 +45,7 @@ export function callStrike(): void {
   }
   const target = strikeTarget()
   if (!target) {
-    pushMessage(`${SHIP_NAME}: aggancia un ostile prima di chiamare la salva`, 'warning')
+    pushMessage(`${SHIP_NAME}: aggancia un mech ostile prima di chiamare la salva`, 'warning')
     return
   }
   escort.spent = field.stats.damageDealt

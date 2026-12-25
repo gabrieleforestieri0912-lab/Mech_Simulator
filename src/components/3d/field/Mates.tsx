@@ -17,7 +17,7 @@ import { moveBody } from '../mecha/moveBody'
 import { MechaModel } from '../MechaModel'
 import { SegmentBatching } from '../StaticBatch'
 import { applyPose, usePilotRig } from './OnFoot'
-import { blankMotion, type PilotMotion } from './pilotRig'
+import { blankMotion, stepPhase, type PilotMotion } from './pilotRig'
 
 /* ============================================================================
  * Compagni di squadra
@@ -123,7 +123,7 @@ function MateOnFoot({ mate }: { mate: Mate }) {
       fallen.current = 0
       return
     }
-    motion.phase += delta * ((foot.speed * WORLD_SCALE) / 1.5) * Math.PI
+    motion.phase += delta * stepPhase(foot.speed * WORLD_SCALE)
     motion.gait = foot.speed / FOOT_PACE.run
     motion.along = 1
     motion.across = 0
@@ -132,7 +132,7 @@ function MateOnFoot({ mate }: { mate: Mate }) {
     fallen.current = foot.down ? Math.min(1, fallen.current + delta * 2.2) : 0
     applyPose(rig, motion, -1, fallen.current)
     rig.root.position.set(foot.at[0] + field.centre.x, foot.at[1], foot.at[2] + field.centre.z)
-    rig.root.rotation.set(-fallen.current * Math.PI * 0.48, foot.heading, 0, 'YXZ')
+    rig.root.rotation.set(-(fallen.current ** 2.2) * Math.PI * 0.48, foot.heading, 0, 'YXZ')
   })
   return <primitive object={rig.root} />
 }

@@ -41,6 +41,7 @@ export function writeWorld(flashes: WorldState['flashes'] = []): WorldState {
     enemies: field.enemies.map((enemy) => ({
       id: enemy.id,
       source: enemy.source,
+      up: round(enemy.position.y),
       at: [alongX(enemy.position.x), alongZ(enemy.position.z), round(enemy.heading)],
       aim: [alongX(enemy.aimPoint.x), round(enemy.aimPoint.y), alongZ(enemy.aimPoint.z)],
       hp: Math.round((enemy.hp / enemy.maxHp) * 1e4) / 1e4,
@@ -79,7 +80,7 @@ function muster(world: WorldState): void {
   field.enemyRigs.clear()
   field.enemies = world.enemies.map((entry) => {
     const enemy = enemyFrom(entry.id, entry.source)
-    enemy.position.set(entry.at[0] + field.centre.x, 0, entry.at[1] + field.centre.z)
+    enemy.position.set(entry.at[0] + field.centre.x, entry.up, entry.at[1] + field.centre.z)
     enemy.heading = entry.at[2]
     enemy.hp = entry.hp * enemy.maxHp
     enemy.alive = entry.alive
@@ -168,6 +169,7 @@ export function moveWorld(at: number): void {
     const from = a.world.enemies.find((entry) => entry.id === enemy.id)
     const to = b.world.enemies.find((entry) => entry.id === enemy.id)
     place(enemy, from, to)
+    if (from && to) enemy.position.y = from.up + (to.up - from.up) * t
     if (from && to) enemy.aimPoint.copy(toWorld(from.aim)).lerp(toWorld(to.aim), t)
   }
   for (const unit of field.units) place(unit, a.world.units.find((entry) => entry.id === unit.id), b.world.units.find((entry) => entry.id === unit.id))

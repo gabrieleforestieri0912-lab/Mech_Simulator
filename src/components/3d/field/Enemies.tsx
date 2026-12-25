@@ -10,7 +10,9 @@ import { sound } from '@/audio/engine'
 import { launchSmoke, smokeBlocks } from '@/field/smoke'
 import { spawnDamageSmoke, spawnExhaust } from '@/field/effects'
 import { MAP_HALF } from '@/field/fieldMap'
-import { DIFFICULTIES } from '@/field/missions'
+import { movingSolids, type Moving } from '@/field/fleet'
+import { carry, hanging } from '@/field/delivery'
+import { foeSpec } from '@/field/missions'
 import { LOB_ANGLE, dispersion, gravityScale, lobSpeed, shotMomentum, solveLaunchElevation } from '@/sim/ballistics'
 import { createGait, stepGait } from '@/sim/gait'
 import { createLegPose } from '@/sim/legKinematics'
@@ -29,6 +31,7 @@ import { MISSILE_LAUNCH_FRACTION } from '../mecha/useFireControl'
 /** Distanza oltre cui un nemico non spara, metri. */
 const ENEMY_REACH = 260
 import { enemyWeapons } from './enemyRoster'
+import { HAZE } from './haze'
 
 /* ============================================================================
  * Mech nemici
@@ -76,6 +79,21 @@ function blocked(x: number, z: number, radius: number): boolean {
   return false
 }
 
+/** Il passo di un mech ostile fino a (`x`, `z`) gli fa calpestare un carro, un mezzo o un altro mech? Conta solo se ci si avvicina. */
+function crowded(self: EnemyState, x: number, z: number, moving: Moving[]): boolean {
+  const { centre, player } = field
+  const enters = (px: number, pz: number, reach: number) => {
+    const next = Math.hypot(centre.x + x - px, centre.z + z - pz)
+    return next < reach && next < Math.hypot(self.position.x - px, self.position.z - pz)
+  }
+  const wide = 1.4 * (field.enemyRigs.get(self.id)?.scale ?? 1)
+  return (
+    moving.some(({ solid }) => enters(solid.x + centre.x, solid.z + centre.z, wide + 1)) ||
+    enters(player.position.x, player.position.z, wide * 2) ||
+    field.enemies.some((other) => other !== self && enters(other.position.x, other.position.z, wide * 2.2))
+  )
+}
+
 /** Deviazioni provate, in ordine, quando la direzione voluta entra in un muro. */
 const DETOURS = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, (3 * Math.PI) / 4, (-3 * Math.PI) / 4]
 
@@ -104,8 +122,9 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
   const pose = useMemo(() => createLegPose(rig?.legs.length ?? 2, sag / (rig?.scale ?? 1)), [rig, sag])
   const weapons = useMemo<WeaponState[]>(() => enemyWeapons(enemy), [enemy])
   const signature = useMemo(() => JSON.stringify(enemy.loadout), [enemy.loadout])
-  const memory = useRef({ sightAt: 0, visible: false, pilot: null as number | null, last: { x: enemy.position.x, z: enemy.position.z, heading: enemy.heading }, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1, turnAt: 0, retreatUntil: -1, tilt: 0, tiltRate: 0, side: 1, speed: 0, course: new THREE.Vector3() })
+  const memory = useRef({ sightAt: 0, visible: false, pilot: null as number | null, last: { x: enemy.position.x, z: enemy.position.z, heading: enemy.heading }, errorAt: 0, error: new THREE.Vector3(), burstStart: 0, strafe: Math.random() < 0.5 ? -1 : 1, turnAt: 0, retreatUntil: -1, tilt: 0, tiltRate: 0, fall: 0, side: 1, speed: 0, course: new THREE.Vector3() })
   const gait = useMemo(() => createGait(rig?.legs.length ?? 2), [rig])
+  const eyeOf = useRef(new THREE.Vector3())
   const scratch = useMemo(
     () => ({
       ray: new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }),
@@ -169,7 +188,9 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     const group = visual.current
     const memo = memory.current
     if (!group) return
-    group.position.set(enemy.position.x, -sag, enemy.position.z)
+    group.position.set(enemy.position.x, enemy.position.y - sag, enemy.position.z)
+    // Appeso sotto l'elicottero e ancora perso nella foschia: non si disegna.
+    group.visible = enemy.position.y < 1 || group.position.distanceTo(eyeOf.current) < HAZE.far
     // Vacilla quando è colpito: un colpo alla molla, da una parte a caso.
     if (enemy.jolt > 0) {
       memo.side = Math.random() < 0.5 ? -1 : 1
@@ -200,11 +221,20 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
     stand(delta)
   }
 
-  useFrame((_, rawDelta) => {
+  useFrame(({ camera }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.1)
     if (!rig) return
     const group = visual.current
+    eyeOf.current.copy(camera.position)
     if (!enemy.alive) {
+      // Abbattuto mentre era appeso: precipita, e con lui il suo corpo solido.
+      if (enemy.position.y > 0) {
+        memory.current.fall += GRAVITY * delta
+        enemy.position.y = Math.max(0, enemy.position.y - memory.current.fall * delta)
+        body.current?.setNextKinematicTranslation(enemy.position)
+        stand(delta)
+        return
+      }
       // Fuori combattimento: si accascia su un fianco e resta lì come relitto.
       if (group) {
         group.rotation.order = 'YXZ'
@@ -218,6 +248,15 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
       follow(delta)
       return
     }
+    if (hanging(enemy)) {
+      carry(enemy)
+      body.current?.setNextKinematicTranslation(enemy.position)
+      body.current?.setNextKinematicRotation(scratch.quaternion.setFromAxisAngle(UP, enemy.heading))
+      enemy.aimPoint.set(enemy.position.x + Math.sin(enemy.heading) * 40, enemy.position.y + 2, enemy.position.z + Math.cos(enemy.heading) * 40)
+      stand(delta)
+      return
+    }
+    enemy.position.y = 0
     const fighting = battleOn()
     const eye = scratch.origin.set(enemy.position.x, rig.hull.centerY, enemy.position.z)
     // I piloti in campo: chi è sceso a terra conta da solo, e il mech che ha lasciato fermo non conta più.
@@ -286,12 +325,13 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
       const baseX = enemy.position.x - field.centre.x
       const baseZ = enemy.position.z - field.centre.z
       let found = false
+      const moving = movingSolids()
       for (const angle of DETOURS) {
         const cos = Math.cos(angle)
         const sin = Math.sin(angle)
         const mx = move.x * cos + move.z * sin
         const mz = -move.x * sin + move.z * cos
-        if (!blocked(baseX + mx * probe, baseZ + mz * probe, radius)) {
+        if (!blocked(baseX + mx * probe, baseZ + mz * probe, radius) && !crowded(enemy, baseX + mx * probe * 0.5, baseZ + mz * probe * 0.5, moving)) {
           move.set(mx, 0, mz)
           found = true
           break
@@ -335,7 +375,7 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
       memo.errorAt = field.time
       // Errore di mira: circa 2 m a 50 m, 4 m a 120 m. Un mech fermo all'aperto regge circa un minuto.
       // Il disturbo elettronico del pilota allarga l'errore.
-      const sigma = (0.9 + distance * 0.026) * (1 + (pilot?.ecm ?? 0) * 0.9) * DIFFICULTIES[useFieldStore.getState().difficulty].aim
+      const sigma = (0.9 + distance * 0.026) * (1 + (pilot?.ecm ?? 0) * 0.9) * foeSpec(useFieldStore.getState().mode, useFieldStore.getState().difficulty).aim
       memo.error.set((Math.random() - 0.5) * 2 * sigma, (Math.random() - 0.5) * sigma, (Math.random() - 0.5) * 2 * sigma)
     }
     enemy.aimPoint.copy(target).add(memo.error)
@@ -393,7 +433,7 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
           velocity: direction.multiplyScalar(speed).toArray() as [number, number, number],
           target: missile ? (enemy.aimPoint.toArray() as [number, number, number]) : undefined,
           gravityScale: gravityScale(weapon),
-          damage: weapon.damage * DIFFICULTIES[useFieldStore.getState().difficulty].damage,
+          damage: weapon.damage * foeSpec(useFieldStore.getState().mode, useFieldStore.getState().difficulty).damage,
           momentum: shotMomentum(weapon),
           color: weapon.tracerColor,
           size: missile || weapon.arc ? 1.8 : weapon.pellets ? 0.35 : 0.55,
@@ -416,11 +456,11 @@ function Enemy({ enemy }: { enemy: EnemyState }) {
   const { hull } = rig
   return (
     <>
-      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[enemy.position.x, 0, enemy.position.z]} userData={{ kind: 'enemy', id: enemy.id }}>
+      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={enemy.position.toArray()} userData={{ kind: 'enemy', id: enemy.id }}>
         <CuboidCollider args={[hull.width / 2, hull.height / 2, (hull.depth + hull.prowLength) / 2]} position={[0, hull.centerY, hull.prowLength / 2]} collisionGroups={TARGET_GROUPS} />
         <CuboidCollider args={[hull.width * 0.45, hull.bottomY / 2, hull.depth * 0.4]} position={[0, hull.bottomY / 2, 0]} collisionGroups={TARGET_GROUPS} />
       </RigidBody>
-      <group ref={visual} position={[enemy.position.x, -sag, enemy.position.z]} rotation={[0, enemy.heading, 0]}>
+      <group ref={visual} position={[enemy.position.x, enemy.position.y - sag, enemy.position.z]} rotation={[0, enemy.heading, 0]}>
         <SegmentBatching signature={signature} fused={rig.height * 1.3}>
           <MechaModel loadout={enemy.loadout} bayId={enemyBay(enemy.id)} rig={rig} pose={pose} aimAt={enemy.aimPoint} />
         </SegmentBatching>

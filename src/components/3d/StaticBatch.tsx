@@ -29,7 +29,7 @@ const BATCH_ROOT = 'batchRoot'
 const BATCH_OUTPUT = 'batchOutput'
 
 const OUTPUT_DATA = { [BATCH_OUTPUT]: true }
-/** Le mesh con questo segno restano fuori dal batch: i modelli importati, con le loro texture e UV. */
+/** Le mesh con questo segno restano fuori dal batch: i modelli dei mech, con le loro texture e UV. */
 export const UNBATCHED = 'unbatched'
 
 interface Batch {
@@ -164,7 +164,7 @@ function pruneDead(root: THREE.Group, absorbed: Set<THREE.Object3D>): () => void
   const pruned: THREE.Object3D[] = []
   const dead = (object: THREE.Object3D): boolean => {
     const alone = object.children.map((child) => [child, dead(child)] as const)
-    const empty = absorbed.has(object) || (object.type === 'Group' && !object.name && object.visible && !object.userData[BATCH_ROOT])
+    const empty = absorbed.has(object) || (object.type === 'Group' && !object.name && object.visible && !object.userData[BATCH_ROOT] && !object.userData[UNBATCHED])
     if (empty && object !== root && alone.every(([, gone]) => gone)) return true
     for (const [child, gone] of alone) {
       if (!gone || absorbed.has(child)) continue
@@ -485,6 +485,14 @@ function fuseSegments(root: THREE.Group): THREE.SkinnedMesh[] {
   })
 }
 
+function dropFigure(figure: THREE.SkinnedMesh[]): void {
+  for (const mesh of figure) {
+    mesh.removeFromParent()
+    mesh.geometry.dispose()
+  }
+  figure[0]?.skeleton.dispose()
+}
+
 const SegmentContext = createContext<BatchGroup | null>(null)
 
 interface SegmentBatchingProps extends StaticBatchProps {
@@ -527,13 +535,20 @@ export function SegmentBatching({ signature, onReady, fused, children }: Segment
   }, [signature])
 
   const figure = useRef<THREE.SkinnedMesh[]>([])
+  /** Montaggio con cui è fatta la figura: se cambia si rifà, altrimenti restano appese le armi di prima. */
+  const figureOf = useRef<string | null>(null)
   useFrame(({ clock }) => {
     const root = wrapper.current
     if (!fused || !root || !shown.current) return
-    if (figure.current.length === 0) {
+    if (figureOf.current !== signature && group.waiting.size === 0) {
       // Un'ondata porta più mech insieme: se ne fonde uno per fotogramma.
-      figure.current = bakeWithinBudget(clock.elapsedTime, () => fuseSegments(root)) ?? []
-      for (const mesh of figure.current) root.add(mesh)
+      const next = bakeWithinBudget(clock.elapsedTime, () => fuseSegments(root))
+      if (next) {
+        dropFigure(figure.current)
+        figure.current = next
+        figureOf.current = signature
+        for (const mesh of next) root.add(mesh)
+      }
     }
     // La sfera è una per tutte: segue il primo osso, così fuori campo non si disegna.
     const sphere = figure.current[0]?.boundingSphere
@@ -544,12 +559,9 @@ export function SegmentBatching({ signature, onReady, fused, children }: Segment
   })
   useEffect(
     () => () => {
-      for (const mesh of figure.current) {
-        mesh.removeFromParent()
-        mesh.geometry.dispose()
-      }
-      figure.current[0]?.skeleton.dispose()
+      dropFigure(figure.current)
       figure.current = []
+      figureOf.current = null
     },
     []
   )

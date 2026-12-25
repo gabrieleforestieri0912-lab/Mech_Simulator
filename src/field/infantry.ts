@@ -24,6 +24,7 @@ import { fireBus } from '@/lib/events'
 import { EYE_HEIGHT } from './ejection'
 import { JUMP } from './footMotion'
 import { DEPOT_RADIUS, field, fieldLayout, pushMessage } from './fieldState'
+import { blastRide, fleet, hurtVehicle, strikesRide } from './fleet'
 
 /* ============================================================================
  * Il pilota a piedi
@@ -97,6 +98,8 @@ export interface FootState {
   sprint: boolean
   crouch: boolean
   aiming: boolean
+  /** Ostile agganciato dalla visiera, a piedi o alla guida: vedi `visor.ts`. */
+  lock: { id: number; since: number } | null
   action: { kind: FootAction; at: number; until: number }
   stimUntil: number
   record: FootRecord
@@ -143,6 +146,7 @@ export function createFoot(stats: FootStats = footStats('maran', 1)): FootState 
     sprint: false,
     crouch: false,
     aiming: false,
+    lock: null,
     action: { kind: 'none', at: -100, until: -100 },
     stimUntil: -100,
     record: blankRecord(),
@@ -209,6 +213,8 @@ const SMALL_ARMS = 40
 export function hurtFoot(damage: number, blast = false): void {
   const foot = field.foot
   if (!foot.active || foot.hp <= 0 || damage <= 0) return
+  // Alla guida di un mezzo il colpo lo prende la corazza, finché ce n'è una.
+  if (fleet.ride?.alive) return hurtVehicle(fleet.ride, damage)
   let points = (damage / LETHAL_DAMAGE) * 100
   // Il giubbotto prende la sua parte finché ha protezione: tutta contro le armi leggere, poca contro quelle dei mech.
   if (foot.armor > 0 && !blast) {
@@ -245,6 +251,7 @@ const GRAZE = { radius: 0.6, share: 0.25 }
  */
 export function strikesFoot(from: THREE.Vector3, to: THREE.Vector3): number {
   if (!field.foot.active) return 0
+  if (fleet.ride) return strikesRide(from, to)
   footCentre(centre)
   segment.set(from, to).closestPointToPoint(centre, true, closest)
   // Il corpo è alto: si confronta in pianta con il raggio, in quota con mezza altezza.
@@ -257,13 +264,14 @@ export function strikesFoot(from: THREE.Vector3, to: THREE.Vector3): number {
 
 /** Un colpo che batte a terra o su un muro vicino al pilota: schegge. */
 export function splinterFoot(point: THREE.Vector3, damage: number): void {
-  if (!field.foot.active) return
+  if (!field.foot.active || fleet.ride) return
   if (point.distanceTo(footCentre(centre)) < GRAZE.radius * 1.5) hurtFoot(damage * GRAZE.share * 0.6)
 }
 
 /** Un'esplosione vicina al pilota a piedi. */
 export function blastFoot(point: THREE.Vector3, damage: number, radius: number): void {
   if (!field.foot.active || radius <= 0) return
+  if (fleet.ride) return blastRide(point, damage, radius)
   const distance = point.distanceTo(footCentre(centre))
   if (distance > radius + BODY_RADIUS || !blastReaches(point, footCentre(centre))) return
   hurtFoot(damage * (1 - 0.6 * Math.min(1, distance / Math.max(0.1, radius))), true)
@@ -394,6 +402,7 @@ export function pullFoot(origin: THREE.Vector3, forward: THREE.Vector3): boolean
   const foot = field.foot
   const trigger = foot.trigger
   const fresh = trigger && !foot.held
+  if (fleet.ride) return false
   foot.held = trigger
   if (!foot.active || foot.hp <= 0 || !trigger || foot.sprint) return false
   if (foot.action.kind !== 'none' && foot.action.kind !== 'swap') return false

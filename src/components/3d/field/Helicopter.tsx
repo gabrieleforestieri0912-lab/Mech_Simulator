@@ -5,16 +5,19 @@ import * as THREE from 'three'
 import { sound } from '@/audio/engine'
 import { getBayLayout } from '@/data/bays'
 import { spawnWash } from '@/field/effects'
-import { CABLE_LENGTH, dropPose, field, useFieldStore } from '@/field/fieldState'
+import { CABLE_LENGTH, dropPose, field, useFieldStore, type EnemyState } from '@/field/fieldState'
 import { EJECTION } from '@/field/ejection'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { Vec3 } from '@/types/mecha'
 // Dentro il pacchetto come dati: si carica anche dalla versione installata, senza richieste di file.
-import chinookUrl from '@/assets/models/chinook.glb?inline'
+import helicopterUrl from '@/assets/models/helicopter.glb?inline'
+import { hanging } from '@/field/delivery'
+import { wornMaterial } from '../surfaces'
+import { hazed } from './haze'
 
 /* ============================================================================
  * Elicotteri da trasporto a due rotori in tandem
- * Il modello è un CH-47 (vedi `assets/models/CREDITS.md`), rimpicciolito: un
+ * Il modello è del progetto (`tools/modelli/blender/veicoli.py`), rimpicciolito: un
  * mech lo portano in quattro, uno per golfare, e un quinto recupera il pilota
  * espulso. Le pale sono pezzi del modello che girano davvero attorno ai loro
  * mozzi, in versi opposti; un disco sfumato sopra dà l'impressione della
@@ -24,29 +27,28 @@ import chinookUrl from '@/assets/models/chinook.glb?inline'
 
 /** Lunghezza della fusoliera nella scena, unità: poco più dell'altezza di un mech. */
 const FUSELAGE = 5.6
-/** Misure del modello, nelle sue unità e con Y in alto: lunghezza, centro, mozzi e raggio delle pale. */
+/** Misure del modello, metri: lunghezza, centro, mozzi e raggio delle pale. */
 const MODEL = {
-  length: 215.4,
-  centre: [0.5, 30, 9.6] as Vec3,
-  frontHub: [0.5, 56, 84.7] as Vec3,
-  rearHub: [0.5, 69, -68.5] as Vec3,
+  length: 16.3,
+  centre: [0, 1.9, 0] as Vec3,
+  frontHub: [0, 4.35, 5.5] as Vec3,
+  rearHub: [0, 5.4, -5.75] as Vec3,
   /** Quota del disco sfumato sopra ogni mozzo. */
-  frontDisc: 63,
-  rearDisc: 76.5,
-  radius: 119.4,
-  /** Nodi del modello che formano ciascun rotore. */
-  frontParts: ['Object_6', 'Object_9'],
-  rearParts: ['Object_7', 'Object_8']
+  frontDisc: 4.7,
+  rearDisc: 5.75,
+  radius: 8.9
 }
 const SCALE = FUSELAGE / MODEL.length
 /** Raggio del rotore nella scena. */
 const ROTOR_RADIUS = MODEL.radius * SCALE
 /** Il gancio sotto la pancia, rispetto al centro della fusoliera. */
-const HOOK_DROP = (MODEL.centre[1] - 6) * SCALE
+const HOOK_DROP = (MODEL.centre[1] + 0.1) * SCALE
 /** Giri delle pale, rad/s: abbastanza piano da vederle passare. */
 const ROTOR_SPEED = 17
 /** Secondi in cui gli elicotteri si allontanano dopo lo sgancio. */
-const DEPARTURE_SECONDS = 14
+const DEPARTURE_SECONDS = 34
+/** Ripartenza: accelerazione e velocità di crociera, unità al secondo (circa 330 km/h). Lontani si perdono nella foschia (`haze.ts`). */
+const LEAVE = { accel: 1.5, cruise: 28 }
 /** Sotto questa quota il flusso solleva polvere. */
 const WASH_HEIGHT = 34
 /**
@@ -60,7 +62,12 @@ const FORMATION: Array<[number, number]> = [
   [3.7, 5.5]
 ]
 
-useGLTF.preload(chinookUrl)
+useGLTF.preload(helicopterUrl)
+
+const HULL_MATERIAL = hazed(wornMaterial(1, 0.1))
+const CABLE_MATERIAL = hazed(new THREE.MeshStandardMaterial({ color: '#1a1b1c', roughness: 0.6, metalness: 0.5 }))
+let discMaterial: THREE.MeshBasicMaterial | null = null
+const getDiscMaterial = () => (discMaterial ??= hazed(new THREE.MeshBasicMaterial({ map: getBlur(), transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.55 })))
 
 let blurTexture: THREE.CanvasTexture | null = null
 
@@ -97,65 +104,46 @@ function getBlur(): THREE.CanvasTexture {
   return blurTexture
 }
 
-interface Chinook {
+interface Machine {
   root: THREE.Group
-  front: THREE.Group
-  rear: THREE.Group
+  front: THREE.Object3D
+  rear: THREE.Object3D
 }
 
-/**
- * Una copia del modello pronta a volare: centrata sulla fusoliera, alla scala della scena,
- * con le pale di ogni rotore raccolte sotto un perno nel loro mozzo. Geometrie e
- * materiali restano quelli del file, condivisi fra tutte le copie.
- */
-function buildChinook(source: THREE.Object3D): Chinook {
+/** Una copia del modello pronta a volare: centrata sulla fusoliera, alla scala della scena. I rotori hanno l'origine nel mozzo. */
+function buildHelicopter(source: THREE.Object3D): Machine {
   const root = new THREE.Group()
   root.scale.setScalar(SCALE)
-  const body = new THREE.Group()
-  body.position.set(-MODEL.centre[0], -MODEL.centre[1], -MODEL.centre[2])
   const model = source.clone(true)
-  body.add(model)
-  root.add(body)
-  root.updateMatrixWorld(true)
-  const pivot = (hub: Vec3, parts: string[]): THREE.Group => {
-    const group = new THREE.Group()
-    group.position.set(...hub)
-    body.add(group)
-    group.updateMatrixWorld(true)
-    // `attach` conserva la posa nel mondo: la pala resta dov'è e passa sotto il perno.
-    for (const name of parts) {
-      const part = model.getObjectByName(name)
-      if (part) group.attach(part)
-    }
-    return group
+  model.position.set(-MODEL.centre[0], -MODEL.centre[1], -MODEL.centre[2])
+  root.add(model)
+  const rotor = (name: string, hub: Vec3): THREE.Object3D => {
+    const node = model.getObjectByName(name)
+    if (!node) throw new Error(`Manca il nodo ${name} nell'elicottero`)
+    node.position.set(...hub)
+    return node
   }
-  const front = pivot(MODEL.frontHub, MODEL.frontParts)
-  const rear = pivot(MODEL.rearHub, MODEL.rearParts)
   root.traverse((object) => {
-    const mesh = object as THREE.Mesh
-    if (!mesh.isMesh) return
-    mesh.castShadow = true
-    // Il vetro del modello è quasi trasparente: non deve coprire la profondità di ciò che ha dietro.
-    const material = mesh.material as THREE.MeshStandardMaterial
-    if (material.transparent) material.depthWrite = false
+    object.castShadow = true
+    if (object instanceof THREE.Mesh) object.material = HULL_MATERIAL
   })
-  return { root, front, rear }
+  return { root, front: rotor('rotor-front', MODEL.frontHub), rear: rotor('rotor-rear', MODEL.rearHub) }
 }
 
 /** Un elicottero: il modello, i due rotori che girano e i dischi sfumati. */
-function ChinookModel({ phase = 0 }: { phase?: number }) {
-  const { scene } = useGLTF(chinookUrl)
-  const chinook = useMemo(() => buildChinook(scene), [scene])
+function HelicopterModel({ phase = 0 }: { phase?: number }) {
+  const { scene } = useGLTF(helicopterUrl)
+  const machine = useMemo(() => buildHelicopter(scene), [scene])
   const discs = useRef<Array<THREE.Mesh | null>>([])
   useEffect(() => {
-    chinook.front.rotation.y = phase
-    chinook.rear.rotation.y = phase + Math.PI / 3
-  }, [chinook, phase])
+    machine.front.rotation.y = phase
+    machine.rear.rotation.y = phase + Math.PI / 3
+  }, [machine, phase])
   useFrame((_, delta) => {
     const step = ROTOR_SPEED * Math.min(delta, 0.05)
     // Rotori in tandem: girano in versi opposti, così la macchina non ruota su se stessa.
-    chinook.front.rotation.y += step
-    chinook.rear.rotation.y -= step
+    machine.front.rotation.y += step
+    machine.rear.rotation.y -= step
     // Il ventaglio gira piano: è l'impressione che lascia la pala, non la pala.
     discs.current.forEach((disc, index) => {
       if (disc) disc.rotation.z += 3.1 * delta * (index === 0 ? 1 : -1)
@@ -167,14 +155,14 @@ function ChinookModel({ phase = 0 }: { phase?: number }) {
       position={[(hub[0] - MODEL.centre[0]) * SCALE, (height - MODEL.centre[1]) * SCALE, (hub[2] - MODEL.centre[2]) * SCALE]}
       rotation={[-Math.PI / 2, 0, 0]}
       renderOrder={7}
+      material={getDiscMaterial()}
     >
       <circleGeometry args={[ROTOR_RADIUS, 40]} />
-      <meshBasicMaterial map={getBlur()} transparent depthWrite={false} side={THREE.DoubleSide} opacity={0.55} />
     </mesh>
   )
   return (
     <>
-      <primitive object={chinook.root} />
+      <primitive object={machine.root} />
       {disc(0, MODEL.frontHub, MODEL.frontDisc)}
       {disc(1, MODEL.rearHub, MODEL.rearDisc)}
     </>
@@ -231,12 +219,26 @@ function Cable({ cable }: { cable: { from: THREE.Vector3; to: THREE.Vector3 } })
     mesh.quaternion.setFromUnitVectors(up, direction.normalize())
   })
   return (
-    <mesh ref={ref}>
+    <mesh ref={ref} material={CABLE_MATERIAL}>
       <cylinderGeometry args={[0.035, 0.035, 1, 6]} />
-      <meshStandardMaterial color="#1a1b1c" roughness={0.6} metalness={0.5} />
     </mesh>
   )
 }
+
+/**
+ * La ripartenza, `t` secondi dopo lo sgancio: alleggeriti di colpo salgono, poi abbassano il muso, prendono
+ * velocità e se ne vanno aprendo la formazione. Scrive in `pose` lo spostamento dal punto di sgancio.
+ */
+function leave(t: number, yaw: number, pose: THREE.Vector3): { climb: number; spread: number } {
+  const run = Math.max(0, t - 1.2)
+  const ramp = LEAVE.cruise / (2 * LEAVE.accel)
+  const along = run < ramp ? LEAVE.accel * run * run : LEAVE.accel * ramp * ramp + LEAVE.cruise * (run - ramp)
+  pose.set(Math.sin(yaw) * along, run * 2.4, Math.cos(yaw) * along)
+  return { climb: 3.2 * (1 - Math.exp(-t * 1.6)), spread: 1 + Math.min(run, 12) * 0.35 }
+}
+
+/** Il convoglio dei mech ostili più vicino alla camera, per il rumore dei rotori. */
+let nearestCarrier: Vec3 | null = null
 
 /**
  * Elicotteri dello sgancio: quattro, in formazione sopra il mech, un cavo ciascuno a un
@@ -272,12 +274,9 @@ export function Helicopter() {
     } else {
       if (flight.releasedAt < 0) flight.releasedAt = time
       const t = time - flight.releasedAt
-      // Alleggeriti di colpo salgono, poi abbassano il muso e se ne vanno, allargando la formazione.
-      const run = Math.max(0, t - 1.2)
-      const along = run * run * 1.5
-      pose.set(sin * along, run * 2.4, cos * along)
-      climb = 3.2 * (1 - Math.exp(-t * 1.6))
-      spread = 1 + run * 0.35
+      const gone = leave(t, layout.yaw, pose)
+      climb = gone.climb
+      spread = gone.spread
     }
     centre.set(layout.position[0] + pose.x, pose.y + mechHeight + CABLE_LENGTH + HOOK_DROP + climb, layout.position[2] + pose.z)
 
@@ -285,7 +284,7 @@ export function Helicopter() {
     const flying = phase === 'drop' || away < DEPARTURE_SECONDS
     if (cablesGroup.current) cablesGroup.current.visible = flying
     // Durante un'espulsione il rumore dei rotori è quello dell'elicottero di recupero.
-    if (flying || !field.eject.active) sound.setRotor(flying ? (centre.toArray() as Vec3) : null)
+    if (flying || !field.eject.active) sound.setRotor(flying && (phase === 'drop' || away < 12) ? (centre.toArray() as Vec3) : nearestCarrier)
 
     // I golfari sul ponte del mech appeso, oscillazioni comprese (`field.drop.hoist`).
     const lugX = (rig?.hull.width ?? 2) * 0.36
@@ -333,7 +332,7 @@ export function Helicopter() {
     <>
       {FORMATION.map((_, index) => (
         <group key={index} ref={(node) => (groups.current[index] = node)} name={index === 0 ? 'helicopter' : `helicopter-${index}`}>
-          <ChinookModel phase={index * 0.7} />
+          <HelicopterModel phase={index * 0.7} />
         </group>
       ))}
       <group ref={cablesGroup}>
@@ -342,6 +341,145 @@ export function Helicopter() {
         ))}
       </group>
     </>
+  )
+}
+
+/** Un convoglio: le macchine attorno a un mech ostile, e quando e dove l'hanno lasciato. */
+interface Convoy {
+  enemy: EnemyState
+  attitudes: Attitude[]
+  /** Istante dello sgancio; −1 finché il mech è appeso, `null` se nessuno l'ha portato qui. */
+  releasedAt: number | null
+  from: THREE.Vector3
+  yaw: number
+  wash: number
+}
+
+/**
+ * Elicotteri che portano i mech ostili: per ognuno la formazione del pilota, ridotta a due macchine se i mech sono
+ * tanti. Tutti uguali, quindi mesh a istanze: una chiamata di disegno per pezzo, quanti che siano.
+ */
+export function Carriers() {
+  const phase = useFieldStore((state) => state.phase)
+  const roster = useFieldStore((state) => state.roster)
+  if (phase === 'idle' || field.enemies.length === 0) return null
+  return <Convoys key={`${roster}-${field.enemies.length}`} />
+}
+
+function Convoys() {
+  const { scene } = useGLTF(helicopterUrl)
+  const fleet = useMemo(() => {
+    const formation = field.enemies.length > 3 ? FORMATION.filter((_, index) => index % 3 === 0) : FORMATION
+    const machine = buildHelicopter(scene)
+    const disc = new THREE.CircleGeometry(ROTOR_RADIUS / SCALE, 40)
+    for (const [hub, height] of [[MODEL.frontHub, MODEL.frontDisc], [MODEL.rearHub, MODEL.rearDisc]] as const) {
+      const mesh = new THREE.Mesh(disc, getDiscMaterial())
+      mesh.position.set(hub[0] - MODEL.centre[0], height - MODEL.centre[1], hub[2] - MODEL.centre[2])
+      mesh.rotation.x = -Math.PI / 2
+      mesh.renderOrder = 7
+      machine.root.add(mesh)
+    }
+    const count = field.enemies.length * formation.length
+    const parts: Array<{ source: THREE.Mesh; copies: THREE.InstancedMesh }> = []
+    machine.root.traverse((object) => {
+      const source = object as THREE.Mesh
+      if (source.isMesh) parts.push({ source, copies: new THREE.InstancedMesh(source.geometry, source.material, count) })
+    })
+    const cables = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 6), CABLE_MATERIAL, count)
+    for (const mesh of [...parts.map(({ copies }) => copies), cables]) mesh.frustumCulled = false
+    for (const { source, copies } of parts) copies.renderOrder = source.renderOrder
+    const convoys = field.enemies.map((enemy): Convoy => ({ enemy, attitudes: formation.map(createAttitude), releasedAt: enemy.position.y > 0 ? -1 : null, from: enemy.position.clone(), yaw: enemy.heading, wash: 0 }))
+    return { formation, machine, disc, parts, cables, convoys }
+  }, [scene])
+  const scratch = useMemo(() => ({ node: new THREE.Object3D(), pose: new THREE.Vector3(), centre: new THREE.Vector3(), out: new THREE.Matrix4(), from: new THREE.Vector3(), to: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), turn: new THREE.Quaternion(), size: new THREE.Vector3() }), [])
+
+  useEffect(
+    () => () => {
+      nearestCarrier = null
+      fleet.disc.dispose()
+      fleet.cables.geometry.dispose()
+      for (const mesh of [...fleet.parts.map(({ copies }) => copies), fleet.cables]) mesh.dispose()
+    },
+    [fleet]
+  )
+
+  // Priorità −2: prima di `Helicopter`, che legge il convoglio più vicino per il rumore.
+  useFrame(({ camera }, rawDelta) => {
+    if (rawDelta <= 0) return
+    const delta = Math.min(rawDelta, 0.1)
+    const { formation, machine, parts, cables, convoys } = fleet
+    const { node, pose, centre, out, from, to, up, turn, size } = scratch
+    const time = field.time
+    machine.front.rotation.y = time * ROTOR_SPEED
+    machine.rear.rotation.y = Math.PI / 3 - time * ROTOR_SPEED
+    machine.root.updateMatrixWorld(true)
+    let shown = 0
+    let closest = 150
+    nearestCarrier = null
+    for (const convoy of convoys) {
+      const { enemy, attitudes } = convoy
+      if (convoy.releasedAt === null) continue
+      const hung = enemy.alive && (hanging(enemy) || enemy.position.y > 0.02)
+      if (hung) {
+        convoy.from.copy(enemy.position)
+        convoy.yaw = enemy.heading
+      } else if (convoy.releasedAt < 0) convoy.releasedAt = time
+      const away = hung ? 0 : time - convoy.releasedAt
+      if (away > DEPARTURE_SECONDS) continue
+      const rig = field.enemyRigs.get(enemy.id)
+      const gone = hung ? { climb: 0, spread: 1 } : leave(away, convoy.yaw, pose)
+      if (hung) pose.set(0, 0, 0)
+      centre.copy(convoy.from).add(pose)
+      centre.y += (rig?.height ?? 6) + CABLE_LENGTH + HOOK_DROP + gone.climb
+      const near = centre.distanceTo(camera.position)
+      if (near < closest) {
+        closest = near
+        nearestCarrier = centre.toArray() as Vec3
+      }
+      const sin = Math.sin(convoy.yaw)
+      const cos = Math.cos(convoy.yaw)
+      formation.forEach(([aside, ahead], index) => {
+        const x = aside * gone.spread
+        const z = ahead * gone.spread
+        const seed = enemy.id * 1.7 + index
+        node.position.set(centre.x + x * cos + z * sin + Math.sin(time * 0.7 + seed * 1.9) * 0.12, centre.y + Math.sin(time * 1.1 + seed * 2.3) * 0.08, centre.z - x * sin + z * cos + Math.cos(time * 0.53 + seed * 1.3) * 0.12)
+        fly(node, attitudes[index], convoy.yaw, delta, time, seed)
+        node.updateMatrix()
+        for (const { source, copies } of parts) copies.setMatrixAt(shown, out.multiplyMatrices(node.matrix, source.matrixWorld))
+        from.set(node.position.x, node.position.y - HOOK_DROP, node.position.z)
+        if (hung) {
+          const lugX = Math.sign(aside) * (rig?.hull.width ?? 2) * 0.36
+          const lugZ = Math.sign(ahead) * (rig?.hull.depth ?? 1.2) * 0.3
+          to.set(enemy.position.x + lugX * cos + lugZ * sin, enemy.position.y + (rig?.hull.deckY ?? 5), enemy.position.z - lugX * sin + lugZ * cos)
+        } else {
+          const trail = Math.min(0.9, away * 0.12)
+          to.set(from.x - sin * trail * CABLE_LENGTH, from.y - CABLE_LENGTH * 0.8 * (1 - trail * 0.3), from.z - cos * trail * CABLE_LENGTH)
+        }
+        pose.subVectors(to, from)
+        const length = Math.max(0.01, pose.length())
+        cables.setMatrixAt(shown, out.compose(from.addScaledVector(pose, 0.5), turn.setFromUnitVectors(up, pose.divideScalar(length)), size.set(1, length, 1)))
+        shown += 1
+      })
+      convoy.wash -= delta
+      if (centre.y < WASH_HEIGHT && near < 150 && convoy.wash <= 0) {
+        convoy.wash = 0.07
+        spawnWash(centre, 1 - centre.y / WASH_HEIGHT)
+      }
+    }
+    for (const mesh of [...parts.map(({ copies }) => copies), cables]) {
+      mesh.count = shown
+      mesh.visible = shown > 0
+      mesh.instanceMatrix.needsUpdate = true
+    }
+  }, -2)
+
+  return (
+    <group name="carriers">
+      {fleet.parts.map(({ copies }, index) => (
+        <primitive key={index} object={copies} />
+      ))}
+      <primitive object={fleet.cables} />
+    </group>
   )
 }
 
@@ -388,7 +526,7 @@ export function RescueHelicopter() {
   return (
     <>
       <group ref={group} name="rescue-helicopter" visible={false}>
-        <ChinookModel />
+        <HelicopterModel />
       </group>
       <group ref={winch} visible={false}>
         <Cable cable={cable} />

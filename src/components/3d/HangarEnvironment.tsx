@@ -45,12 +45,10 @@ const SIDE_COLUMN_STEP = 8
 const TRUSS_Z = [-20, -12, -4, 4, 12, 20, 28, 36, 44, 52]
 /** Quota dei proiettori. */
 const LAMP_Y = 13.6
-const CRANE_Z = -13.4
 const DUCT_END = 30
 /** Lunghezza del braccio delle torri ombelicali: arriva sopra il dorso del mecha. */
 const BOOM_LENGTH = 4.8
-const CRANE_Y = 13.3
-const TROLLEY_X = -9
+export const CRANE_Y = 13.3
 
 /** Generatore pseudo-casuale deterministico: l'hangar è sempre lo stesso. */
 function seeded(seed: number): () => number {
@@ -217,26 +215,17 @@ function serviceTower(x: number, z: number): Solid[] {
   return solids
 }
 
-/** Carroponte sopra la baia Titan: trave a cassone, carrelli di testata, paranco e gancio. */
-function bridgeCrane(): Solid[] {
+/** La trave del carroponte con i carrelli di testata, centrata su z = 0: la muove `HangarMachines`, con il paranco e il gancio. */
+export function buildBridge(): Solid[] {
   const solids: Solid[] = []
   const span = HALF_WIDTH * 2 - 1.8
-  for (const dz of [-0.65, 0.65]) solids.push(box([span, 1.1, 0.55], [0, CRANE_Y, CRANE_Z + dz], CRANE))
+  for (const dz of [-0.65, 0.65]) solids.push(box([span, 1.1, 0.55], [0, CRANE_Y, dz], CRANE))
   for (const side of [-1, 1]) {
-    solids.push(box([0.9, 0.8, 3.2], [side * (HALF_WIDTH - 1.1), CRANE_Y - 0.1, CRANE_Z], CRANE))
-    for (const dz of [-1.2, 1.2]) solids.push(cylinder(0.22, 0.18, [side * (HALF_WIDTH - 0.9), 13.35, CRANE_Z + dz], STEEL_DARK, 10, [0, 0, Math.PI / 2]))
+    solids.push(box([0.9, 0.8, 3.2], [side * (HALF_WIDTH - 1.1), CRANE_Y - 0.1, 0], CRANE))
+    for (const dz of [-1.2, 1.2]) solids.push(cylinder(0.22, 0.18, [side * (HALF_WIDTH - 0.9), 13.35, dz], STEEL_DARK, 10, [0, 0, Math.PI / 2]))
   }
   // Strisce di pericolo sulle testate e cartello di portata.
-  for (const x of [-4, 4]) solids.push(box([1.4, 0.45, 0.02], [x, CRANE_Y, CRANE_Z + 0.94], '#bdb9ad'))
-  // Carrello e paranco.
-  solids.push(box([2.6, 0.7, 2.2], [TROLLEY_X, CRANE_Y + 0.9, CRANE_Z], '#3e4347'))
-  solids.push(cylinder(0.45, 1.6, [TROLLEY_X, CRANE_Y + 0.2, CRANE_Z], STEEL_DARK, 14, [0, 0, Math.PI / 2]))
-  solids.push(box([0.7, 0.6, 0.6], [TROLLEY_X + 1.1, CRANE_Y + 0.2, CRANE_Z], '#3e4347'))
-  const hookY = 9.4
-  for (const dx of [-0.18, 0.18]) solids.push(rod([TROLLEY_X + dx, CRANE_Y - 0.2, CRANE_Z], [TROLLEY_X + dx, hookY + 0.45, CRANE_Z], 0.025, '#1c1d1e', 5))
-  solids.push(box([0.6, 0.8, 0.36], [TROLLEY_X, hookY, CRANE_Z], CRANE))
-  solids.push(cylinder(0.14, 0.4, [TROLLEY_X, hookY - 0.55, CRANE_Z], STEEL_DARK, 8))
-  solids.push(box([0.12, 0.45, 0.12], [TROLLEY_X + 0.12, hookY - 0.92, CRANE_Z], STEEL_DARK, [0, 0, 0.6]))
+  for (const x of [-4, 4]) solids.push(box([1.4, 0.45, 0.02], [x, CRANE_Y, 0.94], '#bdb9ad'))
   return solids
 }
 
@@ -338,7 +327,6 @@ function buildFurniture(): Solid[] {
   return [
     ...serviceTower(-16.5, -19),
     ...serviceTower(16.5, -19),
-    ...bridgeCrane(),
     ...containerYard(-1, -9, 3.5, 3),
     ...containerYard(-1, 13, 21.5, 8),
     ...containerYard(1, -12, -3.5, 9),

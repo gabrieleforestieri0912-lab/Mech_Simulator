@@ -1,30 +1,29 @@
 import { useMemo } from 'react'
 import { ownPilot } from '@/net/squad'
 import { FUEL_CAPACITY, SPARE_KIT, ammoMassOf, loadoutWeapons, roundMass, useFieldStore } from '@/field/fieldState'
-import { DIFFICULTIES, MAPS, MISSIONS, missionOf, missionReward, type Difficulty, type MapId } from '@/field/missions'
+import { DIFFICULTIES, MAPS, BATTLES, missionOf, missionReward, type Difficulty, type MapId } from '@/field/missions'
 import { getBayLayout } from '@/data/bays'
 import { formatDecimal, formatNumber } from '@/lib/format'
 import { computeBuildStats, isPhysicallyUnstable } from '@/lib/stats'
 import { bayBlock, useCompanyStore } from '@/store/useCompanyStore'
 import { useActiveBay } from '@/store/useHangarStore'
 import { useRoomStore } from '@/store/useRoomStore'
-import { Dot, KeyHint, Panel, Stat } from './primitives'
+import { Dot, Panel, Stat } from './primitives'
 import { SquadPanel } from './SquadPanel'
 
 /**
- * Collaudo: avvio e arresto della simulazione fisica, motori, fuoco, stress
- * test e bersaglio corazzato con l'integrità residua.
+ * Preparazione alla missione: quale battaglia fa «Al combattimento», su quale mappa e con quanto
+ * a bordo. Il carico vale anche per il collaudo, che parte dal pulsante della schermata del mech.
  */
 export function TestPanel() {
   const bay = useActiveBay()
   const bayId = bay.id
-  const requestMission = useCompanyStore((state) => state.requestMission)
   const setView = useCompanyStore((state) => state.setView)
   const wear = useCompanyStore((state) => state.wear[bayId])
   const jobs = useCompanyStore((state) => state.jobs)
   const clock = useCompanyStore((state) => state.clock)
   const blocked = bayBlock(bayId, wear, jobs, clock)
-  const mode = useFieldStore((state) => state.mode)
+  const mode = useFieldStore((state) => state.war)
   const setMode = useFieldStore((state) => state.setMode)
   const { difficulty, setDifficulty, map, setMap } = useFieldStore()
   const ammoLoad = useFieldStore((state) => state.ammoLoad)
@@ -50,11 +49,11 @@ export function TestPanel() {
   if (bay.testMode) return null
 
   return (
-    <Panel title="Collaudo sul campo" subtitle="Area di 1,6 × 1,6 km" className="shrink-0">
+    <Panel title="Missione" subtitle="Area di 1,6 × 1,6 km" className="shrink-0">
       <SquadPanel />
-      <p className="label">Missione</p>
-      <div className="seg mt-2 grid grid-cols-2" role="radiogroup" aria-label="Tipo di missione">
-        {MISSIONS.map((entry) => (
+      <p className="label">Battaglia di «Al combattimento»</p>
+      <div className="seg mt-2 grid grid-cols-3" role="radiogroup" aria-label="Tipo di missione">
+        {BATTLES.map((entry) => (
           <button key={entry.id} type="button" role="radio" aria-checked={mode === entry.id} className="seg-item" data-active={mode === entry.id} disabled={locked} onClick={() => setMode(entry.id)}>
             {entry.label}
           </button>
@@ -71,8 +70,7 @@ export function TestPanel() {
         ))}
       </div>
 
-      {mode === 'range' ? null : (
-        <>
+      <>
           <p className="label mt-4">Difficoltà</p>
           <div className="seg mt-2" role="radiogroup" aria-label="Difficoltà">
             {(Object.keys(DIFFICULTIES) as Difficulty[]).map((id) => (
@@ -81,8 +79,7 @@ export function TestPanel() {
               </button>
             ))}
           </div>
-        </>
-      )}
+      </>
       <p className="num mt-2 text-label text-fg-3">Paga: {Math.round(missionReward(mode, difficulty) * 100)}% di un collaudo ordinario</p>
 
       <p className="label mt-4">Carico di munizioni</p>
@@ -154,12 +151,10 @@ export function TestPanel() {
           </button>
         </div>
       ) : status !== 'off' ? null : (
-        <button type="button" onClick={() => requestMission(bayId)} className="btn btn-primary btn-lg mt-4 w-full">
-          Parti con l'elicottero
-          <KeyHint>T</KeyHint>
-        </button>
+        <p className="mt-4 text-label text-fg-2">
+          «Collaudo», qui sotto, è la pratica con questo mech. La battaglia contro i mech ostili parte dall'hangar, con «Al combattimento».
+        </p>
       )}
-      <p className="mt-2 text-center text-label text-fg-3">WASD marcia · mouse mira · clic fuoco · 1–4 armi · F tutte · X sgancia · R ripara · V vista · Esc pausa · T abbandona</p>
     </Panel>
   )
 }

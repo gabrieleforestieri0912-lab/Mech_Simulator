@@ -14,7 +14,6 @@ import { IdleMecha } from './IdleMecha'
 import { PhysicsMecha } from './PhysicsMecha'
 import { StaticMecha } from './StaticMecha'
 
-const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 interface MechaAssemblyProps {
   bayId: BayId
@@ -95,7 +94,7 @@ export function MechaAssembly({ bayId, active, cleared = false, veiled = false }
   })
   // Il mech della baia aperta è acceso: entra quando è fuso, fino ad allora resta quello fermo.
   const opened = useHangarStore((state) => state.cameraMode === 'bay')
-  const idling = active && opened && !testing && !scrapped && !REDUCED_MOTION
+  const idling = active && opened && !testing && !scrapped
   const [idleReady, setIdleReady] = useState(false)
   const markIdleReady = useCallback(() => setIdleReady(true), [])
   useEffect(() => {

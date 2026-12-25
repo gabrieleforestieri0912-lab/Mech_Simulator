@@ -82,6 +82,10 @@ export interface WeaponState {
   shieldMax: number
 }
 
+/** Da qui in su l'ostile è un mech speciale del catalogo: `SPECIAL_FOES` di `mechCatalog.ts`, nell'ordine. Il primo è il ragno. */
+export const SPIDER = 7
+export type EnemySource = BayId | 7 | 8 | 9 | 10 | 11 | 12 | 13
+
 export interface EnemyState {
   id: number
   loadout: Loadout
@@ -101,10 +105,13 @@ export interface EnemyState {
   jolt: number
   /** Punti dello scudo che regge, zero se non ne ha. */
   shield: number
-  /** Mech di serie da cui viene. */
-  source: BayId
+  /** Mech da cui viene: quello di serie di una baia, o il ragno. */
+  source: EnemySource
   /** Posto del pilota che l'ha abbattuto; zero se è vivo. */
   by: number
+  /** Quando i cavi dell'elicottero lo sganciano, orologio della missione, e dove (nel mondo): vedi `delivery.ts`. */
+  arrives: number
+  landing: [x: number, z: number]
   /** Rubato dal pilota: fuori dalle file nemiche, senza relitto (vedi `hijack.ts`). */
   captured?: boolean
 }
@@ -190,7 +197,7 @@ export interface FieldRuntime {
      * Ostile agganciato: le armi puntano lui, con l'anticipo, ovunque guardi il pilota.
      * `screen` è dove sta sullo schermo (coordinate normalizzate, −1…1) per la visiera.
      */
-    lock: { id: number; since: number; screen: { x: number; y: number; visible: boolean } } | null
+    lock: { id: number; since: number } | null
     /** Salve di fumogeni rimaste. */
     smokeCharges: number
   }
@@ -267,11 +274,16 @@ export interface Sensors {
 /** Senza modulo il mech ha solo gli occhi del pilota e un telemetro a vista. */
 export const BARE_SENSORS: Sensors = { range: 90, rangingError: 0.15, stabilization: 0, ecm: 0 }
 
+/** Fin dove il casco e i mezzi riconoscono un mech, unità. */
+const HELMET_RANGE = 190
+
 /** Un ostile compare su bussola e minimappa se è nel raggio del radar o se il pilota lo ha visto da poco. */
 export function detected(enemy: EnemyState): boolean {
   if (!enemy.alive) return false
   if (field.time - enemy.spottedAt < 6) return true
-  return enemy.position.distanceTo(field.player.position) <= field.player.sensors.range
+  if (enemy.position.distanceTo(field.player.position) <= field.player.sensors.range) return true
+  // Fuori dal mech c'è la visiera del casco, o quella del mezzo.
+  return field.foot.active && enemy.position.distanceTo(field.foot.position) <= HELMET_RANGE
 }
 
 function fullZones(): Record<Zone, number> {
@@ -581,6 +593,8 @@ interface FieldStore {
   view: CameraView
   toggleView: () => void
   mode: FieldMode
+  /** La battaglia scelta per «Al combattimento»: il collaudo di un mech non la cambia. */
+  war: FieldMode
   difficulty: Difficulty
   map: MapId
   /** Ondata in corso, da 0: cambia quando entrano ostili nuovi e vanno montati. */
@@ -610,7 +624,8 @@ interface FieldStore {
 export const useFieldStore = create<FieldStore>((set) => ({
   view: 'cockpit',
   toggleView: () => set(({ view }) => ({ view: view === 'cockpit' ? 'chase' : 'cockpit' })),
-  mode: 'range',
+  mode: 'skirmish',
+  war: 'skirmish',
   difficulty: 'normal',
   map: 'district',
   wave: 0,
@@ -621,7 +636,7 @@ export const useFieldStore = create<FieldStore>((set) => ({
   pad: 0,
   phase: 'idle',
   result: null,
-  setMode: (mode) => set({ mode }),
+  setMode: (mode) => set(mode === 'range' ? { mode } : { mode, war: mode }),
   setDifficulty: (difficulty) => set({ difficulty }),
   setMap: (map) => set({ map }),
   setAmmoLoad: (ammoLoad) => set({ ammoLoad }),
@@ -714,6 +729,8 @@ export function resetRuntime(): void {
   field.ejectAt = 0
   field.eject.active = false
   field.eject.bailout = false
+  field.eject.flight = null
+  field.eject.landed = null
   field.autopilot = false
   field.retreat = false
   field.strandedSince = -1
@@ -744,10 +761,11 @@ const smooth = (t: number): number => {
  * dello sgancio: arriva in volo da dietro, si ferma sulla piazzola, scende
  * fino a terra, e lì i cavi si sganciano.
  * @param yaw orientamento della baia: l'elicottero arriva da dietro il mecha.
+ * @param distance da quanto lontano arriva.
  */
-export function dropPose(progress: number, yaw: number, out: THREE.Vector3): THREE.Vector3 {
+export function dropPose(progress: number, yaw: number, out: THREE.Vector3, distance = APPROACH_DISTANCE): THREE.Vector3 {
   const approach = 1 - smooth(progress / 0.3)
   const altitude = progress < 0.3 ? DROP_ALTITUDE : DROP_ALTITUDE * (1 - smooth((progress - 0.3) / 0.58))
   // Durante l'avvicinamento il carico oscilla appena all'indietro.
-  return out.set(-Math.sin(yaw) * APPROACH_DISTANCE * approach, altitude, -Math.cos(yaw) * APPROACH_DISTANCE * approach)
+  return out.set(-Math.sin(yaw) * distance * approach, altitude, -Math.cos(yaw) * distance * approach)
 }

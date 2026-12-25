@@ -2,12 +2,12 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useRapier } from '@react-three/rapier'
 import { useGLTF } from '@react-three/drei'
-import colossusUrl from '@/assets/models/colossus.glb?inline'
 import tankUrl from '@/assets/models/hovertank.glb?inline'
+import { WORLD_SCALE } from '@/lib/scale'
 import industryUrl from '@/assets/models/industry.glb?inline'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
-import { BLOCK_PITCH, CAR_MODELS, FACADE_LIGHT, FACADE_TILE, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids, type BlockGeometry, type TankSpot } from '@/field/fieldMap'
+import { BLOCK_PITCH, CAR_MODELS, FACADE_LIGHT, FACADE_TILE, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids, type BlockGeometry, type CarSpot, type TankSpot } from '@/field/fieldMap'
 import { destruction, useDestruction, type StructureChange } from '@/field/destruction'
 import { field, fieldLayout, mapCentre, useFieldStore, type MapId } from '@/field/fieldState'
 import { spawnDebris, spawnPuffs } from '@/field/effects'
@@ -15,11 +15,14 @@ import { getWeatheringTexture } from '@/lib/surfaces'
 import { drawingHeld, useBootStore } from '@/store/useBootStore'
 import type { BayId } from '@/types/mecha'
 import type { Collider } from '@dimforge/rapier3d-compat'
+import { movingSolids } from '@/field/fleet'
 import { colliderSpec, fieldSolids, PropWindow, type FieldSolids, type SolidBox } from '@/field/solids'
 import { PROP_GROUPS, RANGE_TARGET_GROUPS, WORLD_GROUPS } from '../mecha/collision'
-import { mergeSolids } from '../staticGeometry'
+import { hideSolids, mergeSolids } from '../staticGeometry'
 import { buildGroundGeometry, GROUND_STYLE, GROUND_TILE, getGroundTexture } from './groundTextures'
-import { carVariants, mergeCars, paintFor, placeHash, type CarPlacement } from './vehicles'
+import { wornMaterial } from '../surfaces'
+import { Buildings } from './Buildings'
+import { carVariants, FAR, mergeCars, paintFor, placeHash, type CarPlacement } from './vehicles'
 
 /* ============================================================================
  * Mappa del campo di prova, disegnata e solida
@@ -146,13 +149,9 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
       ))}
 
       <Demolition meshes={meshes} />
-      {map.monument && (
-        <Suspense fallback={null}>
-          <Monument {...map.monument} />
-        </Suspense>
-      )}
       <Suspense fallback={null}>
-        {carsIn && <AbandonedCars mapId={mapId} />}
+        <Buildings mapId={mapId} painted={meshes} visible={visible || warm} centre={centre} />
+        {carsIn && <AbandonedCars mapId={mapId} visible={visible || warm} centre={centre} />}
         <ParkedTanks tanks={map.tanks} />
         <Industry sites={map.industry} />
       </Suspense>
@@ -171,6 +170,7 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
         </RigidBody>
       )}
       {solid && <PropColliders centre={centre} solids={propSolids} />}
+      {solid && <VehicleColliders />}
       {solid && <Targets />}
       {solid && <Objectives />}
     </group>
@@ -217,31 +217,51 @@ function PropColliders({ centre, solids }: { centre: { x: number; z: number }; s
   return null
 }
 
-useGLTF.preload(colossusUrl)
-const RELIC_MATERIAL = new THREE.MeshLambertMaterial({ color: '#4d4740' })
-
 /**
- * Il relitto del colosso a quattro zampe, fermo in una piazza: un riparo alto e un
- * punto di riferimento. Modello «ZBrush 4R4 how to draw mech using insert mesh.4»
- * di Moon dong hwa (CC BY 4.0), vedi `assets/models/CREDITS.md`. Il collider è
- * un'impronta della mappa senza pezzi da far crollare: non si demolisce.
+ * Mezzi e carri dei reparti per il mech del pilota: un corpo cinematico ciascuno, nello stesso gruppo delle auto
+ * ferme. Senza, un mech ci camminerebbe attraverso.
  */
-function Monument({ x, z, yaw, scale }: { x: number; z: number; yaw: number; scale: number }) {
-  const { nodes } = useGLTF(colossusUrl)
-  const object = useMemo(() => {
-    const copy = nodes.colossus.clone()
-    copy.traverse((child) => {
-      const mesh = child as THREE.Mesh
-      if (mesh.isMesh) {
-        // Il modello non ha texture: acciaio scuro e arrugginito, opaco come i palazzi attorno.
-        mesh.material = RELIC_MATERIAL
-        mesh.castShadow = true
-        mesh.receiveShadow = true
+function VehicleColliders() {
+  const { world, rapier } = useRapier()
+  const bodies = useRef(new Map<object, ReturnType<typeof world.createRigidBody>>())
+  useEffect(() => {
+    const live = bodies.current
+    return () => {
+      try {
+        for (const body of live.values()) world.removeRigidBody(body)
+      } catch {
+        // Il mondo fisico è già stato smontato: porta via anche questi corpi.
       }
-    })
-    return copy
-  }, [nodes])
-  return <primitive object={object} position={[x, 0, z]} rotation={[0, yaw, 0]} scale={scale} />
+      live.clear()
+    }
+  }, [world])
+  useFrame(() => {
+    const live = bodies.current
+    const seen = new Set<object>()
+    for (const { solid, vehicle, unit } of movingSolids()) {
+      const owner = (vehicle ?? unit) as object
+      const x = solid.x + field.centre.x
+      const z = solid.z + field.centre.z
+      if (Math.hypot(x - field.player.position.x, z - field.player.position.z) > 30) continue
+      seen.add(owner)
+      const turn = { x: 0, y: Math.sin(solid.yaw / 2), z: 0, w: Math.cos(solid.yaw / 2) }
+      let body = live.get(owner)
+      if (!body) {
+        body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, 0, z).setRotation(turn))
+        world.createCollider(rapier.ColliderDesc.cuboid(solid.w / 2, solid.top / 2, solid.d / 2).setTranslation(0, solid.top / 2, 0).setFriction(0.6).setCollisionGroups(PROP_GROUPS), body)
+        live.set(owner, body)
+      } else {
+        body.setNextKinematicTranslation({ x, y: 0, z })
+        body.setNextKinematicRotation(turn)
+      }
+    }
+    for (const [owner, body] of live) {
+      if (seen.has(owner)) continue
+      world.removeRigidBody(body)
+      live.delete(owner)
+    }
+  })
+  return null
 }
 
 useGLTF.preload(industryUrl)
@@ -250,8 +270,7 @@ useGLTF.preload(industryUrl)
 const INDUSTRY_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true, color: '#a49c92' })
 
 /**
- * Impianti abbandonati nelle piazze: «Abandoned building and cement storage tank» di
- * Metazeon e «Old oil tank» di ittoKubashi7 (CC BY 4.0). Solidi, non si demoliscono.
+ * Impianti abbandonati nelle piazze: il cementificio e i serbatoi del carburante. Solidi, non si demoliscono.
  */
 function Industry({ sites }: { sites: Array<{ model: string; x: number; z: number; yaw: number }> }) {
   const { nodes } = useGLTF(industryUrl)
@@ -265,53 +284,109 @@ function Industry({ sites }: { sites: Array<{ model: string; x: number; z: numbe
 }
 useGLTF.preload(tankUrl)
 
-const VEHICLE_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true })
-const carCache: Partial<Record<MapId, THREE.BufferGeometry[]>> = {}
+const VEHICLE_MATERIAL = wornMaterial(WORLD_SCALE, 0.9)
+const farCars: Partial<Record<MapId, FarCars[]>> = {}
 /** Un'auto bruciata tiene appena un'ombra del suo colore. */
 const BURNT_TONE = 0.22
+/** Entro questa distanza dalla camera un isolato ha le auto intere; oltre la seconda le perde. Unità. */
+const CARS_NEAR = 32
+const CARS_FAR = 42
+
+const placement = (car: CarSpot, far: boolean): CarPlacement => {
+  const model = CAR_MODELS[car.model]
+  return {
+    model,
+    variant: far ? FAR : Math.floor(placeHash(car.x, car.z, 3) * carVariants(model)),
+    x: car.x,
+    z: car.z,
+    yaw: car.yaw,
+    paint: paintFor(car.x, car.z),
+    tone: car.burnt ? BURNT_TONE : 1
+  }
+}
+
+/** Le auto semplici di un gruppo di isolati, e quali sono di ogni isolato. */
+interface FarCars {
+  geometry: THREE.BufferGeometry
+  blocks: Array<{ index: number; from: number; to: number }>
+}
 
 /**
- * Auto, furgoni e pick-up abbandonati, disegnati in codice (`vehicles.ts`): cabina con i
- * vetri, ruote con il battistrada, fari, targhe e, sui furgoni e sui pick-up, il carico.
- * Per ogni gruppo di isolati una geometria sola, con il colore nei vertici: la scheda
- * video scarta i gruppi fuori inquadratura come per i palazzi. Sono solidi: fermano il mech (collider
+ * Auto, furgoni e pick-up abbandonati, disegnati in codice (`vehicles.ts`). In memoria
+ * stanno tutte solo nella versione semplice, una geometria per gruppo di isolati; quelle
+ * intere (cabina con i vetri, battistrada, carico) si costruiscono per l'isolato a cui la
+ * camera si avvicina, uno per fotogramma, e si buttano quando si allontana. Sono solidi: fermano il mech (collider
  * vicini a lui, `PropColliders`) e il pilota a piedi (`solids.ts`).
  */
-function AbandonedCars({ mapId }: { mapId: MapId }) {
-  const geometries = useMemo(() => {
+function AbandonedCars({ mapId, visible, centre }: { mapId: MapId; visible: boolean; centre: { x: number; z: number } }) {
+  const group = useRef<THREE.Group>(null)
+  const far = useMemo(() => {
     const { blocks } = fieldLayout()
-    return (carCache[mapId] ??= chunksOf(blocks).map((members) => {
-      const cars = members.flatMap((index) => blocks[index].cars)
-      if (cars.length === 0) return new THREE.BufferGeometry()
-      return mergeCars(
-        cars.map((car): CarPlacement => {
-          const model = CAR_MODELS[car.model]
-          return {
-            model,
-            variant: Math.floor(placeHash(car.x, car.z, 3) * carVariants(model)),
-            x: car.x,
-            z: car.z,
-            yaw: car.yaw,
-            paint: paintFor(car.x, car.z),
-            tone: car.burnt ? BURNT_TONE : 1
-          }
-        })
-      )
+    return (farCars[mapId] ??= chunksOf(blocks).map((members) => {
+      let from = 0
+      const spans = members.map((index) => ({ index, from, to: (from += blocks[index].cars.length) }))
+      const geometry = mergeCars(members.flatMap((index) => blocks[index].cars.map((car) => placement(car, true))))
+      geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: geometry.attributes.position.count }, (_, i) => i), 1))
+      return { geometry, blocks: spans }
     }))
   }, [mapId])
+  const near = useMemo(() => new Map<number, THREE.Mesh>(), [far])
+
+  const swap = (chunk: FarCars, block: FarCars['blocks'][number], detailed: boolean) => {
+    hideSolids(chunk.geometry, block.from, block.to, detailed)
+    const old = near.get(block.index)
+    if (old) {
+      old.removeFromParent()
+      old.geometry.dispose()
+      near.delete(block.index)
+    }
+    if (!detailed) return
+    const mesh = new THREE.Mesh(mergeCars(fieldLayout().blocks[block.index].cars.map((car) => placement(car, false))), VEHICLE_MATERIAL)
+    mesh.receiveShadow = true
+    near.set(block.index, mesh)
+    group.current?.add(mesh)
+  }
+  useEffect(
+    () => () => {
+      for (const chunk of far) for (const block of chunk.blocks) if (near.has(block.index)) swap(chunk, block, false)
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [far, near]
+  )
+  useFrame(({ camera }) => {
+    if (!visible) return
+    const { elements } = camera.matrixWorld
+    const { blocks } = fieldLayout()
+    let next: { chunk: FarCars; block: FarCars['blocks'][number] } | null = null
+    let nearest = CARS_NEAR
+    for (const chunk of far) {
+      for (const block of chunk.blocks) {
+        if (block.to === block.from) continue
+        const { x, z } = blocks[block.index]
+        const away = (value: number) => Math.max(0, Math.abs(value) - BLOCK_PITCH / 2)
+        const distance = Math.hypot(away(elements[12] - centre.x - x), away(elements[14] - centre.z - z), elements[13])
+        if (near.has(block.index)) {
+          if (distance > CARS_FAR) swap(chunk, block, false)
+        } else if (distance < nearest) {
+          nearest = distance
+          next = { chunk, block }
+        }
+      }
+    }
+    if (next) swap(next.chunk, next.block, true)
+  })
   return (
-    <>
-      {geometries.map((geometry, index) => (
+    <group ref={group}>
+      {far.map((chunk, index) => (
         // Niente ombra proiettata: sono centinaia di auto basse, e l'ombra raddoppierebbe il loro costo.
-        <mesh key={`${mapId}-cars-${index}`} geometry={geometry} material={VEHICLE_MATERIAL} receiveShadow />
+        <mesh key={`${mapId}-cars-${index}`} geometry={chunk.geometry} material={VEHICLE_MATERIAL} receiveShadow />
       ))}
-    </>
+    </group>
   )
 }
 
 /**
- * Carri armati a cuscino d'aria fermi nei depositi: «Stormbringer-H4» di Treva
- * (CC BY 4.0). Sono impronte solide della mappa senza pezzi da far crollare.
+ * Carri armati a cuscino d'aria fermi nei depositi. Sono impronte solide della mappa senza pezzi da far crollare.
  */
 function ParkedTanks({ tanks }: { tanks: TankSpot[] }) {
   const { nodes } = useGLTF(tankUrl)

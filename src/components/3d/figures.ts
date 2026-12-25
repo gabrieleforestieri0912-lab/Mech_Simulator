@@ -30,16 +30,16 @@ function palette(suit: string, band: string, helmet: string, skin: number, glove
 
 /** Squadre dell'hangar: ad alta visibilità, meccanici, elettricisti, capisquadra. */
 export const WORKER_PALETTES: FigurePalette[] = [
-  palette('#d9641e', '#dcdcd2', '#f2c230', 0),
-  palette('#27456b', '#c9cbc4', '#e8e6df', 1),
-  palette('#5d6368', '#e0b33a', '#d9641e', 2),
-  palette('#b9b528', '#d6d6cc', '#2c62a8', 3, '#8a6a3a'),
-  palette('#8c2a22', '#d8d8cf', '#e8e6df', 0),
-  palette('#3f5a3a', '#e0b33a', '#f2c230', 1, '#8a6a3a')
+  palette('#8a4a26', '#a9a89c', '#b39433', 0),
+  palette('#2b3a4e', '#9b9c94', '#b4b2a8', 1),
+  palette('#4c5155', '#9c8440', '#8a4a26', 2),
+  palette('#7f7c36', '#a5a498', '#33537c', 3, '#6b5433'),
+  palette('#5f2c26', '#a7a69b', '#b4b2a8', 0),
+  palette('#3c4a37', '#9c8440', '#b39433', 1, '#6b5433')
 ]
 
-/** Tuta di volo grafite con le bande arancioni, casco chiaro e visiera scura. */
-export const PILOT_PALETTE: FigurePalette = ['#141415', '#3b4238', '#c7772a', '#c99a7a', '#1c1e20', '#d8d6cf', '#18191a', '#0d1a22']
+/** Tuta di volo grafite con le bande sabbia, casco opaco e visiera scura. */
+export const PILOT_PALETTE: FigurePalette = ['#141415', '#3b4238', '#6e5b3a', '#c99a7a', '#1c1e20', '#6f6d5c', '#18191a', '#0d1a22']
 
 const ANDROID_FRAME = '#2b2f33'
 
@@ -92,14 +92,17 @@ export function paintFigure(source: THREE.BufferGeometry, colors: FigurePalette,
   return geometry
 }
 
+/** Vernice da campo: il colore del pilota si riconosce ancora, ma spento e scuro. */
+const matte = (color: string) => `#${new THREE.Color(color).lerp(new THREE.Color('#2b2e25'), 0.88).getHexString()}`
+
 /** I colori di un pilota: la tuta della casa con il suo casco, oppure quelli che porta di suo. */
 export function pilotPalette(pilot: PilotProfile | undefined): FigurePalette {
   if (!pilot) return PILOT_PALETTE
   const colors = [...PILOT_PALETTE] as FigurePalette
   colors[3] = SKIN[pilot.skin % SKIN.length]
-  colors[5] = pilot.helmet
+  colors[5] = matte(pilot.helmet)
   if (pilot.suit) colors[1] = pilot.suit
-  if (pilot.band) colors[2] = pilot.band
+  if (pilot.band) colors[2] = matte(pilot.band)
   if (pilot.visor) colors[7] = pilot.visor
   if (pilot.kit === 'androide') {
     // Niente pelle né guanti: dove finisce il guscio si vede il telaio scuro.
@@ -138,6 +141,16 @@ export interface Placed {
 const matrix = new THREE.Matrix4()
 const quaternion = new THREE.Quaternion()
 const euler = new THREE.Euler()
+
+/** Una posa a metà fra due, `t` da 0 a 1: le pose del file hanno gli stessi triangoli nello stesso ordine, i vertici no. */
+export function blendPoses(a: THREE.BufferGeometry, b: THREE.BufferGeometry, t: number): THREE.BufferGeometry {
+  const [from, to] = [a.index ? a.toNonIndexed() : a.clone(), b.index ? b.toNonIndexed() : b]
+  for (const name of ['position', 'normal']) {
+    const [p, q] = [from.attributes[name], to.attributes[name]]
+    for (let i = 0; i < p.count; i += 1) p.setXYZ(i, THREE.MathUtils.lerp(p.getX(i), q.getX(i), t), THREE.MathUtils.lerp(p.getY(i), q.getY(i), t), THREE.MathUtils.lerp(p.getZ(i), q.getZ(i), t))
+  }
+  return from
+}
 
 /**
  * Semplifica una figura dipinta: i vertici dello stesso colore nella stessa cella diventano

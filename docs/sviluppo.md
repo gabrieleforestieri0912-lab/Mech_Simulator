@@ -253,7 +253,7 @@ document.querySelector('canvas').getContext('webgl2')
 
 ### Esempio: nuova arma
 
-1. Oggetto in `WEAPON_PARTS` (o `TITAN_WEAPONS`, con `mechClass: 'titan'`) con `visual` esistente (`rail`, `gatling`, `missile`, `plasma`, `blade`, `cannon`, `laser`, `mortar`).
+1. Oggetto in `WEAPON_PARTS` (o `TITAN_WEAPONS`, con `mechClass: 'titan'`) con un `kit` (castello, canna, bocca, alimentazione, ottica: `WeaponKit` in `src/types/mecha.ts`).
 2. Verifica danno, cadenza, massa del proiettile e velocità alla volata rispetto alle altre armi: il rinculo ne deriva.
 3. Prova equipaggiamento su spalla e mano.
 4. Prova una volata: il bersaglio deve perdere HP in modo plausibile.

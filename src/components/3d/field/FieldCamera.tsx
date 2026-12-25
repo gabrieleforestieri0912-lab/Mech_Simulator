@@ -26,6 +26,9 @@ import { useHangarStore } from '@/store/useHangarStore'
 import { usePauseStore } from '@/store/usePauseStore'
 import { FOV_DEFAULT } from '@/lib/impostazioni'
 import { useSettingsStore, type PilotAction } from '@/store/useSettingsStore'
+import { clearOfVehicles, fleet } from '@/field/fleet'
+import { lockedFoe, toggleLock, velocityOf, visor } from '@/field/visor'
+import { rideCamera } from './rideCamera'
 import { cockpitFrame } from '@/sim/rig'
 import { LOB_ANGLE, gravityScale, lobSpeed } from '@/sim/ballistics'
 import { GRAVITY } from '@/sim/suspension'
@@ -60,11 +63,6 @@ const LOOK_YAW_LIMIT = 1.9
 const KEY_TURN_SETTLE = 1
 /** La cabina è chiusa sopra la testa: in alto si guarda solo fin dove arriva il parabrezza. */
 const LOOK_PITCH: [number, number] = [-0.55, 0.5]
-/** Aggancio: l'ostile più vicino al centro del mirino entro questo angolo, radianti, e questa distanza. */
-const LOCK_CONE = 0.22
-const LOCK_RANGE = 700
-/** Oltre questa distanza l'aggancio si perde. */
-const LOCK_LOST = LOCK_RANGE * 1.3
 const MISSION_FAR = 900
 /** Durante l'espulsione si guarda quasi in verticale, in su e in giù. */
 const EJECT_PITCH = 1.4
@@ -74,7 +72,13 @@ const FOOT_GAP = WALKER_RADIUS
 const aimFov = (): number => (useSettingsStore.getState().fov * 46) / FOV_DEFAULT
 /** Ondeggiare della testa a piedi: passi al secondo e ampiezza, unità. */
 const FOOT_BOB = { rate: 9, size: 0.012 }
+/** Punto più vicino disegnato a piedi in prima persona, unità: mani e arma stanno a due palmi dagli occhi. */
+const NEAR_FOOT = 0.045
 /** Terza persona a piedi: quanto dietro, di lato e sopra gli occhi sta la camera, unità. */
+/** Quanto si allontana la camera mentre il pilota sale su un mezzo o ne scende, unità. */
+const BOARD_CHASE = { car: 1.3, tank: 2.8, jet: 3.6 }
+/** Sotto la vela: la camera dal razzo alla vela aperta, unità. */
+const CHUTE_CHASE = { near: 2.2, far: 5.2 }
 const FOOT_CHASE = { back: 1.1, side: 0.25, up: 0.18 }
 
 /** Le frecce valgono sempre, oltre ai tasti scelti nelle opzioni. */
@@ -130,46 +134,6 @@ const WALL_GAP = 0.8
 /** Prontezza con cui la camera segue un compagno, al secondo. */
 const SPECTATE_EASE = 9
 
-/** Centro dello scafo di un ostile: lì puntano le armi agganciate. */
-function lockCentre(id: number, out: THREE.Vector3): THREE.Vector3 | null {
-  const enemy = field.enemies.find((entry) => entry.id === id)
-  if (!enemy?.alive) return null
-  const rig = field.enemyRigs.get(id)
-  return out.copy(enemy.position).setY(enemy.position.y + (rig ? rig.hull.centerY : 3))
-}
-
-/**
- * Aggancia l'ostile più vicino al centro dello sguardo, o rilascia quello agganciato.
- * Da agganciato le armi lo seguono da sole, con l'anticipo: il pilota pensa a sparare.
- */
-function toggleLock(camera: THREE.Camera): void {
-  const player = field.player
-  if (player.lock) {
-    player.lock = null
-    pushMessage('Aggancio rilasciato', 'info')
-    return
-  }
-  if (useFieldStore.getState().phase !== 'combat') return
-  const eye = camera.getWorldPosition(new THREE.Vector3())
-  const view = camera.getWorldDirection(new THREE.Vector3())
-  const centre = new THREE.Vector3()
-  let best: { id: number; angle: number; callsign: string } | null = null
-  for (const enemy of field.enemies) {
-    if (!lockCentre(enemy.id, centre)) continue
-    const to = centre.sub(eye)
-    if (to.length() > LOCK_RANGE) continue
-    const angle = to.angleTo(view)
-    if (angle < (best?.angle ?? LOCK_CONE)) best = { id: enemy.id, angle, callsign: enemy.loadout.callsign }
-  }
-  if (!best) {
-    pushMessage('Nessun ostile nel mirino da agganciare', 'warning')
-    return
-  }
-  player.lock = { id: best.id, since: field.time, screen: { x: 0, y: 0, visible: false } }
-  player.marked = { id: best.id, at: field.time }
-  pushMessage(`Agganciato ${best.callsign}`, 'info')
-}
-
 /**
  * Secondi di volo dei colpi delle armi scelte fino a `distance`, per l'anticipo: quelli
  * dell'arma più lenta, che è quella che sbaglia di più. I razzi a parabola volano a lungo.
@@ -208,10 +172,10 @@ export function FieldCamera() {
   const pressed = useRef(new Set<string>())
   /** Tasti del gamepad premuti al fotogramma prima, e se stava comandando lui. */
   const pad = useRef({ held: new Set<number>(), driving: false })
-  const saved = useRef<{ fov: number; far: number } | null>(null)
+  const saved = useRef<{ fov: number; far: number; near: number } | null>(null)
   const shake = useRef(0)
   /** Tasti di marcia premuti: vanno al mech o, sceso a terra, al pilota. */
-  const walk = useRef({ forward: 0, strafe: 0 })
+  const walk = useRef({ forward: 0, strafe: 0, turn: 0, brake: false })
   /** Fase del passo a piedi, per l'ondeggiare della testa. */
   const footStep = useRef(0)
   /** Errore attuale del telemetro: cambia qualche volta al secondo, entro la precisione del modulo. */
@@ -228,6 +192,7 @@ export function FieldCamera() {
       base: new THREE.Vector3(),
       pit: new THREE.Vector3(),
       pivot: new THREE.Vector3(),
+      tilt: new THREE.Quaternion(),
       walker: newWalker()
     }),
     [rapier]
@@ -237,17 +202,18 @@ export function FieldCamera() {
   useEffect(() => {
     if (!testing) return
     rangeError.current = { value: 0, at: -Infinity }
-    // Gli ostili di una missione nuova hanno gli stessi numeri: niente velocità ereditata.
-    lockTrack.current.id = -1
-    saved.current = { fov: camera.fov, far: camera.far }
+    visor.camera = camera as THREE.PerspectiveCamera
+    saved.current = { fov: camera.fov, far: camera.far, near: camera.near }
     camera.fov = cockpitFov()
     camera.far = MISSION_FAR
     camera.updateProjectionMatrix()
     return () => {
+      visor.camera = null
       field.cabin.active = false
       if (saved.current) {
         camera.fov = saved.current.fov
         camera.far = saved.current.far
+        camera.near = saved.current.near
         camera.updateProjectionMatrix()
       }
       if (document.pointerLockElement) document.exitPointerLock()
@@ -277,6 +243,12 @@ export function FieldCamera() {
       const has = (action: PilotAction) => pressed.current.has(bindings[action]) || pressed.current.has(ARROWS[action] ?? '')
       walk.current.forward = (has('forward') ? 1 : 0) - (has('back') ? 1 : 0)
       walk.current.strafe = (has('strafeLeft') ? 1 : 0) - (has('strafeRight') ? 1 : 0)
+      walk.current.turn = (has('left') ? 1 : 0) - (has('right') ? 1 : 0)
+      walk.current.brake = has('jump')
+      // Sotto la vela gli stessi tasti sono i freni e le bretelle.
+      field.eject.input.steer = THREE.MathUtils.clamp(walk.current.strafe + walk.current.turn, -1, 1)
+      field.eject.input.flare = has('back') || has('jump') ? 1 : 0
+      field.eject.input.dive = has('forward') ? 1 : 0
       field.foot.sprint = sprintHeld() && walk.current.forward > 0 && field.foot.stamina > 5
       // Il mech lo comanda il pilota automatico: i tasti di marcia servono al pilota a piedi.
       if (field.autopilot) return
@@ -297,25 +269,26 @@ export function FieldCamera() {
         return
       }
       pressed.current.add(event.code)
-      const onFoot = field.foot.active
+      const riding = fleet.ride !== null
+      const onFoot = field.foot.active && !riding
       if (event.code === bindings.view && !event.repeat) useFieldStore.getState().toggleView()
       // A piedi alcuni tasti del mech cambiano compito: C si accuccia, E raccoglie, F colpisce di mano, I apre lo zaino.
       if (event.code === bindings.smoke && !event.repeat) {
         if (onFoot) field.foot.crouch = !field.foot.crouch
-        else popSmoke()
+        else if (!riding) popSmoke()
       }
-      if (event.code === bindings.eject && !event.repeat && !onFoot) ejectSelected(scene, activeBay)
+      if (event.code === bindings.eject && !event.repeat && !onFoot && !riding) ejectSelected(scene, activeBay)
       // A piedi il salto è del pilota (altezza, gravità e fiato suoi), non del mech che ha lasciato.
       if (event.code === bindings.jump && !event.repeat) {
         if (onFoot) field.foot.jump = true
-        else field.input.jump = true
+        else if (!riding) field.input.jump = true
       }
       if (event.code === bindings.lock && !event.repeat) {
-        if (onFoot) pickUp()
-        else toggleLock(camera)
+        // A piedi lo stesso tasto raccoglie, se c'è qualcosa ai suoi piedi.
+        if (!onFoot || !pickUp()) toggleLock(camera)
       }
       if (event.code === bindings.fireAll && !event.repeat && onFoot) melee()
-      if (event.code === 'KeyI' && !event.repeat && onFoot) {
+      if (event.code === 'KeyI' && !event.repeat && field.foot.active) {
         field.foot.bagOpen = !field.foot.bagOpen
         sound.uiClick(field.foot.bagOpen ? 'open' : 'close')
         // Lo zaino si usa col mouse: il puntatore torna libero.
@@ -331,8 +304,10 @@ export function FieldCamera() {
       }
       // Solo i tasti numerici: la barra spaziatrice varrebbe 0 con Number(' ').
       const digit = event.code.startsWith('Digit') ? Number(event.code.slice(5)) : -1
-      // A piedi i numeri scelgono armi e oggetti dello zaino.
-      if (onFoot && digit >= 1 && !event.repeat) footSlot(digit)
+      // Alla guida 1 e 2 scelgono l'arma del mezzo; a piedi i numeri scelgono armi e oggetti dello zaino.
+      if (riding) {
+        if (digit === 1 || digit === 2) fleet.second = digit === 2
+      } else if (onFoot && digit >= 1 && !event.repeat) footSlot(digit)
       else if (digit >= 0 && digit <= 4) {
         const weapons = field.player.weapons
         field.selection = digit === 0 || !weapons[digit - 1] ? 'all' : weapons[digit - 1].mount
@@ -369,6 +344,10 @@ export function FieldCamera() {
     }
     const wheel = (event: WheelEvent) => {
       if (document.pointerLockElement !== canvas || !field.foot.active) return
+      if (fleet.ride) {
+        fleet.second = !fleet.second
+        return
+      }
       cycleFootWeapon(event.deltaY > 0 ? 1 : -1)
     }
     // Il tasto destro aggancia: niente menu del browser.
@@ -439,7 +418,21 @@ export function FieldCamera() {
     // La levetta sinistra sposta: avanti e indietro, e di lato. Si gira con lo sguardo.
     const strafe = -stick(device.axes[0])
     const turn = 0
+    if (field.eject.flight && (forward !== 0 || strafe !== 0 || held(PAD.jump) || pad.current.driving)) {
+      field.eject.input = { steer: strafe, flare: held(PAD.jump) ? 1 : Math.max(0, -forward), dive: Math.max(0, forward) }
+      pad.current.driving = forward !== 0 || strafe !== 0 || held(PAD.jump)
+      return
+    }
     const driving = forward !== 0 || strafe !== 0 || held(PAD.fire) || held(PAD.fireAll) || held(PAD.repair)
+    if (fleet.ride) {
+      if (driving || pad.current.driving || held(PAD.jump)) {
+        Object.assign(walk.current, { forward, strafe, turn: 0, brake: held(PAD.jump) })
+        field.foot.trigger = held(PAD.fire)
+        field.foot.aiming = held(PAD.fireAll)
+      }
+      pad.current.driving = driving || held(PAD.jump)
+      return
+    }
     // Un fotogramma in più dopo il rilascio riporta tutto a zero.
     if (driving || pad.current.driving) field.input = { forward, strafe, turn, trigger: held(PAD.fire), fireAll: held(PAD.fireAll), repair: held(PAD.repair), jump: field.input.jump }
     pad.current.driving = driving
@@ -489,6 +482,19 @@ export function FieldCamera() {
       return
     }
     spectate.current.on = false
+    if (fleet.ride && field.foot.active && field.foot.hp > 0) {
+      const { forward: ahead, strafe, turn, brake } = walk.current
+      shake.current = Math.max(0, shake.current - delta * 2.4)
+      rideCamera(fleet.ride, { forward: ahead, steer: THREE.MathUtils.clamp(strafe + turn, -1, 1), brake }, camera, world, ray, cockpitFov(), shake.current, delta)
+      out.current = 1
+      return
+    }
+    // A piedi, dagli occhi, si vedono le proprie braccia: il piano vicino si accosta. Altrimenti torna al suo posto.
+    const near = field.foot.active && field.view === 'cockpit' ? NEAR_FOOT : (saved.current?.near ?? camera.near)
+    if (camera.near !== near) {
+      camera.near = near
+      camera.updateProjectionMatrix()
+    }
     if (field.foot.active) {
       // A piedi: occhi a un metro e sessantacinque, corsa nella direzione dello sguardo, i muri fermano.
       const { foot } = field
@@ -526,6 +532,7 @@ export function FieldCamera() {
         const jumping = foot.jump && canJump(foot)
         foot.jump = false
         const event = stepWalker(walker, fieldSolids(fieldLayout()), dx, dz, jumping, step, useDestruction.getState().down)
+        clearOfVehicles(walker)
         let nextX = walker.x + cx
         let nextZ = walker.z + cz
         const reach = Math.hypot(nextX - foot.position.x, nextZ - foot.position.z)
@@ -566,8 +573,12 @@ export function FieldCamera() {
       if (field.view === 'cockpit') {
         camera.position.set(foot.position.x, eyes + (foot.grounded ? Math.abs(Math.sin(footStep.current)) * FOOT_BOB.size : 0), foot.position.z)
       } else {
-        // Terza persona: alle spalle del pilota, un po' a destra e più in alto.
-        camera.position.set(foot.position.x - sin * FOOT_CHASE.back - cos * FOOT_CHASE.side, eyes + FOOT_CHASE.up, foot.position.z - cos * FOOT_CHASE.back + sin * FOOT_CHASE.side)
+        // Terza persona: alle spalle del pilota, un po' a destra e più in alto. Salendo su un mezzo si allontana, per vederlo intero.
+        const { boarding } = fleet
+        const wide = boarding ? BOARD_CHASE[boarding.vehicle.kind] * Math.min(1, (field.time - boarding.at) / 0.7, boarding.leaving ? (boarding.until - field.time) / 0.7 : 1) : 0
+        const back = FOOT_CHASE.back + Math.max(0, wide)
+        const side = FOOT_CHASE.side + Math.max(0, wide) * 0.5
+        camera.position.set(foot.position.x - sin * back - cos * side, eyes + FOOT_CHASE.up + Math.max(0, wide) * 0.28, foot.position.z - cos * back + sin * side)
       }
       // Con l'arma alla spalla il campo si stringe.
       const fov = foot.aiming && foot.weapon !== 'knife' ? aimFov() : cockpitFov()
@@ -586,9 +597,21 @@ export function FieldCamera() {
     if (field.eject.active) {
       // Espulsione: gli occhi sono quelli del pilota, sul seggiolino, sotto il paracadute, al verricello.
       const { eject } = field
+      const { flight } = eject
       camera.position.copy(eject.pilot)
       euler.set(field.look.pitch, eject.heading + field.look.yaw + Math.PI, 0)
       camera.quaternion.setFromEuler(euler)
+      if (flight && field.view !== 'cockpit') {
+        // Da fuori: dietro al pilota, abbastanza lontano da vedere anche la vela.
+        forward.set(0, 0, -1).applyQuaternion(camera.quaternion)
+        const back = CHUTE_CHASE.near + (CHUTE_CHASE.far - CHUTE_CHASE.near) * eject.chute
+        camera.position.addScaledVector(forward, -back)
+        camera.position.y = Math.max(0.4, camera.position.y + back * 0.16)
+        out.current = 1
+        return
+      }
+      // Dai suoi occhi: la testa pende con il corpo, ma il collo ne raddrizza più di metà.
+      if (flight) camera.quaternion.premultiply(scratch.tilt.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, scratch.eye.copy(flight.up).lerp(THREE.Object3D.DEFAULT_UP, 0.6).normalize()))
       const t = field.time - eject.at
       // Il razzo scuote forte, il paracadute dondola, il verricello tira a strappi.
       const rattle = eject.stage === 'rocket' ? 0.05 * (1 - t / EJECTION.rocket) + 0.012 : eject.stage === 'winch' ? 0.006 : 0
@@ -596,7 +619,7 @@ export function FieldCamera() {
         camera.rotateX((Math.random() - 0.5) * rattle)
         camera.rotateZ((Math.random() - 0.5) * rattle)
       }
-      if (eject.stage === 'chute') camera.rotateZ(Math.sin(t * 0.9) * 0.05)
+      if (eject.stage === 'chute' && !flight) camera.rotateZ(Math.sin(t * 0.9) * 0.05)
       out.current = 1
       return
     }
@@ -740,7 +763,7 @@ export function FieldCamera() {
     field.player.range = hit ? distance : 0
     const seen = hit?.collider?.parent()?.userData as { kind?: string; id?: number } | undefined
     if (seen?.kind === 'enemy' && seen.id !== undefined) field.player.marked = { id: seen.id, at: field.time }
-    if (trackLock(camera, eye, delta)) return
+    if (trackLock(eye)) return
     if (field.time - rangeError.current.at > 0.4) {
       rangeError.current = { value: (Math.random() * 2 - 1) * field.player.sensors.rangingError, at: field.time }
     }
@@ -752,35 +775,17 @@ export function FieldCamera() {
    * dalla sua velocità e da quella dei colpi. Il telemetro legge la distanza vera.
    * @returns true se l'aggancio ha preso il posto del mirino.
    */
-  const lockTrack = useRef({ id: -1, x: 0, z: 0, vx: 0, vz: 0 })
-  const lockScratch = useMemo(() => ({ centre: new THREE.Vector3(), screen: new THREE.Vector3() }), [])
-  const trackLock = (view: THREE.Camera, eye: THREE.Vector3, delta: number): boolean => {
-    const lock = field.player.lock
-    if (!lock) return false
-    const centre = lockCentre(lock.id, lockScratch.centre)
-    const distance = centre ? centre.distanceTo(eye) : Infinity
-    if (!centre || distance > LOCK_LOST || useFieldStore.getState().phase !== 'combat') {
-      field.player.lock = null
-      if (useFieldStore.getState().phase === 'combat') pushMessage(centre ? 'Aggancio perso: ostile fuori portata' : 'Ostile agganciato fuori combattimento', centre ? 'warning' : 'info')
-      return false
-    }
-    const track = lockTrack.current
-    if (track.id !== lock.id) Object.assign(track, { id: lock.id, x: centre.x, z: centre.z, vx: 0, vz: 0 })
-    const step = Math.max(delta, 1e-3)
-    const ease = Math.min(1, step * 6)
-    track.vx += ((centre.x - track.x) / step - track.vx) * ease
-    track.vz += ((centre.z - track.z) / step - track.vz) * ease
-    track.x = centre.x
-    track.z = centre.z
+  const trackLock = (eye: THREE.Vector3): boolean => {
+    const foe = lockedFoe()
+    if (!foe) return false
+    const centre = foe.at
+    const distance = centre.distanceTo(eye)
+    const track = velocityOf(foe)
     const flight = Math.min(12, leadTime(distance))
-    field.player.aimPoint.set(centre.x + track.vx * flight, centre.y, centre.z + track.vz * flight)
+    field.player.aimPoint.set(centre.x + track.x * flight, centre.y, centre.z + track.z * flight)
     field.player.range = distance
     field.player.rangeReading = distance
-    field.player.marked = { id: lock.id, at: field.time }
-    const screen = lockScratch.screen.copy(centre).project(view)
-    lock.screen.x = screen.x
-    lock.screen.y = screen.y
-    lock.screen.visible = screen.z < 1 && Math.abs(screen.x) < 1.1 && Math.abs(screen.y) < 1.1
+    if (foe.kind === 'mech') field.player.marked = { id: foe.id, at: field.time }
     return true
   }
 

@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
-import { getPart } from '@/data/partsCatalog'
+import { getArms, getChassis, getLegs, getPart } from '@/data/partsCatalog'
 import { getPalette, weaponFinish } from '@/lib/palette'
 import { createLegPose } from '@/sim/legKinematics'
 import { computeMechRig } from '@/sim/rig'
-import type { BayId, Loadout, Part } from '@/types/mecha'
+import type { BayId, Loadout, Part, SkinId } from '@/types/mecha'
 import { StudioEnvironment } from '../3d/Lighting'
 import { MechaModel } from '../3d/MechaModel'
 import { ArmModel } from '../3d/parts/ArmModel'
@@ -14,6 +14,7 @@ import { ChassisModel } from '../3d/parts/ChassisModel'
 import { ElectronicsModel } from '../3d/parts/ElectronicsModel'
 import { LegsModel } from '../3d/parts/LegsModel'
 import { ReactorModel } from '../3d/parts/ReactorModel'
+import { SkinReady } from '../3d/parts/SkinParts'
 import { WeaponModel } from '../3d/parts/WeaponModel'
 import { MaterialSample } from './MaterialSample'
 import { useThumbStore, type ThumbRequest, type ThumbSubject } from './thumbStore'
@@ -66,10 +67,25 @@ export function ThumbnailStudio() {
         <directionalLight position={[5, 8, 7]} intensity={2.6} />
         <directionalLight position={[-6, 3, -4]} intensity={0.9} color="#cfd8e2" />
         <StudioEnvironment />
-        {head ? <Shot key={head.key} request={head} /> : null}
+        {/* I modelli che si caricano a richiesta: la foto si scatta quando ci sono tutti. */}
+        {head ? (
+          <Suspense key={head.key} fallback={null}>
+            {skinsOf(head.subject).map((skin) => (
+              <SkinReady key={skin} skin={skin} />
+            ))}
+            <Shot request={head} />
+          </Suspense>
+        ) : null}
       </Canvas>
     </div>
   )
+}
+
+function skinsOf(subject: ThumbSubject): SkinId[] {
+  if (subject.kind === 'material') return []
+  const ids = subject.kind === 'mech' ? [subject.loadout.chassisId, subject.loadout.legsId, subject.loadout.armsId] : [subject.partId]
+  const skins = ids.map((id) => (getChassis(id) ?? getLegs(id) ?? getArms(id))?.skin)
+  return [...new Set(skins)].filter((skin) => skin !== undefined)
 }
 
 function Shot({ request }: { request: ThumbRequest }) {

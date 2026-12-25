@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import jetUrl from '@/assets/models/jet.glb?inline'
+import jetUrl from '@/assets/models/caccia.glb?inline'
 import { sound } from '@/audio/engine'
 import { JETS, jetPosition } from '@/field/airstrike'
 import { field } from '@/field/fieldState'
@@ -11,9 +11,9 @@ import type { Vec3 } from '@/types/mecha'
 
 /* ============================================================================
  * Caccia in passaggio
- * Tre F-14 a grandezza vera (20 m di apertura), uno dietro l'altro. Qui si
+ * Tre caccia a grandezza vera (20 m di apertura), uno dietro l'altro. Qui si
  * disegnano soltanto: rotta, razzi e scia stanno in `field/airstrike`. Il
- * modello è già ridotto e colorato per vertice; gli ostili sono più scuri.
+ * modello è quello che si guida, in un pezzo solo; gli ostili sono più scuri.
  * ========================================================================== */
 
 useGLTF.preload(jetUrl)
@@ -33,15 +33,9 @@ const roll = new THREE.Quaternion()
 const FORWARD = new THREE.Vector3(0, 0, 1)
 
 export function Jets() {
-  const { scene } = useGLTF(jetUrl)
-  const geometry = useMemo(() => {
-    let found: THREE.BufferGeometry | null = null
-    scene.traverse((node) => {
-      if (!found && (node as THREE.Mesh).isMesh) found = (node as THREE.Mesh).geometry
-    })
-    return found as THREE.BufferGeometry | null
-  }, [scene])
-  const material = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true }), [])
+  const source = useGLTF(jetUrl).nodes['caccia-lontano'] as THREE.Mesh
+  const geometry = source.geometry
+  const material = useMemo(() => (source.material as THREE.MeshStandardMaterial).clone(), [source])
   const flame = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffa64a', transparent: true, opacity: 0.9, toneMapped: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), [])
   const cone = useMemo(() => new THREE.ConeGeometry(0.42, 2.6, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -1.3), [])
   const nodes = useRef<Array<THREE.Group | null>>([])
@@ -91,7 +85,6 @@ export function Jets() {
     sound.setJets(here.toArray() as Vec3, closing)
   })
 
-  if (!geometry) return null
   return (
     <>
       {Array.from({ length: JETS }, (_, index) => (

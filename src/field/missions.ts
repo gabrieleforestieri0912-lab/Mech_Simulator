@@ -19,12 +19,15 @@ export interface Mission {
   reward: number
 }
 
+/** `range` è il collaudo, che parte dalla schermata di ogni mech; le altre sono le battaglie di «Al combattimento». */
 export const MISSIONS: Mission[] = [
-  { id: 'range', label: 'Poligono', description: 'Bersagli piccoli, fissi e su rotaia, sparsi per la mappa. Abbattili tutti.', success: 'poligono completato senza espulsione', reward: 1 },
+  { id: 'range', label: 'Collaudo', description: 'Pratica con questo mech: bersagli fissi e su rotaia, e due mech da addestramento portati in elicottero, che sparano a potenza ridotta. Si chiude con tutti i bersagli abbattuti.', success: 'bersagli del collaudo abbattuti senza espulsione', reward: 1 },
   { id: 'skirmish', label: 'Scontro', description: 'I mech ostili guidati dal computer ti cercano. Mettili tutti fuori combattimento.', success: 'ostili fuori combattimento senza espulsione', reward: 1 },
   { id: 'waves', label: 'Resistenza', description: 'Tre ondate di ostili, ognuna più numerosa. Fra una e la successiva hai pochi secondi per ripararti.', success: 'tre ondate respinte senza espulsione', reward: 1.5 },
   { id: 'raid', label: 'Incursione', description: 'Demolisci i tre edifici con la bandiera arancio, segnati su bussola e mappa. Gli ostili li difendono: eliminarli non serve.', success: 'obiettivi demoliti senza espulsione', reward: 1.25 }
 ]
+
+export const BATTLES = MISSIONS.filter((entry) => entry.id !== 'range')
 
 export function missionOf(mode: FieldMode): Mission {
   return MISSIONS.find((entry) => entry.id === mode) ?? MISSIONS[0]
@@ -49,6 +52,14 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   hard: { label: 'Difficile', extra: 1, damage: 0.42, aim: 0.75, armor: 1, reward: 1.4 }
 }
 
+/** I mech da addestramento del collaudo: mirano peggio e il colpo a segno si sente appena, a qualunque difficoltà scelta. */
+const PRACTICE: DifficultySpec = { ...DIFFICULTIES.easy, damage: 0.08, aim: 1.8 }
+
+/** Quanto combattono gli ostili in questa missione. */
+export function foeSpec(mode: FieldMode, difficulty: Difficulty): DifficultySpec {
+  return mode === 'range' ? PRACTICE : DIFFICULTIES[difficulty]
+}
+
 export const MAPS: Record<MapId, { label: string; place: string }> = {
   district: { label: 'Quartiere', place: 'quartiere est' },
   industrial: { label: 'Zona industriale', place: 'zona industriale' }
@@ -62,14 +73,14 @@ export const WAVE_BREAK = 8
 /** Mech ostili in campo insieme, al massimo: oltre, i fotogrammi non reggono. */
 export const MAX_ENEMIES = 6
 
-/** Quanti ostili schierare in quell'ondata, uno in più per ogni pilota oltre al primo; il poligono non ne ha. */
+/** Quanti ostili schierare in quell'ondata, uno in più per ogni pilota oltre al primo; in collaudo due mech da addestramento. */
 export function enemyCount(mode: FieldMode, difficulty: Difficulty, wave: number, pilots = 1): number {
-  if (mode === 'range') return 0
+  if (mode === 'range') return 2
   const base = mode === 'waves' ? WAVES[wave] : mode === 'raid' ? 2 : 3
   return Math.min(MAX_ENEMIES, Math.max(1, base + DIFFICULTIES[difficulty].extra) + pilots - 1)
 }
 
-/** Paga della missione rispetto a un collaudo ordinario. Al poligono la difficoltà non cambia nulla. */
+/** Paga della missione rispetto a un collaudo ordinario. In collaudo la difficoltà non cambia nulla. */
 export function missionReward(mode: FieldMode, difficulty: Difficulty): number {
   return missionOf(mode).reward * (mode === 'range' ? 1 : DIFFICULTIES[difficulty].reward)
 }

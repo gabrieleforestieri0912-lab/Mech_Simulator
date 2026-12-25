@@ -12,10 +12,13 @@ node cut.mjs specs/<id>.mjs cut               # applica le regole: out/<id>/<id>
 node cut.mjs specs/<id>.mjs cut install       # come sopra, e li copia in src/assets/models e src/data/skinRigs.json
 ```
 
+Oggi nessun mech installato viene da qui: sono tutti originali (vedi «Modelli originali»). Lo strumento resta per tagliare un modello
+comprato o fatto da altri.
+
 Le specifiche dei modelli tolti per motivi di licenza (`riot`, `arctic`, `x10`, `ragno2`, `dva`, `treader`) sono state
-cancellate insieme ai loro `.glb` (vedi `docs/superpowers/audit/2026-12-22-licenze-modelli.md`): in `specs/` restano solo quelle
-dei modelli tenuti, che si possono rifare se si riscarica l'originale. Una spec nuova va scritta solo per un modello di cui si
-conosce la licenza (CC BY o acquistata) e che si aggiunge subito a `src/assets/models/CREDITS.md` e a `src/data/credits.ts`.
+cancellate insieme ai loro `.glb` (vedi `docs/superpowers/audit/2026-12-22-licenze-modelli.md`): in `specs/` restano quelle
+dei mech di terzi usati fino alla 1.12.0, oggi sostituiti. Una spec nuova va scritta solo per un modello di cui si
+conosce la licenza (CC BY o acquistata) e che si dichiara in `src/assets/models/CREDITS.md`.
 
 Tutto esce in `out/<id>/` (non versionata). Le viste sono PNG a quattro riquadri: davanti, fianco, sopra, tre quarti.
 
@@ -79,3 +82,32 @@ centro del giunto sopra il piede; `[y, z]`. Con `z` relativo alle anche (a 0). L
 
 `report.json` contiene `skin` (va in `src/data/skinRigs.json`) e `suggested` (da riportare nel catalogo dei pezzi:
 `hipHeight`, `supportWidth`, `supportDepth`, `silhouetteTorso`). `legPlane` dice quanto è piegata la gamba del modello.
+
+## Modelli originali
+
+`blender/` contiene gli script che disegnano i modelli del progetto con Blender 5 in secondo piano, senza parti di terzi.
+Ognuno scrive il suo `.glb` in una cartella a scelta; poi si comprime e si copia in `src/assets/models/`.
+
+```powershell
+blender -b --factory-startup -P tools/modelli/blender/veicoli.py -- out        # camion, carri, droni, caccia, elicottero
+node tools/modelli/blender/comprimi.mjs out/truck.glb src/assets/models/truck.glb
+```
+
+| Script | Che cosa fa |
+| --- | --- |
+| `tempra.py` | il mech Tempra T-1 e i mattoni comuni (`Piece`: lastre smussate, torniti, tubi, bulloni) |
+| `squadra.py` | gli altri sette mech: `-- <cartella> <id>`, con `foto` in fondo per la sola anteprima senza cottura |
+| `assalto.py` | i sei mech d'assalto (Araldo, Medusa, Demolitore, Falcata, Scorpione, Grifone), stessi argomenti di `squadra.py` |
+| `armi.py` | il kit delle armi (`weapons.glb`): si passa il file d'uscita, non la cartella |
+| `veicoli.py`, `impianti.py`, `persone.py` | veicoli, impianti e colosso, operai, pilota e soldato con scheletro e camminata |
+| `dettagli.py` | i particolari comuni: griglie, portelli, rivetti, cavi, carico esterno |
+| `guidabili.py` | fuoristrada, carro e caccia da guidare, con le parti mobili (`auto.glb`, `carro.glb`, `caccia.glb`) |
+| `equipaggiamento.py` | armi e oggetti del pilota |
+| `palazzi.py` | moduli dei palazzi e armi appostate |
+| `macchine.py` | robot, banco, carroponte, ventilatori e lampeggianti dell'hangar |
+| `vertici.py`, `cuoci.py` | colore e occlusione nei vertici; texture cotte |
+| `foto_vertici.py`, `foto.py` | foto di controllo |
+
+`figure.glb` e `pilot.glb` **non** si comprimono: il simulatore fonde le loro normali con pezzi disegnati in codice.
+Nodi, misure e origini sono quelli che il codice si aspetta: `fit` porta il modello all'ingombro richiesto e
+`tests/collisioni.test.ts` lo confronta con `MODEL_BOUNDS`. Un file nuovo va nell'elenco di `src/assets/models/CREDITS.md`.

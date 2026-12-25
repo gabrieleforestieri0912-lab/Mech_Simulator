@@ -25,3 +25,6 @@ coverage
 
 # Chiave privata per emettere le licenze: non va mai nel repository
 .licenze-segrete/
+
+# File temporanei di Python (script di Blender)
+__pycache__/

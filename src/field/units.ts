@@ -2,8 +2,12 @@ import * as THREE from 'three'
 import { fireBus } from '@/lib/events'
 import { claim } from '@/net/claims'
 import { leading } from '@/net/role'
+import { useDestruction } from './destruction'
 import { useFieldStore, field, fieldLayout } from './fieldState'
+import { INFANTRY_START } from './fieldMap'
+import { movingSolids, type Moving } from './fleet'
 import { blastReaches } from './sight'
+import { fieldSolids, nearbySolids, signedDistance } from './solids'
 import { activePilots, nearestPilot } from './squad'
 
 /* ============================================================================
@@ -47,9 +51,7 @@ export const UNIT_SPEC = {
 } as const
 
 /** Quanti reparti per parte, nelle missioni di combattimento. */
-const FORCES = { enemy: { soldier: 6, tank: 2 }, ally: { soldier: 4, tank: 1 } }
-/** Dove partono i reparti nemici, in frazione della distanza fra piazzola e ingresso degli ostili. */
-const INFANTRY_START = 0.55
+const FORCES = { enemy: { soldier: 12, tank: 4 }, ally: { soldier: 6, tank: 2 } }
 /** Altezza della volata sopra il terreno, unità. */
 export const MUZZLE = { soldier: 0.42, tank: 0.85 }
 
@@ -72,16 +74,15 @@ export function spawnUnits(): UnitState[] {
     const sx = spawnX * INFANTRY_START
     const sz = spawnZ * INFANTRY_START
     const heading = Math.atan2(-sx, -sz)
-    const share = (kind: UnitKind) => Math.ceil(FORCES.enemy[kind] / layout.spawns.length) + (index === 0 ? 0 : -1)
-    for (let k = 0; k < Math.max(1, share('soldier')); k += 1) units.push(unit('soldier', 'enemy', centre.x + sx + (k - 1) * 2.5, centre.z + sz + (k % 2) * 2.5, heading))
+    for (let k = 0; k < FORCES.enemy.soldier / layout.spawns.length; k += 1) units.push(unit('soldier', 'enemy', centre.x + sx + (k - 1) * 2.5, centre.z + sz + (k % 2) * 2.5, heading))
     if (index < FORCES.enemy.tank) units.push(unit('tank', 'enemy', centre.x + sx - 6, centre.z + sz - 6, heading))
   })
   const yaw = field.player.heading
   for (let k = 0; k < FORCES.ally.soldier; k += 1) {
-    const angle = yaw + Math.PI + (k - 1.5) * 0.5
+    const angle = yaw + Math.PI + (k - (FORCES.ally.soldier - 1) / 2) * 0.35
     units.push(unit('soldier', 'ally', field.player.position.x + Math.sin(angle) * 14, field.player.position.z + Math.cos(angle) * 14, yaw))
   }
-  for (let k = 0; k < FORCES.ally.tank; k += 1) units.push(unit('tank', 'ally', field.player.position.x - Math.sin(yaw) * 22 + 8, field.player.position.z - Math.cos(yaw) * 22, yaw))
+  for (let k = 0; k < FORCES.ally.tank; k += 1) units.push(unit('tank', 'ally', field.player.position.x - Math.sin(yaw) * 22 + 8 - k * 16, field.player.position.z - Math.cos(yaw) * 22, yaw))
   return units
 }
 
@@ -115,19 +116,24 @@ function nearestHostile(self: UnitState, sight: number): Mark | null {
   return best
 }
 
-/** Un edificio o un'impronta solida nel punto, allargata di `radius`. */
-function blocked(x: number, z: number, radius: number): boolean {
-  const mx = x - field.centre.x
-  const mz = z - field.centre.z
-  for (const print of fieldLayout().footprints) {
-    const dx = mx - print.x
-    const dz = mz - print.z
-    if (Math.abs(dx) > print.w + print.d + radius || Math.abs(dz) > print.w + print.d + radius) continue
-    const cos = Math.cos(print.yaw)
-    const sin = Math.sin(print.yaw)
-    if (Math.abs(dx * cos - dz * sin) < print.w / 2 + radius && Math.abs(dx * sin + dz * cos) < print.d / 2 + radius) return true
+/** Sotto questa cima un ostacolo si scavalca, unità. */
+const LOW = { soldier: 0.12, tank: 0.35 }
+
+/**
+ * Il passo di `self` fino a (`x`, `z`) entra in un palazzo, un'auto, un altro carro? Chi ci si trova già dentro
+ * può sempre uscirne: conta solo se ci si avvicina.
+ */
+function blocked(self: UnitState, x: number, z: number, radius: number, moving: Moving[]): boolean {
+  const { centre } = field
+  const { down } = useDestruction.getState()
+  const enters = (solid: Moving['solid']) => {
+    const next = signedDistance(solid, x - centre.x, z - centre.z)
+    return next < radius && next < signedDistance(solid, self.position.x - centre.x, self.position.z - centre.z)
   }
-  return false
+  for (const solid of nearbySolids(fieldSolids(fieldLayout()), x - centre.x, z - centre.z, radius)) {
+    if (solid.top > LOW[self.kind] && solid.bottom < 0.8 && !(solid.footprint !== undefined && down.has(solid.footprint)) && enters(solid)) return true
+  }
+  return moving.some(({ solid, unit }) => unit !== self && Math.hypot(solid.x + centre.x - x, solid.z + centre.z - z) < 5 && enters(solid))
 }
 
 const DETOURS = [0, 0.6, -0.6, 1.2, -1.2, 2, -2]
@@ -141,6 +147,7 @@ function rally(self: UnitState): THREE.Vector3 {
 
 /** Un passo di tutti i reparti: movimento e fuoco. */
 export function stepUnits(delta: number): void {
+  const moving = movingSolids()
   for (const self of field.units) {
     if (!self.alive) continue
     const spec = UNIT_SPEC[self.kind]
@@ -158,7 +165,7 @@ export function stepUnits(delta: number): void {
         const step = spec.speed * delta
         const nx = self.position.x + Math.sin(heading) * step
         const nz = self.position.z + Math.cos(heading) * step
-        if (blocked(nx, nz, spec.radius + 0.3)) continue
+        if (blocked(self, nx, nz, spec.radius + 0.3, moving)) continue
         const turn = Math.atan2(Math.sin(heading - self.heading), Math.cos(heading - self.heading))
         self.heading += THREE.MathUtils.clamp(turn, -spec.turn * delta, spec.turn * delta)
         // Un carro gira prima di andare: avanza solo quando ha il muso quasi sulla rotta.

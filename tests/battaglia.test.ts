@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import './localStorage'
 import * as THREE from 'three'
-import { enemyFrom, spawnEnemies } from '@/components/3d/field/enemyRoster'
+import { enemyFrom, enemyWeapons, spawnEnemies } from '@/components/3d/field/enemyRoster'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
 import { damagePlayer, strikeEnemy } from '@/field/damage'
 import { damageAt, destruction, resetDestruction } from '@/field/destruction'
-import { field, fieldLayout, useFieldStore } from '@/field/fieldState'
+import { SPECIAL_FOES } from '@/data/mechCatalog'
+import { SPIDER, field, fieldLayout, useFieldStore, type EnemySource } from '@/field/fieldState'
 import { outcomeOf, type BattleTally } from '@/field/mission'
 import { enemyCount } from '@/field/missions'
+import { carry, hanging, landingSpots } from '@/field/delivery'
 import { activePilots, choosePilot, marksFrom, type FieldPilot } from '@/field/squad'
 import { hurtUnit, spawnUnits } from '@/field/units'
 import { applyClaim, applyWorld, moveWorld, resetBattle, writeWorld } from '@/net/battle'
@@ -49,7 +51,7 @@ function setTheField(x: number, enemies = 3): void {
   field.stats.damageDealt = 0
   useFieldStore.setState({ mode: 'skirmish', difficulty: 'normal', wave: 0, phase: 'combat' })
   resetDestruction()
-  field.enemies = spawnEnemies([DEFAULT_LOADOUTS[3]], enemies)
+  field.enemies = landed(spawnEnemies([DEFAULT_LOADOUTS[3]], enemies))
   field.units = spawnUnits()
 }
 function emptyField(x: number): void {
@@ -60,6 +62,15 @@ function emptyField(x: number): void {
   field.depotUses = []
 }
 const received = (world: WorldState) => parsePacket(wire({ ...collect(1), world }), true)!.world!
+
+/** Gli ostili già a terra, sganciati dagli elicotteri. */
+function landed(enemies: EnemyState[]): EnemyState[] {
+  for (const enemy of enemies) {
+    enemy.arrives = field.time
+    carry(enemy)
+  }
+  return enemies
+}
 
 test('una richiesta ripetuta si applica una volta sola, e si ripete finché non è confermata', () => {
   resetClaims()
@@ -82,6 +93,7 @@ test('la battaglia arriva uguale su un computer con la mappa in un altro punto',
   strikeEnemy(field.enemies[1], { zone: 'legs', mount: null }, 400)
   destruction.structures[7].hp = 0
   damageAt(new THREE.Vector3(field.centre.x + fieldLayout().footprints[7].x, 1, field.centre.z + fieldLayout().footprints[7].z), 1)
+  const kinds = field.enemies.map((enemy) => [enemy.source, enemy.loadout.chassisId])
   const before = writeWorld()
   assert.ok(before.fallen.includes(7))
   const world = received(before)
@@ -92,7 +104,7 @@ test('la battaglia arriva uguale su un computer con la mappa in un altro punto',
   moveWorld(1)
   assert.deepEqual(wire(writeWorld()), { ...wire(before), acks: [] })
   assert.ok(destruction.structures[7].down)
-  assert.equal(field.enemies[1].loadout.chassisId, DEFAULT_LOADOUTS[field.enemies[1].source].chassisId)
+  assert.deepEqual(field.enemies.map((enemy) => [enemy.source, enemy.loadout.chassisId]), kinds, 'gli stessi mech, ragno compreso')
   const said = field.messages.length
   applyWorld(received(before), 1.1)
   assert.equal(field.messages.length, said, 'lo stesso stato non dice niente di nuovo')
@@ -159,14 +171,14 @@ test("un'ondata nuova non eredita nulla, e i colpi in ritardo contro la vecchia 
   setTheField(0, 1)
   const old: Claim = { n: 1, k: 'enemy', id: 0, wave: 0, zone: 'core', mount: null, damage: 500, from: null }
   useFieldStore.setState({ wave: 1 })
-  field.enemies = spawnEnemies([DEFAULT_LOADOUTS[3]], 2)
+  field.enemies = landed(spawnEnemies([DEFAULT_LOADOUTS[3]], 2))
   applyClaim(old, 2)
   assert.equal(field.enemies[0].hp, field.enemies[0].maxHp)
   const world = received(writeWorld())
   play(2)
   setTheField(0, 1)
   field.enemies[0].hp = 1
-  field.player.lock = { id: 0, since: 0, screen: { x: 0, y: 0, visible: true } }
+  field.player.lock = { id: 0, since: 0 }
   applyWorld(world, 1)
   assert.equal(field.enemies.length, 2)
   assert.ok(field.enemies.every((enemy) => enemy.hp === enemy.maxHp && enemy.alive))
@@ -244,10 +256,36 @@ test('gli ostili crescono con i piloti, fino a sei; da soli sono quelli di prima
   assert.equal(enemyCount('skirmish', 'normal', 0, 4), 6)
   assert.equal(enemyCount('waves', 'hard', 2, 4), 6)
   assert.equal(enemyCount('waves', 'easy', 0, 2), 2)
-  assert.equal(enemyCount('range', 'hard', 0, 4), 0)
+  assert.equal(enemyCount('range', 'hard', 0, 4), 2, 'in collaudo sempre due mech da addestramento')
   assert.equal(spawnEnemies([DEFAULT_LOADOUTS[1]], 6).length, 6)
-  assert.equal(new Set(spawnEnemies([DEFAULT_LOADOUTS[1]], 6).map((enemy) => `${enemy.position.x}/${enemy.position.z}`)).size, 6, 'nessuno parte dentro un altro')
+  assert.equal(new Set(spawnEnemies([DEFAULT_LOADOUTS[1]], 6).map((enemy) => enemy.landing.join('/'))).size, 6, 'nessuno parte dentro un altro')
   assert.equal(enemyFrom(5, 2).loadout.callsign, 'OSTILE FOXTROT')
+  // Gli ultimi due del gruppo (uno, se sono in due) sono mech speciali, diversi fra loro; il primo è sempre di serie.
+  for (const count of [1, 2, 3, 6]) {
+    const sources = spawnEnemies([DEFAULT_LOADOUTS[1]], count).map((enemy) => enemy.source)
+    const specials = sources.filter((source) => source >= SPIDER)
+    assert.equal(specials.length, Math.min(2, count - 1))
+    assert.equal(new Set(specials).size, specials.length)
+    assert.ok(sources[0] < SPIDER)
+  }
+  // Ognuno nasce armato e con le sue zampe: sono in rete con questo numero, quindi l'ordine non cambia.
+  const legs = SPECIAL_FOES.map((_, index) => {
+    const enemy = enemyFrom(0, (SPIDER + index) as EnemySource)
+    assert.ok(enemyWeapons(enemy).length >= 2, enemy.loadout.callsign)
+    return field.enemyRigs.get(0)!.legs.length
+  })
+  assert.deepEqual(legs, [4, 2, 4, 2, 2, 4, 2])
+})
+
+test('i mech ostili arrivano appesi agli elicotteri: da lontano e in quota, poi a terra nel loro incrocio', () => {
+  const [enemy] = spawnEnemies([DEFAULT_LOADOUTS[1]], 1)
+  assert.ok(hanging(enemy) && enemy.position.y > 20, 'parte appeso, in quota')
+  const from = Math.hypot(enemy.position.x - enemy.landing[0], enemy.position.z - enemy.landing[1])
+  assert.ok(from > 200, `parte da lontano (${from.toFixed(0)})`)
+  landed([enemy])
+  assert.ok(!hanging(enemy) && enemy.position.y < 0.01, 'a terra')
+  assert.ok(Math.hypot(enemy.position.x - field.centre.x - enemy.landing[0], enemy.position.z - field.centre.z - enemy.landing[1]) < 0.01 || Math.hypot(enemy.position.x - enemy.landing[0], enemy.position.z - enemy.landing[1]) < 0.01, 'nel suo incrocio')
+  assert.equal(new Set(landingSpots(6, false).map(String)).size, 6)
 })
 
 test("l'esito: vince la squadra anche con chi ospita a terra, perde quando non resta nessuno", () => {
@@ -320,7 +358,7 @@ test('il rapporto conta gli abbattimenti di ognuno e chi è rimasto in piedi', (
   const down = (seat: number) => strikeEnemy(field.enemies.find((enemy) => enemy.alive)!, { zone: 'structure', mount: null }, 1e6, undefined, undefined, seat)
   down(2)
   down(1)
-  field.enemies = spawnEnemies([DEFAULT_LOADOUTS[1]], 2)
+  field.enemies = landed(spawnEnemies([DEFAULT_LOADOUTS[1]], 2))
   down(2)
   say(3, { phase: 'over', standing: false })
   mates.delete(4)

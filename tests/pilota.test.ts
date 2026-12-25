@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import './localStorage'
 import * as THREE from 'three'
-import { blankMotion, blankWeaponPose, buildPilotSkeleton, measureJoints, posePilot, type PilotMotion } from '@/components/3d/field/pilotRig'
+import { blankMotion, blankWeaponPose, buildPilotSkeleton, measureJoints, posePilot, stepPhase, type PilotMotion } from '@/components/3d/field/pilotRig'
 import { buildFieldLayout } from '@/field/fieldMap'
 import { HARD_LANDING, JUMP, JUMP_SPEED, newWalker, stepWalker, type Walker } from '@/field/footMotion'
 import { field } from '@/field/fieldState'
@@ -294,13 +294,27 @@ test('lo scatto: più chino, passo più lungo e braccia che seguono il ritmo; co
   const sprint = pose({ gait: 1.55, along: 1, phase: Math.PI / 2 })
   const calm = pose({ gait: 1.55, along: 1, phase: Math.PI / 2, calm: true })
   assert.ok(Math.abs(pitchOf(sprint.chest)) > Math.abs(pitchOf(run.chest)) + 0.1, `busto ${pitchOf(sprint.chest).toFixed(2)} contro ${pitchOf(run.chest).toFixed(2)}`)
-  const stride = (p: { feet: THREE.Vector3[] }) => Math.abs(p.feet[0].z - p.feet[1].z)
-  assert.ok(stride(sprint) > stride(run) * 1.2, 'passo più lungo')
+  /** Strada fatta in un ciclo, metri: nello scatto cresce il volo, non quanto si aprono le gambe. */
+  const stride = (speed: number) => (2 * Math.PI * speed) / stepPhase(speed)
+  assert.ok(stride(4.5 * 1.55) > stride(4.5) * 1.2, 'passo più lungo')
   assert.ok(Math.abs(pitchOf(calm.chest)) < Math.abs(pitchOf(sprint.chest)) && Math.abs(pitchOf(calm.chest)) > Math.abs(pitchOf(run.chest)), 'ridotto, ma sempre uno scatto')
   // L'arma sale e scende col passo.
   const up = pose({ gait: 1.55, along: 1, phase: Math.PI / 2 }).weapon.y
   const down = pose({ gait: 1.55, along: 1, phase: 0 }).weapon.y
   assert.ok(Math.abs(up - down) > 0.02)
+})
+
+test('il piede a terra non scivola: mentre appoggia resta fermo e il corpo gli passa sopra', () => {
+  for (const speed of [1.2, 2.7, 4.5]) {
+    const turn = stepPhase(speed)
+    // Il sinistro tocca a π/2: poco dopo è piatto a terra.
+    const from = Math.PI / 2 + 0.15
+    const seconds = 0.05
+    const a = pose({ gait: speed / 4.5, along: 1, phase: from }).feet[0]
+    const b = pose({ gait: speed / 4.5, along: 1, phase: from + turn * seconds }).feet[0]
+    const slip = b.z - a.z + speed * seconds
+    assert.ok(Math.abs(slip) < 0.025, `a ${speed} m/s scivola di ${(slip * 100).toFixed(1)} cm`)
+  }
 })
 
 test("il salto: gambe raccolte e piedi staccati da terra; all'atterraggio le ginocchia si piegano", () => {

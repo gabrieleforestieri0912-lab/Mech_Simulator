@@ -10,7 +10,7 @@ import { useHangarStore } from '@/store/useHangarStore'
 import { usePauseStore } from '@/store/usePauseStore'
 import { useRoomStore } from '@/store/useRoomStore'
 import { keyName, useSettingsStore } from '@/store/useSettingsStore'
-import { footKeys, pilotKeys } from './HelpOverlay'
+import { footKeys, pilotKeys, rideKeys } from './HelpOverlay'
 import { KeyHint } from './primitives'
 
 /** Dopo un comando del menu il mouse torna al pilota; se il browser rifiuta, basta un clic sulla scena. */
@@ -119,6 +119,7 @@ export function PauseMenu() {
             <>
               <Keys title="In missione" list={[...pilotKeys(bindings), { keys: [bindings.autopilot], label: 'Pilota automatico' }, { keys: [bindings.bailout], label: 'Lancio, e a piedi salita a bordo' }, { keys: ['Esc'], label: 'Pausa' }, { keys: ['T'], label: 'Abbandona, con conferma' }]} />
               <Keys title="A piedi" list={footKeys(bindings)} />
+              <Keys title="Alla guida e col paracadute" list={rideKeys(bindings)} />
               <div className="mt-4 flex justify-end">
                 <Item first onClick={() => show('menu')} hint="Esc">Indietro</Item>
               </div>

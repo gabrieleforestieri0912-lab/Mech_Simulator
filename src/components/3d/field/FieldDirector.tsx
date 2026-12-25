@@ -7,7 +7,7 @@ import { abandonResult, playerKills, stranded } from '@/field/outcomes'
 import { armEscort, stepEscort } from '@/field/support'
 import { getBayLayout } from '@/data/bays'
 import { playerIntegrity } from '@/field/damage'
-import { resolveLoadout } from '@/data/partsCatalog'
+import { getChassis, resolveLoadout } from '@/data/partsCatalog'
 import { MAX_LEAK, ZONE_SHARE } from '@/field/damage'
 import { WAVES, WAVE_BREAK, enemyCount, missionOf, pickObjectives } from '@/field/missions'
 import { crushAt, destruction, resetDestruction } from '@/field/destruction'
@@ -52,20 +52,28 @@ import { createFoot, stepFoot } from '@/field/infantry'
 import { homeSnapshot, resetHijack, setHomeLoadout, stepHijack } from '@/field/hijack'
 import { footStats } from '@/field/pilotKit'
 import { pilotLevel, pilotOfBay } from '@/store/useCrewStore'
+import { armEmplacements, stepEmplacements } from '@/field/emplacements'
 import { spawnUnits, stepUnits } from '@/field/units'
+import { spawnFleet, stepFleet } from '@/field/fleet'
 import { loading } from '@/store/useBootStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { spawnEnemies } from './enemyRoster'
+import { preloadSkin } from '../parts/SkinParts'
 
 /** Secondi fermi su un deposito per completare il rifornimento. */
 const RESUPPLY_SECONDS = 3
-/** Secondi a terra prima che il telaio caduto dichiari la resa e il pilota si espella. */
-/** Secondi fra l'allarme e l'espulsione. */
 /** Secondi fra la fine della missione e il ritorno in hangar. */
 const DEBRIEF_SECONDS = 5
 
+/** Gli ostili di un gruppo, con i modelli già in carico. */
+function arrivals(...args: Parameters<typeof spawnEnemies>): ReturnType<typeof spawnEnemies> {
+  const enemies = spawnEnemies(...args)
+  for (const enemy of enemies) preloadSkin(getChassis(enemy.loadout.chassisId)?.skin)
+  return enemies
+}
+
 /**
- * Regia della missione: prepara il campo quando parte un collaudo, conduce lo
+ * Regia della missione: prepara il campo alla partenza, conduce lo
  * sgancio, fa evolvere vento e perdite, gestisce i rifornimenti, decide
  * l'espulsione e la vittoria, e riporta tutto in hangar con un rapporto.
  */
@@ -87,6 +95,8 @@ export function FieldDirector() {
     if (!testing) {
       if (store.phase !== 'idle') report(retired.current ?? abandonResult(store.phase, stranded()))
       store.setPhase('idle')
+      // Il collaudo è finito: torna in evidenza la battaglia scelta.
+      if (store.mode === 'range' && !inSquad()) useFieldStore.setState({ mode: store.war })
       return
     }
     const bay = useHangarStore.getState().bays[activeBay - 1]
@@ -128,11 +138,12 @@ export function FieldDirector() {
         const base = new THREE.Vector3(field.centre.x + spot.x, 0, field.centre.z + spot.z)
         return { id: spot.id, base, position: base.clone(), alive: true, rail: spot.rail }
       })
-      pushMessage(`Poligono: ${field.targets.length} bersagli sparsi per la mappa`)
-    } else if (leading()) {
-      field.enemies = spawnEnemies(crew(bay.loadout), enemyCount(store.mode, store.difficulty, 0, crew(bay.loadout).length))
+      pushMessage(`Collaudo: ${field.targets.length} bersagli, e due mech da addestramento in arrivo in elicottero`)
+    }
+    if (leading()) {
+      field.enemies = arrivals(crew(bay.loadout), enemyCount(store.mode, store.difficulty, 0, crew(bay.loadout).length))
       if (store.mode === 'raid') field.objectives = pickObjectives(fieldLayout())
-      pushMessage(store.mode === 'raid' ? `Incursione: ${field.objectives.length} edifici da demolire, bandiera arancio sul tetto` : `${missionOf(store.mode).label}: ${field.enemies.length} mech ostili in arrivo`)
+      if (store.mode !== 'range') pushMessage(store.mode === 'raid' ? `Incursione: ${field.objectives.length} edifici da demolire, bandiera arancio sul tetto` : `${missionOf(store.mode).label}: ${field.enemies.length} mech ostili in arrivo in elicottero`)
     }
     field.resupply.current = FRESH_STAY()
     // Soldati e carri: i nemici ai loro ingressi, gli alleati attorno alla piazzola.
@@ -140,6 +151,8 @@ export function FieldDirector() {
     armEscort(activeBay)
     armAir()
     resetDestruction()
+    armEmplacements()
+    spawnFleet()
     resetEffects()
     startingFires()
     lastCrush = -1
@@ -268,9 +281,10 @@ export function FieldDirector() {
       }
     } else fallenSince.current = -1
     // Pilota lanciato: il paracadute fino a terra, e il mech che va da solo.
-    stepBailout()
+    stepBailout(delta)
     stepFoot(delta)
     stepHijack(delta)
+    stepFleet(delta)
     if (field.autopilot) stepAutopilot()
     // Il pilota a terra colpito: per lui la missione finisce, con le conseguenze di un'espulsione.
     if (field.foot.active && field.foot.hp <= 0) {
@@ -288,7 +302,8 @@ export function FieldDirector() {
         return
       }
     }
-    // Espulsione: solo con l'integrità sotto soglia. Con il pilota già fuori il mech si ferma e basta.
+    // Il rischio lo decide il pilota: sotto soglia la plancia lo avvisa e lui può lanciarsi quando vuole; solo a
+    // integrità zero, con il mech che cede, il seggiolino parte da sé. Con il pilota già fuori il mech si ferma e basta.
     const outside = field.foot.active || field.eject.bailout
     if (outside && playerIntegrity() <= EJECT_THRESHOLD) {
       if (field.autopilot) {
@@ -296,10 +311,10 @@ export function FieldDirector() {
         field.input = { forward: 0, strafe: 0, turn: 0, trigger: false, fireAll: false, repair: false, jump: false }
         pushMessage('Il mech è fuori combattimento: sei a piedi', 'critical')
       }
-    } else if (playerIntegrity() <= EJECT_THRESHOLD) {
+    } else if (playerIntegrity() <= 0) {
       startEjection()
       store.setPhase('ejecting')
-      pushMessage('Integrità al 15%: il mech non può più combattere. Espulsione', 'critical')
+      pushMessage('Il mech cede: espulsione', 'critical')
       return
     }
 
@@ -358,6 +373,7 @@ function stepBattle(delta: number, squad: Loadout[]): void {
   wind.direction += wind.drift * delta * 10
   wind.speed = THREE.MathUtils.clamp(wind.speed + (Math.random() - 0.5) * 1.6 * delta, 1, 14)
   stepUnits(delta)
+  stepEmplacements(delta)
   for (const mate of mates.values()) {
     const speed = Math.hypot(mate.seen.vx, mate.seen.vz)
     if (mate.shown && speed > 0.1) crushAt(mate.seen.position, mate.rig.hull.width * 0.6 + 0.8, mate.packets.at(-1)?.tons ?? 30, speed, delta)
@@ -374,7 +390,7 @@ function stepBattle(delta: number, squad: Loadout[]): void {
   })
   if (verdict === 'won' || verdict === 'lost') {
     field.outcome = verdict
-    pushMessage(verdict === 'lost' ? 'Squadra fuori combattimento' : store.mode === 'range' ? 'Poligono completato' : store.mode === 'raid' ? 'Obiettivi demoliti' : 'Area bonificata', verdict === 'lost' ? 'critical' : 'info')
+    pushMessage(verdict === 'lost' ? 'Squadra fuori combattimento' : store.mode === 'range' ? 'Collaudo completato' : store.mode === 'raid' ? 'Obiettivi demoliti' : 'Area bonificata', verdict === 'lost' ? 'critical' : 'info')
   } else if (verdict === 'next-wave' && field.nextWaveAt < 0) {
     field.nextWaveAt = field.time + WAVE_BREAK
     pushMessage(`Ondata respinta. La prossima arriva fra ${WAVE_BREAK} secondi`, 'warning')
@@ -383,7 +399,7 @@ function stepBattle(delta: number, squad: Loadout[]): void {
     const wave = store.wave + 1
     field.nextWaveAt = -1
     field.downed += field.enemies.length
-    field.enemies = spawnEnemies(squad, enemyCount('waves', store.difficulty, wave, squad.length))
+    field.enemies = arrivals(squad, enemyCount('waves', store.difficulty, wave, squad.length))
     useFieldStore.setState({ wave, roster: store.roster + 1 })
     pushMessage(`Ondata ${wave + 1} di ${WAVES.length}: ${field.enemies.length} mech ostili`, 'warning')
   }
