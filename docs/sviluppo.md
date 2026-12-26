@@ -347,7 +347,7 @@ I segreti del certificato Mac hanno il prefisso `MAC_` perché `CSC_LINK` e `CSC
 
 Sul ramo `main`, con tutto già unito:
 
-1. `LICENSE`: sostituisci `[DA COMPILARE]` con il nome del titolare del copyright (il controllo di rilascio si ferma finché c'è).
+1. `LICENSE`: contiene il nome del titolare del copyright (il controllo di rilascio si ferma se torna `[DA COMPILARE]`).
 2. Chiave pubblica e pagina di acquisto: vedi [Prima di taggare una versione](#prima-di-taggare-una-versione) (`node tools/licenze/controlla-rilascio.mjs`).
 3. `node tools/rilascio/controlla-rilascio.mjs` esce con 0 (licenza compilata, `build.publish` e `DOWNLOAD_PAGE` sul repository dei pacchetti).
 4. `RELEASES_TOKEN` creato (sopra). Se manca o non scrive, il job `release` si ferma con un errore chiaro, ma solo dopo aver costruito tutto: meglio averlo prima.
@@ -473,7 +473,7 @@ Crea `.licenze-segrete/privata.pem` e riscrive `electron/chiavePubblica.ts` con 
 
 ### Prima di taggare una versione
 
-Genera la coppia (sopra), registra `electron/chiavePubblica.ts` e imposta `PAGINA_ACQUISTO` in `src/lib/licenza.ts`; il rilascio si ferma altrimenti. Il flusso `.github/workflows/release.yml` lancia, sulle etichette `v*`, `node tools/rilascio/controlla-rilascio.mjs` (licenza compilata e aggiornamenti puntati al repository giusto) e `node tools/licenze/controlla-rilascio.mjs`, che fallisce con un messaggio se `CHIAVE_PUBBLICA_PEM` o `PAGINA_ACQUISTO` sono vuote: un'app costruita così, spinta dall'aggiornamento automatico a tutti gli installati, dopo 7 giorni li bloccherebbe senza via d'uscita. Lo stesso comando si può lanciare a mano prima di taggare (esce con 0 e una riga se va bene, con 1 e l'elenco dei problemi altrimenti).
+Genera la coppia (sopra), registra `electron/chiavePubblica.ts` e lascia nella schermata di fine prova il modulo di richiesta, oppure imposta `PAGINA_ACQUISTO` in `src/lib/licenza.ts`; il rilascio si ferma altrimenti. Il flusso `.github/workflows/release.yml` lancia, sulle etichette `v*`, `node tools/rilascio/controlla-rilascio.mjs` (licenza compilata e aggiornamenti puntati al repository giusto) e `node tools/licenze/controlla-rilascio.mjs`, che fallisce con un messaggio se `CHIAVE_PUBBLICA_PEM` è vuota o se mancano sia `PAGINA_ACQUISTO` sia il modulo: un'app costruita così, spinta dall'aggiornamento automatico a tutti gli installati, dopo 7 giorni li bloccherebbe senza via d'uscita. Lo stesso comando si può lanciare a mano prima di taggare (esce con 0 e una riga se va bene, con 1 e l'elenco dei problemi altrimenti).
 
 ### Emettere una chiave
 
@@ -561,4 +561,4 @@ Idee coerenti con l'architettura attuale, in ordine di rapporto valore/costo:
 
 ## 11. Licenza del repository e contributi
 
-Dalla versione 1.12.0 il codice è **proprietario**: `LICENSE` è un avviso di diritti riservati (il nome del titolare è ancora `[DA COMPILARE]` e il rilascio si ferma finché c'è), e il programma è concesso in licenza d'uso, non venduto. Le versioni fino alla 1.11.0 inclusa restano sotto licenza MIT per sempre: il testo è in [LICENSE-MIT-fino-alla-1.11.0.txt](../LICENSE-MIT-fino-alla-1.11.0.txt), e chiunque le abbia già ricevute può continuare a usarle secondo quei termini. Il campo `license` di `package.json` è `SEE LICENSE IN LICENSE`. Le licenze di terzi (librerie, caratteri, modelli, suoni) sono in `THIRD-PARTY-NOTICES.txt`, generato da `tools/licenze-terze/genera.mjs` e distribuito con l'installatore. I contributi esterni non si accettano più, salvo accordo scritto del titolare: vedi [CONTRIBUTING.md](../CONTRIBUTING.md). Chi lavora sul progetto con il permesso del titolare segue comunque typecheck, build e la checklist qui sopra.
+Dalla versione 1.12.0 il codice è **proprietario**: `LICENSE` è un avviso di diritti riservati, e il programma è concesso in licenza d'uso, non venduto. Le versioni fino alla 1.11.0 inclusa restano sotto licenza MIT per sempre: il testo è in [LICENSE-MIT-fino-alla-1.11.0.txt](../LICENSE-MIT-fino-alla-1.11.0.txt), e chiunque le abbia già ricevute può continuare a usarle secondo quei termini. Il campo `license` di `package.json` è `SEE LICENSE IN LICENSE`. Le licenze di terzi (librerie, caratteri, modelli, suoni) sono in `THIRD-PARTY-NOTICES.txt`, generato da `tools/licenze-terze/genera.mjs` e distribuito con l'installatore. I contributi esterni non si accettano più, salvo accordo scritto del titolare: vedi [CONTRIBUTING.md](../CONTRIBUTING.md). Chi lavora sul progetto con il permesso del titolare segue comunque typecheck, build e la checklist qui sopra.

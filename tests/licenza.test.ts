@@ -648,6 +648,17 @@ async function provaControlloRilascio(): Promise<void> {
     assert.match(tutteDue.stderr, /CHIAVE_PUBBLICA_PEM/)
     assert.match(tutteDue.stderr, /PAGINA_ACQUISTO/)
 
+    // Senza pagina di acquisto basta il modulo di richiesta nella schermata di fine prova.
+    const conSchermata = async (schermata: string) => {
+      const fileSchermata = join(cartella, 'LicenzaScreen.tsx')
+      await writeFile(fileSchermata, schermata)
+      await writeFile(join(cartella, 'guscio.ts'), '')
+      await lancia(chiave(pem), licenza(''))
+      return spawnSync(process.execPath, [join(process.cwd(), 'tools', 'licenze', 'controlla-rilascio.mjs'), join(cartella, 'chiavePubblica.ts'), join(cartella, 'licenza.ts'), join(cartella, 'nessun-contratto'), join(cartella, 'guscio.ts'), fileSchermata], { encoding: 'utf8' }).status
+    }
+    assert.equal(await conSchermata('<RichiestaForm />'), 0)
+    assert.equal(await conSchermata('<p>niente modulo</p>'), 1)
+
     // La pagina di acquisto deve stare su un sito che il programma apre: l'elenco si legge da guscio.ts.
     const conGuscio = async (pagina: string) => {
       const fileGuscio = join(cartella, 'guscio.ts')
