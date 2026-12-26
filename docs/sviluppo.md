@@ -500,6 +500,15 @@ git checkout -- electron/chiavePubblica.ts
 
 L'ultimo comando rimette la chiave pubblica registrata nel repository: il segnaposto vuoto prima della coppia vera, poi quella vera. Non registrare mai il file con la chiave usa e getta. Finita la prova cancella anche il `licenza.json` usa e getta dalla cartella dei dati dell'app (contiene la chiave attivata con la coppia di prova), e non costruire mai una Release prima di aver ripristinato il file. Per vedere la schermata di prova finita (sempre con `MECH_LICENZA=1`) basta ritoccare `primoAvvio` in `licenza.json` (millisecondi, più vecchio di 7 giorni) ed eventualmente cancellare `chiave`; per ricominciare la prova si cancella il file. Dove sta e cosa contiene: [dati-e-catalogo.md](dati-e-catalogo.md#licenza--licenzajson).
 
+### Il modulo di richiesta
+
+Nella schermata di blocco e in Opzioni c'è un modulo (`RichiestaForm.tsx`): nome, azienda, email, computer e messaggio. La richiesta va a `EMAIL_RICHIESTE` (`src/lib/richiesta.ts`) in due modi:
+
+- con `SERVER_RICHIESTE` vuoto (oggi) il processo principale apre il programma di posta con l'email già scritta: **chi chiede deve premere Invia**;
+- con l'indirizzo del Worker (`licenze-server/LEGGIMI.md`, «Richieste di licenza dal programma») l'email parte da sola. Se il server non risponde in dieci secondi si torna alla posta.
+
+Per rispondere: emetti una chiave come sotto e mandala all'indirizzo indicato nella richiesta.
+
 ### Il controllo online è spento
 
 `CONTROLLO_ONLINE_ATTIVO` in `src/lib/licenza.ts` è `false`. Acceso, una chiave varrebbe `GIORNI_SENZA_RETE` (30) giorni dall'ultimo controllo riuscito e poi darebbe lo stato `da-verificare`. Non va acceso finché non c'è un server che faccia quel controllo: oggi nulla aggiorna `ultimoControllo` dopo l'attivazione e nulla imposta `revocata`, quindi chi ha pagato si ritroverebbe bloccato da un server che non c'è. Tenerlo spento significa che una chiave valida non scade e non si può revocare. I 30 giorni si contano con l'ora vera del computer, non con la più alta mai vista: un solo avvio con l'orologio molto avanti non lascia bloccato chi ha pagato (provato in `tests/licenza.test.ts`); in cambio, chi riporta indietro l'orologio guadagna tempo senza rete, finché non si collega. `PAGINA_ACQUISTO` è vuota: finché lo è, la schermata non mostra il pulsante *Acquista*.

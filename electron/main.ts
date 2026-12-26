@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, screen, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, net, screen, session, shell, type IpcMainInvokeEvent } from 'electron'
 import { existsSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -7,6 +7,7 @@ import { flushSaves } from './flush'
 import { indirizzoEsterno, PERMESSI_AMMESSI, scorciatoiaBloccata } from './guscio'
 import { mittenteAmmesso } from './mittente'
 import { GIORNI_PROVA, testoChiaveAccettabile, type StatoLicenza } from '../src/lib/licenza'
+import { SERVER_RICHIESTE, indirizzoPosta, leggiRichiesta, type EsitoRichiesta } from '../src/lib/richiesta'
 import { attivaChiave, statoCorrente } from './licenza'
 import { scriviEventoPagina, scriviRegistro } from './registro'
 import { decidiRipresa } from './ripresa'
@@ -111,6 +112,31 @@ ipcMain.handle('licenza:attiva', async (_event, testo: unknown) => {
     // Chiave valida ma file non scrivibile: attivaChiave rifiuta, e la finestra deve saperlo.
     console.error('Licenza: scrittura non riuscita', errore)
     return { ok: false, motivo: 'scrittura' } as const
+  }
+})
+
+/** Richiesta di licenza: la manda il server, se c'è e risponde; altrimenti si apre il programma di posta con l'email già scritta. */
+ipcMain.handle('licenza:richiedi', async (_event, dati: unknown): Promise<EsitoRichiesta> => {
+  const richiesta = leggiRichiesta(dati)
+  if (!richiesta) return 'errore'
+  if (SERVER_RICHIESTE !== '') {
+    try {
+      const risposta = await net.fetch(SERVER_RICHIESTE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...richiesta, versione: app.getVersion() }),
+        signal: AbortSignal.timeout(10_000)
+      })
+      if (risposta.ok) return 'inviata'
+    } catch {
+      // Senza rete o con il server fermo resta la posta.
+    }
+  }
+  try {
+    await shell.openExternal(indirizzoPosta(richiesta, app.getVersion()))
+    return 'posta'
+  } catch {
+    return 'errore'
   }
 })
 

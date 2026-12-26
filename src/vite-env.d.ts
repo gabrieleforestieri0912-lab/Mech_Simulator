@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import type { StatoLicenza } from '@/lib/licenza'
+import type { EsitoRichiesta, RichiestaLicenza } from '@/lib/richiesta'
 
 /** Versione nuova: `ready` se è già scaricata e pronta da installare. */
 export interface AppUpdate {
@@ -50,6 +51,7 @@ export interface AegisHostInfo {
   licenza: {
     stato: () => Promise<StatoLicenza>
     attiva: (testo: string) => Promise<EsitoAttivazione>
+    richiedi: (richiesta: RichiestaLicenza) => Promise<EsitoRichiesta>
   }
   /** Registro degli errori `errori.log` nella cartella dati: la finestra manda una riga per evento. */
   errori: {

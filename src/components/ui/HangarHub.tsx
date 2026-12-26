@@ -49,7 +49,7 @@ function Plate({ bay }: { bay: BayState }) {
     <button type="button" className="hub-plate" data-active={active} data-blocked={Boolean(blocked)} onClick={() => setActiveBay(bay.id)} title={`${bay.loadout.callsign}: ${blocked ?? 'apri la scheda'}`}>
       <span className="num hub-plate-bay">{bayLabel(bay.id)}</span>
       <span className="hub-plate-name">{empty ? 'Vuota' : bay.loadout.callsign}</span>
-      <span className="hub-plate-line">{empty ? 'Ricostruisci o compra' : `Livello ${level}, ${formatDecimal(height)} m`}</span>
+      <span className="hub-plate-line">{empty ? wear.never ? 'Compra o importa' : 'Ricostruisci o compra' : `Livello ${level}, ${formatDecimal(height)} m`}</span>
       <span className="hub-plate-line">{blocked ? (wear?.status === 'repairing' ? 'In riparazione' : wear?.status === 'recovering' ? 'In rientro' : wear?.status === 'assess' ? 'Da periziare' : empty ? '' : 'In verniciatura') : pilot ? `${pilot.callsign}` : ''}</span>
     </button>
   )
@@ -97,7 +97,8 @@ export function HangarHub() {
         />
         <Tile view="upgrades" title="Potenziamenti" fact={upgrades.length > 0 ? `${upgrades.length} sul banco, fra ${formatSimSpan(Math.min(...upgrades.map((job) => job.end)) - clock)}` : 'Pezzi fino al livello 6'} />
         <Tile view="market" title="Mercato" fact={deliveries > 0 ? `${deliveries} ${deliveries === 1 ? 'consegna' : 'consegne'} in viaggio` : 'Acciaio, titanio, elettronica'} />
-        <Tile view="catalog" title="Catalogo mech" fact="Mech finiti, consegnati in baia" />
+        <Tile view="catalog" title="Catalogo mech" fact="Compra mech finiti, vendi i tuoi" />
+        <Tile view="projects" title="Progetti 3D" fact="Importa armi e mech della tua azienda" />
       </nav>
 
       <nav className="hub-rail right-0" aria-label="Equipaggio e appoggi">

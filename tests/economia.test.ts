@@ -99,7 +99,7 @@ async function main(): Promise<void> {
 
   // Con le regole vere: certify conta solo le missioni vinte senza avvisi critici.
   const riparti = () => {
-    company.setState(company.getInitialState(), true)
+    company.setState({ ...company.getInitialState(), wear: {} }, true)
     hangar.setState(hangar.getInitialState(), true)
   }
   const bay = (id: number) => hangar.getState().bays[id - 1]

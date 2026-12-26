@@ -1,14 +1,16 @@
+import { EMAIL_RICHIESTE, emailRichiesta, leggiRichiesta } from '../../src/lib/richiesta'
 import { firmaChiave } from './chiave'
 import type { Dipendenze, Env } from './env'
 import { indirizzoHttps, paginaChiave, paginaIniziale, paginaMessaggio, testoEmail } from './pagine'
 import { chiediSessione, idSessioneValido, leggiSessione, verificaFirmaWebhook, type SessioneAcquisto } from './stripe'
 
 /**
- * Le tre rotte del servizio, senza dipendere da Cloudflare: `Request` e `Response` standard,
+ * Le quattro rotte del servizio, senza dipendere da Cloudflare: `Request` e `Response` standard,
  * rete, orologio e registro arrivano da `Dipendenze`.
  */
 
 const LIMITE_CORPO_WEBHOOK = 1_000_000
+const LIMITE_CORPO_RICHIESTA = 8_000
 const EVENTI_PAGAMENTO = new Set(['checkout.session.completed', 'checkout.session.async_payment_succeeded'])
 
 const impostato = (valore: string | undefined): string | null => (valore !== undefined && valore.trim() !== '' ? valore.trim() : null)
@@ -193,6 +195,45 @@ async function webhook(richiesta: Request, env: Env, dip: Dipendenze): Promise<R
   return testo('ok', 200)
 }
 
+/** Il modulo del programma: la richiesta diventa un'email al titolare, con «Rispondi» diretto a chi l'ha scritta. */
+async function richiestaLicenza(richiesta: Request, env: Env, dip: Dipendenze): Promise<Response> {
+  const chiaveResend = impostato(env.RESEND_API_KEY)
+  if (chiaveResend === null) {
+    dip.registra('richiesta: servizio non configurato')
+    return testo('non configurato', 500)
+  }
+  const limite = await env.LIMITE_RICHIESTE?.limit({ key: richiesta.headers.get('CF-Connecting-IP') ?? 'locale' })
+  if (limite && !limite.success) return testo('troppe richieste', 429)
+  const corpo = await richiesta.text()
+  if (corpo.length > LIMITE_CORPO_RICHIESTA) return testo('corpo troppo grande', 413)
+  let dati: unknown
+  try {
+    dati = JSON.parse(corpo)
+  } catch {
+    return testo('corpo non valido', 400)
+  }
+  const letta = leggiRichiesta(dati)
+  if (letta === null) return testo('dati non validi', 400)
+  const { versione } = dati as { versione?: unknown }
+  const { oggetto, testo: scritto } = emailRichiesta(letta, typeof versione === 'string' && /^[\w.-]{1,20}$/.test(versione) ? versione : undefined)
+  try {
+    const risposta = await dip.richiedi('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${chiaveResend}`, 'Content-Type': 'application/json' },
+      // Senza un dominio verificato Resend spedisce da questo indirizzo, ma solo alla casella del proprio account: basta.
+      body: JSON.stringify({ from: impostato(env.EMAIL_MITTENTE) ?? 'Mech Simulator <onboarding@resend.dev>', to: [EMAIL_RICHIESTE], reply_to: letta.email, subject: oggetto, text: scritto }),
+    })
+    if (risposta.ok) {
+      dip.registra('richiesta: inviata')
+      return testo('ok', 200)
+    }
+    dip.registra(`richiesta: invio non riuscito (stato ${risposta.status})`)
+  } catch {
+    dip.registra('richiesta: invio non riuscito (rete)')
+  }
+  return testo('email non inviata', 502)
+}
+
 export async function gestisci(richiesta: Request, env: Env, dip: Dipendenze): Promise<Response> {
   const { pathname } = new URL(richiesta.url)
   const consentiti = (metodi: string): Response => testo('metodo non consentito', 405, { Allow: metodi })
@@ -201,5 +242,6 @@ export async function gestisci(richiesta: Request, env: Env, dip: Dipendenze): P
   }
   if (pathname === '/ritira') return richiesta.method === 'GET' ? ritira(richiesta, env, dip) : consentiti('GET')
   if (pathname === '/stripe-webhook') return richiesta.method === 'POST' ? webhook(richiesta, env, dip) : consentiti('POST')
+  if (pathname === '/richiesta') return richiesta.method === 'POST' ? richiestaLicenza(richiesta, env, dip) : consentiti('POST')
   return pagina(paginaMessaggio('Pagina non trovata', ['Questo indirizzo non esiste.'], null), 404)
 }

@@ -2,6 +2,7 @@ import { useId, useState, type KeyboardEvent } from 'react'
 import { PAGINA_ACQUISTO, bloccato, type StatoLicenza } from '@/lib/licenza'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useLicenzaStore } from '@/store/useLicenzaStore'
+import { RichiestaForm } from './RichiestaForm'
 
 /** Campo per incollare la chiave, con «Attiva» e l'errore sotto. Sta nella schermata della licenza e nelle Opzioni. */
 export function ChiaveForm({ autoFocus = false }: { autoFocus?: boolean }) {
@@ -81,7 +82,7 @@ const TITOLO: Partial<Record<StatoLicenza['tipo'], string>> = {
 }
 
 const SPIEGAZIONE: Partial<Record<StatoLicenza['tipo'], string>> = {
-  scaduta: 'I 7 giorni di prova sono passati. Per continuare incolla la chiave di licenza: si attiva una volta sola.',
+  scaduta: 'I 7 giorni di prova sono passati. I tuoi mech e i tuoi progetti restano dove sono. Per continuare incolla la chiave di licenza, o richiedila qui sotto.',
   'da-verificare': 'La licenza non si verifica da troppo tempo. Collegati a internet, oppure incolla di nuovo la chiave di licenza.',
   revocata: 'Questa licenza non è più valida. Per continuare incolla una chiave di licenza valida.'
 }
@@ -125,7 +126,7 @@ export function LicenzaScreen() {
   return (
     <div className="absolute inset-0 z-[90] flex items-center justify-center bg-surface-page p-6">
       <section
-        className="panel rise-in w-[min(480px,100%)] p-6"
+        className="panel rise-in max-h-full w-[min(520px,100%)] overflow-y-auto p-6"
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitolo}
@@ -137,6 +138,9 @@ export function LicenzaScreen() {
         </h2>
         <p className="mb-4 mt-1 text-body text-fg-2">{SPIEGAZIONE[stato.tipo]}</p>
         <ChiaveForm autoFocus />
+        <div className="divider my-4" />
+        <h3 className="mb-2 text-body text-fg">Non hai una licenza?</h3>
+        <RichiestaForm />
       </section>
     </div>
   )

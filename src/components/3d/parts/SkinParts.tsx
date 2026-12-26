@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
-import { useFrame, type GroupProps } from '@react-three/fiber'
+import { useFrame, useLoader, type GroupProps } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import ironcladUrl from '@/assets/models/ironclad.glb?inline'
@@ -27,6 +27,7 @@ import { shotBus } from '@/lib/events'
 import { getGlowTexture } from '@/lib/textures'
 import type { SkinId } from '@/types/mecha'
 import { UNBATCHED } from '../StaticBatch'
+import { ProgettoLoader } from './ProgettoLoader'
 
 /* ============================================================================
  * Pezzi dei mech
@@ -36,7 +37,10 @@ import { UNBATCHED } from '../StaticBatch'
  * statico: ha le sue texture e le sue UV, che il batch rifarebbe da capo.
  * ========================================================================== */
 
-const SKIN_URLS: Record<SkinId, string> = {
+type ProgettoSkin = Extract<SkinId, `progetto-${string}`>
+const importato = (skin: SkinId): skin is ProgettoSkin => skin.startsWith('progetto-')
+
+const SKIN_URLS: Record<Exclude<SkinId, ProgettoSkin>, string> = {
   ironclad: ironcladUrl,
   battle: battleUrl,
   tl22: tl22Url,
@@ -66,12 +70,19 @@ for (const [id, url] of Object.entries(SKIN_URLS)) if (!ON_DEMAND.test(id)) useG
 
 /** Mette in carico un modello prima che serva: chi sceglie gli ostili lo chiama sotto la copertina. */
 export function preloadSkin(skin: SkinId | undefined): void {
-  if (skin) useGLTF.preload(SKIN_URLS[skin])
+  if (!skin) return
+  if (importato(skin)) useLoader.preload(ProgettoLoader, skin)
+  else useGLTF.preload(SKIN_URLS[skin])
+}
+
+/** I pezzi del modello, della casa o importato. Nessuno dei due lettori usa hook di React: si può scegliere qui. */
+function useNodes(skin: SkinId): Record<string, THREE.Object3D> {
+  return importato(skin) ? useLoader(ProgettoLoader, skin).nodes : useGLTF(SKIN_URLS[skin]).nodes
 }
 
 /** Tiene sospeso il `Suspense` che lo contiene finché il modello non è pronto. */
 export function SkinReady({ skin }: { skin: SkinId }) {
-  useGLTF(SKIN_URLS[skin])
+  useNodes(skin)
   return null
 }
 
@@ -94,7 +105,7 @@ export function SkinPiece(props: SkinPieceProps) {
 }
 
 function Piece({ skin, piece, ...group }: SkinPieceProps) {
-  const { nodes } = useGLTF(SKIN_URLS[skin])
+  const nodes = useNodes(skin)
   const object = useMemo(() => {
     const source = nodes[piece]
     if (!source) return null

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
 import { MECH_CATALOG } from '@/data/mechCatalog'
+import { findOffer, registraProgetto, togliProgetto } from '@/data/progetti'
 import { UNSTABLE_PAIRS, getWeapon, installBan, pairBan, partsFor, resolveLoadout } from '@/data/partsCatalog'
 import { computeBuildStats } from '@/lib/stats'
 import { FUEL_CAPACITY, SPARE_KIT, ammoMassOf, loadoutWeapons } from '@/field/fieldState'
@@ -11,6 +12,7 @@ import { buildMassModel, summarizeMass, withCargo } from '@/sim/massModel'
 import { computeMechRig } from '@/sim/rig'
 import { createSuspensionSolver, stepSuspension } from '@/sim/suspensionSolver'
 import type { BayId, ChassisPart, LegsPart, Loadout, MountId } from '@/types/mecha'
+import { progettoDiProva } from './robotDiProva'
 
 /* Marcia dei mech di fabbrica a pieno carico, con le sospensioni vere: `npm test`. */
 
@@ -257,8 +259,22 @@ const FLEET: { bay: BayId; loadout: Loadout }[] = [
   ...MECH_CATALOG.filter((offer) => NEW_OFFERS.includes(offer.id)).map((offer) => ({ bay: 1 as BayId, loadout: offer.loadout }))
 ]
 
+/** Un mech importato da un file 3D cammina con le sue misure, non con quelle del modello di serie. */
+function importato(): void {
+  const base = MECH_CATALOG.find((offer) => offer.mechClass === 'standard')!
+  assert.ok(registraProgetto(progettoDiProva(base.id)))
+  const { loadout } = findOffer('progetto-prova1')!
+  const fermo = stand(loadout, 8)
+  assert.ok(!fermo.fallen && fermo.last < 0.12, `il mech importato non sta in piedi: ${fermo.last.toFixed(3)} rad`)
+  const marcia = march(4, undefined, loadout)
+  assert.ok(!marcia.fallen && marcia.speed > 1, `il mech importato non marcia: ${marcia.speed.toFixed(2)} m/s`)
+  console.log(`ok  mech importato: in piedi (${fermo.last.toFixed(3)} rad) e in marcia a ${marcia.speed.toFixed(2)} m/s`)
+  togliProgetto('progetto-prova1')
+}
+
 async function main(): Promise<void> {
   await RAPIER.init()
+  importato()
   assert.equal(FLEET.length, 6 + NEW_OFFERS.length, 'un mech nuovo manca dal catalogo')
   for (const { bay, loadout } of FLEET) {
     const run = march(bay, undefined, loadout)

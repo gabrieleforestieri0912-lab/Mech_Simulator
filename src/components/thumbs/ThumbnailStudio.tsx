@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
-import { getArms, getChassis, getLegs, getPart } from '@/data/partsCatalog'
+import { getArms, getChassis, getLegs, getPart, getWeapon } from '@/data/partsCatalog'
 import { getPalette, weaponFinish } from '@/lib/palette'
 import { createLegPose } from '@/sim/legKinematics'
 import { computeMechRig } from '@/sim/rig'
@@ -84,7 +84,8 @@ export function ThumbnailStudio() {
 function skinsOf(subject: ThumbSubject): SkinId[] {
   if (subject.kind === 'material') return []
   const ids = subject.kind === 'mech' ? [subject.loadout.chassisId, subject.loadout.legsId, subject.loadout.armsId] : [subject.partId]
-  const skins = ids.map((id) => (getChassis(id) ?? getLegs(id) ?? getArms(id))?.skin)
+  const weapons = subject.kind === 'mech' ? Object.values(subject.loadout.weapons) : ids
+  const skins = [...ids.map((id) => (getChassis(id) ?? getLegs(id) ?? getArms(id))?.skin), ...weapons.map((id) => getWeapon(id)?.progetto)]
   return [...new Set(skins)].filter((skin) => skin !== undefined)
 }
 

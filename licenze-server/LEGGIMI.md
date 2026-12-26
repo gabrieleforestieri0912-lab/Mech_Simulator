@@ -8,6 +8,7 @@ Come funziona:
 2. `GET /ritira` chiede a Stripe se quella sessione è pagata. Solo se lo è, mostra la chiave in una pagina con le istruzioni. La chiave è sempre la stessa per la stessa sessione (la firma Ed25519 è deterministica): la pagina si può ricaricare quante volte si vuole.
 3. `POST /stripe-webhook` (facoltativo ma consigliato) riceve `checkout.session.completed` da Stripe e, se hai configurato Resend, manda al cliente una copia della chiave per email. Senza Resend risponde soltanto 200.
 4. `GET /` è una pagina fissa senza dati.
+5. `POST /richiesta` manda al titolare le richieste di licenza scritte nel programma (vedi «Richieste di licenza dal programma»).
 
 Il programma non dipende dal Worker: l'attivazione della chiave è offline. Se il Worker è fermo, nessuno viene bloccato (vedi «Se il Worker non risponde»).
 
@@ -115,6 +116,16 @@ Il comando stampa l'indirizzo del Worker (`https://mech-simulator-licenze.<tuo-a
 5. Se hai attivato le email, controlla che arrivi la copia; nel pannello Stripe, Webhook, l'endpoint deve mostrare consegne riuscite (200).
 6. Prova anche un pagamento rifiutato (carta `4000 0000 0000 0002`) e l'apertura di `/ritira?session_id=cs_test_finto`: non devono mai mostrare una chiave.
 7. Quando tutto funziona, ripeti la configurazione in **modalità reale**: Payment Link reale, chiave `rk_live_...`, webhook reale con il suo `whsec_...` (sono due insiemi separati: rilancia i `wrangler secret put` con i valori reali) e il nuovo `plink_...` in `STRIPE_PAYMENT_LINK_ID`. Poi `npx wrangler deploy`.
+
+## Richieste di licenza dal programma
+
+`POST /richiesta` riceve il modulo «Richiedi la licenza» del programma e lo manda per email a `EMAIL_RICHIESTE` (`src/lib/richiesta.ts`), con «Rispondi» diretto a chi l'ha scritto. Non emette chiavi e non serve Stripe. Al massimo cinque richieste al minuto per indirizzo.
+
+1. Crea un account gratuito su Resend **con lo stesso indirizzo di `EMAIL_RICHIESTE`**: senza un dominio verificato Resend spedisce solo a quello, ed è ciò che serve qui. Lascia `EMAIL_MITTENTE` vuoto.
+2. `npx wrangler secret put RESEND_API_KEY` e `npx wrangler deploy`.
+3. Scrivi `https://<il-tuo-worker>/richiesta` in `SERVER_RICHIESTE` (`src/lib/richiesta.ts`) e ricostruisci il programma.
+
+Per le sole richieste la chiave di firma e quelle di Stripe **non vanno caricate** su Cloudflare.
 
 ## Emettere, rilasciare di nuovo o annullare una chiave a mano
 

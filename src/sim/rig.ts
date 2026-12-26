@@ -128,7 +128,7 @@ export interface MechRig {
 const FALLBACK_HULL: Vec3 = [1.8, 1.6, 1.1]
 const FALLBACK_HIP_HEIGHT = 2.2
 /** Spessore dell'anello di rotazione tra bacino e scafo. */
-const WAIST_HEIGHT = 0.2
+export const WAIST_HEIGHT = 0.2
 /** Quota del perno di spalla lungo l'altezza dello scafo (0 = fondo, 1 = ponte). */
 const SHOULDER_LEVEL = 0.7
 const SHOULDER_OUTSET = 0.34

@@ -36,7 +36,7 @@ export type ChassisStyle = 'model'
 
 /** Modello 3D di un mech, diviso nei pezzi rigidi del rig (`data/skins.ts`). */
 type ReplacedSkin = 'ironclad' | 'battle' | 'tl22' | 'military' | 'camo' | 'pvo' | 'ragno3'
-export type SkinId = ReplacedSkin | 'tempra' | 'araldo' | 'medusa' | 'demolitore' | 'falcata' | 'scorpione' | 'grifone' | `${ReplacedSkin}-storico`
+export type SkinId = ReplacedSkin | 'tempra' | 'araldo' | 'medusa' | 'demolitore' | 'falcata' | 'scorpione' | 'grifone' | `${ReplacedSkin}-storico` | `progetto-${string}`
 
 export type PaintScheme = 'gunmetal' | 'arctic' | 'crimson' | 'olive' | 'void' | 'desert'
 
@@ -145,6 +145,8 @@ export interface ArmsPart extends BasePart {
 export interface WeaponPart extends BasePart {
   category: 'weapon'
   weaponClass: WeaponClass
+  /** Arma importata: la forma è quella del file, non del `kit` (`data/progetti.ts`). */
+  progetto?: SkinId
   /** I pezzi di cui è fatta; `shield` è lo scudo, un pezzo solo che non spara. */
   kit: WeaponKit | 'shield'
   damage: number

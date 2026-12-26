@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { getBayLayout } from '@/data/bays'
-import { MECH_CATALOG, offerPrice } from '@/data/mechCatalog'
+import { MECH_CATALOG, buyerOffers, offerPrice } from '@/data/mechCatalog'
+import { ownOffers } from '@/data/progetti'
 import { getPart } from '@/data/partsCatalog'
 import { missingCredits, replaceEffect, reputationReason, spendSummary } from '@/lib/conferma'
 import { BLACKLIST_DAYS, DEFAULT_PENALTY, CLEARANCE_MISSIONS, CLEARANCE_NAMES, CLEARANCE_REQUIREMENTS, LABOR_RATE, MISSIONI_TITAN, baysAtLevel, titanReason, LENDERS, MARKET, TEST_FEE, TITAN_LICENSE_REPUTATION, lotPrice, testReward } from '@/lib/economy'
@@ -10,7 +11,8 @@ import { MATERIALS, MATERIAL_IDS, billValue, emptyBill, formatMaterial, type Bil
 import { INTACT, WEAR_LABEL, partAt, planRepair, scrapYield, type WearKey } from '@/lib/repair'
 import { computeBuildLevel } from '@/lib/stats'
 import { useBenchStore } from '@/store/useBenchStore'
-import { formatSimDate, formatSimSpan, useCompanyStore, type BayWear, type CompanyView, type Job } from '@/store/useCompanyStore'
+import { useProgettiStore } from '@/store/useProgettiStore'
+import { formatSimDate, formatSimSpan, saleBlock, useCompanyStore, type BayWear, type CompanyView, type Job } from '@/store/useCompanyStore'
 import { confirmSpend, useConfirmStore } from '@/store/useConfirmStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { Thumb } from '../thumbs/Thumb'
@@ -18,6 +20,7 @@ import type { BayId, MountId } from '@/types/mecha'
 import { Drones, Pilots, SupportShip, Upgrades } from './CrewPanels'
 import { MissionHistory } from './MissionDebrief'
 import { openArsenal } from './MechScreen'
+import { ProgettiPanel } from './ProgettiPanel'
 import { KeyHint, Reason, SectionLabel } from './primitives'
 
 /* ============================================================================
@@ -31,6 +34,7 @@ const TABS: Array<{ id: CompanyView; label: string }> = [
   { id: 'workshop', label: 'Officina' },
   { id: 'upgrades', label: 'Potenziamenti' },
   { id: 'catalog', label: 'Catalogo mech' },
+  { id: 'projects', label: 'Progetti 3D' },
   { id: 'pilots', label: 'Piloti' },
   { id: 'drones', label: 'Droni' },
   { id: 'ship', label: 'Nave appoggio' },
@@ -67,6 +71,7 @@ export function CompanyPanel() {
           {view === 'market' ? <Market /> : null}
           {view === 'workshop' ? <Workshop /> : null}
           {view === 'catalog' ? <Catalog /> : null}
+          {view === 'projects' ? <ProgettiPanel /> : null}
           {view === 'loans' ? <Loans /> : null}
           {view === 'licenses' ? <Licenses /> : null}
           {view === 'missions' ? <MissionHistory /> : null}
@@ -382,7 +387,61 @@ function RepairCard({ bayId, wear }: { bayId: BayId; wear: BayWear }) {
 }
 
 /** Mech finiti di altre aziende, consegnati in una baia dopo i giorni d'attesa. */
+const days = (count: number) => (count === 1 ? '1 giorno' : `${count} giorni`)
+
+/** Il mech della baia selezionata e le aziende che lo comprerebbero. */
+function SellMech() {
+  const activeBay = useHangarStore((state) => state.activeBay)
+  const bay = useHangarStore((state) => state.bays[activeBay - 1])
+  const reputation = useCompanyStore((state) => state.reputation)
+  const credits = useCompanyStore((state) => state.credits)
+  const sellMech = useCompanyStore((state) => state.sellMech)
+  const blocked = useCompanyStore((state) => saleBlock(activeBay, bay.testMode, state))
+  const { callsign } = bay.loadout
+  const layout = getBayLayout(activeBay)
+
+  return (
+    <section className="mb-8">
+      <SectionLabel>Vendi il tuo mech ad altre aziende</SectionLabel>
+      <p className="mt-1 text-label text-fg-3">Le tre offerte migliori per il mech in {layout.name}. Salgono con la reputazione; si incassa subito e la baia resta vuota.</p>
+      {blocked ? (
+        <p className="mt-3 text-label text-fg-2">{blocked}</p>
+      ) : (
+        <div className="mt-3 flex items-center gap-4">
+          <Thumb subject={{ kind: 'mech', loadout: bay.loadout }} alt={callsign} className="h-[90px] w-[120px] shrink-0" />
+          <p className="text-fg">{callsign}</p>
+          {buyerOffers(bay.loadout, reputation).map(({ company, price }) => (
+            <button
+              key={company}
+              type="button"
+              className="btn h-auto flex-col items-start py-2"
+              onClick={() =>
+                useConfirmStore.getState().ask({
+                  title: `Vendere ${callsign}?`,
+                  confirmLabel: 'Vendi',
+                  rows: [
+                    ['Compratore', company],
+                    ['Incasso', formatCredits(price)],
+                    ['Saldo dopo', formatCredits(credits + price)]
+                  ],
+                  effects: [`${callsign} parte con tutte le sue armi e ${layout.name} resta vuota`],
+                  onConfirm: () => sellMech(activeBay, company)
+                })
+              }
+            >
+              <span className="text-label text-fg-3">{company}</span>
+              <span className="num">Vendi a {formatCredits(price)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function Catalog() {
+  // Un progetto appena importato entra in elenco.
+  useProgettiStore((state) => state.progetti)
   const credits = useCompanyStore((state) => state.credits)
   const titanLicense = useCompanyStore((state) => state.titanLicense)
   const clearance = useCompanyStore((state) => state.clearance)
@@ -398,6 +457,7 @@ function Catalog() {
 
   return (
     <section>
+      <SellMech />
       <SectionLabel>Mech in vendita da altre aziende</SectionLabel>
       <p className="mt-1 text-label text-fg-3">
         Si pagano all'ordine e arrivano montati in {layout.name}, la baia selezionata nella barra in alto.{' '}
@@ -415,7 +475,7 @@ function Catalog() {
           </tr>
         </thead>
         <tbody>
-          {MECH_CATALOG.map((offer) => {
+          {[...ownOffers(), ...MECH_CATALOG].map((offer) => {
             const price = offerPrice(offer)
             const fits = offer.mechClass === layout.mechClass
             const licensed = offer.mechClass !== 'titan' || titanLicense
@@ -434,7 +494,7 @@ function Catalog() {
                 </td>
                 <td>{offer.maker}</td>
                 <td className="num text-right">{computeBuildLevel(offer.loadout)}</td>
-                <td className="num text-right">{offer.leadDays} giorni</td>
+                <td className="num text-right">{days(offer.leadDays)}</td>
                 <td className="num whitespace-nowrap text-right">{formatCredits(price)}</td>
                 <td className="text-right">
                   {reason ? (
@@ -449,7 +509,7 @@ function Catalog() {
                           const effect = replaceEffect(layout.name, wearStatus)
                           confirmSpend(
                             price,
-                            spendSummary({ title: `Ordinare il ${offer.model}?`, confirmLabel: 'Ordina', cost: price, credits, delivery: `${offer.leadDays} giorni, in ${layout.name}`, effects: effect ? [effect] : [] }),
+                            spendSummary({ title: `Ordinare il ${offer.model}?`, confirmLabel: 'Ordina', cost: price, credits, delivery: `${days(offer.leadDays)}, in ${layout.name}`, effects: effect ? [effect] : [] }),
                             () => orderMech(offer.id, activeBay)
                           )
                         }}

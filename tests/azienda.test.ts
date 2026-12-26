@@ -14,6 +14,11 @@ Object.assign(globalThis, { localStorage, window: { localStorage } })
 async function main(): Promise<void> {
   const { useHangarStore: hangar } = await import('@/store/useHangarStore')
   const { useCompanyStore: company } = await import('@/store/useCompanyStore')
+  const { startingWear } = await import('@/store/useCompanyStore')
+  const { MECH_CATALOG, buyerOffers, offerPrice } = await import('@/data/mechCatalog')
+  const { planRepair } = await import('@/lib/repair')
+  const { billValue } = await import('@/lib/production')
+  const { LABOR_RATE } = await import('@/lib/economy')
   const { useLicenzaStore: licenza } = await import('@/store/useLicenzaStore')
   const { missionBus } = await import('@/field/fieldState')
   const { splashEnemies } = await import('@/field/damage')
@@ -24,6 +29,9 @@ async function main(): Promise<void> {
   const { pickObjectives } = await import('@/field/missions')
   const { spawnEnemies } = await import('@/components/3d/field/enemyRoster')
 
+  // Primo avvio vero, con la memoria vuota: gli store si sono appena caricati da soli.
+  assert.deepEqual(Object.entries(company.getState().wear).map(([id, entry]) => `${id}${entry?.status}`), ['1empty', '2empty', '3empty', '5empty', '6empty'])
+
   const bay = (id: BayId) => hangar.getState().bays[id - 1]
   const eject = (bayId: BayId) =>
     missionBus.emit({ bayId, result: 'ejected', mode: 'range', map: 'district', difficulty: 'normal', zones: { core: 1, tank: 1, legs: 0.1, arms: 1, structure: 1 }, integrity: 0.1, weaponHealth: { leftShoulder: 0 }, kills: 0, targetsDown: 0, duration: 9, stats: { shots: 8, hits: 2, damageDealt: 10.123, damageTaken: 5, distance: 3, topSpeed: 1, buildings: 0, repairs: 0, smoke: 0 } })
@@ -33,10 +41,52 @@ async function main(): Promise<void> {
   const check = (name: string, run: () => void) => {
     company.setState(company.getInitialState(), true)
     hangar.setState(hangar.getInitialState(), true)
-    company.setState({ stock: {}, credits: 9e7 })
+    // Le regressioni usano tutte le baie: qui l'officina ha già i suoi sei mech.
+    company.setState({ stock: {}, credits: 9e7, wear: {} })
     run()
     console.log(`ok  ${name}`)
   }
+
+  check('partenza: un solo mech, le altre baie si riempiono comprando', () => {
+    company.setState({ ...company.getInitialState() }, true)
+    assert.equal(hangar.getState().activeBay, 4)
+    const pieni = ([1, 2, 3, 4, 5, 6] as BayId[]).filter((id) => company.getState().wear[id]?.status !== 'empty')
+    assert.deepEqual(pieni, [4])
+    company.getState().rebuildMech(1)
+    assert.equal(company.getState().jobs.length, 0, 'un mech mai avuto non si ricostruisce')
+    // Con la cassa di partenza si comprano almeno altri due mech.
+    const poco = MECH_CATALOG.filter((offer) => offer.mechClass === 'standard').sort((a, b) => offerPrice(a) - offerPrice(b))[0]
+    assert.ok(company.getState().credits >= offerPrice(poco) * 2)
+    company.getState().orderMech(poco.id, 1)
+    skip(3)
+    assert.equal(company.getState().wear[1], undefined, 'il mech comprato è in baia')
+    assert.equal(bay(1).loadout.chassisId, poco.loadout.chassisId)
+  })
+
+  check('vendita: si incassa, la baia si svuota e non si guadagna a comprare o ricostruire per rivendere', () => {
+    company.setState({ reputation: 100 })
+    const { callsign } = bay(2).loadout
+    const [migliore, seconda] = buyerOffers(bay(2).loadout, 100)
+    assert.ok(migliore.price >= seconda.price && migliore.company !== seconda.company)
+    assert.ok(migliore.price > buyerOffers(bay(2).loadout, 0)[0].price, 'la reputazione alza le offerte')
+    const credits = company.getState().credits
+    company.getState().sellMech(2, 'Azienda inventata')
+    assert.equal(company.getState().credits, credits, "compra solo chi ha fatto un'offerta")
+    company.getState().sellMech(2, migliore.company)
+    assert.equal(company.getState().credits, credits + migliore.price)
+    assert.deepEqual([company.getState().wear[2]?.status, company.getState().wear[2]?.loadout.callsign], ['empty', callsign])
+    company.getState().sellMech(2, migliore.company)
+    assert.equal(company.getState().credits, credits + migliore.price, 'non si vende due volte')
+    assert.deepEqual(company.getState().stock, {}, 'i pezzi venduti non finiscono in magazzino')
+    for (const { loadout } of MECH_CATALOG) {
+      const piano = planRepair(loadout, {}, {}, true)
+      const ricostruire = billValue(piano.materials) + piano.hours * LABOR_RATE
+      assert.ok(buyerOffers(loadout, 100)[0].price <= ricostruire, `${loadout.callsign}: ricostruire a ${ricostruire} e rivendere a ${buyerOffers(loadout, 100)[0].price} rende`)
+    }
+    company.setState({ wear: startingWear() })
+    company.getState().sellMech(4, buyerOffers(bay(4).loadout, 100)[0].company)
+    assert.equal(company.getState().wear[4], undefined, "l'ultimo mech non si vende")
+  })
 
   const { useCrewStore: crew } = await import('@/store/useCrewStore')
   const { resolveLoadout, getPart } = await import('@/data/partsCatalog')

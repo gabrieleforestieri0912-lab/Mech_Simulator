@@ -108,6 +108,7 @@ export async function simulaCarriera(opzioni: OpzioniCarriera = {}): Promise<Esi
     if (bay(id).testMode || bayBlock(id, stato.wear[id], stato.jobs, stato.clock)) return false
     return !stato.jobs.some((job) => job.kind === 'purchase' && job.bayId === id)
   }
+  const vuota = (id: BayId) => company.getState().wear[id]?.status === 'empty'
   const ids = hangar.getState().bays.map((entry) => entry.id as BayId)
 
   /** Una missione vera nella baia: parte con `requestMission`, il tempo corre e si chiude con il rapporto. */
@@ -166,7 +167,7 @@ export async function simulaCarriera(opzioni: OpzioniCarriera = {}): Promise<Esi
       if (!stato.jobs.some((job) => job.kind === 'purchase')) {
         const offerte = MECH_CATALOG.filter((offerta) => offerta.mechClass === 'standard' && computeBuildLevel(offerta.loadout) >= regola.level && !computeBuildStats(offerta.loadout).warnings.some((warning) => warning.severity === 'critical'))
           .sort((a, b) => offerPrice(a) - offerPrice(b))
-        const baie = ids.filter((id) => getBayLayout(id).mechClass === 'standard' && !usate.has(id) && libera(id)).sort((a, b) => livello(a) - livello(b))
+        const baie = ids.filter((id) => getBayLayout(id).mechClass === 'standard' && !usate.has(id) && (vuota(id) || libera(id))).sort((a, b) => Number(vuota(b)) - Number(vuota(a)) || livello(a) - livello(b))
         const offerta = offerte[0]
         const baia = baie[0]
         if (!offerta || baia === undefined || stato.credits < offerPrice(offerta)) throw new Error('la carriera si blocca: niente da comprare o crediti insufficienti')

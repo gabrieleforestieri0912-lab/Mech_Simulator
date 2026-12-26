@@ -193,6 +193,7 @@ const flying = (id: number) => useHangarStore.getState().bays[id - 1].testMode
 
 test('in squadra non si parte da soli, e fuori dalla squadra tutto è come prima', () => {
   useHangarStore.setState({ activeBay: 1 })
+  useCompanyStore.setState({ wear: {} })
   useRoomStore.setState({ status: 'open', room: roomOf([pilot(1, true)]) })
   useCompanyStore.getState().requestMission(1)
   assert.equal(flying(1), false)
