@@ -5,6 +5,7 @@ import type * as THREE from 'three'
 import { useThumbStore } from '@/components/thumbs/thumbStore'
 import { inSquad } from '@/net/role'
 import { MOUNT_STEPS, drawingHeld, useBootStore, type BootReason } from '@/store/useBootStore'
+import { compileWorld } from './post'
 
 /* ============================================================================
  * Riscaldamento della scena, dietro la copertina
@@ -81,7 +82,7 @@ export function SceneWarmup() {
 
     // 3. Gli shader si compilano in parallelo nel driver: la quota di quelli pronti è l'avanzamento.
     if (stage === 'compile') {
-      if (count.current === 0) state.gl.compile(state.scene, state.camera)
+      if (count.current === 0) compileWorld(state.gl, state.scene, state.camera)
       count.current += 1
       const programs = (state.gl.info.programs ?? []) as unknown as Program[]
       const done = programs.filter((program) => program.isReady()).length

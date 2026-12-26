@@ -9,8 +9,12 @@ lo pretende; un modello di terzi non si mette qui senza
 averne prima verificato la licenza e scritto la sua sezione qui sotto.
 
 - `araldo.glb`
+- `arredi.glb`
 - `auto.glb`
+- `banco.glb`
+- `base.glb`
 - `battle.glb`
+- `cabine.glb`
 - `caccia.glb`
 - `camo.glb`
 - `carro.glb`
@@ -21,6 +25,7 @@ averne prima verificato la licenza e scritto la sua sezione qui sotto.
 - `falcata.glb`
 - `figure.glb`
 - `grifone.glb`
+- `hangar.glb`
 - `helicopter.glb`
 - `hovertank.glb`
 - `industry.glb`
@@ -34,6 +39,7 @@ averne prima verificato la licenza e scritto la sua sezione qui sotto.
 - `pvo.glb`
 - `ragno3.glb`
 - `scorpione.glb`
+- `sfondo.glb`
 - `soldier.glb`
 - `tanks.glb`
 - `tempra.glb`

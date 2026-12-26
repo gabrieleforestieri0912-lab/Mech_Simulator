@@ -85,8 +85,9 @@ class SoundEngine {
   private engineLevel: EngineLevel = 'off'
   private enginePosition: Vec3 = [0, 0, 0]
   private ambienceTimer = 0
+  private rain = 0
   private outdoor = false
-  private ambience: { reverb: GainNode; room: GainNode; air: GainNode; airFilter: BiquadFilterNode; hum: GainNode } | null = null
+  private ambience: { reverb: GainNode; room: GainNode; air: GainNode; airFilter: BiquadFilterNode; hum: GainNode; rain: GainNode; rainFilter: BiquadFilterNode } | null = null
   private enabled = true
   /** Missione in pausa: il contesto resta sospeso, qualunque tasto si prema. */
   private paused = false
@@ -1353,9 +1354,30 @@ class SoundEngine {
     humGain.connect(this.buses.ambient.direct)
     hum.start()
 
-    this.ambience = { reverb: this.reverbReturn, room: roomGain, air: airGain, airFilter, hum: humGain }
+    // La pioggia: fuori uno scroscio aperto, sotto il tetto di lamiera un brontolio più sordo.
+    const rain = ctx.createBufferSource()
+    rain.buffer = this.noise
+    rain.loop = true
+    rain.playbackRate.value = 0.83
+    const rainFilter = ctx.createBiquadFilter()
+    rainFilter.type = 'lowpass'
+    const rainGain = ctx.createGain()
+    rainGain.gain.value = 0
+    rain.connect(rainFilter)
+    rainFilter.connect(rainGain)
+    rainGain.connect(this.buses.ambient.direct)
+    rain.start()
+
+    this.ambience = { reverb: this.reverbReturn, room: roomGain, air: airGain, airFilter, hum: humGain, rain: rainGain, rainFilter }
     this.applyPlace()
     this.scheduleDistantNoise()
+  }
+
+  /** Quanto piove, 0-1. */
+  setRain(rain: number): void {
+    if (Math.abs(rain - this.rain) < 0.02 && (rain > 0 || this.rain === 0)) return
+    this.rain = rain
+    this.applyPlace()
   }
 
   /**
@@ -1379,6 +1401,8 @@ class SoundEngine {
     ambience.air.gain.setTargetAtTime(outdoor ? 0.03 : 0.008, now, 0.6)
     ambience.airFilter.frequency.setTargetAtTime(outdoor ? 420 : 900, now, 0.6)
     ambience.hum.gain.setTargetAtTime(outdoor ? 0 : 0.006, now, 0.3)
+    ambience.rain.gain.setTargetAtTime(this.rain * (outdoor ? 0.045 : 0.06), now, 0.6)
+    ambience.rainFilter.frequency.setTargetAtTime(outdoor ? 5200 : 620, now, 0.6)
   }
 
   /** Città: un'esplosione molto lontana, un muro che cede, una lamiera che sbatte nel vento. */

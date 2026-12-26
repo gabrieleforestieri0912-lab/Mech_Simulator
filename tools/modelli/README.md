@@ -105,6 +105,16 @@ node tools/modelli/blender/comprimi.mjs out/truck.glb src/assets/models/truck.gl
 | `equipaggiamento.py` | armi e oggetti del pilota |
 | `palazzi.py` | moduli dei palazzi e armi appostate |
 | `macchine.py` | robot, banco, carroponte, ventilatori e lampeggianti dell'hangar |
+| `hangar_trame.py` → `hangar.py` | le trame e poi il capannone con piattaforme, ponteggi e sala del mech (`hangar.glb`), luce cotta da Cycles nei vertici e in `hangar-luce.webp`; si comprime con `alleggerisci.mjs` |
+| `banco.py` | banco di riparazione, pezzi della scheda e attrezzi |
+| `base.py` | la base fuori dal capannone: edifici, piazzale, valle e montagne, con le texture `base-*` |
+| `cieli.py` | i cieli (`cielo-*`): sereno, torbido, pioggia, e il fumo |
+| `sfondo.py` | l'orizzonte delle mappe: città lontana, torre, centrale, colline |
+| `arredi.py`, `auto_civili.py` | tutto ciò che arreda le mappe e le dieci auto con le varianti (`arredi.glb`). Se cambiano le auto, `node tools/modelli/blender/auto_misure.mjs` riscrive la tabella `CARS` di `vehicles.ts` |
+| `terreni.py` | `-- <uscita> <distretto\|industria> 4096` per gli isolati, `-- <uscita> grana 1024` per la grana da vicino |
+| `facciate.py` | `-- <uscita> <pannelli\|mattoni> 4096`: le facciate dei palazzi |
+| `cabine.py`, `cabina_kit.py`, `cabine_carte.py` | una cabina per ogni telaio: `-- <cartella> prova\|cuoci\|unisci`, poi `cabine_comprimi.mjs`. `cuoci` salva una cabina alla volta; si ferma se qualcosa copre la mira |
+| `trame.py`, `segni.py` | mattoni comuni delle texture: materiali ripetibili senza giunte, crepe, colature, foto ortogonale in colore, normali, ruvidezza e occlusione |
 | `vertici.py`, `cuoci.py` | colore e occlusione nei vertici; texture cotte |
 | `foto_vertici.py`, `foto.py` | foto di controllo |
 

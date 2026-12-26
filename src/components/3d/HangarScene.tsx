@@ -6,6 +6,7 @@ import { BAY_LAYOUTS } from '@/data/bays'
 import { installFrameProbe } from '@/dev/frameProbe'
 import { readGlRenderer, useQualityTier, useQualityStore } from '@/store/useQualityStore'
 import { useBootStore } from '@/store/useBootStore'
+import { useFieldStore } from '@/field/fieldState'
 import { useBenchStore } from '@/store/useBenchStore'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
@@ -42,7 +43,9 @@ import { HangarLighting } from './Lighting'
 import { MechaAssembly } from './mecha/MechaAssembly'
 import { AdaptiveResolution, FrameLimiter, useFrameCap } from './FramePacing'
 import { FOV } from './orbit'
+import { LOOKS, setLook } from './post'
 import { ProjectileSystem } from './ProjectileSystem'
+import { Rain } from './Rain'
 import { Showroom } from './Showroom'
 import { StationView } from './StationCamera'
 import { SoundBridge } from './SoundBridge'
@@ -51,7 +54,7 @@ import { SceneWarmup } from './SceneWarmup'
 
 /* ============================================================================
  * Scena principale: hangar, sei baie, fisica Rapier e poligono di collaudo.
- * Nessun post-processing: la luce è quella di un capannone (vedi Lighting.tsx).
+ * La luce è quella di un capannone (Lighting.tsx); su qualità alta un passaggio finale la rifinisce (post.ts).
  * La simulazione è in pausa finché nessuna baia è in collaudo.
  * ========================================================================== */
 
@@ -166,6 +169,13 @@ function HangarAir({ showroom, station }: { showroom: boolean; station: boolean 
   return <color attach="background" args={[showroom ? SHOWROOM : BACKGROUND]} />
 }
 
+/** Ogni luogo ha la sua taratura del colore. */
+function PlaceLook({ place }: { place: 'mission' | 'showroom' | 'station' | 'hangar' }) {
+  const map = useFieldStore((state) => state.map)
+  useEffect(() => setLook(LOOKS[place === 'mission' ? map : place]), [place, map])
+  return null
+}
+
 function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; highQuality: boolean }) {
   // Solo ciò che cambia la composizione della scena: lo stato del bersaglio,
   // che cambia a ogni colpo, qui non deve far ridisegnare nulla.
@@ -187,6 +197,8 @@ function SceneContent({ physicsPaused, highQuality }: { physicsPaused: boolean; 
       {testing ? <MissionSky /> : <HangarAir showroom={showroom} station={station} />}
 
       <HangarLighting live={testing} outdoor={testing} />
+      <Rain outdoor={testing} hidden={showroom} />
+      <PlaceLook place={testing ? 'mission' : showroom ? 'showroom' : station ? 'station' : 'hangar'} />
 
       {/* L'hangar resta montato durante il collaudo, nascosto: al ritorno non va ricaricato nulla. */}
       <group visible={!testing && !showroom}>
