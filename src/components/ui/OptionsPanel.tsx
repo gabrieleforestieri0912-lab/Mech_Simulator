@@ -12,6 +12,7 @@ import { FOV_MAX, FOV_MIN, SOUND_GROUPS, type SoundGroup } from '@/lib/impostazi
 import { ACTION_LABEL, FPS_CHOICES, HANGAR_NAME_LIMIT, isReserved, keyName, useSettingsStore, type FpsLimit, type PilotAction } from '@/store/useSettingsStore'
 import { CloseIcon } from './icons'
 import { ChiaveForm } from './LicenzaScreen'
+import { RichiestaForm } from './RichiestaForm'
 import { KeyHint, SectionLabel } from './primitives'
 
 const TABS = [
@@ -239,6 +240,14 @@ function Licenza() {
       <div className="divider" />
       <SectionLabel right={descrivi(stato, caricata, disponibile)}>Licenza</SectionLabel>
       <ChiaveForm />
+      {stato?.tipo === 'attiva' ? null : (
+        <details>
+          <summary className="cursor-pointer text-body text-fg-2">Richiedi una licenza</summary>
+          <div className="mt-3">
+            <RichiestaForm />
+          </div>
+        </details>
+      )}
     </section>
   )
 }

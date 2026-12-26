@@ -5,6 +5,10 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ## [Non pubblicato]
 
 ### Aggiunto
+- **Richiesta di licenza dal programma** (`lib/richiesta.ts`, `ui/RichiestaForm.tsx`, rotta `/richiesta` in `licenze-server`): modulo nella schermata di fine prova e in Opzioni.
+- **Progetti 3D delle aziende** (`lib/modello3d.ts`, `data/progetti.ts`, `ui/ProgettiPanel.tsx`): armi e mech importati da GLB, GLTF, FBX, OBJ e STL. Il mech si taglia in scafo, cosce, stinchi e piedi e cammina con le sue misure.
+- **Vendita dei mech ad altre aziende** (`sellMech`, `buyerOffers`): tre offerte per ogni mech, più alte con la reputazione.
+- **Si comincia con un solo mech**, il SENTINEL, e le altre baie vuote. Le partite già iniziate non cambiano.
 - **Pioggia a caso** (`lib/weather.ts`, `3d/Rain.tsx`): ogni tanto il cielo si copre e piove, nelle mappe e fuori dall'hangar, con pozzanghere, superfici bagnate, gocce sui vetri e il suo suono. La squadra vede lo stesso tempo, anche se un computer si blocca per qualche secondo.
 - **Post processing** (`3d/post.ts`): aloni, colore per luogo, vignettatura, grana e gocce sul vetro, su qualità alta.
 - **Una cabina per ogni mech** (`cabine.glb`, `cabinGeometry.ts`, `CockpitInterior.tsx`): ventuno abitacoli diversi, modellati in Blender, con schermi, lancette, spie e crepe vive. Un mech rubato mostra la sua. Le quattro più buie (Scorpione, Arachne Q-4, Pike, Titan) sono schiarite da `CABIN_LIGHT`.

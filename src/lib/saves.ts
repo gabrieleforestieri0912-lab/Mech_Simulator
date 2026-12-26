@@ -1,6 +1,6 @@
 import { chiaveValida, conservata, contaQuarantene, copieBloccate, daConservare, mancavaPartita, partiteRotte, ripresaDiPrima, sbloccaCopie } from '@/lib/guardiaSalvataggi'
 import { CHIAVI } from '@/lib/statoSalvato'
-import { scritturaAzienda, useCompanyStore } from '@/store/useCompanyStore'
+import { scritturaAzienda, startingWear, useCompanyStore } from '@/store/useCompanyStore'
 import { useCrewStore } from '@/store/useCrewStore'
 import { useHangarStore } from '@/store/useHangarStore'
 
@@ -259,7 +259,7 @@ export async function newGame(): Promise<void> {
   useCrewStore.setState(useCrewStore.getInitialState())
   const { bays, activeBay } = useHangarStore.getInitialState()
   useHangarStore.setState({ bays, activeBay, cameraMode: 'overview' })
-  useCompanyStore.setState({ ...useCompanyStore.getInitialState(), stock: {} })
+  useCompanyStore.setState({ ...useCompanyStore.getInitialState(), stock: {}, wear: startingWear() })
   localStorage.removeItem(BUILDS_KEY)
 }
 

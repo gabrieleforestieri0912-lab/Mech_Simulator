@@ -10,6 +10,8 @@ export interface Env {
   RESEND_API_KEY?: string
   EMAIL_MITTENTE?: string
   EMAIL_ASSISTENZA?: string
+  /** Richieste di licenza per indirizzo, al minuto (`ratelimits` in wrangler.jsonc). */
+  LIMITE_RICHIESTE?: { limit: (chiave: { key: string }) => Promise<{ success: boolean }> }
   PAGINA_DOWNLOAD?: string
   /** `plink_...`: se impostato, solo gli acquisti fatti da quel Payment Link ricevono la chiave. */
   STRIPE_PAYMENT_LINK_ID?: string

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHmac, generateKeyPairSync } from 'node:crypto'
 import { firmaChiave as firmaChiaveNode, verificaChiave } from '../electron/licenza'
 import type { DatiChiave } from '@/lib/licenza'
+import { EMAIL_RICHIESTE, indirizzoPosta, leggiRichiesta } from '@/lib/richiesta'
 import { firmaChiave } from '../licenze-server/src/chiave'
 import type { Dipendenze, Env } from '../licenze-server/src/env'
 import { gestisci } from '../licenze-server/src/gestore'
@@ -231,6 +232,30 @@ async function main(): Promise<void> {
     assert.equal(p.chiamate.length, 0)
   }
   console.log('ok  pagina iniziale, metodi e rotte sconosciute')
+
+  // Richieste di licenza dal modulo del programma
+  {
+    const dati = { nome: ' Marta\nRossi ', azienda: 'Officine Rossi', email: EMAIL, postazioni: 3, messaggio: 'Ci serve entro lunedì.', versione: '1.13.0' }
+    const manda = (p: Prova, corpo: string) => gestisci(new Request('https://licenze.example/richiesta', { method: 'POST', body: corpo }), p.env, p.dip)
+    const p = ambiente({ env: { RESEND_API_KEY: 're_prova', EMAIL_MITTENTE: '' } })
+    assert.equal((await manda(p, JSON.stringify(dati))).status, 200)
+    const email = JSON.parse(String(p.chiamate[0].init?.body)) as Record<string, unknown>
+    assert.deepEqual([email.to, email.reply_to, email.subject], [[EMAIL_RICHIESTE], EMAIL, 'Richiesta di licenza Mech Simulator: Officine Rossi'])
+    assert.equal(email.text, `Nome: Marta Rossi\nAzienda: Officine Rossi\nEmail: ${EMAIL}\nPostazioni: 3\nVersione: 1.13.0\n\nCi serve entro lunedì.`)
+    assert.ok(!p.registro.join().includes(EMAIL), 'nel registro non finiscono dati di chi scrive')
+    for (const cattivo of ['{', 'null', JSON.stringify({ ...dati, nome: '' }), JSON.stringify({ ...dati, email: 'a@b.it, altri@c.it' })]) assert.equal((await manda(p, cattivo)).status, 400)
+    assert.equal((await manda(p, 'x'.repeat(9000))).status, 413)
+    assert.equal(p.chiamate.length, 1, 'una richiesta storta non manda nulla')
+    assert.equal((await manda(ambiente({ env: { RESEND_API_KEY: 're_prova', LIMITE_RICHIESTE: { limit: async () => ({ success: false }) } } }), JSON.stringify(dati))).status, 429)
+    assert.equal((await manda(ambiente({ env: { RESEND_API_KEY: '' } }), JSON.stringify(dati))).status, 500)
+    assert.equal((await manda(ambiente({ env: { RESEND_API_KEY: 're_prova' }, resend: 500 }), JSON.stringify(dati))).status, 502)
+    const posta = new URL(indirizzoPosta(leggiRichiesta(dati)!))
+    assert.equal(posta.pathname, EMAIL_RICHIESTE)
+    assert.match(posta.searchParams.get('body') ?? '', /Postazioni: 3/)
+    const lungo = indirizzoPosta(leggiRichiesta({ ...dati, nome: 'à'.repeat(500), azienda: 'è'.repeat(500), messaggio: 'x'.repeat(5000) })!)
+    assert.ok(lungo.length < 2000, 'Windows taglia gli indirizzi lunghi')
+  }
+  console.log('ok  richiesta di licenza: email al titolare, dati storti e troppe richieste rifiutati')
 
   // Webhook
   const sessionePagata = { id: SESSIONE, payment_status: 'paid', created: CREATA_S, payment_link: 'plink_123', customer_details: { email: EMAIL } }

@@ -190,7 +190,7 @@ export function App() {
   const station = useHangarStore((state) => state.cameraMode === 'station')
   // Durante il collaudo l'arsenale è bloccato: si toglie di mezzo e lascia vedere la corsia.
   const testing = useHangarStore((state) => state.bays[state.activeBay - 1]?.testMode ?? false)
-  // Baia rottamata: niente arsenale né collaudo, solo la scelta fra ricostruire e comprare.
+  // Baia vuota: niente arsenale né collaudo, solo la scelta fra ricostruire e comprare.
   const activeBay = useHangarStore((state) => state.activeBay)
   const empty = useCompanyStore((state) => state.wear[activeBay]?.status === 'empty')
   const bench = useBenchStore((state) => state.bayId !== null)

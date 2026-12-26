@@ -6,6 +6,8 @@
   "preview_urls": false,
   // Nessun registro: le richieste contengono l'identificativo dell'acquisto e l'email di chi compra.
   "observability": { "enabled": false },
+  // Per indirizzo, al minuto: cinque richieste di licenza dal modulo del programma.
+  "ratelimits": [{ "name": "LIMITE_RICHIESTE", "namespace_id": "2001", "simple": { "limit": 5, "period": 60 } }],
   // Valori NON segreti: si compilano qui prima di `wrangler deploy`. I segreti (chiavi) si impostano con `wrangler secret put`: vedi LEGGIMI.md.
   "vars": {
     // Dove scaricare il simulatore (indirizzo https). Se vuoto, la pagina non mostra il pulsante.

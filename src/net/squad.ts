@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { loadoutDiSerie } from '@/data/progetti'
 import { useFieldStore } from '@/field/fieldState'
 import { bayBlock, useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
@@ -25,7 +26,7 @@ function blocked(): boolean {
 
 export function ownProfile(ready: boolean): Profile {
   const busy = blocked()
-  const { chassisId, legsId, armsId, reactorId, electronicsId, weapons, paint, callsign } = activeBay().loadout
+  const { chassisId, legsId, armsId, reactorId, electronicsId, weapons, paint, callsign } = loadoutDiSerie(activeBay().loadout)
   return { name: useSettingsStore.getState().pilotName.trim() || 'Pilota', callsign, ready: ready && !busy, busy, loadout: { chassisId, legsId, armsId, reactorId, electronicsId, weapons, paint, callsign } }
 }
 

@@ -10,6 +10,8 @@ Nell'hangar ci sono solo le macchine. Nome, livello, caratteristiche e qualità 
 
 ![Panoramica dell'hangar](assets/overview.jpg)
 
+**All'inizio c'è un solo mech**, il SENTINEL nella baia 04, con 2.400.000 crediti e materiali per cominciare. Le altre baie sono vuote: si riempiono comprando dal catalogo o importando un progetto 3D (vedi §10). Chi aveva già una partita tiene tutti i suoi mech.
+
 Per lavorare su un mecha **apri la sua baia**: clic su una scheda in alto oppure tasti `1`–`6` (`6` è la Titan). La camera si porta sulla baia e compaiono i pannelli. `O` torna alla panoramica.
 
 Le baie sono indipendenti: ognuna ha il suo loadout, il suo nominativo e il suo bersaglio.
@@ -390,6 +392,21 @@ Negli scontri, ogni minuto o poco più, tre caccia attraversano il campo in fila
 ### Catalogo mech
 
 **Catalogo mech** elenca cinque modelli completi di tre aziende (Meridian Dynamics, Ferrum Atlas, Korvax Heavy Industries), con livello, giorni di consegna e prezzo. Si paga all'ordine; il mech arriva montato nella **baia selezionata** in alto, e quello che c'era torna smontato in magazzino, o si rottama se è danneggiato. Se nella baia è in corso un lavoro la consegna aspetta. Non servono materiali né livelli d'accesso, ma costa più che costruirlo. Il Titan si vende solo a chi ha la licenza Titan e va nella baia Titan.
+
+### Vendere un mech
+
+In cima a **Catalogo mech** ci sono le tre offerte migliori per il mech della baia selezionata. Un clic e una conferma: i crediti arrivano subito, il mech parte con tutte le sue armi e la baia resta vuota (si può ricostruire in officina con gli stessi pezzi). Le offerte salgono con la reputazione, dall'80% del costo di produzione al costo pieno: comprare o costruire per rivendere non rende. Non si vende un mech in missione, danneggiato o in officina, né l'ultimo rimasto.
+
+### Progetti 3D della tua azienda
+
+In **Progetti 3D** si importano armi e mech disegnati altrove, da un file GLB, GLTF, FBX, OBJ o STL (un file solo, fino a 150 MB e 300.000 triangoli). Un CAD in STEP o IGES va prima esportato in STL o GLB.
+
+1. **Scegli un file 3D** e di' se è un mech intero o un'arma.
+2. Scegli il modello di serie che gli dà le **prestazioni**: la forma è quella del file, corazza, peso, potenza e costo sono quelli del modello scelto.
+3. Gira il modello finché guarda dalla parte della freccia. Per un mech regola l'altezza delle anche e la larghezza delle gambe finché cosce, stinchi e piedi prendono i colori giusti. Cingoli, ruote e zampe particolari: **Corpo unico**, che si sposta senza piegarsi.
+4. **Importa**. Il mech si ordina dal Catalogo al costo di produzione e arriva in un giorno; l'arma si produce e si monta dall'arsenale.
+
+I file restano su questo computer: non seguono una partita esportata, e in squadra gli altri vedono il modello di serie. Dove il progetto manca, il mech torna alla forma di fabbrica della sua baia.
 
 ### Verniciatura
 

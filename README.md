@@ -158,7 +158,7 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Distinta di costruzione**: materiali per modulo, ore di lavoro, fasi d'officina e giorni con una squadra di otto tecnici.
 
 ### Azienda e progressione
-- **Vista dell'hangar**: attorno ai sei mech stanno Officina, Potenziamenti, Mercato, Catalogo, Piloti, Droni, Nave appoggio e Missioni, ognuno con il suo stato; in basso la fila dei mech e la partenza. Un clic su un mech apre la sua **schermata**: lui da solo con il pilota accanto, valori a sinistra, armi, build, potenziamenti e missione a destra.
+- **Vista dell'hangar**: attorno ai mech stanno Officina, Potenziamenti, Mercato, Catalogo, Progetti 3D, Piloti, Droni, Nave appoggio e Missioni, ognuno con il suo stato; in basso la fila dei mech e la partenza. Un clic su un mech apre la sua **schermata**: lui da solo con il pilota accanto, valori a sinistra, armi, build, potenziamenti e missione a destra.
 - **Piloti**: nove, di quattro specialità (assalto, difesa, ricognizione, tecnico); due in corazza pesante e un androide. Fanno esperienza in missione o al simulatore e migliorano danno, corazza, sensori e ricarica del mech che guidano, fino al livello 10.
 - **Potenziamenti**: ogni modello di pezzo sale fino al livello 6 con crediti, materiali e ore d'officina.
 - **Droni di scorta** (riparazione, armato, scudi) e **nave appoggio**, che a carica piena mette una salva sull'ostile agganciato (`B`).

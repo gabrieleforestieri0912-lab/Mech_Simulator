@@ -23,8 +23,10 @@ interface ChassisModelProps {
  */
 export function ChassisModel({ chassis, rig }: ChassisModelProps) {
   if (!chassis.skin) return null
+  // Un modello importato è chiuso: dal posto di guida si nasconde tutto, o si guarderebbe attraverso le sue pareti.
+  const own = chassis.skin.startsWith('progetto-')
   return (
-    <group name={`chassis-${chassis.id}`}>
+    <group name={own ? COCKPIT_SHELL : `chassis-${chassis.id}`}>
       <SkinPiece skin={chassis.skin} piece="hull" position={[0, rig.hull.bottomY - SKINS[chassis.skin].bottomY, 0]} />
     </group>
   )

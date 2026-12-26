@@ -38,7 +38,8 @@ contextBridge.exposeInMainWorld('aegis', {
   },
   licenza: {
     stato: () => ipcRenderer.invoke('licenza:stato'),
-    attiva: (testo: string) => ipcRenderer.invoke('licenza:attiva', testo)
+    attiva: (testo: string) => ipcRenderer.invoke('licenza:attiva', testo),
+    richiedi: (richiesta: unknown) => ipcRenderer.invoke('licenza:richiedi', richiesta)
   },
   errori: {
     scrivi: (testo: string) => ipcRenderer.invoke('errori:scrivi', testo)

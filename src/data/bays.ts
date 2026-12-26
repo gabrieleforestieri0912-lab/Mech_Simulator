@@ -16,6 +16,8 @@ export const BAY_LAYOUTS: BayLayout[] = [
 
 export const BAY_IDS: BayId[] = BAY_LAYOUTS.map((bay) => bay.id)
 export const DEFAULT_BAY: BayId = 3
+/** All'inizio c'è un solo mech, in questa baia: il SENTINEL, di serie e senza avvisi. Le altre si riempiono comprando o importando. */
+export const START_BAY: BayId = 4
 
 /** Fattore di scala lineare di ogni classe rispetto alla scala di progetto dei pezzi. */
 export const MECH_CLASS_SCALE: Record<MechClass, number> = { standard: 1, titan: 1.6 }

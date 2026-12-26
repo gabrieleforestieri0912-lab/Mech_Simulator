@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { getBayLayout } from '@/data/bays'
+import { BAY_IDS, START_BAY, getBayLayout } from '@/data/bays'
 import { DEFAULT_LOADOUTS, isStalledRevenant } from '@/data/defaultBays'
-import { MECH_CATALOG, offerPrice } from '@/data/mechCatalog'
+import { buyerOffers, offerPrice } from '@/data/mechCatalog'
+import { findOffer, senzaProgettiPersi } from '@/data/progetti'
 import { RETIRED_PARTS, getMountAvailability, getPart, installBan, normalizeLoadout } from '@/data/partsCatalog'
 import {
   BLACKLIST_DAYS,
@@ -41,7 +42,7 @@ import { PAINT_SCHEMES } from '@/lib/palette'
 import type { BayId, EquipSlot, Loadout, MountId, PaintScheme, Part } from '@/types/mecha'
 import { MAX_PART_LEVEL, upgradeQuote } from '@/data/crew'
 import { useCrewStore } from './useCrewStore'
-import { firstFreeMount, useHangarStore } from './useHangarStore'
+import { firstFreeMount, hangarGiaSalvato, useHangarStore } from './useHangarStore'
 import { licenzaBloccata } from './useLicenzaStore'
 import { useRoomStore } from './useRoomStore'
 import { depositoRaggruppato } from '@/lib/depositoRaggruppato'
@@ -85,8 +86,15 @@ export interface BayWear {
   status: 'recovering' | 'assess' | 'repairing' | 'empty'
   /** Salute di ogni pezzo, da 0 a 1. */
   parts: Partial<Record<WearKey, number>>
-  /** Il mech com'era: serve a ricostruirlo se è stato rottamato. */
+  /** Il mech com'era: serve a ricostruirlo se è stato rottamato o venduto. */
   loadout: Loadout
+  /** Baia ancora da riempire: qui un mech non c'è mai stato, quindi non c'è nulla da ricostruire. */
+  never?: true
+}
+
+/** Com'è l'hangar il primo giorno: un solo mech, le altre baie vuote. */
+export function startingWear(): Partial<Record<BayId, BayWear>> {
+  return Object.fromEntries(BAY_IDS.filter((id) => id !== START_BAY).map((id) => [id, { status: 'empty', parts: {}, loadout: DEFAULT_LOADOUTS[id], never: true }]))
 }
 
 export interface Loan {
@@ -109,7 +117,7 @@ export interface TestRecord {
   reason: string
 }
 
-export type CompanyView = 'market' | 'workshop' | 'catalog' | 'loans' | 'licenses' | 'missions' | 'pilots' | 'drones' | 'ship' | 'upgrades'
+export type CompanyView = 'market' | 'workshop' | 'catalog' | 'loans' | 'licenses' | 'missions' | 'pilots' | 'drones' | 'ship' | 'upgrades' | 'projects'
 
 interface CompanyState {
   /** Pannello aziendale aperto, se c'è. Non viene salvato. */
@@ -165,6 +173,8 @@ interface CompanyState {
   repairByHand: (bayId: BayId, key: WearKey) => boolean
   scrapMech: (bayId: BayId) => void
   rebuildMech: (bayId: BayId) => void
+  /** Vende un mech intero a un'azienda: i crediti arrivano subito e la baia resta vuota. */
+  sellMech: (bayId: BayId, company: string) => void
   orderMech: (offerId: string, bayId: BayId) => void
   /** Riverniciatura in officina: costa tempo e crediti, il mech resta fermo. */
   requestPaint: (bayId: BayId, paint: PaintScheme) => void
@@ -268,7 +278,15 @@ export function bayBlock(bayId: BayId, wear: BayWear | undefined, jobs: Job[], c
   if (wear.status === 'recovering') return `La squadra di recupero sta riportando il mech in officina${until}`
   if (wear.status === 'assess') return "Il mech è danneggiato: in officina decidi se ripararlo o rottamarlo"
   if (wear.status === 'repairing') return `Il mech è in riparazione${until}`
-  return 'Baia vuota: il mech è stato rottamato'
+  return 'Baia vuota: scegli un mech dal catalogo'
+}
+
+/** Perché il mech della baia non si può vendere, se non si può. */
+export function saleBlock(bayId: BayId, testing: boolean, { wear, jobs, clock }: Pick<CompanyState, 'wear' | 'jobs' | 'clock'>): string | null {
+  if (testing) return 'Il mech è in missione'
+  const blocked = bayBlock(bayId, wear[bayId], jobs, clock)
+  if (blocked) return blocked
+  return BAY_IDS.some((id) => id !== bayId && wear[id]?.status !== 'empty') ? null : "È l'unico mech dell'hangar: prima prendine un altro"
 }
 
 /** Un numero finito e non negativo, o 0. */
@@ -364,7 +382,7 @@ export const useCompanyStore = create<CompanyState>()(
           return
         }
         if (job.kind === 'purchase' && job.bayId) {
-          const offer = MECH_CATALOG.find((entry) => entry.id === job.offerId)
+          const offer = findOffer(job.offerId)
           if (!offer) return
           const bayId = job.bayId
           const hangar = useHangarStore.getState()
@@ -476,7 +494,7 @@ export const useCompanyStore = create<CompanyState>()(
         tests: [],
         missions: [],
         debrief: null,
-        wear: {},
+        wear: hangarGiaSalvato ? {} : startingWear(),
         blacklist: {},
         nextId: 1,
 
@@ -747,7 +765,7 @@ export const useCompanyStore = create<CompanyState>()(
         rebuildMech: (bayId) => {
           const state = get()
           const wear = state.wear[bayId]
-          if (!wear || wear.status !== 'empty') return
+          if (!wear || wear.status !== 'empty' || wear.never) return
           const plan = planRepair(wear.loadout, {}, state.stock, true)
           beginWorkshopJob(bayId, plan, 'Ricostruzione')
         },
@@ -760,6 +778,23 @@ export const useCompanyStore = create<CompanyState>()(
           set({ materials: addMaterials(state.materials, yieldBill), wear: { ...state.wear, [bayId]: { ...wear, status: 'empty' } } })
           const recovered = MATERIAL_IDS.filter((id) => yieldBill[id] > 0.01).map((id) => `${MATERIALS[id].short} ${formatMaterial(id, yieldBill[id])}`)
           notify('info', `${wear.loadout.callsign} rottamato e riciclato: ${recovered.join(', ')}. ${getBayLayout(bayId).name} è vuota`)
+        },
+
+        sellMech: (bayId, buyer) => {
+          const state = get()
+          const bay = useHangarStore.getState().bays[bayId - 1]
+          const blocked = bay && saleBlock(bayId, bay.testMode, state)
+          if (!bay || blocked) {
+            if (blocked) notify('warning', blocked)
+            return
+          }
+          const offer = buyerOffers(bay.loadout, state.reputation).find((entry) => entry.company === buyer)
+          if (!offer) return
+          set({
+            credits: state.credits + offer.price,
+            wear: { ...state.wear, [bayId]: { status: 'empty', parts: {}, loadout: { ...bay.loadout, weapons: { ...bay.loadout.weapons } } } }
+          })
+          notify('success', `${bay.loadout.callsign} venduto a ${offer.company} per ${formatCredits(offer.price)}. ${getBayLayout(bayId).name} è vuota`)
         },
 
         requestPaint: (bayId, paint) => {
@@ -815,7 +850,7 @@ export const useCompanyStore = create<CompanyState>()(
         },
 
         orderMech: (offerId, bayId) => {
-          const offer = MECH_CATALOG.find((entry) => entry.id === offerId)
+          const offer = findOffer(offerId)
           if (!offer) return
           const state = get()
           const layout = getBayLayout(bayId)
@@ -857,6 +892,8 @@ export const useCompanyStore = create<CompanyState>()(
       },
       // Salvataggi di versioni precedenti: i pezzi ritirati diventano quelli che li sostituiscono.
       merge: (persisted, current) => {
+        // Primo avvio: niente da unire, resta la partenza con un solo mech.
+        if (persisted === undefined) return current
         // Un salvataggio di prima porta ancora la velocità del tempo (pausa, ×10): non esiste più, il tempo corre alla velocità normale.
         const { speed: _speed, ...saved } = campiBuoni('company', persisted) as Partial<CompanyState> & { speed?: unknown }
         const stock: Record<string, number> = {}
@@ -866,7 +903,7 @@ export const useCompanyStore = create<CompanyState>()(
         }
         const wear: CompanyState['wear'] = {}
         for (const [id, entry] of Object.entries(saved.wear ?? {})) {
-          if (entry) wear[Number(id) as BayId] = { ...entry, loadout: normalizeLoadout(entry.loadout) }
+          if (entry) wear[Number(id) as BayId] = { ...entry, loadout: senzaProgettiPersi(normalizeLoadout(entry.loadout), DEFAULT_LOADOUTS[Number(id) as BayId]) }
         }
         const jobs = (saved.jobs ?? []).map((job) => (job.partId && RETIRED_PARTS[job.partId] ? { ...job, partId: RETIRED_PARTS[job.partId] } : job))
         // Un salvataggio di prima non contava le missioni superate né il livello per baia: si ricostruiscono dai registri.

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { PaintDefinition, WeaponKit, WeaponPart } from '@/types/mecha'
 import { useMechaMaterials, type MechaMaterials } from '../materials'
 import { Segment } from '../StaticBatch'
+import { SkinPiece } from './SkinParts'
 import { useWeaponPiece } from './weaponKit'
 import { HEAT_COOLING, heatPerShot } from '@/field/fieldState'
 import { shotBus } from '@/lib/events'
@@ -135,7 +136,7 @@ function GunModel({ weapon, palette, muzzleName, kit }: WeaponModelProps & { kit
   const barrel = weapon.barrelLength
   const launcher = LAUNCHERS[kit.barrel]
   // Armi a parabola: la volata sta sul supporto brandeggiabile, non in fondo alla canna.
-  const lobbed = kit.barrel === 'mortar' || kit.barrel === 'honeycomb'
+  const lobbed = !weapon.progetto && (kit.barrel === 'mortar' || kit.barrel === 'honeycomb')
   const muzzle: [number, number, number] = lobbed ? [0, 0.15, 0.55 + barrel * (kit.barrel === 'mortar' ? 1.02 : 0.95)] : [0, 0, barrel]
   const hot = HOT_SIZE[kit.barrel] ?? [1, 1]
   const side = launcher?.side || SIDE[kit.receiver]
@@ -148,10 +149,18 @@ function GunModel({ weapon, palette, muzzleName, kit }: WeaponModelProps & { kit
     />
   )
 
+  // Arma importata: un pezzo solo, che rincula tutto insieme. Volata e vampa restano in fondo alla canna.
+  const body = weapon.progetto ? (
+    <Segment>
+      <SkinPiece skin={weapon.progetto} piece="arma" />
+      <group name={muzzleName} position={muzzle} />
+    </Segment>
+  ) : null
+
   return (
     <group name={`weapon-${weapon.id}`}>
       <group ref={recoilRef}>
-        <Segment>
+        {body ?? <Segment>
           <KitPiece name={`receiver-${kit.receiver}`} materials={materials} />
           {/* Il fascio di canne gira: è un segmento a sé. */}
           {kit.barrel === 'gemini' ? (
@@ -179,9 +188,9 @@ function GunModel({ weapon, palette, muzzleName, kit }: WeaponModelProps & { kit
           )}
 
           <group name={muzzleName} position={muzzle} />
-        </Segment>
+        </Segment>}
         {/* Ultimo tratto di canna che si arroventa. Nasce nascosto: la fusione lo lascia stare. */}
-        {weapon.weaponClass === 'ballistic' || weapon.weaponClass === 'energy' ? (
+        {!weapon.progetto && (weapon.weaponClass === 'ballistic' || weapon.weaponClass === 'energy') ? (
           <mesh ref={hotRef} visible={false} position={[0, 0, barrel * 0.8]} rotation={[Math.PI / 2, 0, 0]} scale={[hot[0], 1, hot[1]]}>
             <cylinderGeometry args={[0.13, 0.135, barrel * 0.42, 14, 1, true]} />
             <meshBasicMaterial color="#ff4a14" transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />

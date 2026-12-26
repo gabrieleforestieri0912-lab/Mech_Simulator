@@ -1,8 +1,11 @@
+// Per primo: registra i pezzi importati, che i mech salvati possono avere addosso.
+import './useProgettiStore'
+import { senzaProgettiPersi } from '@/data/progetti'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { DEFAULT_LOADOUTS, createDefaultBays } from '@/data/defaultBays'
 import { ALL_MOUNTS, ALL_PARTS, MOUNT_LABELS, fitsMount, getMountAvailability, getPart, installBan, mountSize, partClass, resolveLoadout, normalizeLoadout, weaponSize } from '@/data/partsCatalog'
-import { BAY_LAYOUTS, DEFAULT_BAY, getBayLayout, isBayId } from '@/data/bays'
+import { BAY_LAYOUTS, DEFAULT_BAY, START_BAY, getBayLayout, isBayId } from '@/data/bays'
 import { computeBuildStats } from '@/lib/stats'
 import { formatTime } from '@/lib/format'
 import { PAINT_SCHEMES } from '@/lib/palette'
@@ -107,11 +110,17 @@ function isValidSlot(slot: EquipSlot): slot is MountId {
 
 const initialBays = createDefaultBays()
 
+/** Segna un'officina nata con un solo mech. Si scrive prima dell'hangar: un primo avvio interrotto non ne regala altri cinque. */
+const NATA_NUOVA = 'mechsim.officina-nuova.v1'
+if (globalThis.localStorage && localStorage.getItem(CHIAVI.hangar) === null) localStorage.setItem(NATA_NUOVA, '1')
+/** L'hangar viene da una versione che dava sei mech: se manca solo l'azienda, restano tutti. */
+export const hangarGiaSalvato = globalThis.localStorage != null && localStorage.getItem(NATA_NUOVA) === null
+
 export const useHangarStore = create<HangarStore>()(
   persist(
     (set, get) => ({
       bays: initialBays,
-      activeBay: DEFAULT_BAY,
+      activeBay: START_BAY,
       cameraMode: 'overview',
       inventoryCategory: 'weapon',
       inventorySearch: '',
@@ -486,12 +495,12 @@ export const useHangarStore = create<HangarStore>()(
           set((state) => ({
             bays: updateBay(state.bays, id, (current) => ({
               ...current,
-              loadout: normalizeLoadout({
+              loadout: senzaProgettiPersi(normalizeLoadout({
                 ...current.loadout,
                 ...entry.loadout,
                 weapons: { ...entry.loadout.weapons },
                 paint: current.loadout.paint
-              }),
+              }), current.loadout),
               lastEquip: null
             })),
             logs: [log('success', `Build ${entry.loadout.callsign} caricata`), ...state.logs].slice(0, MAX_LOGS),
@@ -529,11 +538,11 @@ export const useHangarStore = create<HangarStore>()(
           return {
             ...bay,
             ...savedBay,
-            loadout: normalizeLoadout({
+            loadout: senzaProgettiPersi(normalizeLoadout({
               ...bay.loadout,
               ...voci(savedBay.loadout, (voce): voce is unknown => voce !== null && voce !== undefined),
               weapons: voci(savedBay.loadout.weapons, (id): id is string | null => id === null || eTesto(id))
-            }),
+            }), bay.loadout),
             testMode: false,
             engineOn: false,
             fireTick: 0,

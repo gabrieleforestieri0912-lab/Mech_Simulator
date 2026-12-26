@@ -8,6 +8,7 @@ import { LABOR_RATE, productionMinutes, type CertifiedBays } from '@/lib/economy
 import { laborHours } from '@/lib/production'
 import { formatSimSpan, partCanBeProduced, useCompanyStore } from '@/store/useCompanyStore'
 import { useActiveBay, useHangarStore } from '@/store/useHangarStore'
+import { useProgettiStore } from '@/store/useProgettiStore'
 import type { Part, PartCategory } from '@/types/mecha'
 import { Thumb } from '../thumbs/Thumb'
 import { writePartDrag } from './drag'
@@ -40,6 +41,7 @@ export function InventoryPanel() {
   const jobs = useCompanyStore((state) => state.jobs)
   const mechClass = getBayLayout(bayId).mechClass
 
+  const progetti = useProgettiStore((state) => state.progetti)
   const parts = useMemo(() => {
     const list = partsFor(category, mechClass)
     const query = search.trim().toLowerCase()
@@ -47,7 +49,8 @@ export function InventoryPanel() {
     return list.filter((part) =>
       `${part.name} ${part.manufacturer} ${part.description} ${part.id}`.toLowerCase().includes(query)
     )
-  }, [category, mechClass, search])
+    // `progetti` non si legge qui, ma cambia i pezzi che `partsFor` trova.
+  }, [category, mechClass, search, progetti])
 
   const equippedIds = useMemo(() => {
     const ids = new Set<string>()

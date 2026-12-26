@@ -391,6 +391,12 @@ Orologio simulato (`clock`, minuti dal 7 aprile 2031 alle 7), velocità, crediti
 { "enabled": true, "volume": 0.8 }
 ```
 
+### Progetti 3D — `mechsim.progetti.v1`
+
+L'elenco dei progetti importati (`data/progetti.ts`, `store/useProgettiStore.ts`): nome, azienda, file, modello di serie, orientamento e, per i mech, taglio e misure delle articolazioni. I file stanno in IndexedDB, archivio `mech-simulator-modelli` (`lib/archivioModelli.ts`). Lo store si carica prima di quello dell'hangar e registra i pezzi in `ALL_PARTS`, `PART_INDEX` e `SKINS`; `lib/modello3d.ts` legge il file e lo taglia nei pezzi del rig. Un progetto che manca si toglie dai mech con `senzaProgettiPersi`; in rete va `loadoutDiSerie`.
+
+`mechsim.officina-nuova.v1` segna le officine nate con un solo mech (`START_BAY` in `data/bays.ts`, `startingWear` in `useCompanyStore.ts`).
+
 ### Licenza — `licenza.json`
 
 A differenza degli altri, non sta nel `localStorage`: è un file nella cartella dati dell'app (`app.getPath('userData')`, la stessa che ha la cartella `partite`), scritto dal processo principale (`electron/licenza.ts`). Nel browser di sviluppo non esiste.

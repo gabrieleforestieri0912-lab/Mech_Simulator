@@ -18,6 +18,8 @@ export interface MechOffer {
   mechClass: MechClass
   leadDays: number
   loadout: Loadout
+  /** Progetto importato dall'azienda stessa. */
+  own?: true
 }
 
 const OFFERS: MechOffer[] = [
@@ -477,12 +479,44 @@ function partIds(loadout: Loadout): string[] {
   return [loadout.chassisId, loadout.legsId, loadout.armsId, loadout.reactorId, loadout.electronicsId, ...Object.values(loadout.weapons)].filter((id): id is string => Boolean(id))
 }
 
-export function offerPrice(offer: MechOffer): number {
+/** Quanto costa produrlo: materiali e manodopera di ogni pezzo. */
+export function productionCost(loadout: Loadout): number {
   let total = 0
-  for (const id of partIds(offer.loadout)) {
+  for (const id of partIds(loadout)) {
     const part = getPart(id)
     if (!part) continue
     total += billValue(billOf(part)) + laborHours(part) * LABOR_RATE
   }
-  return Math.round((total * MAKER_MARKUP) / 1000) * 1000
+  return total
+}
+
+/** Un progetto importato dall'azienda si produce al costo: nessun ricarico di altri. */
+export function offerPrice(offer: MechOffer): number {
+  return Math.round((productionCost(offer.loadout) * (offer.own ? 1 : MAKER_MARKUP)) / 1000) * 1000
+}
+
+export interface BuyerOffer {
+  company: string
+  price: number
+}
+
+/** Quanto pesa la reputazione sul prezzo di vendita: dall'80% del costo di produzione, da sconosciuti, al costo pieno. */
+const SALE_BASE = 0.8
+/** Quanto si allontana dal prezzo pieno l'azienda meno interessata a quel telaio. */
+const SALE_SPREAD = 0.1
+
+/**
+ * Le tre aziende che offrono di più per un mech, dalla migliore. Mai oltre il costo di produzione:
+ * comprare o costruire per rivendere non rende, vendere serve a cambiare macchina.
+ */
+export function buyerOffers(loadout: Loadout, reputation: number): BuyerOffer[] {
+  const full = productionCost(loadout) * (SALE_BASE + (1 - SALE_BASE) * (Math.min(100, Math.max(0, reputation)) / 100))
+  return [...new Set(OFFERS.map((offer) => offer.maker))]
+    .map((company) => {
+      // L'interesse di un'azienda per un telaio è sempre lo stesso: riaprire la scheda non cambia le offerte.
+      const taste = [...`${company}|${loadout.chassisId}`].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 997, 7) / 996
+      return { company, price: Math.floor((full * (1 - SALE_SPREAD * taste)) / 1000) * 1000 }
+    })
+    .sort((a, b) => b.price - a.price)
+    .slice(0, 3)
 }
