@@ -31,6 +31,7 @@ async function main(): Promise<void> {
   const { useHangarStore: hangar } = await import('@/store/useHangarStore')
   const { useCompanyStore: company, startingWear } = await import('@/store/useCompanyStore')
   const { useCrewStore: crew } = await import('@/store/useCrewStore')
+  const { startingBays } = await import('@/data/defaultBays')
   const saves = await import('@/lib/saves')
   const guardia = await import('@/lib/guardiaSalvataggi')
   const daParte = (key: string) => [...memoria.keys()].filter((k) => k.startsWith(`${key}.rotta.`))
@@ -62,7 +63,7 @@ async function main(): Promise<void> {
     assert.ok(scritti.some((text) => JSON.parse(text).crew.includes('conti')), 'prima si tiene la copia della partita di prima')
     assert.deepEqual(salvato(crew, crew.getState()), salvato(crew, crew.getInitialState()), 'equipaggio come nuovo')
     assert.deepEqual(salvato(company, company.getState()), salvato(company, { ...company.getInitialState(), wear: startingWear() }), 'azienda come nuova, con un mech solo')
-    assert.deepEqual(senzaAllineamento(salvato(hangar, hangar.getState())), senzaAllineamento(salvato(hangar, hangar.getInitialState())), 'hangar come nuovo')
+    assert.deepEqual(senzaAllineamento(salvato(hangar, hangar.getState())), senzaAllineamento(salvato(hangar, { ...hangar.getInitialState(), bays: startingBays(), activeBay: 3 })), 'hangar come nuovo, con il SENTINEL al centro')
     assert.ok(hangar.getState().bays.every((bay) => (bay.loadout.pilotId ?? 'maran') === 'maran'))
     console.log('ok  partita nuova: equipaggio, azienda e hangar ripartono da capo')
   }

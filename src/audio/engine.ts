@@ -66,6 +66,11 @@ function jitter(amount: number): number {
   return 1 + (Math.random() - 0.5) * 2 * amount
 }
 
+/** Le registrazioni di ogni lavoro (vedi `samples.ts`). */
+const WORK_ROLE = { hammer: 'martello', ratchet: 'cricchetto', weld: 'saldatura' } as const
+/** Volume del lavoro di fondo in hangar. */
+const WORKSHOP_GAIN = 0.5
+
 class SoundEngine {
   private ctx: AudioContext | null = null
   private master!: GainNode
@@ -86,8 +91,9 @@ class SoundEngine {
   private enginePosition: Vec3 = [0, 0, 0]
   private ambienceTimer = 0
   private rain = 0
+  private workshop: GainNode | null = null
   private outdoor = false
-  private ambience: { reverb: GainNode; room: GainNode; air: GainNode; airFilter: BiquadFilterNode; hum: GainNode; rain: GainNode; rainFilter: BiquadFilterNode } | null = null
+  private ambience: { reverb: GainNode; room: GainNode; air: GainNode; airFilter: BiquadFilterNode; rain: GainNode; rainFilter: BiquadFilterNode } | null = null
   private enabled = true
   /** Missione in pausa: il contesto resta sospeso, qualunque tasto si prema. */
   private paused = false
@@ -215,7 +221,7 @@ class SoundEngine {
     this.noise = this.noiseBuffer(ctx, 2, 'white')
     this.brown = this.noiseBuffer(ctx, 4, 'brown')
     this.startAmbience()
-    void decodeSamples(ctx, this.samples)
+    void decodeSamples(ctx, this.samples).then(() => this.startWorkshop())
     if (!this.enabled) void ctx.suspend()
   }
 
@@ -228,7 +234,7 @@ class SoundEngine {
    * Suona una variante registrata del ruolo su `out`. Intonazione e volume variano di
    * poco a ogni colpo, come nella realtà. Restituisce false se il ruolo non ha file.
    */
-  private sample(role: string, out: AudioNode, at: number, gain = 1, options: { rate?: number; detune?: number; offset?: number } = {}): boolean {
+  private sample(role: string, out: AudioNode, at: number, gain = 1, options: { rate?: number; detune?: number; offset?: number; seconds?: number } = {}): boolean {
     const list = this.samples.get(role)
     const ctx = this.ctx
     if (!list || list.length === 0 || !ctx) return false
@@ -242,7 +248,12 @@ class SoundEngine {
     amp.gain.value = gain * jitter(0.08)
     source.connect(amp)
     amp.connect(out)
-    source.start(Math.max(at, ctx.currentTime), options.offset ?? 0)
+    const start = Math.max(at, ctx.currentTime)
+    source.start(start, options.offset ?? 0)
+    if (options.seconds) {
+      amp.gain.setTargetAtTime(0, start + options.seconds, 0.05)
+      source.stop(start + options.seconds + 0.4)
+    }
     return true
   }
 
@@ -860,21 +871,11 @@ class SoundEngine {
     }
   }
 
-  /** Un gesto di lavoro in officina: martellata, scatti del cricchetto, arco della saldatrice. */
-  work(kind: 'hammer' | 'ratchet' | 'weld', position: Vec3): void {
+  /** Una passata di lavoro in officina, registrata: martellate, cricchetto, saldatrice. `seconds` la accorcia. */
+  work(kind: 'hammer' | 'ratchet' | 'weld', position: Vec3, seconds?: number): void {
     const out = this.voice(position, 0.75)
     if (!out) return
-    const at = this.ctx!.currentTime
-    if (kind === 'hammer') {
-      this.ring(out, at, 410 * jitter(0.06), 0.17, 0.5, 1)
-      this.drop(out, at, 150, 70, 0.14, 0.08)
-    } else if (kind === 'ratchet') {
-      for (let k = 0; k < 5; k += 1) this.noiseBurst(out, at + k * 0.052, { type: 'bandpass', freq: 3400 * jitter(0.08), q: 3, gain: 0.12, decay: 0.018 })
-    } else {
-      // L'arco frigge: una base continua e schizzi fitti, di durata diversa ogni volta.
-      this.noiseBurst(out, at, { type: 'highpass', freq: 3800, gain: 0.07, attack: 0.02, decay: 0.45 })
-      for (let k = 0; k < 7; k += 1) this.noiseBurst(out, at + Math.random() * 0.4, { type: 'bandpass', freq: 2200 + Math.random() * 3600, q: 1.4, gain: 0.1, decay: 0.02 + Math.random() * 0.03 })
-    }
+    this.sample(WORK_ROLE[kind], out, this.ctx!.currentTime, kind === 'weld' ? 0.5 : 0.7, { detune: 0.03, seconds })
   }
 
   /**
@@ -926,15 +927,6 @@ class SoundEngine {
     if (kill) this.tone(this.buses.effects.direct, at + 0.14, 930, 0.035, 0.22)
   }
 
-  /** Sfiato di un martinetto che scarica la pressione, con lo scatto della valvola. */
-  vent(position: Vec3): void {
-    const out = this.voice(position, 0.35)
-    if (!out) return
-    const at = this.ctx!.currentTime
-    this.ring(out, at, 780 * jitter(0.1), 0.035, 0.08, 1.2)
-    this.noiseBurst(out, at + 0.02, { type: 'bandpass', freq: 5200, sweepTo: 1900, q: 0.7, gain: 0.13, attack: 0.03, decay: 0.75 })
-  }
-
   hiss(position: Vec3): void {
     const out = this.voice(position, 0.3)
     if (!out) return
@@ -977,41 +969,14 @@ class SoundEngine {
     this.servo(out, at, 0.3, 180)
   }
 
-  /** Avvitatore pneumatico e aggancio: un modulo montato. */
+  /** Avvitatore pneumatico, due riprese, e il pezzo che va in sede: un modulo montato. */
   equip(position: Vec3): void {
     const out = this.voice(position, 0.45)
     if (!out) return
-    const ctx = this.ctx!
-    const at = ctx.currentTime
-    // Rumore modulato a 40 Hz: il martellare dell'avvitatore a impulsi.
-    const source = ctx.createBufferSource()
-    source.buffer = this.noise
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'bandpass'
-    filter.frequency.value = 2200
-    filter.Q.value = 1.2
-    const amp = ctx.createGain()
-    amp.gain.value = 0
-    const lfo = ctx.createOscillator()
-    lfo.type = 'square'
-    lfo.frequency.value = 38
-    const depth = ctx.createGain()
-    depth.gain.setValueAtTime(0.0001, at)
-    depth.gain.linearRampToValueAtTime(0.16, at + 0.04)
-    depth.gain.setValueAtTime(0.16, at + 0.38)
-    depth.gain.linearRampToValueAtTime(0.0001, at + 0.45)
-    lfo.connect(depth)
-    depth.connect(amp.gain)
-    source.connect(filter)
-    filter.connect(amp)
-    amp.connect(out)
-    source.start(at)
-    source.stop(at + 0.5)
-    lfo.start(at)
-    lfo.stop(at + 0.5)
-    this.ring(out, at + 0.5, 330 * jitter(0.1), 0.22, 0.7, 0.9)
-    this.drop(out, at + 0.5, 110, 50, 0.3, 0.2)
-    this.noiseBurst(out, at + 0.62, { type: 'highpass', freq: 3000, gain: 0.08, attack: 0.03, decay: 0.4 })
+    const at = this.ctx!.currentTime
+    this.sample('avvitatore', out, at, 0.6, { detune: 0.02 })
+    this.sample('avvitatore', out, at + 1.05, 0.6, { detune: 0.02 })
+    this.sample('hatch_clank', out, at + 2, 0.6)
   }
 
   /** Il bersaglio cede e cade all'indietro. */
@@ -1326,7 +1291,7 @@ class SoundEngine {
     roomFilter.type = 'lowpass'
     roomFilter.frequency.value = 320
     const roomGain = ctx.createGain()
-    roomGain.gain.value = 0.11
+    roomGain.gain.value = 0
     room.connect(roomFilter)
     roomFilter.connect(roomGain)
     roomGain.connect(this.buses.ambient.direct)
@@ -1340,19 +1305,11 @@ class SoundEngine {
     airFilter.frequency.value = 900
     airFilter.Q.value = 0.5
     const airGain = ctx.createGain()
-    airGain.gain.value = 0.008
+    airGain.gain.value = 0
     air.connect(airFilter)
     airFilter.connect(airGain)
     airGain.connect(this.buses.ambient.direct)
     air.start()
-
-    const hum = ctx.createOscillator()
-    hum.frequency.value = 100
-    const humGain = ctx.createGain()
-    humGain.gain.value = 0.006
-    hum.connect(humGain)
-    humGain.connect(this.buses.ambient.direct)
-    hum.start()
 
     // La pioggia: fuori uno scroscio aperto, sotto il tetto di lamiera un brontolio più sordo.
     const rain = ctx.createBufferSource()
@@ -1368,9 +1325,31 @@ class SoundEngine {
     rainGain.connect(this.buses.ambient.direct)
     rain.start()
 
-    this.ambience = { reverb: this.reverbReturn, room: roomGain, air: airGain, airFilter, hum: humGain, rain: rainGain, rainFilter }
+    this.ambience = { reverb: this.reverbReturn, room: roomGain, air: airGain, airFilter, rain: rainGain, rainFilter }
     this.applyPlace()
     this.scheduleDistantNoise()
+  }
+
+  /** Il lavoro di fondo dell'officina: due registrazioni in ciclo, una per lato e di durata diversa, così insieme non si ripetono. */
+  private startWorkshop(): void {
+    const ctx = this.ctx
+    if (!ctx || this.workshop) return
+    this.workshop = ctx.createGain()
+    this.workshop.gain.value = 0
+    this.workshop.connect(this.buses.ambient.direct)
+    this.samples.get('fondo')?.forEach((buffer, index) => {
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      source.loop = true
+      // I cicli durano secondi interi: ciò che il formato aggiunge in coda sarebbe uno stacco.
+      source.loopEnd = Math.floor(buffer.duration)
+      const panner = ctx.createStereoPanner()
+      panner.pan.value = index % 2 ? 0.55 : -0.55
+      source.connect(panner)
+      panner.connect(this.workshop!)
+      source.start(0, Math.random() * source.loopEnd)
+    })
+    this.applyPlace()
   }
 
   /** Quanto piove, 0-1. */
@@ -1382,7 +1361,7 @@ class SoundEngine {
 
   /**
    * Hangar o città. All'aperto il riverbero si accorcia a qualche eco dai
-   * palazzi, il ronzio delle lampade sparisce e l'aria diventa vento.
+   * palazzi, l'officina tace e resta il vento.
    */
   setOutdoor(outdoor: boolean): void {
     if (outdoor === this.outdoor) return
@@ -1397,10 +1376,11 @@ class SoundEngine {
     const now = ctx.currentTime
     const outdoor = this.outdoor
     ambience.reverb.gain.setTargetAtTime(outdoor ? 0.2 : 0.55, now, 0.4)
-    ambience.room.gain.setTargetAtTime(outdoor ? 0.05 : 0.11, now, 0.6)
-    ambience.air.gain.setTargetAtTime(outdoor ? 0.03 : 0.008, now, 0.6)
+    // In hangar si sentono solo le registrazioni dell'officina: rombo e vento sono della città.
+    ambience.room.gain.setTargetAtTime(outdoor ? 0.05 : 0, now, 0.6)
+    ambience.air.gain.setTargetAtTime(outdoor ? 0.03 : 0, now, 0.6)
+    this.workshop?.gain.setTargetAtTime(outdoor ? 0 : WORKSHOP_GAIN, now, 0.6)
     ambience.airFilter.frequency.setTargetAtTime(outdoor ? 420 : 900, now, 0.6)
-    ambience.hum.gain.setTargetAtTime(outdoor ? 0 : 0.006, now, 0.3)
     ambience.rain.gain.setTargetAtTime(this.rain * (outdoor ? 0.045 : 0.06), now, 0.6)
     ambience.rainFilter.frequency.setTargetAtTime(outdoor ? 5200 : 620, now, 0.6)
   }
@@ -1428,7 +1408,7 @@ class SoundEngine {
     this.ambienceTimer = window.setTimeout(() => {
       this.distantNoise()
       this.scheduleDistantNoise()
-    }, 5000 + Math.random() * 9000)
+    }, this.outdoor ? 5000 + Math.random() * 9000 : 2500 + Math.random() * 5500)
   }
 
   /** Un rumore di lavoro dall'altra parte dell'hangar, o in città un colpo lontano. */
@@ -1438,32 +1418,9 @@ class SoundEngine {
       return
     }
     const side = Math.random() < 0.5 ? -1 : 1
-    const position: Vec3 = [side * (24 + Math.random() * 6), 1, -20 + Math.random() * 30]
-    const out = this.voice(position, 1.4, 'ambient')
-    if (!out) return
-    const at = this.ctx!.currentTime
-    const pick = Math.random()
-    if (pick < 0.4) {
-      // Chiave inglese che cade sul cemento.
-      this.ring(out, at, 900 * jitter(0.2), 0.12, 0.35, 1.2)
-      this.ring(out, at + 0.18, 950 * jitter(0.2), 0.06, 0.25, 1.2)
-    } else if (pick < 0.7) {
-      // Catena del paranco.
-      for (let k = 0; k < 6; k += 1) this.ring(out, at + k * 0.09 * jitter(0.3), 1400 * jitter(0.3), 0.04, 0.12, 1.3)
-    } else if (pick < 0.76) {
-      // Muletto in retromarcia, dall'altra parte del capannone.
-      for (let k = 0; k < 4; k += 1) this.tone(out, at + k * 0.9, 1080, 0.03, 0.42)
-    } else if (pick < 0.82) {
-      // Altoparlante: le due note prima di un annuncio.
-      this.tone(out, at, 659, 0.06, 0.9)
-      this.tone(out, at + 0.5, 523, 0.06, 1.2)
-    } else if (pick < 0.9) {
-      // Sfiato pneumatico.
-      this.noiseBurst(out, at, { type: 'highpass', freq: 2500, gain: 0.1, attack: 0.05, decay: 0.7 })
-    } else {
-      // Una lamiera spostata.
-      this.ring(out, at, 75 * jitter(0.2), 0.18, 1.8, 0.6)
-    }
+    const position: Vec3 = [side * (18 + Math.random() * 10), 1, -20 + Math.random() * 30]
+    const out = this.voice(position, 1.2, 'ambient')
+    if (out) this.sample('lavoro', out, this.ctx!.currentTime, 0.9, { detune: 0.04 })
   }
 }
 

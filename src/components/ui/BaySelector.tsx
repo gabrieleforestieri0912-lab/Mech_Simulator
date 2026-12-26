@@ -1,7 +1,6 @@
 import { bayLabel, getBayLayout } from '@/data/bays'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
-import { bayRole } from './labels'
 import { Dot } from './primitives'
 
 /** Le sei postazioni: cinque standard e la baia Titan. */
@@ -25,7 +24,7 @@ export function BaySelector() {
             data-active={active}
             aria-current={active ? 'true' : undefined}
             className="bay-tab min-w-0"
-            title={`${layout.name}: ${empty ? 'vuota' : `${bay.loadout.callsign}, ${bayRole(bay.id).toLowerCase()}${bay.testMode ? ' (in collaudo)' : ''}`} (tasto ${bay.id})`}
+            title={`${layout.name}: ${empty ? 'vuota' : `${bay.loadout.callsign}, ${bay.loadout.role.toLowerCase()}${bay.testMode ? ' (in collaudo)' : ''}`} (tasto ${bay.id})`}
           >
             <span className="bay-num">{bayLabel(bay.id)}</span>
             <span className="hidden min-w-0 max-w-[80px] truncate text-body font-medium xl:block">{empty ? 'Vuota' : bay.loadout.callsign}</span>

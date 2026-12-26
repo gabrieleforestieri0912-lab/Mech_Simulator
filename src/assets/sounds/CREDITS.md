@@ -223,3 +223,59 @@ Fonte: <https://opengameart.org/content/male-gruntyelling-sounds>
 
 File di origine: 3grunt1.wav, 3grunt4.wav, 3grunt5.wav.
 Modifiche: le modifiche comuni.
+
+## martello_1.ogg, martello_2.ogg, martello_3.ogg, martello_4.ogg, martello_5.ogg, cricchetto_1.ogg, cricchetto_2.ogg, lavoro_1.ogg, lavoro_2.ogg, lavoro_3.ogg, lavoro_4.ogg, lavoro_5.ogg, lavoro_6.ogg, lavoro_7.ogg, lavoro_8.ogg, lavoro_9.ogg, lavoro_10.ogg, lavoro_11.ogg
+
+«68 Workshop Sounds» di bart (OpenGameArt) (<https://opengameart.org/content/68-workshop-sounds>), licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+Fonte: <https://opengameart.org/content/68-workshop-sounds>
+
+Modifiche: estratto il tratto utile, filtro passa-alto contro il rombo di fondo, volume percepito uguale per tutti (-20 LUFS), mono a 48 kHz, Ogg Opus.
+
+## fondo_2.ogg
+
+«Metallurgical factory» di Joseph Sardin (<https://bigsoundbank.com/metallurgical-factory-s0749.html>), licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+Fonte: <https://bigsoundbank.com/metallurgical-factory-s0749.html>
+
+Modifiche: estratto il tratto utile, filtro passa-alto contro il rombo di fondo, volume percepito uguale per tutti (-20 LUFS), per il fondo -24 LUFS e la coda fusa con l'inizio perché il ciclo non abbia stacchi, mono a 48 kHz, Ogg Opus.
+
+## saldatura_1.ogg, saldatura_2.ogg
+
+«Long welding 1» di Joseph Sardin (<https://bigsoundbank.com/long-welding-1-s0950.html>), licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+Fonte: <https://bigsoundbank.com/long-welding-1-s0950.html>
+
+Modifiche: estratto il tratto utile, filtro passa-alto contro il rombo di fondo, volume percepito uguale per tutti (-20 LUFS), mono a 48 kHz, Ogg Opus.
+
+## saldatura_3.ogg, saldatura_4.ogg
+
+«Long welding 2» di Joseph Sardin (<https://bigsoundbank.com/long-welding-2-s0951.html>), licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+Fonte: <https://bigsoundbank.com/long-welding-2-s0951.html>
+
+Modifiche: estratto il tratto utile, filtro passa-alto contro il rombo di fondo, volume percepito uguale per tutti (-20 LUFS), mono a 48 kHz, Ogg Opus.
+
+## avvitatore_1.ogg, avvitatore_2.ogg, avvitatore_3.ogg, avvitatore_4.ogg
+
+«Impact wrench 1» di Joseph Sardin (<https://bigsoundbank.com/impact-wrench-1-s0964.html>), licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+Fonte: <https://bigsoundbank.com/impact-wrench-1-s0964.html>
+
+Modifiche: estratto il tratto utile, filtro passa-alto contro il rombo di fondo, volume percepito uguale per tutti (-20 LUFS), mono a 48 kHz, Ogg Opus.
+
+## avvitatore_5.ogg
+
+«Impact wrench 2» di Joseph Sardin (<https://bigsoundbank.com/impact-wrench-2-s0965.html>), licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+Fonte: <https://bigsoundbank.com/impact-wrench-2-s0965.html>
+
+Modifiche: estratto il tratto utile, filtro passa-alto contro il rombo di fondo, volume percepito uguale per tutti (-20 LUFS), mono a 48 kHz, Ogg Opus.
+
+## lavoro_12.ogg, lavoro_13.ogg
+
+«Metal grinding 3» di Joseph Sardin (<https://bigsoundbank.com/metal-grinding-3-s1043.html>), licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+Fonte: <https://bigsoundbank.com/metal-grinding-3-s1043.html>
+
+Modifiche: estratto il tratto utile, filtro passa-alto contro il rombo di fondo, volume percepito uguale per tutti (-20 LUFS), mono a 48 kHz, Ogg Opus.
+
+## fondo_1.ogg, lavoro_14.ogg, lavoro_15.ogg, lavoro_16.ogg
+
+«Sunset Editorial Sound Effects Library, ambienti industriali» di USC, Craig Smith (<https://archive.org/details/SSE_Library_AMBIENCE>), licenza [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+Fonte: <https://archive.org/details/SSE_Library_AMBIENCE>
+
+Modifiche: estratto il tratto utile, filtro passa-alto contro il rombo di fondo, volume percepito uguale per tutti (-20 LUFS), per il fondo -24 LUFS e la coda fusa con l'inizio perché il ciclo non abbia stacchi, mono a 48 kHz, Ogg Opus.

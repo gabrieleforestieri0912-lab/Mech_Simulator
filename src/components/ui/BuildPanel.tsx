@@ -9,7 +9,6 @@ import { confirmSpend, useConfirmStore } from '@/store/useConfirmStore'
 import { bayBlock, formatSimSpan, paintJob, useCompanyStore } from '@/store/useCompanyStore'
 import { useActiveBay, useHangarStore } from '@/store/useHangarStore'
 import type { PaintScheme, WarningSeverity } from '@/types/mecha'
-import { bayRole } from './labels'
 import { Divider, Dot, Meta, Meter, Panel, Reason, SectionLabel, Stat, type Status } from './primitives'
 
 const SEVERITY_STATUS: Record<WarningSeverity, Status> = {
@@ -74,7 +73,7 @@ export function BuildPanel() {
   return (
     <Panel
       title="Build"
-      subtitle={bayRole(bayId)}
+      subtitle={bay.loadout.role}
       right={<Meta>{formatCredits(totalCost)}</Meta>}
       className="shrink-0"
     >

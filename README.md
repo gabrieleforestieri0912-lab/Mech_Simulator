@@ -171,9 +171,9 @@ L'obiettivo è rendere leggibile il rapporto causa/effetto tra progetto e fisica
 - **Mercato** con fornitori e tempi di consegna, **prestiti** di materiali da tre aziende con sovrapprezzo e scadenza: un insoluto costa reputazione e chiude il credito per un mese.
 
 ### Suoni
-- **Registrazioni con licenza libera e suoni sintetizzati in tempo reale** con Web Audio: spari, esplosioni, impatti, passi, armi da fanteria, portelli ed elicottero sono registrazioni (CC0 e CC BY, in `src/assets/sounds/CREDITS.md`); ogni suono senza file è sintetizzato: spari (balistici, missili, armi a energia), impatti sui bersagli d'acciaio, sulla corazza e sul cemento, passi pesanti con il ronzio dei servomotori, turbina del generatore al minimo e a regime, avvitatore pneumatico quando si monta un modulo, crollo del bersaglio e del mecha.
+- **Registrazioni con licenza libera e suoni sintetizzati in tempo reale** con Web Audio: spari, esplosioni, impatti, passi, armi da fanteria, portelli, elicottero e tutto il lavoro dell'officina sono registrazioni (CC0 e CC BY, in `src/assets/sounds/CREDITS.md`); ogni suono senza file è sintetizzato: spari (balistici, missili, armi a energia), impatti sui bersagli d'acciaio, sulla corazza e sul cemento, passi pesanti con il ronzio dei servomotori, turbina del generatore al minimo e a regime, crollo del bersaglio e del mecha.
 - Riverbero di un capannone di lamiera, posizione stereo e distanza calcolate dalla camera.
-- Rumore di fondo dell'officina: aria nelle condotte, ronzio delle lampade, attrezzi e catene lontani.
+- Officina registrata dal vero: due fondi di fabbrica in ciclo, più martelli, cricchetti, saldatrici, trapani e metallo spostato, vicini e lontani.
 - Tasto `A` o pulsante **Audio** nella barra in basso per accendere e spegnere; la scelta viene ricordata. Le **Opzioni** (`P`) hanno tre volumi: effetti, ambiente, allarmi.
 
 ### Prestazioni
@@ -271,6 +271,7 @@ Mech_Simulator/
 │  └─ preload.ts              # bridge minimale (platform + versioni)
 ├─ src/
 │  ├─ App.tsx                 # layout, dock a schede, scorciatoie globali
+│  ├─ avvio.ts                # mostra la foto iniziale, poi carica main.tsx
 │  ├─ main.tsx                # bootstrap React e font
 │  ├─ index.css               # design system (Tailwind + componenti)
 │  ├─ components/

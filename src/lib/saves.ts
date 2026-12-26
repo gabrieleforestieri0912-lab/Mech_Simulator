@@ -1,5 +1,7 @@
 import { chiaveValida, conservata, contaQuarantene, copieBloccate, daConservare, mancavaPartita, partiteRotte, ripresaDiPrima, sbloccaCopie } from '@/lib/guardiaSalvataggi'
 import { CHIAVI } from '@/lib/statoSalvato'
+import { START_BAY } from '@/data/bays'
+import { startingBays } from '@/data/defaultBays'
 import { scritturaAzienda, startingWear, useCompanyStore } from '@/store/useCompanyStore'
 import { useCrewStore } from '@/store/useCrewStore'
 import { useHangarStore } from '@/store/useHangarStore'
@@ -257,8 +259,7 @@ export async function newGame(): Promise<void> {
   await backup()
   // L'equipaggio per primo: i mech di fabbrica si allineano ai suoi piloti.
   useCrewStore.setState(useCrewStore.getInitialState())
-  const { bays, activeBay } = useHangarStore.getInitialState()
-  useHangarStore.setState({ bays, activeBay, cameraMode: 'overview' })
+  useHangarStore.setState({ bays: startingBays(), activeBay: START_BAY, cameraMode: 'overview' })
   useCompanyStore.setState({ ...useCompanyStore.getInitialState(), stock: {}, wear: startingWear() })
   localStorage.removeItem(BUILDS_KEY)
 }

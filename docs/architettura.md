@@ -50,6 +50,9 @@ window.aegis = {
 
 Nessuna API privilegiata: la simulazione è client-side.
 
+### `src/avvio.ts`
+Il punto d'ingresso: aspetta che la foto scritta in `index.html` sia a schermo, poi carica `main.tsx`. Senza, la finestra resterebbe vuota per qualche secondo.
+
 ### `src/main.tsx`
 Monta `<App />` con `ReactDOM.createRoot`. **StrictMode è volutamente assente**: in sviluppo React 18 invoca due volte gli effetti, ricreando il mondo Rapier e duplicando il bootstrap del log.
 
@@ -198,7 +201,7 @@ Ciò che nell'hangar si muove da solo, oltre a `HangarCrew`: carroponte, bracci 
 `ResourceBar` è la seconda barra in alto (data, velocità, risorse, pulsanti dei pannelli). `CompanyPanel` apre sopra la scena le schede Mercato, Officina (con la perizia dei mech danneggiati), Catalogo mech, Prestiti, Licenze e collaudi. `EmptyBayCard` prende il posto dei pannelli quando la baia aperta è vuota. `MechDossier` è la scheda del mecha selezionato, con il prospetto quotato in SVG. Entrambi fermano il rendering 3D finché sono aperti, salvo durante un collaudo.
 
 ### `SoundBridge.tsx` e `src/audio/engine.ts`
-`SoundBridge` è montato nella scena e non disegna nulla: ascolta gli stessi bus degli effetti (`fireBus`, `impactBus`, più `stepBus` per i passi e `fallBus` per le cadute), le differenze dello store (modulo montato, bersaglio abbattuto) e lo stato del collaudo, e a ogni fotogramma passa al motore audio posizione e orientamento della camera. `engine.ts` sintetizza tutto con Web Audio: sintesi modale per il metallo, rumore filtrato per colpi e sfiati, onde che scendono di tono per tonfi e rimbombi, un riverbero a convoluzione con la risposta all'impulso generata per il capannone. Il contesto audio nasce al primo gesto dell'utente; `useAudioStore` ricorda acceso/spento (`aegis.mechbay.audio.v1`).
+`SoundBridge` è montato nella scena e non disegna nulla: ascolta gli stessi bus degli effetti (`fireBus`, `impactBus`, più `stepBus` per i passi e `fallBus` per le cadute), le differenze dello store (modulo montato, bersaglio abbattuto) e lo stato del collaudo, e a ogni fotogramma passa al motore audio posizione e orientamento della camera. `engine.ts` suona le registrazioni di `assets/sounds/` (l'officina è tutta registrata) e sintetizza il resto con Web Audio: sintesi modale per il metallo, rumore filtrato per colpi e sfiati, onde che scendono di tono per tonfi e rimbombi, un riverbero a convoluzione con la risposta all'impulso generata per il capannone. Il contesto audio nasce al primo gesto dell'utente; `useAudioStore` ricorda acceso/spento (`aegis.mechbay.audio.v1`).
 
 ### `StaticBatch.tsx`
 Fonde le mesh di un sottoalbero React in una geometria per materiale. `StaticBatch` per il mecha fermo, `SegmentBatching` + `Segment` per quello in collaudo, dove ogni pezzo rigido resta mobile. Le mesh originali non vengono mai disegnate, le fusioni si distribuiscono su più fotogrammi e i segmenti compaiono tutti insieme. Dettagli e avvertenze in [rendering-e-prestazioni.md](rendering-e-prestazioni.md#3-draw-call-batch-statico).

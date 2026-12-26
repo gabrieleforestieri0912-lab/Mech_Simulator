@@ -21,6 +21,8 @@ export const HOST_ESTERNI: readonly string[] = [
   'gabrieleforestieri0912-lab.github.io',
   // Crediti di modelli e suoni nella guida (src/data/credits.ts).
   'sketchfab.com',
+  'bigsoundbank.com',
+  'archive.org',
   'creativecommons.org',
   'opengameart.org',
   'freesound.org',

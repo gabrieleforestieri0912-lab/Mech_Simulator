@@ -5,10 +5,10 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ## [Non pubblicato]
 
 ### Aggiunto
-- **Richiesta di licenza dal programma** (`lib/richiesta.ts`, `ui/RichiestaForm.tsx`, rotta `/richiesta` in `licenze-server`): modulo nella schermata di fine prova e in Opzioni.
+- **Richiesta di licenza dal programma** (`lib/richiesta.ts`, `ui/RichiestaForm.tsx`): modulo nella schermata di fine prova e in Opzioni. L'email parte dal programma, attraverso FormSubmit.
 - **Progetti 3D delle aziende** (`lib/modello3d.ts`, `data/progetti.ts`, `ui/ProgettiPanel.tsx`): armi e mech importati da GLB, GLTF, FBX, OBJ e STL. Il mech si taglia in scafo, cosce, stinchi e piedi e cammina con le sue misure.
 - **Vendita dei mech ad altre aziende** (`sellMech`, `buyerOffers`): tre offerte per ogni mech, più alte con la reputazione.
-- **Si comincia con un solo mech**, il SENTINEL, e le altre baie vuote. Le partite già iniziate non cambiano.
+- **Si comincia con un solo mech**, il SENTINEL nella baia al centro, e le altre baie vuote. Le partite già iniziate non cambiano.
 - **Pioggia a caso** (`lib/weather.ts`, `3d/Rain.tsx`): ogni tanto il cielo si copre e piove, nelle mappe e fuori dall'hangar, con pozzanghere, superfici bagnate, gocce sui vetri e il suo suono. La squadra vede lo stesso tempo, anche se un computer si blocca per qualche secondo.
 - **Post processing** (`3d/post.ts`): aloni, colore per luogo, vignettatura, grana e gocce sul vetro, su qualità alta.
 - **Una cabina per ogni mech** (`cabine.glb`, `cabinGeometry.ts`, `CockpitInterior.tsx`): ventuno abitacoli diversi, modellati in Blender, con schermi, lancette, spie e crepe vive. Un mech rubato mostra la sua. Le quattro più buie (Scorpione, Arachne Q-4, Pike, Titan) sono schiarite da `CABIN_LIGHT`.
@@ -32,7 +32,10 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - **Armi che saltano o si guastano** (`field/weaponLoss.ts`, `3d/field/FallenWeapons.tsx`): colpita in pieno un'arma si stacca e cade o smette di sparare, del pilota come degli ostili; chi resta disarmato si ritira.
 - **Banco di riparazione 3D** (`lib/bench.ts`, `3d/BenchScene.tsx`, `ui/BenchScreen.tsx`): si apre la centralina di un pezzo danneggiato e la si aggiusta a mano con cacciavite, tester, pinze e saldatore.
 
+- **Schermate di caricamento** (`ui/BootScreen.tsx`, `assets/caricamento/`): all'avvio, andando al collaudo o in battaglia e al rientro, con la foto del luogo, la missione, il mech e un consiglio. Restano almeno tre secondi, tranne in squadra.
+
 ### Modificato
+- **L'officina si sente davvero** (`audio/engine.ts`, `assets/sounds/`): sottofondo, martelli, cricchetti, saldatrici, trapani e avvitatori dell'hangar sono registrazioni, al posto dei suoni sintetizzati.
 - **Ambienti rifatti in Blender** (`tools/modelli/blender/`): hangar, banco di riparazione, base esterna, oggetti e auto delle mappe, terreni, facciate, cieli e orizzonte sono modelli e texture originali con la luce cotta, al posto di quelli costruiti dal codice. Su qualità bassa gli arredi delle mappe hanno un terzo dei triangoli.
 - **Camera dell'hangar** (`CameraRig.tsx`, `orbit.ts`): gira attorno all'hangar o al mech sul solo piano orizzontale, ad altezza e distanza fisse; anche la rotella gira.
 - **Il ragno a quattro zampe combatte** (`3d/field/enemyRoster.ts`): al posto del colosso immobile in piazza, un Aracnide Q-4 arriva fra gli ostili in collaudo e in battaglia, si combatte e si può rubare. Tolto il relitto dalle due mappe.

@@ -1,6 +1,5 @@
-import { DEFAULT_LOADOUTS } from '@/data/defaultBays'
 import { titleCase } from '@/lib/format'
-import type { ArmStyle, BayId, LegType, Part, WeaponClass, WeaponPart } from '@/types/mecha'
+import type { ArmStyle, LegType, Part, WeaponClass, WeaponPart } from '@/types/mecha'
 import { weaponSize } from '@/data/partsCatalog'
 import { magazineOf, reloadOf } from '@/field/fieldState'
 import { formatDecimal, formatNumber } from '@/lib/format'
@@ -48,11 +47,6 @@ export const ARM_STYLE_LABEL: Record<ArmStyle, string> = {
   medium: 'medie',
   light: 'leggere',
   brawler: 'da mischia'
-}
-
-/** Il ruolo appartiene alla baia, non alla build salvata: si legge sempre dal catalogo. */
-export function bayRole(bayId: BayId): string {
-  return DEFAULT_LOADOUTS[bayId].role
 }
 
 export function makerName(part: Part): string {
