@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { field } from '@/field/fieldState'
 import { startWeather, stepWeather, weather } from '@/lib/weather'
+import { inSquad } from '@/net/role'
 import { useQualityTier } from '@/store/useQualityStore'
 import { BACK, FRONT, HALF_WIDTH, HEIGHT } from './hangarShell'
 import { seeded } from './city/cityGeometry'
@@ -112,7 +113,8 @@ export function Rain({ outdoor, hidden }: { outdoor: boolean; hidden: boolean })
   const geometries = useMemo(() => [scatter(DROPS[tier]), scatter(SPLASHES[tier])], [tier])
 
   useFrame(({ camera, size, viewport }, delta) => {
-    stepWeather(Math.min(delta, 0.1))
+    // In squadra vale il tempo vero: chi si blocca per qualche secondo resterebbe indietro, con la pioggia che smette in momenti diversi.
+    stepWeather(inSquad() ? delta : Math.min(delta, 0.1))
     const { rain } = weather
     if (!root.current || !splash.current) return
     root.current.visible = rain > 0.01 && !hidden
