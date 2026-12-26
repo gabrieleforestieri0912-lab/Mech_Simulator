@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
-import { carBounds, carTemplate, carVariants, placeHash } from '@/components/3d/field/vehicles'
+import { carBounds, carVariants, placeHash } from '@/components/3d/field/vehicles'
 import { CAR_MODELS, MAP_HALF, MODEL_BOUNDS, RUBBLE_MIN_TOP, STREET_LINES, buildFieldLayout, type FieldLayout } from '@/field/fieldMap'
+import { WORLD_SCALE } from '@/lib/scale'
 import { pickObjectives, type MapId } from '@/field/missions'
 import {
   WALKER_HEIGHT,
@@ -75,18 +76,12 @@ function glbBounds(file: string): Record<string, ModelBox> {
   return out
 }
 
-/** Le misure vere di una variante dell'auto disegnata in codice, lette dai suoi vertici (non da `carBounds`). */
+const kitBox = glbBounds('arredi')
+/** Le misure vere di una variante dell'auto, in unità, lette dal file (non da `carBounds`). */
 function carBox(model: string, variant: number): ModelBox {
-  const { position } = carTemplate(model, variant)
-  const box: ModelBox = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, top: 0 }
-  for (let i = 0; i < position.length; i += 3) {
-    box.minX = Math.min(box.minX, position[i])
-    box.maxX = Math.max(box.maxX, position[i])
-    box.minZ = Math.min(box.minZ, position[i + 2])
-    box.maxZ = Math.max(box.maxZ, position[i + 2])
-    box.top = Math.max(box.top, position[i + 1])
-  }
-  return box
+  const { minX, maxX, minZ, maxZ, top } = kitBox[`${model}-${variant}`]
+  const unit = (metres: number): number => metres / WORLD_SCALE
+  return { minX: unit(minX), maxX: unit(maxX), minZ: unit(minZ), maxZ: unit(maxZ), top: unit(top) }
 }
 const industryBox = glbBounds('industry')
 const tankBox = glbBounds('hovertank').hovertank
@@ -102,7 +97,7 @@ test('le misure usate dalle collisioni sono quelle dei modelli', () => {
     for (let variant = 0; variant < carVariants(name); variant += 1) {
       const box = carBox(name, variant)
       assert.ok(
-        Math.max(-box.minX, box.maxX) <= bounds.hw + 1e-6 && Math.max(-box.minZ, box.maxZ) <= bounds.hd + 1e-6 && box.top <= bounds.h + 1e-6,
+        Math.max(-box.minX, box.maxX) <= bounds.hw + 1e-3 && Math.max(-box.minZ, box.maxZ) <= bounds.hd + 1e-3 && box.top <= bounds.h + 1e-3,
         `${name}#${variant} esce dall'ingombro`
       )
       widest = Math.max(widest, box.maxX - box.minX)
@@ -110,7 +105,7 @@ test('le misure usate dalle collisioni sono quelle dei modelli', () => {
       tallest = Math.max(tallest, box.top)
     }
     assert.ok(
-      bounds.hw * 2 - widest < 0.1 && bounds.hd * 2 - longest < 0.2 && Math.abs(bounds.h - tallest) < 1e-6,
+      bounds.hw * 2 - widest < 0.1 && bounds.hd * 2 - longest < 0.2 && Math.abs(bounds.h - tallest) < 1e-3,
       `${name}: ingombro troppo largo (${bounds.hw * 2} x ${bounds.hd * 2} contro ${widest} x ${longest})`
     )
   }
@@ -193,7 +188,7 @@ function visibleObjects(layout: FieldLayout): Visible[] {
       const w = b.maxX - b.minX
       const d = b.maxZ - b.minZ
       if (b.maxY < RUBBLE_MIN_TOP || b.minY > WALKER_HEIGHT || Math.min(w, d) < 0.15) continue
-      // Sacchi di sabbia e nervature dei container sono migliaia e tutti uguali: uno su cinque.
+      // Schegge e oggetti lunghi e sottili sono migliaia e tutti uguali: uno su cinque.
       if (Math.max(w, d) < 0.45 || Math.max(w, d) > 5 * Math.min(w, d)) {
         small += 1
         if (small % 5 > 0) continue

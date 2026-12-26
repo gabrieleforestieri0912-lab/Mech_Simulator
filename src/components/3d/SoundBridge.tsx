@@ -8,6 +8,7 @@ import { ALARM_PERIOD } from '@/field/alarm'
 import { field, useFieldStore } from '@/field/fieldState'
 import { fleet } from '@/field/fleet'
 import { computeBuildStats } from '@/lib/stats'
+import { weather } from '@/lib/weather'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { BayId, Vec3 } from '@/types/mecha'
 
@@ -113,6 +114,7 @@ export function SoundBridge() {
   useFrame(({ camera }) => {
     scratch.right.setFromMatrixColumn(camera.matrixWorld, 0)
     sound.setListener([camera.position.x, camera.position.y, camera.position.z], [scratch.right.x, scratch.right.y, scratch.right.z])
+    sound.setRain(weather.rain)
     // In missione generatore e motori delle gambe stanno sul mech, non sulla piattaforma.
     const mission = testMode && useFieldStore.getState().phase !== 'idle'
     const at: Vec3 = mission ? [field.player.position.x, field.player.position.y + 3, field.player.position.z] : mechCentre(activeBay)

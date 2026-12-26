@@ -45,11 +45,11 @@ def build(parts, slots, paint, reach=.16, angle=35):
         me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(angle)); o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); objs.append(o); me.calc_loop_triangles(); print('TRI', name, len(me.loop_triangles))
     return objs
 
-def export(objs, path):
+def export(objs, path, **extra):
     for m in bpy.data.materials:
         m.use_nodes = True; m.use_backface_culling = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .75; b.inputs['Metallic'].default_value = .2 if m.name == 'painted' else 0
         if 'vc' not in m.node_tree.nodes: v = m.node_tree.nodes.new('ShaderNodeVertexColor'); v.name = 'vc'; v.layer_name = 'Col'; m.node_tree.links.new(v.outputs[0], b.inputs['Base Color'])
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_animations=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_texcoords=False, export_tangents=False, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_animations=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_texcoords=False, export_tangents=False, export_yup=True, **extra)

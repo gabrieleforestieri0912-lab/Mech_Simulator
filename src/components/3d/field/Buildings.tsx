@@ -8,12 +8,13 @@ import palazziUrl from '@/assets/models/palazzi.glb?inline'
 import { LINTEL, OPENING_FROM, OPENING_TO, SILL, WALL, onWall, openingsOf, wallsOf, type BuildingPlan, type Fitting, type Wall } from '@/field/buildingPlan'
 import { destruction } from '@/field/destruction'
 import { emplacements, GUN } from '@/field/emplacements'
-import { FACADE_LIGHT, FACADE_TILE, facadeCells, getFacadeTextures, type Footprint } from '@/field/fieldMap'
+import { FACADE_TILE, facadeCell, type Footprint, type WindowKind } from '@/field/fieldMap'
 import { field, fieldLayout, type MapId } from '@/field/fieldState'
 import { WORLD_SCALE } from '@/lib/scale'
 import { hideSolids } from '../staticGeometry'
 import { wornMaterial } from '../surfaces'
 import { buildingWalls } from './buildingWalls'
+import { useFacadeMaterial } from './facadeTextures'
 
 /* ============================================================================
  * I palazzi da vicino, e le armi appostate
@@ -41,7 +42,7 @@ const CAPACITY = 420
 const PANES = 3000
 
 const WINDOW_OF = { glass: 'vetro', broken: 'rotto', burnt: 'bruciato', boarded: 'assi', curtain: 'tenda' } as const
-type Pane = keyof typeof WINDOW_OF
+type Pane = WindowKind
 const SMALL_KINDS = new Set(['condizionatore', 'pluviale', 'parabola', 'sfiato', 'moncone'])
 const CASTS = new Set(['balcone', 'balcone-pannelli', 'torrino', 'cisterna', 'lamiera', 'mitragliatrice-base', 'mitragliatrice', 'cannone-base', 'cannone'])
 
@@ -99,8 +100,6 @@ function place(fitting: Fitting, pane?: Pane): Placed {
   }
 }
 
-const mod4 = (n: number) => ((Math.floor(n) % 4) + 4) % 4
-
 /** Tutto ciò che si aggiunge ai muri di un palazzo: gli infissi nei vani e gli allestimenti della pianta. */
 function furnish(plan: BuildingPlan, index: number): Placed[] {
   const spots = fieldLayout().emplacements.filter((spot) => spot.footprint === index)
@@ -108,7 +107,7 @@ function furnish(plan: BuildingPlan, index: number): Placed[] {
   for (const wall of wallsOf(plan)) {
     for (const { cell, row } of openingsOf(plan, wall)) {
       if (spots.some(({ opening }) => opening && opening.alongX === wall.alongX && opening.side === wall.side && opening.cell === cell && opening.row === row)) continue
-      const { kind, balcony } = facadeCells[mod4(row) * 4 + mod4(cell)]
+      const { kind, balcony } = facadeCell(row, cell)
       const spot = { ...onWall(wall, cell + 0.5), y: row + SILL, yaw: wall.yaw }
       placed.push(place({ kind: WINDOW_OF[kind], ...spot }, kind))
       if (balcony && row > 0 && !plan.fittings.some((f) => f.kind.startsWith('balcone') && Math.abs(f.y - spot.y) < 0.1 && Math.hypot(f.x - spot.x, f.z - spot.z) < 1)) placed.push(place({ kind: 'balcone', ...spot }))
@@ -180,8 +179,9 @@ class Pool {
 
 /** Il riquadro di una finestra dipinta, in fondo al vano: un pezzo della texture delle facciate. */
 function paneGeometry(kind: Pane): THREE.BufferGeometry {
-  const cell = Math.max(0, facadeCells.findIndex((entry) => entry.kind === kind && !entry.balcony))
-  const [row, col] = [Math.floor(cell / 4), cell % 4]
+  const [columns, rows] = FACADE_TILE
+  const cell = Array.from({ length: columns * rows }, (_, k) => facadeCell(Math.floor(k / columns), k % columns)).findIndex((entry) => entry.kind === kind && !entry.balcony)
+  const [row, col] = [Math.floor(cell / columns), cell % columns]
   const geometry = new THREE.PlaneGeometry(0.5, LINTEL - SILL).translate(0, (LINTEL - SILL) / 2, -0.09).scale(WORLD_SCALE, WORLD_SCALE, WORLD_SCALE)
   const uv = geometry.attributes.uv
   for (let i = 0; i < uv.count; i += 1) uv.setXY(i, (col + OPENING_FROM + uv.getX(i) * (OPENING_TO - OPENING_FROM)) / FACADE_TILE[0], (row + SILL + uv.getY(i) * (LINTEL - SILL)) / FACADE_TILE[1])
@@ -195,9 +195,8 @@ const FLASH_MATERIAL = new THREE.MeshBasicMaterial({ map: getGlowTexture(), colo
 
 export function Buildings({ mapId, painted, visible, centre }: { mapId: MapId; painted: PaintedSolids[]; visible: boolean; centre: { x: number; z: number } }) {
   const { nodes } = useGLTF(palazziUrl)
+  const walls = useFacadeMaterial(mapId)
   const scene = useMemo(() => {
-    const facade = getFacadeTextures()
-    const walls = new THREE.MeshLambertMaterial({ vertexColors: true, color: FACADE_LIGHT, map: facade.map, bumpMap: facade.bump, bumpScale: 0.5 })
     const worn = wornMaterial(1, 0.7)
     const rough = wornMaterial(WORLD_SCALE, 0.1)
     const group = new THREE.Group()
@@ -230,7 +229,7 @@ export function Buildings({ mapId, painted, visible, centre }: { mapId: MapId; p
     }
     // La pianta dipende dalla mappa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, mapId])
+  }, [nodes, mapId, walls])
 
   const drop = (index: number) => {
     const entry = scene.near.get(index)
@@ -258,7 +257,6 @@ export function Buildings({ mapId, painted, visible, centre }: { mapId: MapId; p
         pool.mesh.dispose()
         if (name in WINDOW_OF) pool.mesh.geometry.dispose()
       }
-      scene.walls.dispose()
       scene.worn.dispose()
       scene.rough.dispose()
     },

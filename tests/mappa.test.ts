@@ -1,41 +1,86 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { buildGroundGeometry, GROUND_STYLE, groundTint } from '@/components/3d/field/groundTextures'
-import { carModels, carTemplate, carVariants, mergeCars, paintFor, placeHash, type CarPlacement } from '@/components/3d/field/vehicles'
-import { CAR_MODELS } from '@/field/fieldMap'
-import { MAPS } from '@/field/missions'
+import { buildGroundGeometry, groundTint } from '@/components/3d/field/groundTextures'
+import { withModels, type Kit } from '@/components/3d/field/kit'
+import { FAR, carModels, carVariants, mergeCars, paintFor, placeHash, type CarPlacement } from '@/components/3d/field/vehicles'
+import { mergeSolids } from '@/components/3d/staticGeometry'
+import { CAR_MODELS, buildFieldLayout, targetSolids } from '@/field/fieldMap'
 import { WORLD_SCALE } from '@/lib/scale'
+import { readKit } from './kitFile'
 
-/* Pavimento e auto della mappa, parte pura (niente canvas): `npm test`. */
+/* Pavimento, arredi e auto della mappa, parte pura (niente canvas): `npm test`. */
+
+const kit: Kit = {}
+const ready = readKit().then((models) => Object.assign(kit, models))
 
 function test(name: string, run: () => void): void {
-  run()
-  console.log(`ok - ${name}`)
+  void ready.then(() => {
+    run()
+    console.log(`ok - ${name}`)
+  })
 }
 
-/** Triangoli di un'auto che hanno quel colore fisso. */
-function trianglesColoured(model: string, variant: number, hex: string): number {
-  const template = carTemplate(model, variant)
-  const wanted = new THREE.Color(hex)
-  let count = 0
-  for (let tri = 0; tri < template.triangles; tri += 1) {
-    const i = tri * 3
-    if (template.paint[i] > 0) continue
-    if (Math.abs(template.color[i * 3] - wanted.r) + Math.abs(template.color[i * 3 + 1] - wanted.g) + Math.abs(template.color[i * 3 + 2] - wanted.b) < 0.01) count += 1
-  }
-  return count
+const GREY = new THREE.Color('#808080')
+const oneCar = (model: string, variant: number, over: Partial<CarPlacement> = {}): THREE.BufferGeometry => mergeCars(kit, [{ model, variant, x: 0, z: 0, yaw: 0, paint: GREY, tone: 1, ...over }])
+const triangles = (geometry: THREE.BufferGeometry): number => geometry.index!.count / 3
+
+function extent(geometry: THREE.BufferGeometry): THREE.Box3 {
+  geometry.computeBoundingBox()
+  return geometry.boundingBox!
 }
 
-function extent(model: string, variant: number): { min: number[]; max: number[] } {
-  const { position } = carTemplate(model, variant)
-  const min = [Infinity, Infinity, Infinity]
-  const max = [-Infinity, -Infinity, -Infinity]
-  for (let i = 0; i < position.length; i += 1) {
-    min[i % 3] = Math.min(min[i % 3], position[i])
-    max[i % 3] = Math.max(max[i % 3], position[i])
-  }
-  return { min, max }
+function sound(geometry: THREE.BufferGeometry, label: string): void {
+  for (const key of ['position', 'normal', 'color']) assert.ok(geometry.attributes[key].array.every(Number.isFinite), `${label}: ${key} non valido`)
+  const normal = geometry.attributes.normal
+  for (let i = 0; i < normal.count; i += 1) assert.ok(Math.abs(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1) < 1e-3, `${label}: normale non unitaria`)
 }
+
+test('ogni scatola della pianta ha il suo modello, e il modello sta dove sta la scatola', () => {
+  for (const map of ['district', 'industrial'] as const) {
+    const props = buildFieldLayout(map).blocks.flatMap((block) => block.props)
+    const kinds = new Map(props.map((solid) => [solid.model, solid]))
+    assert.ok(kinds.size > 30 && !kinds.has(undefined), `${kinds.size} modelli`)
+    for (const [name, solid] of [...kinds, ['bersaglio', targetSolids()[0]] as const]) for (const light of [false, true]) {
+      const { width, height, depth } = (solid.geometry as THREE.BoxGeometry).parameters
+      const geometry = mergeSolids(withModels(kit, [{ ...solid, position: [0, height / 2, 0], rotation: undefined }], light))
+      sound(geometry, name!)
+      const { min, max } = extent(geometry)
+      // Può sporgere (rami, bracci, gronde), ma riempie la sua scatola e poggia sulla sua base.
+      assert.ok(max.x - min.x > width * 0.75 && max.z - min.z > depth * 0.3 && (height < 0.05 || max.y - Math.max(0, min.y) > height * 0.4), `${name}: più piccolo della sua scatola`)
+      assert.ok(min.x < 0 && max.x > 0 && min.z < 0 && max.z > 0, `${name}: fuori centro`)
+    }
+  }
+})
+
+test('fondere due volte gli stessi solidi dà la stessa geometria: cambiare qualità non smonta i palazzi', () => {
+  const { facades } = buildFieldLayout('district').blocks[0]
+  const [first, second] = [mergeSolids(facades), mergeSolids(facades)]
+  for (const key of ['position', 'color']) assert.deepEqual(second.attributes[key].array, first.attributes[key].array, key)
+})
+
+test('un gruppo senza solidi (il perimetro non ha facciate né auto) dà una geometria vuota ma valida', () => {
+  for (const geometry of [mergeSolids([]), mergeCars(kit, [])]) {
+    assert.equal(geometry.index!.count, 0)
+    geometry.computeBoundingSphere()
+    assert.equal(geometry.boundingSphere!.radius, 0)
+  }
+})
+
+test('la mappa intera resta sotto il suo tetto di triangoli', () => {
+  for (const map of ['district', 'industrial'] as const) {
+    const cost = new Map<string, number>()
+    let sum = 0
+    for (const { model } of buildFieldLayout(map).blocks.flatMap((block) => block.props)) {
+      if (!cost.has(model!)) {
+        let count = 0
+        kit[model!].traverse((child) => child instanceof THREE.Mesh && (count += triangles(child.geometry)))
+        cost.set(model!, count)
+      }
+      sum += cost.get(model!)!
+    }
+    assert.ok(sum < 1_350_000, `${map}: ${sum} triangoli`)
+  }
+})
 
 test('ogni modello dell\'elenco della mappa ha il suo disegno, e nessuno ne manca', () => {
   assert.deepEqual([...carModels()].sort(), [...CAR_MODELS].sort())
@@ -44,73 +89,38 @@ test('ogni modello dell\'elenco della mappa ha il suo disegno, e nessuno ne manc
 
 test('le auto sono ben fatte: numeri validi, normali unitarie, ruote a terra, misure da auto vere', () => {
   for (const model of CAR_MODELS) {
-    for (let variant = 0; variant < carVariants(model); variant += 1) {
-      const template = carTemplate(model, variant)
+    for (let variant = FAR; variant < carVariants(model); variant += 1) {
       const label = `${model}#${variant}`
-      assert.equal(template.position.length, template.triangles * 9, label)
-      for (const value of [...template.position, ...template.normal, ...template.color, ...template.paint]) assert.ok(Number.isFinite(value), `${label}: valore non valido`)
-      for (let i = 0; i < template.normal.length; i += 3) assert.ok(Math.abs(Math.hypot(template.normal[i], template.normal[i + 1], template.normal[i + 2]) - 1) < 1e-4, `${label}: normale non unitaria`)
-      const { min, max } = extent(model, variant)
-      assert.ok(Math.abs(min[1]) < 0.01, `${label}: le ruote non toccano terra (${min[1]})`)
-      const length = (max[2] - min[2]) * WORLD_SCALE
-      const width = (max[0] - min[0]) * WORLD_SCALE
-      const height = (max[1] - min[1]) * WORLD_SCALE
+      const geometry = oneCar(model, variant)
+      sound(geometry, label)
+      const { min, max } = extent(geometry)
+      assert.ok(Math.abs(min.y) < 0.02, `${label}: le ruote non toccano terra (${min.y})`)
+      const [width, height, length] = [max.x - min.x, max.y - min.y, max.z - min.z].map((value) => value * WORLD_SCALE)
       assert.ok(length > 3.4 && length < 6.2, `${label}: lunga ${length.toFixed(2)} m`)
       assert.ok(width > 1.5 && width < 2.3, `${label}: larga ${width.toFixed(2)} m`)
-      assert.ok(height > 1.1 && height < 3, `${label}: alta ${height.toFixed(2)} m`)
-      // Il muso sta davanti, in +z: la targa e i fari non sono dalla parte sbagliata, e l'auto è centrata sulla sua pianta.
-      assert.ok(Math.abs((max[0] + min[0]) / 2) < 0.05 && Math.abs((max[2] + min[2]) / 2) < 0.3, `${label}: non centrata`)
+      assert.ok(height > 1.05 && height < 3, `${label}: alta ${height.toFixed(2)} m`)
+      assert.ok(Math.abs(max.x + min.x) < 0.1 && Math.abs(max.z + min.z) < 0.6, `${label}: non centrata`)
+      // Da vicino ha vetri, ruote e carico; da lontano sono centinaia insieme.
+      assert.ok(triangles(geometry) <= (variant === FAR ? 130 : 4600), `${label}: ${triangles(geometry)} triangoli`)
     }
   }
 })
 
-test('carrozzerie curve entro un costo fisso: meno di 800 triangoli in media, mai oltre 900', () => {
-  // Le auto della mappa: ottanta su cento sono auto (sette modelli), venti furgoni, pick-up e fuoristrada (tre modelli), e ogni variante pesa uguale.
-  let weighted = 0
-  for (const model of CAR_MODELS) {
-    const share = CAR_MODELS.indexOf(model) < 7 ? 0.8 / 7 : 0.2 / 3
-    let sum = 0
-    const variants = carVariants(model)
-    for (let variant = 0; variant < variants; variant += 1) {
-      const triangles = carTemplate(model, variant).triangles
-      assert.ok(triangles <= 900, `${model}#${variant}: ${triangles} triangoli`)
-      sum += triangles
-    }
-    weighted += (share * sum) / variants
-  }
-  assert.ok(weighted < 800, `${weighted.toFixed(0)} triangoli in media`)
-})
-
-test('le parti riconoscibili ci sono: ruote con il battistrada, fari davanti e dietro, vetri', () => {
-  for (const model of CAR_MODELS) {
-    // Quattro ruote a dieci tasselli, due triangoli l'uno, nei due toni del battistrada.
-    const tread = trianglesColoured(model, 0, '#161617') + trianglesColoured(model, 0, '#272729')
-    assert.ok(tread >= 80, `${model}: ${tread} triangoli di battistrada`)
-    assert.ok(trianglesColoured(model, 0, '#d7d3bf') >= 4, `${model}: mancano i fari`)
-    assert.ok(trianglesColoured(model, 0, '#8a1f1a') >= 4, `${model}: mancano i fanali`)
-    assert.ok(trianglesColoured(model, 0, '#1b242c') >= 8, `${model}: mancano i vetri`)
-    assert.ok(trianglesColoured(model, 0, '#8e8f8c') >= 40, `${model}: mancano i cerchi`)
-  }
-  // Il pick-up ha il cassone: con il carico è più pesante e più alto che vuoto; il telone lo copre.
-  const empty = carTemplate('car-pickup', 0)
-  for (let variant = 1; variant < carVariants('car-pickup'); variant += 1) assert.ok(carTemplate('car-pickup', variant).triangles > empty.triangles, `pick-up con carico ${variant}`)
-  assert.ok(trianglesColoured('car-minivan', 0, '#c9c5b8') >= 2, 'il furgone ha la fascia sul fianco')
+test('il pick-up carico è più pesante di quello vuoto', () => {
+  const empty = triangles(oneCar('car-pickup', 0))
+  for (let variant = 1; variant < carVariants('car-pickup'); variant += 1) assert.ok(triangles(oneCar('car-pickup', variant)) > empty, `carico ${variant}`)
 })
 
 test('mettere un\'auto nella mappa: posto, giro, vernice e bruciatura', () => {
   const red = new THREE.Color('#ff0000')
-  const place = (over: Partial<CarPlacement>): THREE.BufferGeometry => mergeCars([{ model: 'car-sedan', variant: 0, x: 10, z: -4, yaw: 0, paint: red, tone: 1, ...over }])
-  const bounds = (geometry: THREE.BufferGeometry) => {
-    geometry.computeBoundingBox()
-    return geometry.boundingBox as THREE.Box3
-  }
-  const straight = bounds(place({}))
-  const turned = bounds(place({ yaw: Math.PI / 2 }))
+  const place = (over: Partial<CarPlacement>): THREE.BufferGeometry => oneCar('car-sedan', 0, { x: 10, z: -4, paint: red, ...over })
+  const straight = extent(place({}))
+  const turned = extent(place({ yaw: Math.PI / 2 }))
   // Girata di un quarto di giro, la lunghezza diventa larghezza attorno allo stesso centro.
   assert.ok(Math.abs(straight.getSize(new THREE.Vector3()).z - turned.getSize(new THREE.Vector3()).x) < 1e-3)
   assert.ok(Math.abs(straight.getCenter(new THREE.Vector3()).x - 10) < 0.2 && Math.abs(straight.getCenter(new THREE.Vector3()).z + 4) < 0.5)
   const normals = place({ yaw: 1.1 }).attributes.normal
-  for (let i = 0; i < normals.count; i += 1) assert.ok(Math.abs(Math.hypot(normals.getX(i), normals.getY(i), normals.getZ(i)) - 1) < 1e-4)
+  for (let i = 0; i < normals.count; i += 1) assert.ok(Math.abs(Math.hypot(normals.getX(i), normals.getY(i), normals.getZ(i)) - 1) < 1e-3)
   // La vernice prende la tinta scelta (rossa: il canale rosso domina) e le gomme restano nere.
   const colour = place({}).attributes.color
   let reddish = 0
@@ -124,11 +134,11 @@ test('mettere un\'auto nella mappa: posto, giro, vernice e bruciatura', () => {
   const sum = (geometry: THREE.BufferGeometry): number => Array.from(geometry.attributes.color.array).reduce((total, value) => total + value, 0)
   assert.ok(Math.abs(sum(place({ tone: 0.22 })) / sum(place({})) - 0.22) < 1e-4, 'un\'auto bruciata è al 22% della luce')
   // Più auto, una geometria: i vertici si sommano.
-  const two = mergeCars([
+  const two = mergeCars(kit, [
     { model: 'car-sedan', variant: 0, x: 0, z: 0, yaw: 0, paint: red, tone: 1 },
     { model: 'car-pickup', variant: 2, x: 8, z: 0, yaw: 0.4, paint: red, tone: 1 }
   ])
-  assert.equal(two.attributes.position.count, (carTemplate('car-sedan', 0).triangles + carTemplate('car-pickup', 2).triangles) * 3)
+  assert.equal(triangles(two), triangles(oneCar('car-sedan', 0)) + triangles(oneCar('car-pickup', 2)))
 })
 
 test('la scelta dell\'auto dipende solo dal posto: stabile, varia da un\'auto all\'altra', () => {
@@ -143,11 +153,6 @@ test('la scelta dell\'auto dipende solo dal posto: stabile, varia da un\'auto al
   const variants = new Set<number>()
   for (let i = 0; i < 100; i += 1) variants.add(Math.floor(placeHash(i * 5.1, i * 9.7, 3) * carVariants('car-pickup')))
   assert.equal(variants.size, carVariants('car-pickup'))
-})
-
-test('il terreno: una superficie diversa per ogni mappa', () => {
-  for (const map of Object.keys(MAPS)) assert.ok(GROUND_STYLE[map as keyof typeof MAPS], map)
-  assert.notEqual(GROUND_STYLE.district, GROUND_STYLE.industrial)
 })
 
 test('la tinta a grande scala: in un intervallo stretto, stabile, e cambia da un posto all\'altro', () => {

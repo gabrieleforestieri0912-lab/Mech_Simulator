@@ -11,6 +11,8 @@ import { damagePlayer } from '@/field/damage'
 import { damageAt, destruction, useDestruction } from '@/field/destruction'
 import { jetPosition } from '@/field/airstrike'
 import { effects } from '@/field/effects'
+import { weather } from '@/lib/weather'
+import { drawWorld } from '@/components/3d/post'
 
 /* ============================================================================
  * Sonda del fotogramma (solo sviluppo)
@@ -62,7 +64,7 @@ async function measure(state: RootState, width = 1920, height = 1080, frames = 6
     const query = timer ? context.createQuery() : null
     if (query) context.beginQuery(TIME_ELAPSED_EXT, query)
     const start = performance.now()
-    gl.render(scene, camera)
+    drawWorld(gl, scene, camera, field.cabin.active)
     if (i >= WARMUP_FRAMES) cpu += performance.now() - start
     if (query) context.endQuery(TIME_ELAPSED_EXT)
     // Leggere un pixel obbliga il driver a finire il fotogramma prima del successivo.
@@ -109,6 +111,7 @@ export function installFrameProbe(state: RootState): void {
     useDestruction,
     effects,
     jetPosition,
+    weather,
     measure: (width?: number, height?: number, frames?: number) => measure(state, width, height, frames)
   }
 }

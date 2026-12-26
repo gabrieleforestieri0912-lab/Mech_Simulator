@@ -2,13 +2,11 @@ import * as THREE from 'three'
 
 /* ============================================================================
  * Texture procedurali.
- * Niente asset esterni: cemento, strisce di pericolo e scritte a stencil
- * vengono disegnati su canvas al primo utilizzo e poi riusati.
+ * Scritte a stencil, marcature, segnali e aloni: disegnati su canvas al primo
+ * utilizzo e poi riusati. Gli ambienti hanno le loro in `assets/textures`.
  * ========================================================================== */
 
-let hazardTexture: THREE.Texture | null = null
 let glowTexture: THREE.Texture | null = null
-let concreteTexture: THREE.Texture | null = null
 const decalCache = new Map<string, THREE.Texture>()
 
 function mulberry32(seed: number): () => number {
@@ -20,63 +18,6 @@ function mulberry32(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
-}
-
-/** Value noise con interpolazione lineare, deterministico. */
-function noiseGrid(size: number, cells: number, seed: number): number[] {
-  const random = mulberry32(seed)
-  const grid: number[] = []
-  const gridSize = cells + 1
-  for (let i = 0; i < gridSize * gridSize; i += 1) grid.push(random())
-  const out: number[] = []
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const gx = (x / size) * cells
-      const gy = (y / size) * cells
-      const x0 = Math.floor(gx)
-      const y0 = Math.floor(gy)
-      const fx = gx - x0
-      const fy = gy - y0
-      const sx = fx * fx * (3 - 2 * fx)
-      const sy = fy * fy * (3 - 2 * fy)
-      const a = grid[y0 * gridSize + x0] ?? 0
-      const b = grid[y0 * gridSize + x0 + 1] ?? 0
-      const c = grid[(y0 + 1) * gridSize + x0] ?? 0
-      const d = grid[(y0 + 1) * gridSize + x0 + 1] ?? 0
-      out.push((a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy)
-    }
-  }
-  return out
-}
-
-/** Strisce di pericolo giallo/nere per i bordi delle piattaforme. */
-export function getHazardTexture(): THREE.Texture {
-  if (hazardTexture) return hazardTexture
-  const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 64
-  const ctx = canvas.getContext('2d')
-  if (ctx) {
-    ctx.fillStyle = '#17181a'
-    ctx.fillRect(0, 0, 256, 64)
-    ctx.fillStyle = '#d8a21c'
-    for (let x = -64; x < 320; x += 48) {
-      ctx.beginPath()
-      ctx.moveTo(x, 64)
-      ctx.lineTo(x + 24, 0)
-      ctx.lineTo(x + 48, 0)
-      ctx.lineTo(x + 24, 64)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.wrapS = THREE.RepeatWrapping
-  texture.wrapT = THREE.RepeatWrapping
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 8
-  hazardTexture = texture
-  return texture
 }
 
 /** Alone radiale per le scintille e la vampa di volata. */
@@ -289,56 +230,6 @@ export function getStencilTexture(text: string, color: string = PAINT_WHITE): TH
     ctx.fillText(text, 256, 68)
     wear(ctx, 512, 128, text.length * 31 + text.charCodeAt(0), 90)
   })
-}
-
-/**
- * Cemento industriale: lastre con giunti, chiazze e segni di gomma.
- * Ripetibile, una piastrella copre quattro lastre.
- */
-export function getConcreteTexture(): THREE.Texture {
-  if (concreteTexture) return concreteTexture
-  const size = 512
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')
-  if (ctx) {
-    const coarse = noiseGrid(size, 6, 11)
-    const fine = noiseGrid(size, 48, 29)
-    const image = ctx.createImageData(size, size)
-    for (let i = 0; i < size * size; i += 1) {
-      const value = 132 + (coarse[i] - 0.5) * 34 + (fine[i] - 0.5) * 22
-      image.data[i * 4] = value
-      image.data[i * 4 + 1] = value + 1
-      image.data[i * 4 + 2] = value - 2
-      image.data[i * 4 + 3] = 255
-    }
-    ctx.putImageData(image, 0, 0)
-    // Giunti di dilatazione tra le lastre.
-    ctx.fillStyle = 'rgba(40,40,38,0.75)'
-    for (const line of [0, size / 2]) {
-      ctx.fillRect(line, 0, 3, size)
-      ctx.fillRect(0, line, size, 3)
-    }
-    const random = mulberry32(7)
-    for (let i = 0; i < 26; i += 1) {
-      ctx.strokeStyle = `rgba(30,30,30,${0.05 + random() * 0.08})`
-      ctx.lineWidth = 3 + random() * 7
-      ctx.beginPath()
-      const x = random() * size
-      const y = random() * size
-      ctx.moveTo(x, y)
-      ctx.quadraticCurveTo(x + (random() - 0.5) * 220, y + (random() - 0.5) * 60, x + (random() - 0.5) * 320, y + (random() - 0.5) * 120)
-      ctx.stroke()
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.wrapS = THREE.RepeatWrapping
-  texture.wrapT = THREE.RepeatWrapping
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 8
-  concreteTexture = texture
-  return texture
 }
 
 /* -------------------------------------------------------------------------- */

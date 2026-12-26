@@ -5,6 +5,9 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ## [Non pubblicato]
 
 ### Aggiunto
+- **Pioggia a caso** (`lib/weather.ts`, `3d/Rain.tsx`): ogni tanto il cielo si copre e piove, nelle mappe e fuori dall'hangar, con pozzanghere, superfici bagnate, gocce sui vetri e il suo suono. La squadra vede lo stesso tempo.
+- **Post processing** (`3d/post.ts`): aloni, colore per luogo, vignettatura, grana e gocce sul vetro, su qualità alta.
+- **Una cabina per ogni mech** (`cabine.glb`, `cabinGeometry.ts`, `CockpitInterior.tsx`): ventuno abitacoli diversi, modellati in Blender, con schermi, lancette, spie e crepe vive. Un mech rubato mostra la sua.
 - **Mezzi da guidare** (`sim/vehicles.ts`, `field/fleet.ts`, `field/boarding.ts`, `3d/field/Fleet.tsx`, `ui/RideHud.tsx`): fuoristrada, carro e caccia con forze vere, danni, munizioni e plancia. Si sale e si scende con `Z`, animati in prima e in terza persona.
 - **Paracadute pilotabile** (`sim/parachute.ts`, `field/bailout.ts`): vela con portanza, resistenza, vento, freni e stallo.
 - **Salute, zaino ed equipaggiamento del pilota** (`equipaggiamento.glb`, `assets/dotazione/`, `ui/PilotHud.tsx`): armi e oggetti con il loro modello, animazioni più ricche.
@@ -26,6 +29,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - **Banco di riparazione 3D** (`lib/bench.ts`, `3d/BenchScene.tsx`, `ui/BenchScreen.tsx`): si apre la centralina di un pezzo danneggiato e la si aggiusta a mano con cacciavite, tester, pinze e saldatore.
 
 ### Modificato
+- **Ambienti rifatti in Blender** (`tools/modelli/blender/`): hangar, banco di riparazione, base esterna, oggetti e auto delle mappe, terreni, facciate, cieli e orizzonte sono modelli e texture originali con la luce cotta, al posto di quelli costruiti dal codice. Su qualità bassa gli arredi delle mappe hanno un terzo dei triangoli.
 - **Camera dell'hangar** (`CameraRig.tsx`, `orbit.ts`): gira attorno all'hangar o al mech sul solo piano orizzontale, ad altezza e distanza fisse; anche la rotella gira.
 - **Il ragno a quattro zampe combatte** (`3d/field/enemyRoster.ts`): al posto del colosso immobile in piazza, un Aracnide Q-4 arriva fra gli ostili in collaudo e in battaglia, si combatte e si può rubare. Tolto il relitto dalle due mappe.
 - **Collaudo e battaglia separati** (`field/missions.ts`, `HangarHub.tsx`, `MechScreen.tsx`): «Collaudo», dalla schermata di ogni mech, è la pratica con bersagli e due mech da addestramento; «Al combattimento», dall'hangar, è la battaglia contro mech ostili. Il poligono non è più una missione a sé.

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { BAY_LAYOUTS } from '@/data/bays'
 import { field } from '@/field/fieldState'
 import { SUN_DIRECTION } from './field/MissionSky'
+import { weather } from '@/lib/weather'
 import { useBenchStore } from '@/store/useBenchStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
@@ -129,6 +130,9 @@ interface HangarLightingProps {
  */
 const INDOOR = { sky: '#cfd9e2', ground: '#57524b', hemisphere: 0.8, key: 2.1, keyColor: '#fff0dc', lamps: 3.6 }
 const OUTDOOR = { sky: '#b9c7d3', ground: '#6b6458', hemisphere: 1.25, key: 3.8, keyColor: '#fff0dc', lamps: 0 }
+/** Con la pioggia il sole resta dietro le nuvole: meno di metà della luce, fredda, e il cielo coperto che riempie le ombre. */
+const RAINY = { key: 1.6, keyColor: new THREE.Color('#cfdbe6'), hemisphere: 1.9, sky: new THREE.Color('#9fadb8') }
+const SUNNY = { keyColor: new THREE.Color(OUTDOOR.keyColor), sky: new THREE.Color(OUTDOOR.sky) }
 /** All'aperto il sole sta lontano e la sua ombra copre i palazzi attorno al mech. */
 const SUN_DISTANCE = 130
 const OUTDOOR_SHADOW_HALF = 56
@@ -235,6 +239,13 @@ export function HangarLighting({ live, outdoor = false }: HangarLightingProps) {
       key.current.position.set(p.x + SUN_DIRECTION.x * SUN_DISTANCE, SUN_DIRECTION.y * SUN_DISTANCE, p.z + SUN_DIRECTION.z * SUN_DISTANCE)
       key.current.target.position.set(p.x, 0, p.z)
       key.current.target.updateMatrixWorld()
+      const { rain } = weather
+      key.current.intensity = THREE.MathUtils.lerp(OUTDOOR.key, RAINY.key, rain)
+      key.current.color.lerpColors(SUNNY.keyColor, RAINY.keyColor, rain)
+      if (hemisphere.current) {
+        hemisphere.current.intensity = THREE.MathUtils.lerp(OUTDOOR.hemisphere, RAINY.hemisphere, rain)
+        hemisphere.current.color.lerpColors(SUNNY.sky, RAINY.sky, rain)
+      }
     } else if (key.current && key.current.target.position.lengthSq() > 0) {
       key.current.position.set(18, 34, 24)
       key.current.target.position.set(0, 0, 0)

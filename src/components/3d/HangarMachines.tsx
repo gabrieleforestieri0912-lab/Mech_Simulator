@@ -5,15 +5,14 @@ import * as THREE from 'three'
 import macchineUrl from '@/assets/models/macchine.glb?inline'
 import { BAY_LAYOUTS, PLATFORM_TOP } from '@/data/bays'
 import { WORLD_SCALE } from '@/lib/scale'
-import { getWeatheringTexture } from '@/lib/surfaces'
 import { getGlowTexture } from '@/lib/textures'
 import { useCompanyStore } from '@/store/useCompanyStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import type { Vec3 } from '@/types/mecha'
-import { CRANE_Y, buildBridge } from './HangarEnvironment'
+import { useHangarModel } from './hangarModel'
 import { JOBS, jobPoint, jobWorking } from './hangarJobs'
 import { armPose, craneAt, HOOK_LOW, LINK, SHOULDER, TORSO } from './hangarMotion'
-import { mergeSolids } from './staticGeometry'
+import { CRANE_Y } from './hangarShell'
 import { wornMaterial } from './surfaces'
 import { bayYaw } from './turntable'
 
@@ -44,6 +43,8 @@ const matrix = new THREE.Matrix4()
 
 export function HangarMachines() {
   const { nodes } = useGLTF(macchineUrl)
+  const { shape, materials } = useHangarModel()
+  const [girder, painted] = [shape('carroponte'), materials.metal]
   const scene = useMemo(() => {
     const material = wornMaterial(1, 0, 0)
     const group = new THREE.Group()
@@ -65,8 +66,7 @@ export function HangarMachines() {
       group.add(mesh)
       return mesh
     }
-    const steel = new THREE.MeshLambertMaterial({ vertexColors: true, map: getWeatheringTexture() })
-    const bridge = new THREE.Mesh(mergeSolids(buildBridge()), steel)
+    const bridge = new THREE.Mesh(girder, painted)
     bridge.castShadow = true
     group.add(bridge)
     const cable = new THREE.CylinderGeometry(0.02, 0.02, 1, 6).translate(0, -0.5, 0)
@@ -89,19 +89,18 @@ export function HangarMachines() {
     })
     const n = robots.length
     return {
-      group, own, material, steel, cable, rope, bridge, cables, robots, lamps,
+      group, own, material, cable, rope, bridge, cables, robots, lamps,
       base: many('robot-base', n), torso: many('robot-torso', n), upper: many('robot-braccio', n), fore: many('robot-avambraccio', n), benches: many('banco', n),
       hubs: many('ventola-mozzo', FANS.length, false), fans: many('ventola', FANS.length, false), beacons: many('lampeggiante', n + 2, false),
       trolley: single('carrello'), hook: single('gancio'), load: single('carico')
     }
-  }, [nodes])
+  }, [nodes, girder, painted])
 
   useEffect(
     () => () => {
       for (const mesh of scene.own) mesh.dispose()
       for (const lamp of scene.lamps) lamp.material.dispose()
-      scene.bridge.geometry.dispose()
-      for (const item of [scene.material, scene.steel, scene.cable, scene.rope]) item.dispose()
+      for (const item of [scene.material, scene.cable, scene.rope]) item.dispose()
     },
     [scene]
   )

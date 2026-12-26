@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { FACADE_TILE } from '@/field/fieldMap'
+import { FACADE_TILE, PLAIN_UV } from '@/field/fieldMap'
 import { LINTEL, OPENING_FROM, OPENING_TO, SILL, WALL, openingsOf, wallsOf, type BuildingPlan, type Wall } from '@/field/buildingPlan'
 
 /* ============================================================================
@@ -14,8 +14,6 @@ const EPS = 0.01
 const INSIDE = 0.2
 /** Guaina e ghiaia del tetto. */
 const ROOFING = '#4b4843'
-/** Il cemento liscio della texture, per tutto ciò che non è facciata. */
-const PLAIN: [number, number] = [0.03, 0.985]
 type P3 = [number, number, number]
 
 class Mesher {
@@ -35,7 +33,7 @@ class Mesher {
       this.normal.push(...n)
       this.color.push(this.tone.r, this.tone.g, this.tone.b)
       if (facade) this.uv.push((Math.abs(n[0]) > 0.5 ? p[2] : p[0]) / FACADE_TILE[0], p[1] / FACADE_TILE[1])
-      else this.uv.push(...PLAIN)
+      else this.uv.push(...PLAIN_UV)
     }
     // Il giro che dà la normale chiesta, qualunque sia l'ordine dei punti.
     const [a, b, c] = points

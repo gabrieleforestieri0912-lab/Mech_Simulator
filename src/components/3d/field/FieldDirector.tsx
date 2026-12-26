@@ -38,10 +38,11 @@ import {
   type FieldResult
 } from '@/field/fieldState'
 import { travel } from '@/lib/passage'
+import { drawForecast, startWeather } from '@/lib/weather'
 import { computeBuildStats } from '@/lib/stats'
 import { claim } from '@/net/claims'
 import { mateClock, mateFighters, mates, musterMates, squadReport, stepMates } from '@/net/mates'
-import { inSquad, leading } from '@/net/role'
+import { inSquad, leading, squadRandom } from '@/net/role'
 import { battleOn, outcomeOf } from '@/field/mission'
 import type { Loadout } from '@/types/mecha'
 import { cockpitFrame, computeMechRig } from '@/sim/rig'
@@ -102,6 +103,7 @@ export function FieldDirector() {
     const bay = useHangarStore.getState().bays[activeBay - 1]
     const layout = getBayLayout(activeBay)
     resetRuntime()
+    startWeather(drawForecast(squadRandom()))
     musterMates()
     // Il pilota a piedi con le statistiche di chi siede su questo mech, e nessun abbordaggio in corso.
     const pilotId = pilotOfBay(activeBay)

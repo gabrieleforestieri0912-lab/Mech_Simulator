@@ -111,7 +111,7 @@ damp(current, target, lambda, delta) // lerp esponenziale
 | terreno e piattaforme | `src/components/3d/TestRange.tsx` |
 | camera | `src/components/3d/CameraRig.tsx` |
 | luci, ombre, mappa d'ambiente | `Lighting.tsx` |
-| mappa della missione, depositi, bersagli | `src/field/fieldMap.ts`, `FieldMap.tsx`, `city/cityGeometry.ts` |
+| mappa della missione, depositi, bersagli | `src/field/fieldMap.ts`, `FieldMap.tsx`, `kit.ts`; modelli in `tools/modelli/blender/arredi.py` |
 | regole della missione (sgancio, vento, espulsione, rifornimento) | `src/field/fieldState.ts`, `FieldDirector.tsx` |
 | danni per zona e guasti delle armi | `src/field/damage.ts`, `mecha/useFireControl.ts` |
 | comandi del pilota, gamepad e camera in missione | `FieldCamera.tsx`, `useSettingsStore.ts` |
@@ -132,7 +132,7 @@ damp(current, target, lambda, delta) // lerp esponenziale
 | vernice consumata, lamiera, cemento, sporco | `src/lib/surfaces.ts` |
 | suoni | `src/audio/engine.ts`, `SoundBridge.tsx`, `useAudioStore.ts` |
 | risoluzione adattiva, qualità | `HangarScene.tsx`, `useQualityStore.ts` |
-| capannone e segnaletica | `HangarEnvironment.tsx`, `staticGeometry.ts` |
+| capannone e segnaletica | `tools/modelli/blender/hangar.py`, `HangarEnvironment.tsx`, `hangarModel.ts` |
 | fusione delle mesh | `StaticBatch.tsx` |
 | materiali e livree | `materials.ts`, `src/lib/palette.ts` |
 | piattaforme e numeri di baia | `BayPlatform.tsx` |

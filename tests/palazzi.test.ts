@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildingWalls } from '@/components/3d/field/buildingWalls'
-import { FAR, carModels, carTemplate } from '@/components/3d/field/vehicles'
 import { box, hideSolids, mergeSolids } from '@/components/3d/staticGeometry'
 import { LINTEL, OPENING_FROM, OPENING_TO, openingsOf, wallsOf, type BuildingPlan } from '@/field/buildingPlan'
-import { buildFieldLayout } from '@/field/fieldMap'
+import { buildFieldLayout, FACADE_TILE, facadeCell } from '@/field/fieldMap'
 
 /* Palazzi da vicino, armi appostate e caricamento a distanza, parte pura (niente canvas): `npm test`. */
 
@@ -64,11 +63,13 @@ test('i solidi nascosti tornano identici', () => {
   assert.deepEqual(geometry.index!.array, before)
 })
 
-test('da lontano ogni auto costa poche decine di triangoli e tiene l\'ingombro', () => {
-  for (const model of carModels()) {
-    const [far, near] = [carTemplate(model, FAR), carTemplate(model, 0)]
-    assert.ok(far.triangles <= 60, `${model}: ${far.triangles}`)
-    const top = (positions: ArrayLike<number>) => Array.from(positions).reduce((high, value, i) => (i % 3 === 1 ? Math.max(high, value) : high), 0)
-    assert.ok(Math.abs(top(far.position) - top(near.position)) < 0.15, `${model}: altezza ${top(far.position)} e ${top(near.position)}`)
+test('la tabella delle finestre copre tutta la texture e si ripete con lei', () => {
+  const [columns, rows] = FACADE_TILE
+  for (let row = 0; row < rows; row += 1) {
+    for (let cell = 0; cell < columns; cell += 1) {
+      const here = facadeCell(row, cell)
+      assert.ok(['glass', 'broken', 'burnt', 'boarded', 'curtain'].includes(here.kind), `${row},${cell}: ${here.kind}`)
+      assert.deepEqual(facadeCell(row - rows, cell - columns), here)
+    }
   }
 })

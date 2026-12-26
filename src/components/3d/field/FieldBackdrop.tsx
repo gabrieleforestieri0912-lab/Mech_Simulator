@@ -1,130 +1,30 @@
 import { useMemo } from 'react'
+import { useGLTF, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
-import { FACADE_LIGHT, MAP_HALF, getFacadeTextures, projectFacadeUvs } from '@/field/fieldMap'
-import { mapCentre, useFieldStore, type MapId } from '@/field/fieldState'
+import backdropUrl from '@/assets/models/sfondo.glb?inline'
+import smokeUrl from '@/assets/textures/cielo-fumo.webp?inline'
+import { projectFacadeUvs } from '@/field/fieldMap'
+import { mapCentre, useFieldStore } from '@/field/fieldState'
+import { wettable } from '@/lib/weather'
 import type { BayId } from '@/types/mecha'
-import { seeded } from '../city/cityGeometry'
-import { box, cone, cylinder, mergeSolids, rod, type Solid } from '../staticGeometry'
+import { mergeSolids } from '../staticGeometry'
+import { facadeMaterial } from './facadeTextures'
+import { HORIZON, OVERCAST } from './MissionSky'
 
 /* ============================================================================
  * Orizzonte del campo
- * Oltre il quartiere giocabile la città continua: isolati e torri fino a mezzo
+ * Oltre il quartiere vero la città continua: isolati e torri fino a mezzo
  * chilometro, un punto di riferimento per ogni mappa, colline, colonne di fumo.
  * Serve anche a orientarsi: la torre televisiva e la centrale si vedono sempre
- * dalla stessa parte. Non ci si arriva, quindi niente collider né ombre, e
- * tutto sta in quattro mesh fuse. La foschia della scena fa il resto.
+ * dalla stessa parte. Non ci si arriva, quindi niente collider né ombre. I
+ * modelli stanno in `sfondo.glb` (`tools/modelli/blender/sfondo.py`); la
+ * foschia della scena fa il resto.
  * ========================================================================== */
 
-/** Da qui comincia la città finta: subito dopo l'ultimo isolato vero. */
-const INNER = MAP_HALF + 22
-const OUTER = 580
-const PITCH = 52
-const PLASTER = ['#8f8a7d', '#847a68', '#7c8179', '#8a7c74', '#7e7c77', '#77797c']
-const ROOF = '#4a4844'
-const STEEL = '#565b5e'
+useGLTF.preload(backdropUrl)
+useTexture.preload(smokeUrl)
 
-/** Dove stanno i quartieri alti, gradi: il profilo ha un centro, non è una siepe. */
-const DOWNTOWN: Record<MapId, number> = { district: 35, industrial: 215 }
-
-function skyline(map: MapId): { facades: Solid[]; plain: Solid[] } {
-  const random = seeded(map === 'district' ? 61 : 88)
-  const facades: Solid[] = []
-  const plain: Solid[] = []
-  const centre = THREE.MathUtils.degToRad(DOWNTOWN[map])
-  for (let gx = -OUTER; gx <= OUTER; gx += PITCH) {
-    for (let gz = -OUTER; gz <= OUTER; gz += PITCH) {
-      const x = gx + (random() - 0.5) * 20
-      const z = gz + (random() - 0.5) * 20
-      const radius = Math.hypot(x, z)
-      if (Math.max(Math.abs(x), Math.abs(z)) < INNER || radius > OUTER || random() < 0.16) continue
-      const off = Math.abs(Math.atan2(Math.sin(Math.atan2(x, z) - centre), Math.cos(Math.atan2(x, z) - centre)))
-      const tall = Math.max(0, 1 - off / 0.75) * Math.min(1, (radius - INNER) / 90)
-      const height = map === 'industrial' && tall < 0.2 ? 2 + random() * 3 : 3 + random() * 6 + tall * tall * (10 + random() * 30)
-      const w = 15 + random() * 17
-      const d = 15 + random() * 17
-      const tone = PLASTER[Math.floor(random() * PLASTER.length)]
-      facades.push(box([w, height, d], [x, height / 2, z], tone))
-      // Molti sono spezzati: un corpo più basso accanto, o la cima mangiata.
-      if (random() < 0.4) facades.push(box([w * 0.55, height * 0.45, d * 0.7], [x + w * 0.6, height * 0.225, z], tone))
-      if (random() < 0.5) plain.push(box([w * 0.3, 0.8 + random() * 1.4, d * 0.3], [x + (random() - 0.5) * w * 0.4, height + 0.6, z], ROOF))
-    }
-  }
-  return { facades, plain }
-}
-
-/** Torre televisiva di cemento, con la sfera e l'antenna. */
-function broadcastTower(x: number, z: number): Solid[] {
-  return [
-    cone(3.2, 8, 118, [x, 59, z], '#8d8a84', 18),
-    cylinder(13, 5, [x, 121, z], '#787a7b', 24),
-    cone(7, 12.5, 6, [x, 126.5, z], '#85868a', 24),
-    cylinder(2, 20, [x, 139, z], '#8d8a84', 10),
-    cylinder(0.8, 30, [x, 163, z], '#8c4a40', 8)
-  ]
-}
-
-/** Centrale: tre torri di raffreddamento a iperboloide, ciminiere e caldaia. */
-function powerStation(x: number, z: number): Solid[] {
-  const solids: Solid[] = []
-  const profile = Array.from({ length: 11 }, (_, k) => {
-    const t = k / 10
-    return new THREE.Vector2(21 * Math.sqrt(1 + ((t - 0.72) / 0.52) ** 2) * 0.86, t * 78)
-  })
-  for (const [dx, dz] of [[0, 0], [58, 16], [20, 60]]) solids.push({ geometry: new THREE.LatheGeometry(profile, 22), position: [x + dx, 0, z + dz], color: '#99968f' })
-  for (const k of [0, 1]) {
-    solids.push(cone(2.4, 3.6, 96, [x - 44, 48, z + k * 24], '#8f8b85', 14))
-    solids.push(cylinder(2.75, 7, [x - 44, 86, z + k * 24], '#8a4238', 14))
-  }
-  solids.push(box([38, 30, 26], [x - 40, 15, z - 30], '#6d6f6e'))
-  return solids
-}
-
-/** Porta un monumento alla sua scala e al suo posto. */
-function shrink(solids: Solid[], x: number, z: number, scale: number): Solid[] {
-  return solids.map((solid) => ({ ...solid, geometry: solid.geometry.scale(scale, scale, scale), position: [x + solid.position[0] * scale, solid.position[1] * scale, z + solid.position[2] * scale] }))
-}
-
-/** Colline in fondo, già del colore della foschia: la nebbia della scena le cancellerebbe. */
-function hills(): THREE.BufferGeometry {
-  const random = seeded(19)
-  const solids: Solid[] = []
-  for (let k = 0; k < 46; k += 1) {
-    const angle = (k / 46) * Math.PI * 2 + random() * 0.08
-    const radius = 720 + random() * 90
-    const height = 26 + random() * 40
-    const shade = new THREE.Color('#8e999b').lerp(new THREE.Color('#b2babb'), random() * 0.7)
-    solids.push({ geometry: new THREE.ConeGeometry(height * (2 + random()), height, 7, 1), position: [Math.sin(angle) * radius, height / 2 - 4, Math.cos(angle) * radius], rotation: [0, random() * 3, 0], color: `#${shade.getHexString()}` })
-  }
-  return mergeSolids(solids)
-}
-
-/** Colonna di fumo lontana: stretta alla base, si allarga e piega col vento in quota. */
-function plumeTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = 128
-  canvas.height = 256
-  const ctx = canvas.getContext('2d')
-  const random = seeded(5)
-  if (ctx) {
-    for (let k = 0; k < 150; k += 1) {
-      const t = k / 150
-      const x = 30 + t * t * 62 + (random() - 0.5) * (8 + t * 34)
-      const y = 250 - t * 232
-      const r = 5 + t * 24 * (0.6 + random() * 0.6)
-      const tone = Math.round(44 + t * 80 + random() * 22)
-      const gradient = ctx.createRadialGradient(x, y, 0, x, y, r)
-      gradient.addColorStop(0, `rgba(${tone},${tone},${tone + 3},${0.34 * (1 - t * 0.8)})`)
-      gradient.addColorStop(1, `rgba(${tone},${tone},${tone + 3},0)`)
-      ctx.fillStyle = gradient
-      ctx.fillRect(x - r, y - r, r * 2, r * 2)
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  return texture
-}
-
-/** [direzione in gradi, distanza, larghezza, altezza] di ogni colonna. */
+/** [direzione in gradi, distanza, larghezza, altezza] di ogni colonna di fumo. */
 const PLUMES: Array<[number, number, number, number]> = [
   [12, 430, 74, 190],
   [58, 520, 60, 150],
@@ -138,48 +38,52 @@ function plumes(): THREE.BufferGeometry {
   return mergeSolids(
     PLUMES.map(([bearing, distance, width, height]) => {
       const angle = THREE.MathUtils.degToRad(bearing)
-      return { geometry: new THREE.PlaneGeometry(width, height), position: [Math.sin(angle) * distance, height / 2 + 4, Math.cos(angle) * distance], rotation: [0, angle + Math.PI, 0], color: '#ffffff' }
+      return { geometry: new THREE.PlaneGeometry(width, height), position: [Math.sin(angle) * distance, height / 2 + 2, Math.cos(angle) * distance], rotation: [0, angle + Math.PI, 0], color: '#ffffff' }
     })
   )
 }
 
-const cache: Partial<Record<MapId, { facades: THREE.BufferGeometry; plain: THREE.BufferGeometry }>> = {}
-
-function cityOf(map: MapId): { facades: THREE.BufferGeometry; plain: THREE.BufferGeometry } {
-  return (cache[map] ??= (() => {
-    const { facades, plain } = skyline(map)
-    if (map === 'district') plain.push(...shrink(broadcastTower(0, 0), -230, 300, 0.34))
-    else plain.push(...shrink(powerStation(0, 0), -300, 270, 0.4))
-    return { facades: projectFacadeUvs(mergeSolids(facades)), plain: mergeSolids(plain) }
-  })())
+/** Colline oltre la nebbia della scena, che le cancellerebbe: la loro parte di foschia è questa, intera al piede e quasi intera quando piove. */
+function hillMaterial(): THREE.MeshBasicMaterial {
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uOvercast: OVERCAST, uClear: { value: HORIZON.clear }, uStorm: { value: HORIZON.storm } })
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHeight;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeight = position.y;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vHeight; uniform float uOvercast; uniform vec3 uClear; uniform vec3 uStorm;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, mix(uClear, uStorm, uOvercast), mix(1.0, mix(0.5, 0.95, uOvercast), smoothstep(0.0, 42.0, vHeight)));\n#include <opaque_fragment>')
+  }
+  return material
 }
 
 export function FieldBackdrop({ bayId }: { bayId: BayId }) {
   const map = useFieldStore((state) => state.map)
   const pad = useFieldStore((state) => state.pad)
   const centre = mapCentre(bayId, pad)
-  const city = cityOf(map)
-  const facade = getFacadeTextures()
-  const far = useMemo(() => ({ hills: hills(), plumes: plumes(), smoke: plumeTexture() }), [])
+  const { nodes } = useGLTF(backdropUrl)
+  const smoke = useTexture(smokeUrl)
+  const shape = (name: string): THREE.BufferGeometry => (nodes[name] as THREE.Mesh).geometry
+  const facades = useMemo(() => {
+    const geometry = (nodes[`facciate-${map}`] as THREE.Mesh).geometry
+    // La trama delle finestre si stende qui, alla stessa scala dei palazzi veri.
+    if (!geometry.attributes.uv) projectFacadeUvs(geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 2), 2)))
+    return geometry
+  }, [nodes, map])
+  const facade = useMemo(() => facadeMaterial(map, 'low'), [map])
+  const far = useMemo(() => {
+    smoke.colorSpace = THREE.SRGBColorSpace
+    return { plumes: plumes(), hills: hillMaterial(), plain: wettable(new THREE.MeshLambertMaterial({ vertexColors: true })) }
+  }, [smoke])
 
   return (
     <group position={[centre.x, 0, centre.z]} name="backdrop">
       {/* Terra fino alle colline; sotto il campo vero, che le sta sopra. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.06, 0]} renderOrder={4}>
-        <circleGeometry args={[860, 48]} />
-        <meshLambertMaterial color="#5b5850" />
-      </mesh>
-      <mesh geometry={city.facades} renderOrder={3}>
-        <meshLambertMaterial vertexColors color={FACADE_LIGHT} map={facade.map} />
-      </mesh>
-      <mesh geometry={city.plain} renderOrder={3}>
-        <meshLambertMaterial vertexColors side={THREE.DoubleSide} />
-      </mesh>
-      <mesh geometry={far.hills} renderOrder={4}>
-        <meshBasicMaterial vertexColors fog={false} />
-      </mesh>
+      <mesh geometry={shape('terra')} material={far.plain} position={[0, -0.06, 0]} renderOrder={4} />
+      <mesh geometry={facades} material={facade} renderOrder={3} />
+      <mesh geometry={shape(`altro-${map}`)} material={far.plain} renderOrder={3} />
+      <mesh geometry={shape('colline')} material={far.hills} renderOrder={4} />
       <mesh geometry={far.plumes} renderOrder={5}>
-        <meshBasicMaterial map={far.smoke} transparent depthWrite={false} fog={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial map={smoke} transparent depthWrite={false} fog={false} side={THREE.DoubleSide} />
       </mesh>
     </group>
   )

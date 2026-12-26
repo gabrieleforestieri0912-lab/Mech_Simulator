@@ -2,16 +2,17 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useRapier } from '@react-three/rapier'
 import { useGLTF } from '@react-three/drei'
+import kitUrl from '@/assets/models/arredi.glb?inline'
 import tankUrl from '@/assets/models/hovertank.glb?inline'
 import { WORLD_SCALE } from '@/lib/scale'
 import industryUrl from '@/assets/models/industry.glb?inline'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
-import { BLOCK_PITCH, CAR_MODELS, FACADE_LIGHT, FACADE_TILE, getFacadeTextures, MAP_HALF, projectFacadeUvs, targetSolids, type BlockGeometry, type CarSpot, type TankSpot } from '@/field/fieldMap'
+import { BLOCK_PITCH, CAR_MODELS, FACADE_TILE, MAP_HALF, projectFacadeUvs, targetSolids, type BlockGeometry, type CarSpot, type TankSpot } from '@/field/fieldMap'
 import { destruction, useDestruction, type StructureChange } from '@/field/destruction'
 import { field, fieldLayout, mapCentre, useFieldStore, type MapId } from '@/field/fieldState'
 import { spawnDebris, spawnPuffs } from '@/field/effects'
-import { getWeatheringTexture } from '@/lib/surfaces'
+import { wettable } from '@/lib/weather'
 import { drawingHeld, useBootStore } from '@/store/useBootStore'
 import type { BayId } from '@/types/mecha'
 import type { Collider } from '@dimforge/rapier3d-compat'
@@ -19,15 +20,19 @@ import { movingSolids } from '@/field/fleet'
 import { colliderSpec, fieldSolids, PropWindow, type FieldSolids, type SolidBox } from '@/field/solids'
 import { PROP_GROUPS, RANGE_TARGET_GROUPS, WORLD_GROUPS } from '../mecha/collision'
 import { hideSolids, mergeSolids } from '../staticGeometry'
-import { buildGroundGeometry, GROUND_STYLE, GROUND_TILE, getGroundTexture } from './groundTextures'
+import { useQualityStore, type QualityTier } from '@/store/useQualityStore'
+import { useFacadeMaterial } from './facadeTextures'
+import { useGroundMaterial } from './groundMaterial'
+import { buildGroundGeometry } from './groundTextures'
 import { wornMaterial } from '../surfaces'
 import { Buildings } from './Buildings'
+import { KIT_MATERIAL, kitGeometry, withModels, type Kit } from './kit'
 import { carVariants, FAR, mergeCars, paintFor, placeHash, type CarPlacement } from './vehicles'
 
 /* ============================================================================
  * Mappa del campo di prova, disegnata e solida
  * Quattro isolati vicini = due mesh (facciate con la texture delle finestre,
- * allestimento a colori): la scheda video scarta quelli fuori inquadratura, e
+ * allestimento con i modelli di Blender): la scheda video scarta quelli fuori inquadratura, e
  * alla CPU costano un terzo di un disegno per isolato. Gli
  * edifici hanno collider a parallelepipedo; i bersagli sono corpi propri,
  * riconosciuti dai proiettili dall'etichetta `target`.
@@ -58,15 +63,16 @@ function chunksOf(blocks: BlockGeometry[]): number[][] {
   return [...chunks.values()]
 }
 
-const meshCache: Partial<Record<MapId, BlockMeshes[]>> = {}
+const meshCache: Partial<Record<`${MapId}-${QualityTier}`, BlockMeshes[]>> = {}
 
-function blockMeshes(map: MapId): BlockMeshes[] {
-  if (meshCache[map]) return meshCache[map]
+function blockMeshes(map: MapId, kit: Kit, tier: QualityTier): BlockMeshes[] {
+  const known = meshCache[`${map}-${tier}`]
+  if (known) return known
   const { blocks } = fieldLayout()
   const meshes: BlockMeshes[] = []
   chunksOf(blocks).forEach((members, chunk) => {
     const facades = projectFacadeUvs(mergeSolids(members.flatMap((index) => blocks[index].facades)))
-    const props = mergeSolids(members.flatMap((index) => blocks[index].props))
+    const props = mergeSolids(withModels(kit, members.flatMap((index) => blocks[index].props), tier === 'low'))
     let facadeFrom = 0
     let propFrom = 0
     for (const index of members) {
@@ -75,15 +81,8 @@ function blockMeshes(map: MapId): BlockMeshes[] {
       propFrom += blocks[index].props.length
     }
   })
-  return (meshCache[map] = meshes)
+  return (meshCache[`${map}-${tier}`] = meshes)
 }
-
-let targetGeometry: THREE.BufferGeometry | null = null
-function getTargetGeometry(): THREE.BufferGeometry {
-  targetGeometry ??= mergeSolids(targetSolids())
-  return targetGeometry
-}
-
 
 interface FieldMapProps {
   bayId: BayId
@@ -97,24 +96,12 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
   const centre = mapCentre(bayId, pad)
   const mapId = useFieldStore((state) => state.map)
   const map = fieldLayout()
-  const meshes = useMemo(() => blockMeshes(mapId), [mapId])
   // Auto, chioschi, tralicci, casse e cisterne: solidi per il mech come i palazzi, da un elenco solo con quello del pilota.
   const propSolids = useMemo(() => fieldSolids(fieldLayout()), [mapId])
   // Gli edifici crollati non hanno più collider: ci si passa sopra.
   const down = useDestruction((state) => state.down)
-  const facade = getFacadeTextures()
-  const weathering = getWeatheringTexture()
-  const style = GROUND_STYLE[mapId]
-  const ground = useMemo(() => {
-    const span = MAP_HALF * 2 + 80
-    const texture = getGroundTexture(style).clone()
-    texture.repeat.set(span / GROUND_TILE, span / GROUND_TILE)
-    // Il disegno ha l'isolato al centro: lo si fa cadere sugli isolati veri, che hanno il centro sull'origine.
-    const shift = 1 - (((span / 2 - GROUND_TILE / 2) / GROUND_TILE) % 1)
-    texture.offset.set(shift, shift)
-    texture.needsUpdate = true
-    return { texture, geometry: buildGroundGeometry(span) }
-  }, [style])
+  const ground = useMemo(() => buildGroundGeometry(MAP_HALF * 2 + 80), [])
+  const groundMaterial = useGroundMaterial(mapId)
   // Tre fotogrammi visibili all'avvio caricano i buffer dietro la copertina, appena si torna a disegnare.
   const carsIn = useBootStore((state) => state.mounted > 4)
   const [warm, setWarm] = useState(true)
@@ -126,31 +113,16 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
   })
   useEffect(
     () => () => {
-      ground.texture.dispose()
-      ground.geometry.dispose()
+      ground.dispose()
     },
     [ground]
   )
 
   return (
     <group position={[centre.x, 0, centre.z]} visible={visible || warm}>
-      <mesh geometry={ground.geometry} position={[0, 0.002, 0]} receiveShadow renderOrder={3}>
-        <meshLambertMaterial map={ground.texture} vertexColors color="#b5b1a6" />
-      </mesh>
-      {meshes.filter((block, index) => meshes.findIndex((other) => other.chunk === block.chunk) === index).map((block) => (
-        <group key={`${mapId}-${block.chunk}`}>
-          <mesh geometry={block.facades} castShadow receiveShadow renderOrder={2}>
-            <meshLambertMaterial vertexColors color={FACADE_LIGHT} map={facade.map} bumpMap={facade.bump} bumpScale={0.5} />
-          </mesh>
-          <mesh geometry={block.props} castShadow receiveShadow renderOrder={1}>
-            <meshLambertMaterial vertexColors map={weathering} />
-          </mesh>
-        </group>
-      ))}
-
-      <Demolition meshes={meshes} />
+      <mesh geometry={ground} material={groundMaterial} position={[0, 0.002, 0]} receiveShadow renderOrder={3} />
       <Suspense fallback={null}>
-        <Buildings mapId={mapId} painted={meshes} visible={visible || warm} centre={centre} />
+        <Town mapId={mapId} visible={visible || warm} centre={centre} />
         {carsIn && <AbandonedCars mapId={mapId} visible={visible || warm} centre={centre} />}
         <ParkedTanks tanks={map.tanks} />
         <Industry sites={map.industry} />
@@ -171,9 +143,36 @@ export function FieldMap({ bayId, visible, solid }: FieldMapProps) {
       )}
       {solid && <PropColliders centre={centre} solids={propSolids} />}
       {solid && <VehicleColliders />}
-      {solid && <Targets />}
-      {solid && <Objectives />}
+      {solid && (
+        <Suspense fallback={null}>
+          <Targets />
+          <Objectives />
+        </Suspense>
+      )}
     </group>
+  )
+}
+
+useGLTF.preload(kitUrl)
+const useKit = (): Kit => useGLTF(kitUrl).nodes
+
+/** Palazzi e arredi, con i crolli e i dettagli da vicino. */
+function Town({ mapId, visible, centre }: { mapId: MapId; visible: boolean; centre: { x: number; z: number } }) {
+  const kit = useKit()
+  // Il livello di qualità vale dall'entrata in campo: cambiare geometrie a missione in corso rialzerebbe i palazzi crollati.
+  const meshes = useMemo(() => blockMeshes(mapId, kit, useQualityStore.getState().tier), [mapId, kit, visible])
+  const facade = useFacadeMaterial(mapId)
+  return (
+    <>
+      {meshes.filter((block, index) => meshes.findIndex((other) => other.chunk === block.chunk) === index).map((block) => (
+        <group key={`${mapId}-${block.chunk}`}>
+          <mesh geometry={block.facades} material={facade} castShadow receiveShadow renderOrder={2} />
+          <mesh geometry={block.props} material={KIT_MATERIAL} castShadow receiveShadow renderOrder={1} />
+        </group>
+      ))}
+      <Demolition meshes={meshes} />
+      <Buildings mapId={mapId} painted={meshes} visible={visible} centre={centre} />
+    </>
   )
 }
 
@@ -267,7 +266,7 @@ function VehicleColliders() {
 useGLTF.preload(industryUrl)
 
 /** Gli impianti sono cemento e lamiera stinti: più scuri delle auto, che hanno vernice. */
-const INDUSTRY_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true, color: '#a49c92' })
+const INDUSTRY_MATERIAL = wettable(new THREE.MeshLambertMaterial({ vertexColors: true, color: '#a49c92' }))
 
 /**
  * Impianti abbandonati nelle piazze: il cementificio e i serbatoi del carburante. Solidi, non si demoliscono.
@@ -284,13 +283,13 @@ function Industry({ sites }: { sites: Array<{ model: string; x: number; z: numbe
 }
 useGLTF.preload(tankUrl)
 
-const VEHICLE_MATERIAL = wornMaterial(WORLD_SCALE, 0.9)
+const VEHICLE_MATERIAL = wettable(wornMaterial(WORLD_SCALE, 0.9))
 const farCars: Partial<Record<MapId, FarCars[]>> = {}
 /** Un'auto bruciata tiene appena un'ombra del suo colore. */
 const BURNT_TONE = 0.22
 /** Entro questa distanza dalla camera un isolato ha le auto intere; oltre la seconda le perde. Unità. */
-const CARS_NEAR = 32
-const CARS_FAR = 42
+const CARS_NEAR = 16
+const CARS_FAR = 24
 
 const placement = (car: CarSpot, far: boolean): CarPlacement => {
   const model = CAR_MODELS[car.model]
@@ -312,24 +311,24 @@ interface FarCars {
 }
 
 /**
- * Auto, furgoni e pick-up abbandonati, disegnati in codice (`vehicles.ts`). In memoria
+ * Auto, furgoni e pick-up abbandonati, con i modelli di `vehicles.ts`. In memoria
  * stanno tutte solo nella versione semplice, una geometria per gruppo di isolati; quelle
- * intere (cabina con i vetri, battistrada, carico) si costruiscono per l'isolato a cui la
+ * intere (vetri, ruote, carico) si costruiscono per l'isolato a cui la
  * camera si avvicina, uno per fotogramma, e si buttano quando si allontana. Sono solidi: fermano il mech (collider
  * vicini a lui, `PropColliders`) e il pilota a piedi (`solids.ts`).
  */
 function AbandonedCars({ mapId, visible, centre }: { mapId: MapId; visible: boolean; centre: { x: number; z: number } }) {
+  const kit = useKit()
   const group = useRef<THREE.Group>(null)
   const far = useMemo(() => {
     const { blocks } = fieldLayout()
     return (farCars[mapId] ??= chunksOf(blocks).map((members) => {
       let from = 0
       const spans = members.map((index) => ({ index, from, to: (from += blocks[index].cars.length) }))
-      const geometry = mergeCars(members.flatMap((index) => blocks[index].cars.map((car) => placement(car, true))))
-      geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: geometry.attributes.position.count }, (_, i) => i), 1))
+      const geometry = mergeCars(kit, members.flatMap((index) => blocks[index].cars.map((car) => placement(car, true))))
       return { geometry, blocks: spans }
     }))
-  }, [mapId])
+  }, [mapId, kit])
   const near = useMemo(() => new Map<number, THREE.Mesh>(), [far])
 
   const swap = (chunk: FarCars, block: FarCars['blocks'][number], detailed: boolean) => {
@@ -341,7 +340,7 @@ function AbandonedCars({ mapId, visible, centre }: { mapId: MapId; visible: bool
       near.delete(block.index)
     }
     if (!detailed) return
-    const mesh = new THREE.Mesh(mergeCars(fieldLayout().blocks[block.index].cars.map((car) => placement(car, false))), VEHICLE_MATERIAL)
+    const mesh = new THREE.Mesh(mergeCars(kit, fieldLayout().blocks[block.index].cars.map((car) => placement(car, false))), VEHICLE_MATERIAL)
     mesh.receiveShadow = true
     near.set(block.index, mesh)
     group.current?.add(mesh)
@@ -400,8 +399,13 @@ function ParkedTanks({ tanks }: { tanks: TankSpot[] }) {
   )
 }
 
+/** Il drappo si deve vedere da lontano anche in ombra. */
+const FLAG_MATERIAL = wettable(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#4a1c05' }))
+
 /** Bandiera arancio sul tetto degli edifici da demolire; cade con l'edificio. */
 function Objectives() {
+  const kit = useKit()
+  const geometry = useMemo(() => kitGeometry(kit, 'bandiera', [1 / WORLD_SCALE, 1 / WORLD_SCALE, 1 / WORLD_SCALE], new THREE.Color('#ffffff')), [kit])
   // Chi non ospita riceve gli obiettivi dopo la partenza, con lo schieramento.
   useFieldStore((state) => state.roster)
   const down = useDestruction((state) => state.down)
@@ -410,16 +414,7 @@ function Objectives() {
       {field.objectives.filter((index) => !down.has(index)).map((index) => {
         const print = fieldLayout().footprints[index]
         return (
-          <group key={index} position={[print.x, print.h, print.z]}>
-            <mesh position={[0, 4, 0]}>
-              <cylinderGeometry args={[0.12, 0.12, 8, 8]} />
-              <meshLambertMaterial color="#3b3f42" />
-            </mesh>
-            <mesh position={[1.9, 6.6, 0]}>
-              <boxGeometry args={[3.6, 2.4, 0.06]} />
-              <meshLambertMaterial color="#e2661a" emissive="#7a2f08" />
-            </mesh>
-          </group>
+          <mesh key={index} geometry={geometry} material={FLAG_MATERIAL} position={[print.x, print.h, print.z]} />
         )
       })}
     </>
@@ -428,7 +423,8 @@ function Objectives() {
 
 /** Bersagli del poligono: piastre su cavalletto, alcune su rotaia. Abbattute si coricano. */
 function Targets() {
-  const geometry = getTargetGeometry()
+  const kit = useKit()
+  const geometry = useMemo(() => mergeSolids(withModels(kit, targetSolids())), [kit])
   const groups = useRef<Array<THREE.Group | null>>([])
   const bodies = useRef<Array<{ setNextKinematicTranslation: (v: { x: number; y: number; z: number }) => void } | null>>([])
 
@@ -457,9 +453,7 @@ function Targets() {
       {field.targets.map((target, index) => (
         <group key={target.id}>
           <group ref={(node) => (groups.current[index] = node)} position={[target.base.x - field.centre.x, 0, target.base.z - field.centre.z]}>
-            <mesh geometry={geometry} castShadow receiveShadow>
-              <meshLambertMaterial vertexColors />
-            </mesh>
+            <mesh geometry={geometry} material={KIT_MATERIAL} castShadow receiveShadow />
           </group>
           <RigidBody
             ref={(body) => (bodies.current[index] = body)}
@@ -675,11 +669,17 @@ function Demolition({ meshes }: { meshes: BlockMeshes[] }) {
     for (const { geometry } of solids) remember(geometry)
 
     if (change.kind === 'collapse' && print.kind === 'prop') {
-      // Un'auto o un container schiacciati: un terzo dell'altezza.
+      // Una baracca o un container accartocciati: circa un terzo dell'altezza, storti. Dipende solo dal posto, così gli spigoli restano uniti.
       for (const { geometry, start, count } of solids) {
         const position = geometry.attributes.position as THREE.BufferAttribute
         const array = position.array as Float32Array
-        for (let i = 0; i < count; i += 1) array[(start + i) * 3 + 1] *= 0.35
+        for (let i = 0; i < count; i += 1) {
+          const k = (start + i) * 3
+          const [x, y, z] = [array[k], array[k + 1], array[k + 2]]
+          array[k] = x + y * 0.16 * Math.sin(z * 2.7 + y * 3.1)
+          array[k + 1] = y * (0.33 + 0.17 * Math.sin(x * 2.3 + z * 1.9))
+          array[k + 2] = z + y * 0.16 * Math.sin(x * 3.3 + y * 2.3)
+        }
         position.needsUpdate = true
       }
       return

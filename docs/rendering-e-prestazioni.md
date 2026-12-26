@@ -60,8 +60,8 @@ Il budget a 60 fps è 16,7 ms. La panoramica costa 168 draw call e 626.000 trian
 - **le lampade del soffitto**, rese con un solo faro a cono dallo zenit. Una texture disegnata su canvas (`spot.map`) ritaglia nel cono una pozza di luce per baia; anche questo faro fa ombra;
 - una **mappa d'ambiente** generata all'avvio da una stanza con nove pannelli luminosi (`PMREMGenerator`), che dà i riflessi al metallo;
 - sui mecha **vernice consumata**: una texture di colore (sporco, colature, graffi), una di rugosità e una normal map (giunti fra le lamiere, rivetti, ammaccature), condivise da tutti i materiali verniciati. Perni e steli dei pistoni sono acciaio nudo, metallico;
-- nell'hangar **sporco per faccia** (`getWeatheringTexture`): scurisce bordi e base di ogni scatola e cilindro, sfruttando le UV 0-1 delle primitive;
-- antialiasing MSAA e tone mapping **AgX** (esposizione 1,15): alte luci che sfumano senza virare al giallo e colori spenti.
+- antialiasing MSAA e tone mapping **AgX** (esposizione 1,15): alte luci che sfumano senza virare al giallo e colori spenti;
+- la **pioggia** a caso (`src/lib/weather.ts`, `Rain.tsx`) e, solo su qualità alta, il **post processing** (`post.ts`): vedi «Pioggia e post processing» in §3.
 
 Le misure che hanno deciso questa forma, a 1920×1080 sulla Intel UHD:
 
@@ -78,7 +78,7 @@ Le misure che hanno deciso questa forma, a 1920×1080 sulla Intel UHD:
 
 **Non c'è, e non va rimesso senza misurare:**
 
-- post-processing: bloom, SSAO, vignetta;
+- post processing su qualità bassa, e SSAO in generale: le occlusioni sono cotte nelle texture e nei vertici;
 - un faro per baia;
 - ombre PCF;
 - shadow map ridisegnate a ogni fotogramma con la scena ferma;
@@ -89,6 +89,17 @@ Le misure che hanno deciso questa forma, a 1920×1080 sulla Intel UHD:
 **Misure del 24 dicembre 2026, dopo i modelli originali** (RTX 3050, Edge senza finestra, `__hangar.measure()` a 1920×1080, prima → dopo): panoramica 242 → 244 draw call, 694.000 → 898.000 triangoli, GPU 1,9 → 2,2-2,8 ms; poligono 80 → 79 draw call, 337.000 → 414.000 triangoli, GPU 2,1 → 1,7-2,5 ms (due e tre letture). Sulla Intel UHD il confronto dopo questi modelli non è stato rifatto.
 
 **Misure del 25 dicembre 2026, mappa arredata** (RTX 3050, Edge senza finestra, uno Scontro, mediana del tempo di fotogramma senza → con `furnish`): strada lunga 19,1 → 21,9 ms, piazza 12,9 → 14,2, dall'alto 12,7 → 15,5. Una lettura per punto, prima dell'ultimo alleggerimento degli alberi.
+
+**Misure del 26 dicembre 2026, ambienti rifatti in Blender** (Edge senza finestra, `__hangar.measure()` a 1920×1080, tempo di scheda video):
+
+| Scena | RTX 3050, alta | RTX 3050, alta con pioggia | Intel UHD, bassa: prima → dopo |
+|---|---|---|---|
+| Distretto, dalla cabina | 3,5 ms | 4,0-4,6 ms | 25,5 → 27,0 ms |
+| Zona industriale, dalla cabina | 3,2 ms | 3,4 ms | 21,5 → 24,7 ms |
+| Hangar, panoramica | 4,9 ms | 4,9-5,1 ms | non misurato |
+| Base intera | 2,7-5,1 ms | 4,1-4,4 ms | non misurato |
+
+Fps veri nel distretto: 62 sulla RTX a 1920×1020, 72 con la pioggia a 1612×856. Sulla Intel, a batteria e in risparmio energetico, circa 21 sia prima sia dopo. Le misure sulla Intel valgono solo confrontando due versioni nello stesso momento: con l'alimentatore la stessa scena rende più del doppio. Su qualità bassa la mappa usa le versioni `-bassa` di `arredi.glb`, un terzo dei triangoli, scelte all'entrata in campo.
 
 ## 3. Draw call: batch statico
 
@@ -115,13 +126,13 @@ Durante il collaudo esistono quindi due modelli dello stesso mecha, con nodi dal
 
 Perché la fusione funzioni i materiali devono essere **condivisi**: `useMechaMaterials(palette)` in `materials.ts` restituisce sempre gli stessi sette materiali per livrea. Il reattore cambia solo il colore della lente, il resto resta quello comune.
 
-L'hangar segue la stessa idea: pareti, colonne, capriate, arredi e segnaletica a terra sono poche geometrie fuse con colore per vertice (`staticGeometry.ts`, `HangarEnvironment.tsx`), materiale Lambert.
+L'hangar segue la stessa idea: `hangar.glb` ha poche geometrie già fuse, con vernice e luce globale cotte da Cycles nel colore dei vertici e una mappa di luce per pavimento e pareti (`hangarModel.ts`). Il materiale non calcola luci: costa meno di un Lambert.
 
 **UV proiettate.** Prima di fondere un pezzo, `StaticBatch` gli riassegna le UV proiettandolo sulle tre facce di un cubo, in metri (`projectUvs`). Così la vernice consumata ha la stessa scala su un prisma di due metri e su un perno di dieci centimetri: con le UV native della primitiva un cilindro piccolo avrebbe avuto l'intera texture schiacciata sopra.
 
 **Ordine di disegno.** Le geometrie fuse hanno l'origine nello stesso punto, quindi three.js non sa quale sta davanti e le disegnava in un ordine qualsiasi: la scheda video illuminava pavimento e pareti per poi coprirli con mecha e arredi. Ora `renderOrder` fa disegnare prima mecha e arredi, poi il guscio, per ultimi pavimento e pareti: i pixel già coperti vengono scartati dal test di profondità prima di essere illuminati. Valeva 5,5 ms a 1920×1080.
 
-**Luce cotta.** Soffitto, capriate, condotte e pareti laterali non ricevono ombre (§4). Per loro la luce di emisfero e faro è calcolata una volta, sul colore per vertice (`bakeLighting` in `staticGeometry.ts`), e il materiale è `MeshBasicMaterial`, che non illumina nulla. Il risultato è identico; se cambi le luci in `Lighting.tsx` aggiorna `BAKED_LIGHT`.
+**Luce cotta.** La luce che non cambia mai la calcola Cycles in Blender: per l'hangar nel colore per vertice e in `hangar-luce.webp`, per la base nelle texture `base-*`. Cambiare le luci in `Lighting.tsx` non la aggiorna: va rifatta la cottura con `hangar.py` o `base.py`.
 
 > **Geometrie fuse e `dispose()`.** Non liberare una geometria che è ancora a schermo. three.js ricarica i buffer una sola volta per fotogramma e, nel fotogramma che segue una passata di ombre, considera il lavoro già fatto: il pezzo resta con un VAO vuoto e sparisce. `StaticBatch` libera le geometrie un giro dopo, e solo se nessuno le ha riprese (succede con la ricarica a caldo, che smonta e rimonta gli effetti senza cambiare il batch).
 
@@ -160,6 +171,15 @@ Misure nella finestra di sviluppo sulla Intel UHD, schermo a 60 Hz, qualità aut
 
 Il thread principale resta libero il 7–10% del tempo: il margine è stretto. La parte più cara è la CPU (attraversamento della scena e matrici), non la scheda video.
 
+### Pioggia e post processing
+
+- **Quando piove** (`weather.ts`): una missione su tre circa (`RAIN_CHANCE` 0,35), con inizio, fine e forza a caso. Il tempo si estrae una volta all'avvio per la base e a ogni entrata in campo; in squadra il caso nasce dal codice della stanza, così piove uguale per tutti.
+- **Che cosa cambia**: `weather.rain` (0-1, sale e scende piano) guida gocce, luce, cielo, suono e colore; `weather.wet` segue in ritardo e tiene lucide le superfici passate a `wettable`, con le pozzanghere a terra.
+- **Gocce** (`Rain.tsx`): due disegni istanziati, mossi dal vertex shader (9.000 gocce su alta, 3.000 su bassa). Nel capannone non piove: si vede fuori dal portone.
+- **Post processing** (`post.ts`), solo su alta: il mondo si disegna in un bersaglio a mezza virgola mobile con MSAA ×4, poi alone delle luci (quattro riduzioni, tre ingrandimenti) e un passaggio unico con colore, contrasto, vignettatura, grana, gocce sul vetro e curva AgX. La cabina si disegna dopo, direttamente a schermo. Le tarature per luogo sono in `LOOKS`.
+- Su bassa `drawWorld` è un `gl.render` e basta: la scheda integrata non paga nulla.
+- `compileWorld` compila per il bersaglio vero: compilati per lo schermo, gli shader verrebbero rifatti al primo fotogramma.
+
 ### Stazione e materiali lucidi
 
 - La **stazione esterna** è luce cotta nel colore per vertice: quattro draw call più cielo, radar e tre luci d'ostacolo. Dall'interno si vede solo dal portone; è disegnata dopo il capannone (`renderOrder` 4, il cielo 5) così il test di profondità scarta i pixel coperti. Con il cielo e il terreno disegnati per primi la panoramica perdeva 5 ms di scheda video (25,4 → 20,5 ms).
@@ -179,7 +199,7 @@ Tutto in `HangarLighting`, dentro `Lighting.tsx`. Le ombre sono **VSM** (`shadow
 
 - Le mappe congelate (`shadow.autoUpdate = false`) si rinfrescano tre volte nei 12 fotogrammi che seguono una modifica: cambio di loadout, avvio o fine di un collaudo. `HangarLighting` lo sa iscrivendosi allo store, senza passare da React. Un colpo a segno non le tocca.
 - In collaudo le due mappe non si ridisegnano mai nello stesso fotogramma. L'ombra delle lampade cade sotto il mecha e si muove poco: per questo le basta un fotogramma su otto.
-- Con le VSM three.js fa proiettare ombra a tutto ciò che la riceve. Soffitto, pareti laterali e capriate sono per questo in mesh a parte, senza ombre (`buildRoof` e `Cladding` in `HangarEnvironment.tsx`): altrimenti il tetto metterebbe in ombra tutto l'hangar.
+- Con le VSM three.js fa proiettare ombra a tutto ciò che la riceve. Soffitto, pareti laterali e capriate sono per questo in mesh a parte, senza ombre: altrimenti il tetto metterebbe in ombra tutto l'hangar.
 - Il tipo di ombra si dichiara sulla prop `shadows` del `<Canvas>`: R3F lo reimposta a ogni render, quindi impostarlo a mano su `gl.shadowMap.type` non regge.
 
 ## 5. Livelli di qualità
@@ -193,7 +213,7 @@ type QualityPreference = 'auto' | QualityTier
 
 Il tasto `Q` (o il pulsante nella barra in basso) cicla `auto → alta → bassa`; la scelta è salvata in `aegis.mechbay.quality.v1`.
 
-I due livelli cambiano una cosa sola: la **risoluzione massima** (1× in bassa, fino a 2× o al rapporto del display in alta). Luci, ombre e riflessi sono gli stessi.
+I due livelli cambiano tre cose: la **risoluzione massima** (1× in bassa, fino a 2× o al rapporto del display in alta), il **post processing** (solo in alta) e il numero di **gocce di pioggia**. Luci, ombre, modelli e texture sono gli stessi.
 
 In `auto` il livello si decide sul renderer WebGL realmente in uso (`classifyGpu`): schede dedicate e integrate recenti (GeForce, Radeon RX, Apple M, Intel Arc) vanno in alta; Intel integrate storiche e renderer software in bassa.
 
@@ -248,22 +268,15 @@ Fra hangar e campo cambiano le luci, quindi quasi tutti gli shader. Li compila `
 
 Chi disegna da sé, con una priorità sopra lo zero in `useFrame`, deve rispettare `drawingHeld` (vedi `CockpitInterior.tsx`).
 
-## 10. Texture procedurali
+## 10. Texture
 
-Nessun asset esterno. `src/lib/surfaces.ts` e `src/lib/textures.ts` disegnano su canvas, al primo uso:
+Nessun asset di terzi. Le superfici di hangar, base, mappe, cieli e cabine sono immagini in `src/assets/textures/`, modellate e fotografate in Blender dagli script di `tools/modelli/blender/` (elenco in `tools/modelli/README.md`) e incorporate con `?inline`: la produzione gira da `file://`.
 
-- la vernice consumata dei mecha: colore, rugosità e normal map, ripetibili senza giunte;
-- lo sporco per faccia degli oggetti dell'hangar;
-- la lamiera grecata delle pareti;
-- il cemento del pavimento (1024 px, una piastrella ogni 12 m);
-- le strisce di pericolo consumate dei bordi delle piattaforme;
+- **Terreno** (`groundMaterial.ts`): un isolato di 198 m a 4096 punti per mappa, girato di un quarto diverso a ogni ripetizione, più la grana da vicino e chiazze larghe. Su alta materiale Standard con le normali, su bassa Lambert con una lettura sola di grana.
+- **Facciate** (`facadeTextures.ts`): otto finestre per quattro piani, prefabbricati nel distretto, mattoni e intonaco nella zona industriale. I vani combaciano con quelli veri dei palazzi vicini, perché entrambi leggono `FACADE_ROWS`.
+- **Bagnato** (`wettable` in `weather.ts`): si applica al materiale, senza texture in più. A terreno asciutto le pozzanghere non si calcolano.
 
-- le scritte a stencil (numeri sul muro, marcature dei mecha), ridisegnate quando il font `Saira Stencil One` ha finito di caricarsi;
-- il segnale di arma mancante (`getProhibitedTexture`): cerchio barrato con trama di scansione;
-- la maschera delle lampade del soffitto, una pozza di luce per baia (in `Lighting.tsx`);
-- l'alone radiale di scintille e vampa di volata.
-- il suolo della mappa (`components/3d/field/groundTextures.ts`): una piastrella da 2048 punti per mappa (asfalto nel distretto, cemento a lastre nella zona industriale) con crepe, rattoppi, buche, tombini, griglie, segnaletica consumata, frenate e olio; una tinta a bassa frequenza nei vertici del piano rompe la ripetizione. Una texture e un solo materiale per mappa. Una mappa di rilievo a grana fine sopra il terreno costava 2,4 ms di GPU (+14%) sulla UHD e non c'è;
-- le auto abbandonate (`components/3d/field/vehicles.ts`): disegnate in codice, con cabina, vetri, ruote a tasselli, fari, targhe e il carico di furgoni e pick-up; fuse per gruppo di isolati come prima, sotto i 340 triangoli in media.
+Restano disegnate su canvas (`src/lib/surfaces.ts`, `src/lib/textures.ts`), perché cambiano con i dati o appartengono ai mech: vernice consumata, scritte a stencil (ridisegnate quando il font `Saira Stencil One` è pronto), marcature, segnale di arma mancante, aloni di scintille e vampa.
 
 ## 11. Se gli fps scendono
 
@@ -275,7 +288,7 @@ Nessun asset esterno. `src/lib/surfaces.ts` e `src/lib/textures.ts` disegnano su
 | Immagine sgranata | scheda video sbagliata (tooltip del pulsante qualità: con due schede deve essere la dedicata), oppure la risoluzione adattiva è scesa: qualcosa tiene gli fps sotto 55 per più di tre secondi |
 | Hangar al buio, pavimento in ombra | una mesh grande ha `receiveShadow`: con le VSM proietta anche (§4) |
 | GPU lenta dopo aver aggiunto arredi | la nuova mesh non ha `renderOrder`, o una superficie grande usa un materiale PBR (§2, §3) |
-| Soffitto o pareti laterali di un colore diverso dal resto | le luci in `Lighting.tsx` sono cambiate e `BAKED_LIGHT` no (§3) |
+| Pareti o soffitto dell'hangar di un colore diverso dal resto | le luci in `Lighting.tsx` sono cambiate e la luce cotta no (§3) |
 | Blocco all'avvio di un collaudo | qualcosa disegna le mesh originali prima della fusione, o il modello simulato non entra più come transizione (§3) |
 | Il colpo parte da un punto sbagliato | la volata è stata cercata con `getObjectByName`, che trova anche il modello fermo nascosto (§3) |
 | Un mecha sparisce dopo una modifica al codice | una geometria ancora in uso è stata liberata (§3) |

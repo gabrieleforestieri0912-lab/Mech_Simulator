@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef } from 'react'
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getPilot } from '@/data/crew'
-import { getChassis } from '@/data/partsCatalog'
 import { playerIntegrity } from '@/field/damage'
 import { ALARM_ON, alarmGlow, isCritical } from '@/field/alarm'
 import { EJECT_THRESHOLD, field, pushMessage, useFieldStore } from '@/field/fieldState'
@@ -13,14 +12,15 @@ import { sound } from '@/audio/engine'
 import { drawingHeld, useBootStore } from '@/store/useBootStore'
 import { useHangarStore } from '@/store/useHangarStore'
 import { usePilotPoses } from '../pilotPoses'
+import { drawWorld } from '../post'
 import { warmDraw } from '../SceneWarmup'
 import { COCKPIT_SHELL } from '../parts/ChassisModel'
 import { useWhip } from '../parts/motion'
-import { CAUTION_FRAMES, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getAlarmLamps, getCabin, getCabinGlow, getCrack, getPapers, getSmudges, getStick, needleAngle, screenRotation, type ScreenFrame, getPilotBody } from './cabinGeometry'
+import { CABINS, DEFAULT_CABIN, DIALS, MODEL_SCALE, createCabinMaterial, getCards, getCrack, getPilotBody, getSmudges, getStick, needleAngle, screenRotation, useCabinModel } from './cabinGeometry'
 
 /* ============================================================================
  * Cabina in prima persona
- * L'abitacolo sta fermo rispetto allo scafo: girando lo sguardo si vedono i
+ * Ogni telaio ha la sua. L'abitacolo sta fermo rispetto allo scafo: girando lo sguardo si vedono i
  * fianchi, il tetto, le mani sulle cloche. Gli schermi sono veri strumenti,
  * ridisegnati a turno uno per fotogramma utile. Si accende quando la camera
  * si siede al posto di guida e sparisce nella vista esterna.
@@ -34,13 +34,15 @@ import { CAUTION_FRAMES, DIALS, FAN, SCREENS, SIDE_FRAMES, STICK_BASE, getAlarmL
 /** Secondi fra un ridisegno e il successivo: ogni schermo si aggiorna otto volte al secondo. */
 const REDRAW_EVERY = 1 / 32
 
+type InstrumentName = 'condition' | 'navigation' | 'armament' | 'caution0' | 'caution1' | 'stores' | 'clock'
+
 interface Instrument {
-  frame: ScreenFrame
+  name: InstrumentName
   texture: THREE.CanvasTexture
   redraw: () => void
 }
 
-function createInstrument(frame: ScreenFrame, width: number, height: number, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void): Instrument {
+function createInstrument(name: InstrumentName, width: number, height: number, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void): Instrument {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -49,7 +51,7 @@ function createInstrument(frame: ScreenFrame, width: number, height: number, dra
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
   return {
-    frame,
+    name,
     texture,
     redraw: () => {
       if (!ctx) return
@@ -65,7 +67,7 @@ const LAMP_OFF = new THREE.Color('#2b0c0a')
 const LAMP_ON = new THREE.Color('#ff3a28')
 
 /** Che cosa legge ogni quadrante, da 0 a 1. */
-const DIAL_VALUE: Record<(typeof DIALS)[number]['id'], () => number> = {
+const DIAL_VALUE: Record<(typeof DIALS)[number], () => number> = {
   fuel: () => field.player.fuel,
   battery: () => field.player.battery,
   heat: () => Math.max(0, ...field.player.weapons.filter((state) => !state.ejected).map((state) => state.heat)),
@@ -79,10 +81,6 @@ const CRACKS: Array<{ below: number; position: [number, number, number]; size: n
   { below: 0.3, position: [0.14, 0.3, 0.86], size: 0.6, turn: 4 }
 ]
 
-/** Lancetta con il perno nell'origine, e pala del ventilatore. */
-const NEEDLE = new THREE.BoxGeometry(0.0026, 0.04, 0.0015).translate(0, 0.013, 0)
-const BLADE = new THREE.PlaneGeometry(0.02, 0.036).rotateY(0.5).translate(0, 0.024, 0)
-
 export function CockpitInterior() {
   const phase = useFieldStore((state) => state.phase)
   if (phase === 'idle') return null
@@ -95,7 +93,13 @@ function Cabin() {
   const bayId = useHangarStore((state) => state.activeBay)
   // La cabina è quella del mech guidato: anche di uno rubato.
   const rideChassis = useRideStore((state) => state.ride?.loadout.chassisId)
-  const style = useHangarStore((state) => getChassis(rideChassis ?? state.bays[state.activeBay - 1]?.loadout.chassisId)?.style ?? 'model')
+  const chassis = useHangarStore((state) => {
+    const id = rideChassis ?? state.bays[state.activeBay - 1]?.loadout.chassisId
+    return id && id in CABINS ? id : DEFAULT_CABIN
+  })
+  const layout = CABINS[chassis]
+  const [stickX, stickY, stickZ] = layout.stick
+  const model = useCabinModel()
   const figures = usePilotPoses()
   // Busto e gambe che il pilota vede sotto di sé hanno i colori di chi siede in quel mech.
   const pilot = useHangarStore((state) => getPilot(state.bays[state.activeBay - 1]?.loadout.pilotId))
@@ -105,24 +109,25 @@ function Cabin() {
   const cracks = useRef<Array<THREE.Mesh | null>>([])
   const tag = useRef<THREE.Group>(null)
   const needles = useRef<Array<THREE.Mesh | null>>([])
-  const blades = useRef<THREE.Group>(null)
+  const blades = useRef<THREE.Mesh>(null)
   useWhip(tag)
 
   const instruments = useMemo(
     () => [
-      createInstrument(SCREENS.condition, 512, 355, drawCondition),
-      createInstrument(SCREENS.navigation, 512, 355, drawNavigation),
-      createInstrument(SCREENS.armament, 512, 355, drawArmament),
-      createInstrument(CAUTION_FRAMES[0], 410, 48, (ctx, width, height) => drawCautions(ctx, width, height, 0)),
-      createInstrument(CAUTION_FRAMES[1], 410, 48, (ctx, width, height) => drawCautions(ctx, width, height, 1)),
-      createInstrument(SIDE_FRAMES.stores, 380, 150, drawStores),
-      createInstrument(SIDE_FRAMES.clock, 380, 150, drawClock)
+      createInstrument('condition', 512, 355, drawCondition),
+      createInstrument('navigation', 512, 355, drawNavigation),
+      createInstrument('armament', 512, 355, drawArmament),
+      createInstrument('caution0', 410, 48, (ctx, width, height) => drawCautions(ctx, width, height, 0)),
+      createInstrument('caution1', 410, 48, (ctx, width, height) => drawCautions(ctx, width, height, 1)),
+      createInstrument('stores', 380, 150, drawStores),
+      createInstrument('clock', 380, 150, drawClock)
     ],
     []
   )
-  const shell = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), [])
-  const glow = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }), [])
-  const lamps = useMemo(() => new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }), [])
+  const shell = useMemo(createCabinMaterial, [])
+  const glow = useMemo(() => new THREE.MeshBasicMaterial({ map: getCards(), vertexColors: true, fog: false, toneMapped: false }), [])
+  const cards = useMemo(() => new THREE.MeshBasicMaterial({ map: getCards(), color: '#b9bdbb', vertexColors: true, fog: false }), [])
+  const lamps = useMemo(() => new THREE.MeshBasicMaterial({ fog: false, toneMapped: false, side: THREE.DoubleSide }), [])
   /** Condizioni critiche, e da quando. */
   const critical = useRef({ on: false, since: 0 })
   useEffect(
@@ -130,9 +135,10 @@ function Cabin() {
       for (const { texture } of instruments) texture.dispose()
       shell.dispose()
       glow.dispose()
+      cards.dispose()
       lamps.dispose()
     },
-    [instruments, shell, glow, lamps]
+    [instruments, shell, glow, cards, lamps]
   )
 
   const clock = useRef({ redraw: 0, turn: 0, survey: 0 })
@@ -199,10 +205,10 @@ function Cabin() {
     h.grip += ((field.input.trigger || field.input.fireAll ? 1 : 0) - h.grip) * (1 - Math.exp(-delta * 30))
     left.current?.rotation.set(h.forward * 0.28, 0, -h.turn * 0.24)
     right.current?.rotation.set(-h.pitch * 0.22 + h.grip * 0.03, 0, -h.yaw * 0.24)
-    if (right.current) right.current.position.y = STICK_BASE[1] - h.grip * 0.004
+    if (right.current) right.current.position.y = stickY - h.grip * 0.004
 
     // Lancette con la loro inerzia, e un fremito quando il mech cammina.
-    DIALS.forEach(({ id }, index) => {
+    DIALS.forEach((id, index) => {
       const needle = needles.current[index]
       if (!needle) return
       const want = needleAngle(DIAL_VALUE[id]()) + Math.sin(field.time * 43 + index * 2) * tremor * 9
@@ -243,7 +249,7 @@ function Cabin() {
       warmed.current = true
       warmDraw(gl, cabinScene, camera, root.current)
     }
-    gl.render(scene, camera)
+    drawWorld(gl, scene, camera, field.cabin.active)
     if (!field.cabin.active) return
     const autoClear = gl.autoClear
     gl.autoClear = false
@@ -254,54 +260,37 @@ function Cabin() {
 
   return createPortal(
     <group ref={root} visible={false} name="cabin">
-      <mesh geometry={getCabin(style)} material={shell} frustumCulled={false} />
-      <mesh geometry={getCabinGlow()} material={glow} frustumCulled={false} />
-      <mesh geometry={getAlarmLamps()} material={lamps} frustumCulled={false} />
+      <group scale={MODEL_SCALE}>
+        <mesh geometry={model(chassis)} material={shell} frustumCulled={false} />
+        <mesh geometry={model(`${chassis}-carte`)} material={cards} frustumCulled={false} />
+        <mesh geometry={model(`${chassis}-luci`)} material={glow} frustumCulled={false} />
+        <mesh geometry={model(`${chassis}-allarme`)} material={lamps} frustumCulled={false} />
+      </group>
       <mesh geometry={getPilotBody(figures.seduto, pilot)} material={shell} frustumCulled={false} />
       {/* Le cloche, con mano e avambraccio del pilota stretti sopra: si muovono insieme. */}
-      <mesh ref={left} geometry={getStick(1, pilot)} material={shell} position={STICK_BASE} frustumCulled={false} />
-      <mesh ref={right} geometry={getStick(-1, pilot)} material={shell} position={[-STICK_BASE[0], STICK_BASE[1], STICK_BASE[2]]} frustumCulled={false} />
+      <mesh ref={left} geometry={getStick(model, layout.cloche, 'sx', pilot)} material={shell} position={layout.stick} scale={MODEL_SCALE} frustumCulled={false} />
+      <mesh ref={right} geometry={getStick(model, layout.cloche, 'dx', pilot)} material={shell} position={[-stickX, stickY, stickZ]} scale={MODEL_SCALE} frustumCulled={false} />
 
-      {instruments.map(({ frame, texture }, index) => (
-        <mesh key={index} position={frame.position} rotation={screenRotation(frame)} frustumCulled={false}>
-          <planeGeometry args={frame.size} />
+      {instruments.map(({ name, texture }) => (
+        <mesh key={name} position={layout[name].position} rotation={screenRotation(layout[name])} frustumCulled={false}>
+          <planeGeometry args={layout[name].size} />
           <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
         </mesh>
       ))}
 
-      <mesh geometry={getPapers().geometry} frustumCulled={false}>
-        <meshBasicMaterial map={getPapers().texture} vertexColors transparent color="#b9bdbb" fog={false} />
-      </mesh>
-      {DIALS.map(({ id, frame }, index) => (
-        <group key={id} position={frame.position} rotation={screenRotation(frame)}>
-          <mesh ref={(node) => (needles.current[index] = node)} position={[0, 0, 0.004]} geometry={NEEDLE} frustumCulled={false}>
-            <meshBasicMaterial color="#ff7a2e" fog={false} />
-          </mesh>
+      {DIALS.map((id, index) => (
+        <group key={id} position={layout[id].position} rotation={screenRotation(layout[id])}>
+          <mesh ref={(node) => (needles.current[index] = node)} position={[0, 0, 0.006]} geometry={model('lancetta')} material={shell} scale={MODEL_SCALE} frustumCulled={false} />
         </group>
       ))}
-      <group position={FAN.position} rotation={screenRotation(FAN)}>
-        <group ref={blades}>
-          {[0, 1, 2].map((k) => (
-            <mesh key={k} geometry={BLADE} rotation={[0, 0, (k * Math.PI * 2) / 3]} frustumCulled={false}>
-              <meshBasicMaterial color="#3b4246" fog={false} side={THREE.DoubleSide} />
-            </mesh>
-          ))}
-        </group>
+      <group position={layout.fan.position} rotation={screenRotation(layout.fan)}>
+        <mesh ref={blades} geometry={model('pale')} material={shell} scale={MODEL_SCALE} frustumCulled={false} />
       </group>
 
       {/* Piastrine appese al montante: oscillano con i passi. */}
-      <group position={[0.74, 0.54, 0.5]}>
+      <group position={layout.tag}>
         <group ref={tag}>
-          <mesh position={[0, -0.05, 0]}>
-            <cylinderGeometry args={[0.0015, 0.0015, 0.1, 4]} />
-            <meshBasicMaterial color="#6d7276" fog={false} />
-          </mesh>
-          {[0, 1].map((k) => (
-            <mesh key={k} position={[k * 0.006, -0.115, k * 0.004]} rotation={[0, 0.5 + k * 0.5, k * 0.16]}>
-              <boxGeometry args={[0.022, 0.036, 0.002]} />
-              <meshBasicMaterial color={k ? '#8f9599' : '#70767a'} fog={false} />
-            </mesh>
-          ))}
+          <mesh geometry={model('piastrine')} material={shell} scale={MODEL_SCALE} frustumCulled={false} />
         </group>
       </group>
 

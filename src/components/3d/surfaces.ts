@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 /** Rumore nello spazio a riposo del modello: niente texture, niente coordinate UV. */
-const NOISE = `float surfaceHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+export const NOISE = `float surfaceHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float surfaceNoise(vec3 p) {
   vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(surfaceHash(i), surfaceHash(i + vec3(1,0,0)), f.x), mix(surfaceHash(i + vec3(0,1,0)), surfaceHash(i + vec3(1,1,0)), f.x), f.y),

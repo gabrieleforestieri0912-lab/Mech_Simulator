@@ -1,121 +1,139 @@
-import { useEffect } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useTexture } from '@react-three/drei'
 import * as THREE from 'three'
+import stormUrl from '@/assets/textures/cielo-pioggia.webp?inline'
+import clearUrl from '@/assets/textures/cielo-sereno.webp?inline'
+import dustyUrl from '@/assets/textures/cielo-torbido.webp?inline'
 import { useFieldStore, type MapId } from '@/field/fieldState'
-import { fbm } from '@/lib/surfaces'
-import { Sky } from 'three/examples/jsm/objects/Sky.js'
+import { weather } from '@/lib/weather'
 
 /* ============================================================================
- * Cielo della missione
- * Un cielo fisico (diffusione di Rayleigh e Mie, il modello di Preetham) con
- * il sole dove sta la luce che proietta le ombre: azzurro velato in alto,
- * bianco di foschia all'orizzonte, come una città dopo giorni di incendi. Si
- * calcola una volta sola in una cubemap all'inizio della missione, che fa da
- * sfondo e da mappa d'ambiente per i riflessi del metallo: a ogni fotogramma
- * costa quanto uno sfondo qualunque. La foschia lega i palazzi lontani al cielo.
+ * Cieli
+ * Tre panorami con le nuvole volumetriche fatti in Blender (`cieli.py`):
+ * sereno velato, torbido sopra la zona industriale, coperto di pioggia. Una
+ * cupola sola li mescola secondo il meteo: in missione, e alla base. Da loro
+ * vengono anche i riflessi del metallo e il colore della foschia, che è quello
+ * dell'orizzonte: i palazzi lontani si perdono nel cielo giusto.
  * ========================================================================== */
 
-/** Direzione del sole: la stessa del faro che segue il mech in `Lighting`. */
+/** Direzione del sole: la stessa del faro che segue il mech in `Lighting`, e quella che illumina le nuvole in Blender. */
 export const SUN_DIRECTION = new THREE.Vector3(18, 34, 24).normalize()
-/** Aria di ogni mappa: torbidità del cielo e colore dell'orizzonte velato, per la foschia. */
-const AIR: Record<MapId, { turbidity: number; horizon: string }> = {
-  district: { turbidity: 7.5, horizon: '#c3c9cb' },
-  industrial: { turbidity: 14, horizon: '#cfc6b4' }
-}
 
-const CLOUD_SIZE = 512
-let cloudMap: THREE.DataTexture | null = null
+const SKIES = { clear: clearUrl, dusty: dustyUrl, storm: stormUrl }
+useTexture.preload(Object.values(SKIES))
 
-/** Nuvole: banchi larghi con il bordo sfilacciato, ripetibili. Il bianco è la luce, l'alfa la copertura. */
-function getCloudMap(): THREE.DataTexture {
-  if (cloudMap) return cloudMap
-  const cover = fbm(CLOUD_SIZE, 303, [[3, 0.4], [7, 0.28], [17, 0.18], [41, 0.14]])
-  const data = new Uint8Array(CLOUD_SIZE * CLOUD_SIZE * 4)
-  for (let i = 0; i < cover.length; i += 1) {
-    const thick = THREE.MathUtils.smoothstep(cover[i], 0.44, 0.7)
-    // Dove è più spessa il ventre è in ombra.
-    const tone = 255 - thick * 88
-    data.set([tone, tone, Math.min(255, tone + 5), thick * 235], i * 4)
-  }
-  cloudMap = new THREE.DataTexture(data, CLOUD_SIZE, CLOUD_SIZE)
-  cloudMap.wrapS = cloudMap.wrapT = THREE.RepeatWrapping
-  cloudMap.magFilter = THREE.LinearFilter
-  cloudMap.minFilter = THREE.LinearMipmapLinearFilter
-  cloudMap.generateMipmaps = true
-  cloudMap.needsUpdate = true
-  return cloudMap
-}
+/** Luce del cielo rispetto al panorama, che ha il bianco a 1. */
+const GAIN = 1.15
+/** Colore dell'orizzonte, lineare: lo stampa `cieli.py` (riga ORIZZONTE). */
+const haze = (r: number, g: number, b: number): THREE.Color => new THREE.Color().setRGB(r, g, b).multiplyScalar(GAIN)
+export const HORIZON = { clear: haze(0.504, 0.541, 0.566), dusty: haze(0.704, 0.644, 0.541), storm: haze(0.278, 0.303, 0.319) }
+const SKY_OF: Record<MapId, 'clear' | 'dusty'> = { district: 'clear', industrial: 'dusty' }
 
-/** Strato piatto di nuvole visto da sotto: la prospettiva le infittisce da sola verso l'orizzonte. */
-const CLOUD_SHADER = {
-  uniforms: { map: { value: null as THREE.Texture | null } },
-  vertexShader: /* glsl */ `varying vec3 vDirection; void main() { vDirection = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+/** Aria della missione, sereno e pioggia: dove comincia e finisce la foschia, diaframma, forza dei riflessi. */
+const AIR = { near: [60, 22], far: [620, 400], exposure: [0.86, 0.98], reflections: [0.26, 0.42] }
+const between = ([clear, storm]: number[]): number => THREE.MathUtils.lerp(clear, storm, OVERCAST.value)
+
+/** Quanto è coperto il cielo, 0-1: basta una pioggia media perché il sole sparisca. Un uniform solo per cupola e luoghi all'aperto. */
+export const OVERCAST = { value: 0 }
+
+const DOME = {
+  vertexShader: /* glsl */ `
+    varying vec3 vDirection;
+    // Sempre sul piano lontano: copre solo ciò che è rimasto vuoto, qualunque sia la distanza delle colline.
+    void main() { vDirection = position; vec4 at = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = at.xyww; }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D map;
+    uniform sampler2D clear; uniform sampler2D storm; uniform float overcast; uniform float gain;
     varying vec3 vDirection;
     void main() {
       vec3 d = normalize(vDirection);
-      if (d.y < 0.015) discard;
-      vec4 cloud = texture2D(map, d.xz / (d.y + 0.16) * 0.19);
-      gl_FragColor = vec4(cloud.rgb * 0.8, cloud.a * smoothstep(0.015, 0.16, d.y) * 0.85);
+      vec2 at = vec2(atan(d.x, -d.z) * 0.15915494 + 0.5, (degrees(asin(clamp(d.y, -1.0, 1.0))) + 4.0) / 94.0);
+      gl_FragColor = vec4(mix(texture2D(clear, at).rgb, texture2D(storm, at).rgb, overcast) * gain, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`
+}
+const SPHERE = new THREE.SphereGeometry(1, 32, 24)
+
+function useSkies(): Record<keyof typeof SKIES, THREE.Texture> {
+  const textures = useTexture(SKIES)
+  useMemo(() => {
+    for (const texture of Object.values(textures)) {
+      texture.colorSpace = THREE.SRGBColorSpace
+      texture.wrapS = THREE.RepeatWrapping
+      // Senza riduzioni: dove il giro si chiude farebbero una riga.
+      texture.generateMipmaps = false
+      texture.minFilter = THREE.LinearFilter
+    }
+  }, [textures])
+  return textures
+}
+
+const domeMaterial = (clear: THREE.Texture, storm: THREE.Texture, overcast: { value: number }): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({ ...DOME, uniforms: { clear: { value: clear }, storm: { value: storm }, overcast, gain: { value: GAIN } }, side: THREE.BackSide, depthWrite: false })
+
+/** La cupola del cielo. Si disegna dopo tutto ciò che è opaco. */
+export function SkyDome({ sky, renderOrder = 5 }: { sky: 'clear' | 'dusty'; renderOrder?: number }) {
+  const skies = useSkies()
+  const material = useMemo(() => domeMaterial(skies[sky], skies.storm, OVERCAST), [skies, sky])
+  useEffect(() => () => material.dispose(), [material])
+  useFrame(() => {
+    OVERCAST.value = THREE.MathUtils.smoothstep(weather.rain, 0, 0.45)
+  })
+  return <mesh geometry={SPHERE} material={material} renderOrder={renderOrder} frustumCulled={false} />
 }
 
 export function MissionSky() {
   const gl = useThree((state) => state.gl)
   const scene = useThree((state) => state.scene)
+  const skies = useSkies()
+  const sky = SKY_OF[useFieldStore((state) => state.map)]
+
+  /** Che cosa riflette il metallo, col sereno e con la pioggia: la volta e sotto la terra scura. */
+  const reflections = useMemo(() => {
+    const generator = new THREE.PMREMGenerator(gl)
+    const room = new THREE.Scene()
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 24).rotateX(-Math.PI / 2).translate(0, -1.5, 0), new THREE.MeshBasicMaterial({ color: '#4d4a42' }))
+    const targets = [0, 1].map((value) => {
+      const dome = new THREE.Mesh(SPHERE, domeMaterial(skies[sky], skies.storm, { value }))
+      dome.frustumCulled = false
+      room.clear().add(dome, ground)
+      const target = generator.fromScene(room, 0, 0.1, 100)
+      dome.material.dispose()
+      return target
+    })
+    ground.geometry.dispose()
+    ground.material.dispose()
+    generator.dispose()
+    return targets
+  }, [gl, skies, sky])
+  useEffect(() => () => reflections.forEach((target) => target.dispose()), [reflections])
 
   useEffect(() => {
-    const air = AIR[useFieldStore.getState().map]
-    const sky = new Sky()
-    sky.scale.setScalar(1000)
-    const uniforms = sky.material.uniforms
-    uniforms.turbidity.value = air.turbidity
-    uniforms.rayleigh.value = 1.3
-    uniforms.mieCoefficient.value = 0.012
-    uniforms.mieDirectionalG.value = 0.82
-    uniforms.sunPosition.value.copy(SUN_DIRECTION)
-
-    const skyScene = new THREE.Scene()
-    skyScene.add(sky)
-    const clouds = new THREE.Mesh(
-      new THREE.SphereGeometry(400, 32, 16),
-      new THREE.ShaderMaterial({ ...CLOUD_SHADER, uniforms: { map: { value: getCloudMap() } }, transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide })
-    )
-    clouds.renderOrder = 1
-    skyScene.add(clouds)
-    const target = new THREE.WebGLCubeRenderTarget(768, { type: THREE.HalfFloatType })
-    const camera = new THREE.CubeCamera(1, 2000, target)
-    camera.update(gl, skyScene)
-
-    const generator = new THREE.PMREMGenerator(gl)
-    const environment = generator.fromCubemap(target.texture)
-    generator.dispose()
-
-    const before = { background: scene.background, environment: scene.environment, intensity: scene.environmentIntensity, fog: scene.fog }
-    scene.background = target.texture
-    scene.environment = environment.texture
-    // Basso: il cielo velato è enorme e chiaro, e schiarirebbe la vernice fino a farla sembrare gesso.
-    scene.environmentIntensity = 0.2
-    // Sole pieno: il diaframma si chiude, come farebbe un operatore uscendo dal capannone.
-    const exposure = gl.toneMappingExposure
-    gl.toneMappingExposure = 0.86
-    scene.fog = new THREE.Fog(air.horizon, 60, 620)
-
+    const before = { environment: scene.environment, intensity: scene.environmentIntensity, fog: scene.fog, exposure: gl.toneMappingExposure }
+    scene.environment = reflections[0].texture
+    scene.fog = new THREE.Fog(HORIZON[sky], AIR.near[0], AIR.far[0])
     return () => {
-      gl.toneMappingExposure = exposure
-      scene.background = before.background
+      gl.toneMappingExposure = before.exposure
       scene.environment = before.environment
       scene.environmentIntensity = before.intensity
       scene.fog = before.fog
-      environment.dispose()
-      target.dispose()
-      sky.geometry.dispose()
-      sky.material.dispose()
-      clouds.geometry.dispose()
-      clouds.material.dispose()
     }
-  }, [gl, scene])
+  }, [gl, scene, sky, reflections])
 
-  return null
+  useFrame(() => {
+    const fog = scene.fog as THREE.Fog | null
+    if (!fog) return
+    fog.color.lerpColors(HORIZON[sky], HORIZON.storm, OVERCAST.value)
+    fog.near = between(AIR.near)
+    fog.far = between(AIR.far)
+    // Sole pieno: il diaframma si chiude, come farebbe un operatore uscendo dal capannone; con la pioggia si riapre.
+    gl.toneMappingExposure = between(AIR.exposure)
+    // I riflessi cambiano a metà strada, quando i due cieli si somigliano: due mappe uguali per misura, nessuno shader da rifare.
+    scene.environment = reflections[OVERCAST.value > 0.5 ? 1 : 0].texture
+    // Basso: la volta è enorme e chiara, e schiarirebbe la vernice fino a farla sembrare gesso.
+    scene.environmentIntensity = between(AIR.reflections)
+  })
+
+  return <SkyDome sky={sky} />
 }
