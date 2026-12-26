@@ -16,7 +16,7 @@ import { drawWorld } from '../post'
 import { warmDraw } from '../SceneWarmup'
 import { COCKPIT_SHELL } from '../parts/ChassisModel'
 import { useWhip } from '../parts/motion'
-import { CABINS, DEFAULT_CABIN, DIALS, MODEL_SCALE, createCabinMaterial, getCards, getCrack, getPilotBody, getSmudges, getStick, needleAngle, screenRotation, useCabinModel } from './cabinGeometry'
+import { CABINS, CABIN_LIGHT, DEFAULT_CABIN, DIALS, MODEL_SCALE, createCabinMaterial, getCards, getCrack, getPilotBody, getSmudges, getStick, needleAngle, screenRotation, useCabinModel } from './cabinGeometry'
 
 /* ============================================================================
  * Cabina in prima persona
@@ -226,7 +226,7 @@ function Cabin() {
     const alarm = danger.on ? alarmGlow(field.time - danger.since, REDUCED_MOTION) : 0
     lamps.color.lerpColors(LAMP_OFF, LAMP_ON, alarm)
     const struck = Math.max(0, 1 - (field.time - field.player.lastHit.at) * 5) * 0.5
-    shell.color.setRGB(1 + struck + alarm * 0.4, 1 + struck - alarm * 0.82, 1 + struck - alarm * 0.84)
+    shell.color.setRGB(1 + struck + alarm * 0.4, 1 + struck - alarm * 0.82, 1 + struck - alarm * 0.84).multiplyScalar(CABIN_LIGHT[chassis] ?? 1)
     // Le pareti di strumenti tremolano appena, e calano con la batteria.
     const power = 0.55 + 0.45 * Math.min(1, field.player.battery * 3)
     glow.color.setScalar(power * (0.94 + Math.sin(field.time * 23) * 0.03 + Math.sin(field.time * 7.3) * 0.03))

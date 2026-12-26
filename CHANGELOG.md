@@ -5,9 +5,9 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ## [Non pubblicato]
 
 ### Aggiunto
-- **Pioggia a caso** (`lib/weather.ts`, `3d/Rain.tsx`): ogni tanto il cielo si copre e piove, nelle mappe e fuori dall'hangar, con pozzanghere, superfici bagnate, gocce sui vetri e il suo suono. La squadra vede lo stesso tempo.
+- **Pioggia a caso** (`lib/weather.ts`, `3d/Rain.tsx`): ogni tanto il cielo si copre e piove, nelle mappe e fuori dall'hangar, con pozzanghere, superfici bagnate, gocce sui vetri e il suo suono. La squadra vede lo stesso tempo, anche se un computer si blocca per qualche secondo.
 - **Post processing** (`3d/post.ts`): aloni, colore per luogo, vignettatura, grana e gocce sul vetro, su qualità alta.
-- **Una cabina per ogni mech** (`cabine.glb`, `cabinGeometry.ts`, `CockpitInterior.tsx`): ventuno abitacoli diversi, modellati in Blender, con schermi, lancette, spie e crepe vive. Un mech rubato mostra la sua.
+- **Una cabina per ogni mech** (`cabine.glb`, `cabinGeometry.ts`, `CockpitInterior.tsx`): ventuno abitacoli diversi, modellati in Blender, con schermi, lancette, spie e crepe vive. Un mech rubato mostra la sua. Le quattro più buie (Scorpione, Arachne Q-4, Pike, Titan) sono schiarite da `CABIN_LIGHT`.
 - **Mezzi da guidare** (`sim/vehicles.ts`, `field/fleet.ts`, `field/boarding.ts`, `3d/field/Fleet.tsx`, `ui/RideHud.tsx`): fuoristrada, carro e caccia con forze vere, danni, munizioni e plancia. Si sale e si scende con `Z`, animati in prima e in terza persona.
 - **Paracadute pilotabile** (`sim/parachute.ts`, `field/bailout.ts`): vela con portanza, resistenza, vento, freni e stallo.
 - **Salute, zaino ed equipaggiamento del pilota** (`equipaggiamento.glb`, `assets/dotazione/`, `ui/PilotHud.tsx`): armi e oggetti con il loro modello, animazioni più ricche.

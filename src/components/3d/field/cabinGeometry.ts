@@ -40,6 +40,8 @@ export type CabinLayout = Record<FrameName, ScreenFrame> & {
 }
 export const CABINS = table as unknown as Record<string, CabinLayout>
 export const DEFAULT_CABIN = 'chassis-aegis-7'
+/** Vernici scure e vetri stretti: queste cabine escono buie dalla cottura, e si schiariscono qui. */
+export const CABIN_LIGHT: Record<string, number> = { 'chassis-scorpione-s4': 2.2, 'chassis-titan-3': 1.9, 'chassis-arachne-q4': 2.4, 'chassis-pike-p0': 2.2 }
 
 /** Orientamento di uno schermo: il piano guarda il pilota. */
 export function screenRotation({ yaw, tilt }: ScreenFrame): THREE.Euler {

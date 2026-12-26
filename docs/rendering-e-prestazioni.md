@@ -96,10 +96,10 @@ Le misure che hanno deciso questa forma, a 1920×1080 sulla Intel UHD:
 |---|---|---|---|
 | Distretto, dalla cabina | 3,5 ms | 4,0-4,6 ms | 25,5 → 27,0 ms |
 | Zona industriale, dalla cabina | 3,2 ms | 3,4 ms | 21,5 → 24,7 ms |
-| Hangar, panoramica | 4,9 ms | 4,9-5,1 ms | non misurato |
-| Base intera | 2,7-5,1 ms | 4,1-4,4 ms | non misurato |
+| Hangar, panoramica | 4,9 ms | 4,9-5,1 ms | 51,0 → 52,5 ms |
+| Base intera | 2,7-5,1 ms | 4,1-4,4 ms | 16,8 → 18,0 ms |
 
-Fps veri nel distretto: 62 sulla RTX a 1920×1020, 72 con la pioggia a 1612×856. Sulla Intel, a batteria e in risparmio energetico, circa 21 sia prima sia dopo. Le misure sulla Intel valgono solo confrontando due versioni nello stesso momento: con l'alimentatore la stessa scena rende più del doppio. Su qualità bassa la mappa usa le versioni `-bassa` di `arredi.glb`, un terzo dei triangoli, scelte all'entrata in campo.
+Fps veri nel distretto: 62 sulla RTX a 1920×1020, 72 con la pioggia a 1612×856. Sulla Intel, a batteria e in risparmio energetico, circa 21 sia prima sia dopo. Le misure sulla Intel valgono solo confrontando due versioni nello stesso momento: con l'alimentatore la stessa scena rende più del doppio. Panoramica e base intera sono misurate con l'alimentatore, in risparmio energetico, alternando le due versioni e scartando le serie disturbate da altri programmi. Su qualità bassa la mappa usa le versioni `-bassa` di `arredi.glb`, un terzo dei triangoli, scelte all'entrata in campo.
 
 ## 3. Draw call: batch statico
 

@@ -58,6 +58,12 @@ export function startWeather(forecast: Forecast = drawForecast()): void {
 }
 
 export function stepWeather(delta: number): void {
+  // Un vuoto lungo si recupera a passi corti: la pioggia caduta intanto bagna lo stesso.
+  for (; delta > 0.5; delta -= 0.5) advance(0.5)
+  advance(delta)
+}
+
+function advance(delta: number): void {
   weather.time += delta
   const target = falling(weather.forecast, weather.time) ? weather.forecast.strength : 0
   const reach = delta / RAIN_RISE
