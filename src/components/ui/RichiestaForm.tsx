@@ -50,7 +50,7 @@ export function RichiestaForm() {
       ) : null}
       <p className="text-label text-fg-3">I dati ci arrivano per email attraverso FormSubmit e servono solo a risponderti.</p>
       <button type="submit" className="btn" disabled={invio}>
-        {invio ? 'Invio, può volerci un minuto…' : 'Richiedi la licenza'}
+        {invio ? 'Invio, può volerci un paio di minuti…' : 'Richiedi la licenza'}
       </button>
     </form>
   )
