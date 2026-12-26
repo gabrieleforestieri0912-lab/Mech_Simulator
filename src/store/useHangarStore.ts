@@ -3,7 +3,7 @@ import './useProgettiStore'
 import { senzaProgettiPersi } from '@/data/progetti'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { DEFAULT_LOADOUTS, createDefaultBays } from '@/data/defaultBays'
+import { DEFAULT_LOADOUTS, createDefaultBays, startingBays } from '@/data/defaultBays'
 import { ALL_MOUNTS, ALL_PARTS, MOUNT_LABELS, fitsMount, getMountAvailability, getPart, installBan, mountSize, partClass, resolveLoadout, normalizeLoadout, weaponSize } from '@/data/partsCatalog'
 import { BAY_LAYOUTS, DEFAULT_BAY, START_BAY, getBayLayout, isBayId } from '@/data/bays'
 import { computeBuildStats } from '@/lib/stats'
@@ -108,13 +108,13 @@ function isValidSlot(slot: EquipSlot): slot is MountId {
   return (WEAPON_MOUNTS as string[]).includes(slot)
 }
 
-const initialBays = createDefaultBays()
-
 /** Segna un'officina nata con un solo mech. Si scrive prima dell'hangar: un primo avvio interrotto non ne regala altri cinque. */
 const NATA_NUOVA = 'mechsim.officina-nuova.v1'
 if (globalThis.localStorage && localStorage.getItem(CHIAVI.hangar) === null) localStorage.setItem(NATA_NUOVA, '1')
 /** L'hangar viene da una versione che dava sei mech: se manca solo l'azienda, restano tutti. */
 export const hangarGiaSalvato = globalThis.localStorage != null && localStorage.getItem(NATA_NUOVA) === null
+
+const initialBays = hangarGiaSalvato ? createDefaultBays() : startingBays()
 
 export const useHangarStore = create<HangarStore>()(
   persist(

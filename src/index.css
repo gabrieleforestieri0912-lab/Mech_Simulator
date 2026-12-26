@@ -662,6 +662,13 @@
   animation: rise-in 300ms var(--ease) both;
 }
 
+/* Scurisce la foto della schermata di caricamento dove sta il testo. */
+.loading-shade {
+  background:
+    linear-gradient(to top, rgb(20 20 21 / 0.94) 0%, rgb(20 20 21 / 0) 34%),
+    linear-gradient(75deg, rgb(20 20 21 / 0.9) 8%, rgb(20 20 21 / 0) 48%);
+}
+
 /* Copertina di caricamento che sale prima di cambiare scena: dura quanto `COVER_TIME` in lib/passage.ts. */
 .cover-in {
   animation: cover-in 180ms ease-out both;

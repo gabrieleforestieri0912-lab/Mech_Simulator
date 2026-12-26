@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { sound } from '@/audio/engine'
 import { PLATFORM_TOP, getBayLayout } from '@/data/bays'
 import { spawnPuffs, spawnVentHeat } from '@/field/effects'
 import { createLegPose } from '@/sim/legKinematics'
@@ -100,7 +99,6 @@ export function IdleMecha({ bay, rig, onReady }: IdleMechaProps) {
       // Dal ginocchio, verso l'esterno.
       jet.set(leg.hip[0] + leg.side * 0.35 * rig.scale, leg.hip[1] * 0.55, -0.2 * rig.scale).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(root.current.position)
       spawnPuffs('smoke', jet, 7, { radius: 0.12, size: 0.28, rise: 0.5, life: 1.3, alpha: 0.2, shade: 0.8 })
-      sound.vent([jet.x, jet.y, jet.z])
     }
   })
 

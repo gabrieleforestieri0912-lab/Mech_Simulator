@@ -197,5 +197,13 @@ export const SOUND_CREDITS: SoundCredit[] = [
   { title: 'Sci-Fi RTS War Unit Sounds', author: 'qubodup (fonti di Ferdinger)', url: 'https://opengameart.org/content/sci-fi-rts-war-unit-sounds', files: ['servo_2.ogg'], license: 'CC0' },
   { title: 'Helicopter SFX', author: 'WuxiaScrub', url: 'https://opengameart.org/content/helicopter-sfx', files: ['rotor_loop.ogg'], license: 'CC0' },
   { title: 'Sirens and Alarm Noise', author: 'aquinn', url: 'https://opengameart.org/content/sirens-and-alarm-noise', files: ['alarm_1.ogg'], license: 'CC0' },
-  { title: 'Male Grunt/Yelling sounds', author: 'HaelDB', url: 'https://opengameart.org/content/male-gruntyelling-sounds', files: ['grunt_1.ogg', 'grunt_2.ogg', 'grunt_3.ogg'], license: 'CC0' }
+  { title: 'Male Grunt/Yelling sounds', author: 'HaelDB', url: 'https://opengameart.org/content/male-gruntyelling-sounds', files: ['grunt_1.ogg', 'grunt_2.ogg', 'grunt_3.ogg'], license: 'CC0' },
+  { title: '68 Workshop Sounds', author: 'bart (OpenGameArt)', url: 'https://opengameart.org/content/68-workshop-sounds', files: ['martello_1.ogg', 'martello_2.ogg', 'martello_3.ogg', 'martello_4.ogg', 'martello_5.ogg', 'cricchetto_1.ogg', 'cricchetto_2.ogg', 'lavoro_1.ogg', 'lavoro_2.ogg', 'lavoro_3.ogg', 'lavoro_4.ogg', 'lavoro_5.ogg', 'lavoro_6.ogg', 'lavoro_7.ogg', 'lavoro_8.ogg', 'lavoro_9.ogg', 'lavoro_10.ogg', 'lavoro_11.ogg'], license: 'CC0' },
+  { title: 'Metallurgical factory', author: 'Joseph Sardin', url: 'https://bigsoundbank.com/metallurgical-factory-s0749.html', files: ['fondo_2.ogg'], license: 'CC0' },
+  { title: 'Long welding 1', author: 'Joseph Sardin', url: 'https://bigsoundbank.com/long-welding-1-s0950.html', files: ['saldatura_1.ogg', 'saldatura_2.ogg'], license: 'CC0' },
+  { title: 'Long welding 2', author: 'Joseph Sardin', url: 'https://bigsoundbank.com/long-welding-2-s0951.html', files: ['saldatura_3.ogg', 'saldatura_4.ogg'], license: 'CC0' },
+  { title: 'Impact wrench 1', author: 'Joseph Sardin', url: 'https://bigsoundbank.com/impact-wrench-1-s0964.html', files: ['avvitatore_1.ogg', 'avvitatore_2.ogg', 'avvitatore_3.ogg', 'avvitatore_4.ogg'], license: 'CC0' },
+  { title: 'Impact wrench 2', author: 'Joseph Sardin', url: 'https://bigsoundbank.com/impact-wrench-2-s0965.html', files: ['avvitatore_5.ogg'], license: 'CC0' },
+  { title: 'Metal grinding 3', author: 'Joseph Sardin', url: 'https://bigsoundbank.com/metal-grinding-3-s1043.html', files: ['lavoro_12.ogg', 'lavoro_13.ogg'], license: 'CC0' },
+  { title: 'Sunset Editorial Sound Effects Library, ambienti industriali', author: 'USC, Craig Smith', url: 'https://archive.org/details/SSE_Library_AMBIENCE', files: ['fondo_1.ogg', 'lavoro_14.ogg', 'lavoro_15.ogg', 'lavoro_16.ogg'], license: 'CC0' }
 ]

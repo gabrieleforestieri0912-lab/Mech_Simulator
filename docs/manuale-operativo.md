@@ -10,7 +10,7 @@ Nell'hangar ci sono solo le macchine. Nome, livello, caratteristiche e qualità 
 
 ![Panoramica dell'hangar](assets/overview.jpg)
 
-**All'inizio c'è un solo mech**, il SENTINEL nella baia 04, con 2.400.000 crediti e materiali per cominciare. Le altre baie sono vuote: si riempiono comprando dal catalogo o importando un progetto 3D (vedi §10). Chi aveva già una partita tiene tutti i suoi mech.
+**All'inizio c'è un solo mech**, il SENTINEL nella baia 03, al centro, con 2.400.000 crediti e materiali per cominciare. Le altre baie sono vuote: si riempiono comprando dal catalogo o importando un progetto 3D (vedi §10). Chi aveva già una partita tiene tutti i suoi mech.
 
 Per lavorare su un mecha **apri la sua baia**: clic su una scheda in alto oppure tasti `1`–`6` (`6` è la Titan). La camera si porta sulla baia e compaiono i pannelli. `O` torna alla panoramica.
 
@@ -315,7 +315,7 @@ Dettagli in [rendering-e-prestazioni.md](rendering-e-prestazioni.md).
 
 ## 8. Suoni
 
-In missione gli spari, le esplosioni, i colpi su corazza e cemento, i passi del pilota e dei mech, le armi da fanteria, il corpo a corpo, i portelli e l'elicottero sono **registrazioni vere** con licenza libera (CC0 e CC BY, autori e fonti in `src/assets/sounds/CREDITS.md`), con un po' di variazione a ogni colpo. Tutto il resto, e ogni suono che non ha un file, è sintetizzato al momento: gli spari di ogni tipo d'arma, i colpi sul bersaglio d'acciaio, sulla corazza e sul cemento, i passi con il ronzio dei servomotori, il generatore del mecha al minimo durante il collaudo e a regime con i motori accesi, l'avvitatore pneumatico quando monti un modulo, il bersaglio e il mecha che crollano. Sotto c'è il rumore di fondo dell'officina.
+In missione gli spari, le esplosioni, i colpi su corazza e cemento, i passi del pilota e dei mech, le armi da fanteria, il corpo a corpo, i portelli, l'elicottero e il lavoro dell'officina (fondo, martelli, cricchetti, saldatrici, trapani, avvitatore) sono **registrazioni vere** con licenza libera (CC0 e CC BY, autori e fonti in `src/assets/sounds/CREDITS.md`), con un po' di variazione a ogni colpo. Tutto il resto, e ogni suono che non ha un file, è sintetizzato al momento: gli spari di ogni tipo d'arma, i colpi sul bersaglio d'acciaio, sulla corazza e sul cemento, i passi con il ronzio dei servomotori, il generatore del mecha al minimo durante il collaudo e a regime con i motori accesi, il bersaglio e il mecha che crollano. In hangar il generatore tace e si sente lavorare.
 
 Il suono arriva dalla direzione in cui sta la sua sorgente rispetto alla camera, e si allontana con lei. Il tasto `A` lo accende e lo spegne, il volume è in **Opzioni** (`P`); la scelta è ricordata.
 

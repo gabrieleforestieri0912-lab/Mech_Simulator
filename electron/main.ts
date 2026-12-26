@@ -7,7 +7,7 @@ import { flushSaves } from './flush'
 import { indirizzoEsterno, PERMESSI_AMMESSI, scorciatoiaBloccata } from './guscio'
 import { mittenteAmmesso } from './mittente'
 import { GIORNI_PROVA, testoChiaveAccettabile, type StatoLicenza } from '../src/lib/licenza'
-import { SERVER_RICHIESTE, indirizzoPosta, leggiRichiesta, type EsitoRichiesta } from '../src/lib/richiesta'
+import { leggiRichiesta, mandaRichiesta, type EsitoRichiesta } from '../src/lib/richiesta'
 import { attivaChiave, statoCorrente } from './licenza'
 import { scriviEventoPagina, scriviRegistro } from './registro'
 import { decidiRipresa } from './ripresa'
@@ -115,28 +115,16 @@ ipcMain.handle('licenza:attiva', async (_event, testo: unknown) => {
   }
 })
 
-/** Richiesta di licenza: la manda il server, se c'è e risponde; altrimenti si apre il programma di posta con l'email già scritta. */
+/** Richiesta di licenza scritta nel modulo: parte da qui, la pagina non ha il permesso di chiamare altri siti. */
 ipcMain.handle('licenza:richiedi', async (_event, dati: unknown): Promise<EsitoRichiesta> => {
   const richiesta = leggiRichiesta(dati)
   if (!richiesta) return 'errore'
-  if (SERVER_RICHIESTE !== '') {
-    try {
-      const risposta = await net.fetch(SERVER_RICHIESTE, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...richiesta, versione: app.getVersion() }),
-        signal: AbortSignal.timeout(10_000)
-      })
-      if (risposta.ok) return 'inviata'
-    } catch {
-      // Senza rete o con il server fermo resta la posta.
-    }
-  }
   try {
-    await shell.openExternal(indirizzoPosta(richiesta, app.getVersion()))
-    return 'posta'
-  } catch {
-    return 'errore'
+    await mandaRichiesta(richiesta, app.getVersion(), net.fetch as typeof fetch)
+    return 'inviata'
+  } catch (errore) {
+    registra(errore instanceof Error ? errore.message : String(errore))
+    return errore instanceof Error && errore.name === 'TimeoutError' ? 'incerta' : 'errore'
   }
 })
 

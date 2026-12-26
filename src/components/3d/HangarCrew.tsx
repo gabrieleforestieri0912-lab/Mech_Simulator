@@ -15,7 +15,7 @@ import { GANTRY_DECKS, gantryLayout } from './hangarShell'
 import { WORLD_SCALE } from '@/lib/scale'
 import { blendPoses, coarsen, FIGURE_SCALE, WORKER_PALETTES, mergeFigures, paintFigure, useFigures, type FigurePose, type Placed } from './figures'
 import { clothMaterial, wornMaterial } from './surfaces'
-import { JOB_BEAT, JOBS, jobPoint, jobWorking } from './hangarJobs'
+import { JOB_BEAT, JOB_SHIFT, JOBS, jobPoint, jobWorking } from './hangarJobs'
 import { bayYaw, blocksView } from './turntable'
 
 /* ============================================================================
@@ -148,6 +148,7 @@ export function HangarCrew() {
   const strides = useRef<Array<THREE.InstancedMesh | null>>([])
   const arcs = useRef<Array<THREE.Sprite | null>>([])
   const beats = useRef(JOBS.map(() => -1))
+  const sounding = useRef(JOBS.map(() => false))
   const moving = useMemo(walkers, [])
   const crews = useMemo(() => {
     const random = seeded(977)
@@ -224,7 +225,10 @@ export function HangarCrew() {
       const working = base && !base.hidden && status !== 'empty' && status !== 'recovering' && jobWorking(index, now)
       const arc = arcs.current[index]
       if (arc) arc.visible = Boolean(working)
-      if (!working || !base) return
+      if (!working || !base) {
+        sounding.current[index] = false
+        return
+      }
       const [lx, ly, lz] = jobPoint(job, now)
       const at: Vec3 = [base.x + lx * Math.cos(base.yaw) + lz * Math.sin(base.yaw), PLATFORM_TOP + ly, base.z - lx * Math.sin(base.yaw) + lz * Math.cos(base.yaw)]
       if (arc) {
@@ -234,7 +238,9 @@ export function HangarCrew() {
       const beat = Math.floor(t / JOB_BEAT[job.kind])
       if (beat === beats.current[index]) return
       beats.current[index] = beat
-      sound.work(job.kind, at)
+      // La registrazione dura quanto il turno: parte una volta sola, all'inizio.
+      if (!sounding.current[index]) sound.work(job.kind, at, JOB_SHIFT.work)
+      sounding.current[index] = true
       if (job.kind === 'weld' && beat % 2 === 0) sparkBus.emit({ position: at, color: '#ffd9a0', size: 0.14 })
     })
   })

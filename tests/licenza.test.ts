@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { EMAIL_RICHIESTE, leggiRichiesta, mandaRichiesta } from '@/lib/richiesta'
 import { spawnSync } from 'node:child_process'
 import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto'
 import { mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
@@ -697,6 +698,23 @@ async function provaAvvisoCartella(): Promise<void> {
     await rm(fuori, { recursive: true, force: true })
   }
   console.log('ok  emetti: avvisa se la cartella della chiave è nel repository e non ignorata')
+
+  // Il modulo di richiesta: dati ripuliti, destinatario fisso, e «inviata» solo se il servizio lo conferma.
+  const dati = { nome: ' Marta\nRossi ', azienda: 'Officine Rossi', email: 'marta@example.com', postazioni: 3, messaggio: 'Ci serve entro lunedì.' }
+  for (const storto of [null, 'x', { ...dati, nome: '' }, { ...dati, email: 'a@b.it, altri@c.it' }]) assert.equal(leggiRichiesta(storto), null)
+  const richiesta = leggiRichiesta(dati)
+  assert.ok(richiesta)
+  let inviato: Record<string, unknown> = {}
+  const servizio = (stato: number, corpo: string): typeof fetch => async (indirizzo, init) => {
+    assert.equal(indirizzo, `https://formsubmit.co/ajax/${EMAIL_RICHIESTE}`)
+    inviato = JSON.parse(String(init?.body)) as Record<string, unknown>
+    return new Response(corpo, { status: stato })
+  }
+  await mandaRichiesta(richiesta, '1.13.0', servizio(200, '{"success":"true"}'))
+  assert.deepEqual([inviato.Nome, inviato.email, inviato.Postazioni, inviato.Versione], ['Marta Rossi', 'marta@example.com', 3, '1.13.0'])
+  await assert.rejects(mandaRichiesta(richiesta, '1.13.0', servizio(200, '{"success":"false","message":"da attivare"}')), /da attivare/)
+  await assert.rejects(mandaRichiesta(richiesta, '1.13.0', servizio(500, 'guasto')), /500/)
+  console.log('ok  richiesta di licenza: dati ripuliti, riuscita solo se il servizio la conferma')
 }
 
 main().catch((errore: unknown) => {

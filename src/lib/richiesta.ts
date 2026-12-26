@@ -1,16 +1,14 @@
 /**
- * Richiesta di licenza scritta nel modulo del programma: controlli e testo dell'email.
- * Lo stesso file serve al processo principale (`electron/main.ts`) e al server delle licenze (`licenze-server/`):
- * niente import, così gira ovunque.
+ * Richiesta di licenza scritta nel modulo del programma: controlli e invio.
+ * La usano la finestra e il processo principale (`electron/main.ts`): niente import, così gira in entrambi.
  */
 
 /** Dove arrivano le richieste. */
 export const EMAIL_RICHIESTE = 'gabriele.forestieri0912@gmail.com'
-/**
- * Indirizzo `https://…/richiesta` del server delle licenze pubblicato (`licenze-server/LEGGIMI.md`).
- * Vuoto finché non c'è: il modulo prepara l'email nel programma di posta di chi la manda.
- */
-export const SERVER_RICHIESTE = ''
+/** FormSubmit gira la richiesta per email a chi ha confermato quell'indirizzo, senza account né chiavi. */
+export const SERVER_RICHIESTE = `https://formsubmit.co/ajax/${EMAIL_RICHIESTE}`
+/** FormSubmit vuole sapere da quale sito arriva il modulo: un programma non ne ha, si indica la pagina del progetto. */
+const ORIGINE = 'https://github.com/gabrieleforestieri0912-lab/Mech_Simulator'
 
 export interface RichiestaLicenza {
   nome: string
@@ -21,14 +19,14 @@ export interface RichiestaLicenza {
   messaggio: string
 }
 
-/** Caratteri al massimo per campo. Il messaggio resta corto perché Windows taglia gli indirizzi `mailto:` lunghi. */
-export const LIMITI = { nome: 80, azienda: 80, email: 120, messaggio: 400 } as const
+/** Caratteri al massimo per campo. */
+export const LIMITI = { nome: 80, azienda: 80, email: 120, messaggio: 2000 } as const
 export const POSTAZIONI_MASSIME = 999
 
-/** `inviata`: l'email è partita dal server. `posta`: è pronta nel programma di posta, va premuto Invia. */
-export type EsitoRichiesta = 'inviata' | 'posta' | 'errore'
+/** `incerta`: il servizio ha preso la richiesta ma non ha risposto in tempo, di solito arriva lo stesso. */
+export type EsitoRichiesta = 'inviata' | 'incerta' | 'errore'
 
-/** Un'emoji tagliata a metà farebbe fallire `encodeURIComponent`. */
+/** Un'emoji tagliata a metà arriverebbe illeggibile. */
 const intero = (testo: string): string => testo.replace(/\p{Cs}/gu, '')
 
 const riga = (valore: unknown, limite: number): string =>
@@ -54,18 +52,29 @@ export function leggiRichiesta(valore: unknown): RichiestaLicenza | null {
   }
 }
 
-export function emailRichiesta(richiesta: RichiestaLicenza, versione?: string): { oggetto: string; testo: string } {
+/** Manda la richiesta. Un errore porta il motivo: finisce nel registro del programma. */
+export async function mandaRichiesta(richiesta: RichiestaLicenza, versione: string, rete: typeof fetch): Promise<void> {
   const { nome, azienda, email, postazioni, messaggio } = richiesta
-  const righe = [`Nome: ${nome}`, `Azienda: ${azienda || '-'}`, `Email: ${email}`, `Postazioni: ${postazioni}`]
-  if (versione) righe.push(`Versione: ${versione}`)
-  if (messaggio) righe.push('', messaggio)
-  return { oggetto: `Richiesta di licenza Mech Simulator: ${azienda || nome}`, testo: righe.join('\n') }
-}
-
-export function indirizzoPosta(richiesta: RichiestaLicenza, versione?: string): string {
-  const { oggetto, testo } = emailRichiesta(richiesta, versione)
-  const indirizzo = `mailto:${EMAIL_RICHIESTE}?subject=${encodeURIComponent(oggetto)}&body=${encodeURIComponent(testo.replace(/\n/g, '\r\n'))}`
-  // Accenti ed emoji pesano fino a dodici caratteri l'uno: se non ci sta, si accorcia il messaggio, mai i dati.
-  if (indirizzo.length <= 2000 || richiesta.messaggio === '') return indirizzo
-  return indirizzoPosta({ ...richiesta, messaggio: intero(richiesta.messaggio.slice(0, -20)) }, versione)
+  const risposta = await rete(SERVER_RICHIESTE, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: new URL(ORIGINE).origin, Referer: ORIGINE },
+    // Senza, Chromium ferma una provenienza completa verso un altro sito (ERR_BLOCKED_BY_CLIENT).
+    referrerPolicy: 'unsafe-url',
+    // `email` è il nome che FormSubmit usa per «Rispondi»; quelli con il trattino basso sono suoi.
+    body: JSON.stringify({
+      _subject: `Richiesta di licenza Mech Simulator: ${azienda || nome}`,
+      _template: 'table',
+      Nome: nome,
+      Azienda: azienda || '-',
+      email,
+      Postazioni: postazioni,
+      Versione: versione,
+      Messaggio: messaggio || '-'
+    }),
+    // FormSubmit nei momenti lenti ci mette più di un minuto.
+    signal: AbortSignal.timeout(120_000)
+  })
+  const corpo = (await risposta.json().catch(() => null)) as { success?: unknown; message?: unknown } | null
+  // Anche un rifiuto torna con stato 200: vale solo il campo `success`, che è un testo.
+  if (!risposta.ok || String(corpo?.success) !== 'true') throw new Error(`Richiesta di licenza non inviata (${risposta.status}): ${String(corpo?.message ?? 'nessun motivo').slice(0, 300)}`)
 }

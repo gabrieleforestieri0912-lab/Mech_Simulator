@@ -100,9 +100,8 @@ export function SoundBridge() {
   const engineOn = useHangarStore((state) => state.bays[state.activeBay - 1]?.engineOn ?? false)
   const loadout = useHangarStore((state) => state.bays[state.activeBay - 1]?.loadout)
   const tons = useMemo(() => (loadout ? computeBuildStats(loadout).totalWeight / 1000 : 20), [loadout])
-  // In baia il mech è acceso, quindi il generatore si sente: al minimo, e solo da vicino.
-  const opened = useHangarStore((state) => state.cameraMode === 'bay')
-  const level: EngineLevel = testMode ? (engineOn ? 'running' : 'idle') : opened ? 'idle' : 'off'
+  // In hangar il generatore tace: si sente il lavoro dell'officina.
+  const level: EngineLevel = testMode ? (engineOn ? 'running' : 'idle') : 'off'
 
   const busyAt = useRef(-100)
   const alarmed = useRef(0)

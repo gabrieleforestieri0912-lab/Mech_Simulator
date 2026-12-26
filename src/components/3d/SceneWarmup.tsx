@@ -30,6 +30,8 @@ const SMOOTH_FRAME = 1 / 24
 const GIVE_UP: Record<BootReason, number> = { boot: 30, enter: 12, exit: 12 }
 /** In squadra la battaglia va avanti sotto la copertina: si toglie prima che finisca lo sgancio. */
 const GIVE_UP_SQUAD = 6
+/** Il tempo per leggere la schermata andando sul campo o tornando, secondi. In squadra non si aspetta: la battaglia è già cominciata. */
+const READ_TIME = 3
 /** Fotogrammi lasciati a React e ai suoi effetti per montare il luogo nuovo. */
 const PLACE_FRAMES = 4
 /** Dove comincia ogni fase sulla barra. */
@@ -95,7 +97,7 @@ export function SceneWarmup() {
     if (stage === 'settle') {
       const busy = reason === 'boot' && useThumbStore.getState().queue.length > 0
       count.current = delta < SMOOTH_FRAME && !busy ? count.current + 1 : 0
-      const share = Math.min(1, count.current / SMOOTH_FRAMES[reason])
+      const share = Math.min(1, count.current / SMOOTH_FRAMES[reason], reason === 'boot' || inSquad() ? 1 : elapsed / READ_TIME)
       setStage('settle', at.settle + share * (1 - at.settle))
       if (share >= 1) setStage('ready', 1)
     }

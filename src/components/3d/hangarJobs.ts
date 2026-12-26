@@ -16,7 +16,7 @@ export const JOBS: Job[] = BAY_LAYOUTS.flatMap(({ id, mechClass }, index) => {
     { bay: id, kind: index % 2 ? ('hammer' as const) : ('ratchet' as const), at: [-side * 1.7 * k, 0.6, 0.4 * k] as Vec3 }
   ]
 })
-const JOB_SHIFT = { work: 4.5, rest: 8 }
+export const JOB_SHIFT = { work: 4.5, rest: 8 }
 export const JOB_BEAT = { weld: 0.4, hammer: 1.3, ratchet: 0.7 }
 
 /** Il lavoro è nel suo turno: chi lo fa vedere (il braccio robot) e chi lo fa sentire (`HangarCrew`) leggono la stessa ora. */

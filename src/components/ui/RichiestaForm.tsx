@@ -3,8 +3,8 @@ import { EMAIL_RICHIESTE, LIMITI, POSTAZIONI_MASSIME, leggiRichiesta, type Esito
 
 const ESITO: Record<EsitoRichiesta, string> = {
   inviata: 'Richiesta inviata. La chiave di licenza arriva via email: incollala nel campo qui sopra.',
-  posta: 'La richiesta è pronta nel tuo programma di posta: premi Invia da lì. La chiave di licenza arriva via email.',
-  errore: `Non riesco a mandare la richiesta. Scrivi a ${EMAIL_RICHIESTE} con nome, azienda e numero di postazioni.`
+  incerta: `Il servizio di posta non ha ancora risposto. Di solito la richiesta arriva lo stesso: se in due giorni non hai notizie, scrivi a ${EMAIL_RICHIESTE}.`,
+  errore: `Non riesco a mandare la richiesta. Controlla la connessione e riprova, oppure scrivi a ${EMAIL_RICHIESTE} con nome, azienda e numero di computer.`
 }
 
 /** Modulo per chiedere la licenza senza uscire dal programma. Sta nella schermata della licenza e nelle Opzioni. */
@@ -44,12 +44,13 @@ export function RichiestaForm() {
         </p>
       ) : null}
       {esito ? (
-        <p className={`text-label ${esito === 'errore' ? 'text-crit' : 'text-ok'}`} role="status">
+        <p className={`text-label ${esito === 'inviata' ? 'text-ok' : esito === 'incerta' ? 'text-warn' : 'text-crit'}`} role="status">
           {ESITO[esito]}
         </p>
       ) : null}
+      <p className="text-label text-fg-3">I dati ci arrivano per email attraverso FormSubmit e servono solo a risponderti.</p>
       <button type="submit" className="btn" disabled={invio}>
-        {invio ? 'Invio…' : 'Richiedi la licenza'}
+        {invio ? 'Invio, può volerci un paio di minuti…' : 'Richiedi la licenza'}
       </button>
     </form>
   )

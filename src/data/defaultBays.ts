@@ -1,4 +1,4 @@
-import { BAY_IDS } from './bays'
+import { BAY_IDS, START_BAY } from './bays'
 import { RETIRED_WEAPONS } from './partsCatalog'
 import type { BayId, BayState, Loadout } from '@/types/mecha'
 
@@ -113,6 +113,17 @@ export function isStalledRevenant(loadout: Loadout): boolean {
     weapons.rightHand === 'wpn-dardo-c11' &&
     weapons.leftHand === 'wpn-maglio-p8'
   )
+}
+
+/** Il mech con cui si comincia: il SENTINEL, di serie, senza avvisi e facile da guidare. */
+const START_MECH: BayId = 4
+
+/** Le baie di un'officina nuova: quelle di fabbrica, con il primo mech in quella al centro. */
+export function startingBays(): BayState[] {
+  const bays = createDefaultBays()
+  const { loadout } = bays[START_MECH - 1]
+  bays[START_BAY - 1].loadout = { ...loadout, weapons: { ...loadout.weapons } }
+  return bays
 }
 
 export function createDefaultBays(): BayState[] {

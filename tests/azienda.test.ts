@@ -30,7 +30,7 @@ async function main(): Promise<void> {
   const { spawnEnemies } = await import('@/components/3d/field/enemyRoster')
 
   // Primo avvio vero, con la memoria vuota: gli store si sono appena caricati da soli.
-  assert.deepEqual(Object.entries(company.getState().wear).map(([id, entry]) => `${id}${entry?.status}`), ['1empty', '2empty', '3empty', '5empty', '6empty'])
+  assert.deepEqual(Object.entries(company.getState().wear).map(([id, entry]) => `${id}${entry?.status}`), ['1empty', '2empty', '4empty', '5empty', '6empty'])
 
   const bay = (id: BayId) => hangar.getState().bays[id - 1]
   const eject = (bayId: BayId) =>
@@ -49,9 +49,10 @@ async function main(): Promise<void> {
 
   check('partenza: un solo mech, le altre baie si riempiono comprando', () => {
     company.setState({ ...company.getInitialState() }, true)
-    assert.equal(hangar.getState().activeBay, 4)
+    assert.equal(hangar.getState().activeBay, 3)
+    assert.equal(bay(3).loadout.callsign, 'SENTINEL')
     const pieni = ([1, 2, 3, 4, 5, 6] as BayId[]).filter((id) => company.getState().wear[id]?.status !== 'empty')
-    assert.deepEqual(pieni, [4])
+    assert.deepEqual(pieni, [3])
     company.getState().rebuildMech(1)
     assert.equal(company.getState().jobs.length, 0, 'un mech mai avuto non si ricostruisce')
     // Con la cassa di partenza si comprano almeno altri due mech.
@@ -84,8 +85,8 @@ async function main(): Promise<void> {
       assert.ok(buyerOffers(loadout, 100)[0].price <= ricostruire, `${loadout.callsign}: ricostruire a ${ricostruire} e rivendere a ${buyerOffers(loadout, 100)[0].price} rende`)
     }
     company.setState({ wear: startingWear() })
-    company.getState().sellMech(4, buyerOffers(bay(4).loadout, 100)[0].company)
-    assert.equal(company.getState().wear[4], undefined, "l'ultimo mech non si vende")
+    company.getState().sellMech(3, buyerOffers(bay(3).loadout, 100)[0].company)
+    assert.equal(company.getState().wear[3], undefined, "l'ultimo mech non si vende")
   })
 
   const { useCrewStore: crew } = await import('@/store/useCrewStore')

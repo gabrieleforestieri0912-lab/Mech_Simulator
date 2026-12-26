@@ -48,8 +48,8 @@ export function benchBlock(status: string | undefined): string | null {
 function play(effect: BenchEffect, bay: BayId): void {
   const [x, , z] = getBayLayout(bay).position
   const at: Vec3 = [x, SOUND_HEIGHT, z]
-  if (effect === 'unscrew') sound.work('ratchet', at)
-  else if (effect === 'solder') sound.work('weld', at)
+  if (effect === 'unscrew') sound.work('ratchet', at, 0.7)
+  else if (effect === 'solder') sound.work('weld', at, 0.6)
   else if (effect === 'short') sound.zap(at)
   else if (effect === 'power') sound.equip(at)
   else sound.uiClick(effect === 'measure' ? 'click' : effect === 'pull' ? 'open' : 'close')

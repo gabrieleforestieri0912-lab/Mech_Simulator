@@ -1,3 +1,4 @@
+import { createDefaultBays } from '@/data/defaultBays'
 import assert from 'node:assert/strict'
 import './localStorage'
 
@@ -100,7 +101,8 @@ async function main(): Promise<void> {
   // Con le regole vere: certify conta solo le missioni vinte senza avvisi critici.
   const riparti = () => {
     company.setState({ ...company.getInitialState(), wear: {} }, true)
-    hangar.setState(hangar.getInitialState(), true)
+    // Con i mech di fabbrica in tutte le baie: in quella al centro serve uno di livello 4.
+    hangar.setState({ ...hangar.getInitialState(), bays: createDefaultBays() }, true)
   }
   const bay = (id: number) => hangar.getState().bays[id - 1]
   const missione = (bayId: 1 | 2 | 3 | 4 | 5 | 6, result: 'won' | 'ejected' = 'won') => {

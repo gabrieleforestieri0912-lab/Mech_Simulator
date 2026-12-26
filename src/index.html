@@ -16,7 +16,20 @@
     <title>Mech Simulator</title>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/main.tsx"></script>
+    <!-- Si vede subito, mentre il programma si carica: poi React ci mette la sua copertina (BootScreen.tsx), uguale. -->
+    <div id="root">
+      <div class="absolute inset-0 bg-surface-page">
+        <img src="/assets/caricamento/hangar.webp" alt="" class="absolute inset-0 h-full w-full object-cover" />
+        <div class="loading-shade absolute inset-0"></div>
+        <div class="absolute inset-x-16 bottom-14">
+          <p class="text-[44px] font-semibold leading-none text-fg">Mech Simulator</p>
+          <p class="mt-3 text-figure text-fg-2">Hangar</p>
+          <p class="mb-6 mt-8 text-ui text-fg-2">Avvio del programma</p>
+          <div class="h-1 w-full rounded-full bg-surface-raised"></div>
+          <p class="mt-3 text-body text-fg-2">Carico il programma</p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/avvio.ts"></script>
   </body>
 </html>

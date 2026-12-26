@@ -502,10 +502,11 @@ L'ultimo comando rimette la chiave pubblica registrata nel repository: il segnap
 
 ### Il modulo di richiesta
 
-Nella schermata di blocco e in Opzioni c'è un modulo (`RichiestaForm.tsx`): nome, azienda, email, computer e messaggio. La richiesta va a `EMAIL_RICHIESTE` (`src/lib/richiesta.ts`) in due modi:
+Nella schermata di blocco e in Opzioni c'è un modulo (`RichiestaForm.tsx`): nome, azienda, email, computer e messaggio. Il processo principale la manda a [FormSubmit](https://formsubmit.co), che la gira per email a `EMAIL_RICHIESTE` (`src/lib/richiesta.ts`). Non serve un account.
 
-- con `SERVER_RICHIESTE` vuoto (oggi) il processo principale apre il programma di posta con l'email già scritta: **chi chiede deve premere Invia**;
-- con l'indirizzo del Worker (`licenze-server/LEGGIMI.md`, «Richieste di licenza dal programma») l'email parte da sola. Se il server non risponde in dieci secondi si torna alla posta.
+- **Attivazione**: la prima richiesta fa arrivare a quella casella un'email «Activate Form». Finché non si preme il pulsante le richieste restano in attesa da loro, per 30 giorni. Cambiando `EMAIL_RICHIESTE` o `ORIGINE` si attiva di nuovo.
+- **Lentezza**: può rispondere dopo più di un minuto. Oltre due minuti il modulo dice che la richiesta potrebbe essere arrivata lo stesso, e il motivo finisce in `errori.log`.
+- **Privacy**: nome, azienda ed email di chi chiede passano da un servizio esterno. È scritto nel modulo e in `sito/privacy.html`.
 
 Per rispondere: emetti una chiave come sotto e mandala all'indirizzo indicato nella richiesta.
 
