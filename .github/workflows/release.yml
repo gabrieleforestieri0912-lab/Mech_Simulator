@@ -3,7 +3,7 @@
 # Un ramo che comincia per ci/ costruisce i tre pacchetti senza pubblicare nulla: serve a provare il flusso.
 #
 # Dove finiscono i pacchetti (docs/sviluppo.md, «Pubblicare le versioni e gli aggiornamenti»):
-#   - gabrieleforestieri0912-lab/mech-simulator-releases: ogni versione, con il segreto RELEASES_TOKEN (job «release»).
+#   - gabvertex/mech-simulator-releases: ogni versione, con il segreto RELEASES_TOKEN (job «release»).
 #   - questo repository, solo per la 1.12.0: la Release di transizione, con il GITHUB_TOKEN (job «transizione»).
 #     I simulatori fino alla 1.11.0 cercano gli aggiornamenti qui: la 1.12.0 deve esserci perché li ricevano,
 #     e la 1.12.0 stessa cerca poi nel repository dei pacchetti. Quando la transizione è finita il job si toglie.
@@ -228,7 +228,7 @@ jobs:
             echo "::error::Manca il segreto RELEASES_TOKEN (Settings → Secrets and variables → Actions): vedi docs/sviluppo.md, «Creare il segreto RELEASES_TOKEN»."
             exit 1
           fi
-          bash tools/rilascio/pubblica-release.sh gabrieleforestieri0912-lab/mech-simulator-releases "$GITHUB_REF_NAME" release
+          bash tools/rilascio/pubblica-release.sh gabvertex/mech-simulator-releases "$GITHUB_REF_NAME" release
 
   # TRANSIZIONE, SOLO PER LA 1.12.0 (da togliere dopo): i simulatori fino alla 1.11.0 leggono gli aggiornamenti dalle
   # Release di questo repository, finché è pubblico. La 1.12.0 va quindi anche qui, con gli stessi file del repository

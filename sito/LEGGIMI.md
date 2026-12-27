@@ -9,7 +9,7 @@ Sito di vendita statico: una pagina di presentazione (`index.html`) e quattro pa
 | Costante | Cosa mettere | Finché è vuota |
 | --- | --- | --- |
 | `LINK_ACQUISTO` | Il link di pagamento Stripe (Payment Link), che deve cominciare con `https://` | «Acquista» resta spento e dice «in arrivo» |
-| `LINK_DOWNLOAD` | La pagina di download, per esempio `https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest` | «Prova gratis» e «Vai al download» restano spenti |
+| `LINK_DOWNLOAD` | La pagina di download, per esempio `https://github.com/gabvertex/mech-simulator-releases/releases/latest` | «Prova gratis» e «Vai al download» restano spenti |
 | `EMAIL_ASSISTENZA` | L'indirizzo per assistenza, rimborsi e privacy | Compare «indirizzo in arrivo» |
 | `PREZZO` | Il prezzo IVA inclusa, per esempio `39 €` | Compare «Prezzo in arrivo» |
 
@@ -27,9 +27,9 @@ grep -rn "DA COMPILARE" sito/
 
 ### GitHub Pages dal repository pubblico delle Release
 
-1. Nel repository `gabrieleforestieri0912-lab/mech-simulator-releases` copia **il contenuto** della cartella `sito/` (non la cartella stessa, e non questo `LEGGIMI.md`) nella cartella `docs/` oppure nella radice.
+1. Nel repository `gabvertex/mech-simulator-releases` copia **il contenuto** della cartella `sito/` (non la cartella stessa, e non questo `LEGGIMI.md`) nella cartella `docs/` oppure nella radice.
 2. Su GitHub: *Settings → Pages → Build and deployment → Deploy from a branch*, scegli il ramo `main` e la cartella `/docs` (o `/ (root)`).
-3. Dopo un minuto il sito è su `https://gabrieleforestieri0912-lab.github.io/mech-simulator-releases/`. I collegamenti sono relativi, quindi funziona anche sotto un sotto-percorso.
+3. Dopo un minuto il sito è su `https://gabvertex.github.io/mech-simulator-releases/`. I collegamenti sono relativi, quindi funziona anche sotto un sotto-percorso.
 4. Per usare un dominio tuo: *Settings → Pages → Custom domain*, e spunta *Enforce HTTPS*.
 
 ### Cloudflare Pages

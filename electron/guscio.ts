@@ -18,7 +18,7 @@ export const HOST_ESTERNI: readonly string[] = [
   'buy.stripe.com',
   'checkout.stripe.com',
   // Sito di vendita: indirizzo provvisorio di `sito/`.
-  'gabrieleforestieri0912-lab.github.io',
+  'gabvertex.github.io',
   // Crediti di modelli e suoni nella guida (src/data/credits.ts).
   'sketchfab.com',
   'bigsoundbank.com',

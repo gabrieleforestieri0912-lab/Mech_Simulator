@@ -8,7 +8,7 @@ export const EMAIL_RICHIESTE = 'gabriele.forestieri0912@gmail.com'
 /** FormSubmit gira la richiesta per email a chi ha confermato quell'indirizzo, senza account né chiavi. */
 export const SERVER_RICHIESTE = `https://formsubmit.co/ajax/${EMAIL_RICHIESTE}`
 /** FormSubmit vuole sapere da quale sito arriva il modulo: un programma non ne ha, si indica la pagina del progetto. */
-const ORIGINE = 'https://github.com/gabrieleforestieri0912-lab/Mech_Simulator'
+const ORIGINE = 'https://github.com/gabvertex/Mech_Simulator'
 
 export interface RichiestaLicenza {
   nome: string

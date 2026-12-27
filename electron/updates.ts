@@ -4,7 +4,7 @@ import { flushSaves } from './flush'
 
 // Il repository dei soli pacchetti (stesso di build.publish in package.json: tools/rilascio/controlla-rilascio.mjs lo controlla).
 // Il repository del codice non c'entra più: diventerà privato.
-const DOWNLOAD_PAGE = 'https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest'
+const DOWNLOAD_PAGE = 'https://github.com/gabvertex/mech-simulator-releases/releases/latest'
 const CHECK_EVERY_MS = 4 * 3600 * 1000
 
 /**

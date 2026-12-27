@@ -3,7 +3,7 @@
 #
 #   bash tools/rilascio/pubblica-release.sh <proprietario/repository> <etichetta> [cartella]
 #
-# Esempio:  GH_TOKEN=... bash tools/rilascio/pubblica-release.sh gabrieleforestieri0912-lab/mech-simulator-releases v1.12.0 release
+# Esempio:  GH_TOKEN=... bash tools/rilascio/pubblica-release.sh gabvertex/mech-simulator-releases v1.12.0 release
 #
 # Nella cartella (predefinita: release) servono i pacchetti, latest.yml, latest-linux.yml, il blockmap, SHA256SUMS.txt e note.md:
 # li prepara il flusso .github/workflows/release.yml. Il token (GH_TOKEN) deve poter scrivere i «Contents» del repository di

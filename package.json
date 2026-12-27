@@ -8,11 +8,11 @@
   "private": true,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gabrieleforestieri0912-lab/Mech_Simulator.git"
+    "url": "git+https://github.com/gabvertex/Mech_Simulator.git"
   },
-  "homepage": "https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases#readme",
+  "homepage": "https://github.com/gabvertex/mech-simulator-releases#readme",
   "bugs": {
-    "url": "https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/issues"
+    "url": "https://github.com/gabvertex/mech-simulator-releases/issues"
   },
   "keywords": [
     "electron",
@@ -149,7 +149,7 @@
     },
     "publish": {
       "provider": "github",
-      "owner": "gabrieleforestieri0912-lab",
+      "owner": "gabvertex",
       "repo": "mech-simulator-releases"
     }
   }

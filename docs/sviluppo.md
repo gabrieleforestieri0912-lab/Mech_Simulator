@@ -301,8 +301,8 @@ Valgono sempre, anche in sviluppo:
 
 | Cosa | Dove | Visibilità |
 | --- | --- | --- |
-| Il codice | `gabrieleforestieri0912-lab/Mech_Simulator` | pubblico oggi, privato più avanti |
-| Gli installatori e il file degli aggiornamenti (`latest.yml`) | `gabrieleforestieri0912-lab/mech-simulator-releases` (solo Release e un README) | sempre pubblico |
+| Il codice | `gabvertex/Mech_Simulator` | pubblico oggi, privato più avanti |
+| Gli installatori e il file degli aggiornamenti (`latest.yml`) | `gabvertex/mech-simulator-releases` (solo Release e un README) | sempre pubblico |
 | Il sito e le chiavi | altrove (`sito/`, `licenze-server/`) | non qui |
 
 Il simulatore installato legge gli aggiornamenti da un solo indirizzo, scritto dentro l'installatore al momento della costruzione (`resources/app-update.yml`, ricavato da `build.publish` in `package.json`), e con un repository pubblico non gli serve alcun token. `DOWNLOAD_PAGE` in `electron/updates.ts` è la pagina che aprono le versioni che avvisano soltanto (portatile, macOS, Linux senza AppImage); deve coincidere con `build.publish`, e `node tools/rilascio/controlla-rilascio.mjs` (lanciato dal flusso sulle etichette `v*`) lo verifica.
@@ -321,11 +321,11 @@ Il flusso `.github/workflows/release.yml` fa tutto questo da solo sulle etichett
 Il `GITHUB_TOKEN` di un flusso scrive solo nel repository in cui gira: per pubblicare nel repository dei pacchetti serve un token personale a grana fine, creato dal titolare dell'account.
 
 1. GitHub → foto del profilo → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* → *Generate new token*.
-2. *Token name*: `mech-simulator-releases (flusso di rilascio)`. *Resource owner*: `gabrieleforestieri0912-lab`. *Expiration*: la più lunga che accetti (massimo un anno): segna la scadenza in calendario, perché alla scadenza il flusso si ferma con l'errore «Manca il segreto RELEASES_TOKEN» o con un 401.
+2. *Token name*: `mech-simulator-releases (flusso di rilascio)`. *Resource owner*: `gabvertex`. *Expiration*: la più lunga che accetti (massimo un anno): segna la scadenza in calendario, perché alla scadenza il flusso si ferma con l'errore «Manca il segreto RELEASES_TOKEN» o con un 401.
 3. *Repository access* → **Only select repositories** → solo `mech-simulator-releases`. Mai «All repositories».
 4. *Permissions* → *Repository permissions* → **Contents: Read and write**. Nient'altro (*Metadata: Read-only* viene aggiunto da solo).
 5. *Generate token* e copia subito il valore (si vede una volta sola).
-6. Nel repository del codice: *Settings* → *Secrets and variables* → *Actions* → *New repository secret*, nome esatto **`RELEASES_TOKEN`**, incolla il valore. Da riga di comando: `gh secret set RELEASES_TOKEN --repo gabrieleforestieri0912-lab/Mech_Simulator` (chiede il valore, che non resta nella cronologia della shell).
+6. Nel repository del codice: *Settings* → *Secrets and variables* → *Actions* → *New repository secret*, nome esatto **`RELEASES_TOKEN`**, incolla il valore. Da riga di comando: `gh secret set RELEASES_TOKEN --repo gabvertex/Mech_Simulator` (chiede il valore, che non resta nella cronologia della shell).
 
 Il token non va mai nel repository né in un messaggio. Se si perde o trapela: *Settings* → *Developer settings* → *Fine-grained tokens* → *Revoke*, ne crei uno nuovo e rifai il punto 6.
 
@@ -362,28 +362,28 @@ git tag v1.12.0
 git push origin v1.12.0
 ```
 
-Il flusso parte da solo: costruisce Windows, macOS e Linux, prepara impronte e note, poi i job `release` e `transizione` creano ciascuno la Release `v1.12.0`, nel proprio repository. Si segue con `gh run watch --repo gabrieleforestieri0912-lab/Mech_Simulator` o dalla scheda *Actions*. Per provare tutto senza pubblicare nulla: un ramo che comincia per `ci/` costruisce i tre pacchetti e si ferma lì.
+Il flusso parte da solo: costruisce Windows, macOS e Linux, prepara impronte e note, poi i job `release` e `transizione` creano ciascuno la Release `v1.12.0`, nel proprio repository. Si segue con `gh run watch --repo gabvertex/Mech_Simulator` o dalla scheda *Actions*. Per provare tutto senza pubblicare nulla: un ramo che comincia per `ci/` costruisce i tre pacchetti e si ferma lì.
 
 Controlli a pubblicazione fatta (devono rispondere uguale sui due repository):
 
 ```bash
-gh release view v1.12.0 --repo gabrieleforestieri0912-lab/mech-simulator-releases --json assets --jq '.assets[].name'
-gh release view v1.12.0 --repo gabrieleforestieri0912-lab/Mech_Simulator --json assets --jq '.assets[].name'
+gh release view v1.12.0 --repo gabvertex/mech-simulator-releases --json assets --jq '.assets[].name'
+gh release view v1.12.0 --repo gabvertex/Mech_Simulator --json assets --jq '.assets[].name'
 # Dovrebbero esserci: Mech-Simulator-Setup.exe, -Portable.exe, -mac-arm64.dmg, -mac-x64.dmg, .AppImage,
 # SHA256SUMS.txt, latest.yml, Mech-Simulator-Setup.exe.blockmap, latest-linux.yml
 
 # Il file che i simulatori leggono, e che sia lo stesso nei due posti:
-curl -sL https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest/download/latest.yml
-curl -sL https://github.com/gabrieleforestieri0912-lab/Mech_Simulator/releases/latest/download/latest.yml
+curl -sL https://github.com/gabvertex/mech-simulator-releases/releases/latest/download/latest.yml
+curl -sL https://github.com/gabvertex/Mech_Simulator/releases/latest/download/latest.yml
 ```
 
 Se il job `transizione` fallisce (o il flusso non c'è), si copia a mano la Release dal repository dei pacchetti a quello del codice. Serve `gh` con un accesso che scriva in entrambi (`gh auth login`):
 
 ```bash
 mkdir pacchetti-1.12.0 && cd pacchetti-1.12.0
-gh release download v1.12.0 --repo gabrieleforestieri0912-lab/mech-simulator-releases
-gh release view v1.12.0 --repo gabrieleforestieri0912-lab/mech-simulator-releases --json body --jq .body > note.md
-GH_TOKEN=$(gh auth token) bash ../tools/rilascio/pubblica-release.sh gabrieleforestieri0912-lab/Mech_Simulator v1.12.0 .
+gh release download v1.12.0 --repo gabvertex/mech-simulator-releases
+gh release view v1.12.0 --repo gabvertex/mech-simulator-releases --json body --jq .body > note.md
+GH_TOKEN=$(gh auth token) bash ../tools/rilascio/pubblica-release.sh gabvertex/Mech_Simulator v1.12.0 .
 ```
 
 Lo stesso script, con l'altro repository, serve a rimettere una Release nel repository dei pacchetti. Se la Release esiste già, sostituisce i file invece di fallire. Per pubblicare tutto a mano senza il flusso: `npm run dist` su ognuno dei tre sistemi, poi lo stesso script (servono anche `SHA256SUMS.txt` e `note.md`).
@@ -391,10 +391,10 @@ Lo stesso script, con l'altro repository, serve a rimettere una Release nel repo
 #### Dopo la 1.12.0
 
 - Le versioni successive: aggiorna `version` (`npm version 1.12.1 --no-git-tag-version`) e il changelog, commit, poi `git tag v1.12.1 && git push origin v1.12.1`. Va solo nel repository dei pacchetti (il job `transizione` si salta perché l'etichetta non è `v1.12.0`). I nomi dei file non cambiano, così i collegamenti `releases/latest/download/…` portano sempre all'ultima.
-- **Togliere la transizione e chiudere il codice**, non prima di 2–4 settimane: da GitHub non si vede quanti utenti hanno aggiornato (il simulatore non manda nulla), ma `gh api repos/gabrieleforestieri0912-lab/Mech_Simulator/releases --jq '.[] | {tag_name, scaricamenti: [.assets[] | {name, download_count}]}'` mostra i download di ogni file e dà un'idea di come sta andando.
+- **Togliere la transizione e chiudere il codice**, non prima di 2–4 settimane: da GitHub non si vede quanti utenti hanno aggiornato (il simulatore non manda nulla), ma `gh api repos/gabvertex/Mech_Simulator/releases --jq '.[] | {tag_name, scaricamenti: [.assets[] | {name, download_count}]}'` mostra i download di ogni file e dà un'idea di come sta andando.
   1. Cancella il job `transizione` da `.github/workflows/release.yml`. Il `README.md` va già bene: i collegamenti di download puntano al repository dei pacchetti.
   2. Aggiorna `homepage` e `bugs` in `package.json` (puntano ancora al repository del codice) con il sito del progetto.
-  3. Solo allora, da GitHub: repository del codice → *Settings* → *Danger Zone* → *Change visibility* → *Make private*; oppure `gh repo edit gabrieleforestieri0912-lab/Mech_Simulator --visibility private --accept-visibility-change-consequences`. Resta pubblico, per sempre, quello che altri hanno già copiato (fork, cloni) della parte MIT fino alla 1.11.0: non si può ritirare, ed è previsto da [LICENSE-MIT-fino-alla-1.11.0.txt](../LICENSE-MIT-fino-alla-1.11.0.txt). Le Actions di un repository privato consumano i minuti inclusi nel piano (su GitHub un minuto di Windows vale 2, uno di macOS 10): una Release sui tre sistemi ne usa un paio di centinaia, da confrontare con la quota del piano.
+  3. Solo allora, da GitHub: repository del codice → *Settings* → *Danger Zone* → *Change visibility* → *Make private*; oppure `gh repo edit gabvertex/Mech_Simulator --visibility private --accept-visibility-change-consequences`. Resta pubblico, per sempre, quello che altri hanno già copiato (fork, cloni) della parte MIT fino alla 1.11.0: non si può ritirare, ed è previsto da [LICENSE-MIT-fino-alla-1.11.0.txt](../LICENSE-MIT-fino-alla-1.11.0.txt). Le Actions di un repository privato consumano i minuti inclusi nel piano (su GitHub un minuto di Windows vale 2, uno di macOS 10): una Release sui tre sistemi ne usa un paio di centinaia, da confrontare con la quota del piano.
   4. Il `RELEASES_TOKEN` continua a funzionare: il repository dei pacchetti resta pubblico.
 
 #### Provare gli aggiornamenti
@@ -416,7 +416,7 @@ PROVA_AGGIORNAMENTI_URL=http://localhost:8080/ npx electron-builder --config too
 
 **Prova 1.11.0 → 1.12.0 (la transizione vera).** Subito dopo la pubblicazione (le versioni vecchie controllano entro 4 ore, e all'avvio):
 
-1. Sulla macchina pulita installa la 1.11.0 dal repository del codice: `gh release download v1.11.0 --repo gabrieleforestieri0912-lab/Mech_Simulator --pattern Mech-Simulator-Setup.exe`, poi eseguilo. Avvialo e crea una partita salvata.
+1. Sulla macchina pulita installa la 1.11.0 dal repository del codice: `gh release download v1.11.0 --repo gabvertex/Mech_Simulator --pattern Mech-Simulator-Setup.exe`, poi eseguilo. Avvialo e crea una partita salvata.
 2. Riavvia il simulatore (ogni avvio controlla): entro qualche minuto compare la notifica *Mech Simulator 1.12.0 è disponibile* e il pulsante *Aggiorna* in alto. Il file scaricato sta in `%LOCALAPPDATA%\aegis-mechbay-updater\pending`.
 3. *Aggiorna* (o chiudi il simulatore): si installa in silenzio e il simulatore riparte. Controlla la versione in Opzioni e che la partita ci sia ancora.
 4. Controlla l'indirizzo scritto nel nuovo: `type "%LOCALAPPDATA%\Programs\Mech Simulator\resources\app-update.yml"` deve dire `repo: mech-simulator-releases`. Se dice `Mech_Simulator`, la 1.12.0 è sbagliata: vedi il ripristino qui sotto.

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 const RADICE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 /** Dove il simulatore installato va a cercare gli aggiornamenti (deve coincidere con electron/updates.ts). */
-const REPOSITORY_AGGIORNAMENTI = { owner: 'gabrieleforestieri0912-lab', repo: 'mech-simulator-releases' }
+const REPOSITORY_AGGIORNAMENTI = { owner: 'gabvertex', repo: 'mech-simulator-releases' }
 
 const problemi = []
 const licenza = readFileSync(join(RADICE, 'LICENSE'), 'utf8')

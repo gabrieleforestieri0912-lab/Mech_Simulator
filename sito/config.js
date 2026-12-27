@@ -11,7 +11,7 @@
 const LINK_ACQUISTO = ''
 
 /* Dove si scarica il simulatore: di solito la pagina delle Release del repository pubblico,
-   per esempio "https://github.com/gabrieleforestieri0912-lab/mech-simulator-releases/releases/latest".
+   per esempio "https://github.com/gabvertex/mech-simulator-releases/releases/latest".
    Vuoto = «Prova gratis» disabilitato. */
 const LINK_DOWNLOAD = ''
 
